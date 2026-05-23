@@ -304,6 +304,96 @@
   #info-panel button:disabled { opacity: 0.4; cursor: not-allowed; }
 
   .desc-text { font-size: 11px; color: var(--parchment-dark); margin-top: 4px; font-style: italic; }
+
+  /* Token display */
+  #tokenBar {
+    position: fixed; top: 12px; right: 12px;
+    background: linear-gradient(180deg, rgba(40,30,15,0.95), rgba(25,18,10,0.95));
+    border: 1px solid var(--gold);
+    border-radius: 4px;
+    padding: 8px 16px;
+    font-size: 16px;
+    color: var(--gold-bright);
+    font-weight: 700; letter-spacing: 2px;
+    display: none;
+    z-index: 11;
+  }
+  #tokenBar.show { display: block; }
+
+  /* Unlock screen grid */
+  #unlock-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 8px;
+    max-height: 60vh; overflow-y: auto;
+    padding: 8px;
+    text-align: left;
+  }
+  #unlock-grid::-webkit-scrollbar { width: 10px; }
+  #unlock-grid::-webkit-scrollbar-track { background: rgba(0,0,0,0.4); }
+  #unlock-grid::-webkit-scrollbar-thumb { background: var(--stone); border-radius: 5px; }
+  .unlock-card {
+    background: linear-gradient(180deg, #2a2218 0%, #1a1410 100%);
+    border: 1px solid var(--iron);
+    border-radius: 3px;
+    padding: 8px;
+    text-align: center;
+    font-size: 11px;
+    cursor: pointer;
+    transition: all .15s;
+    position: relative;
+  }
+  .unlock-card:hover { border-color: var(--gold); transform: translateY(-1px); }
+  .unlock-card.owned { border-color: #6a8a4a; background: linear-gradient(180deg, #2a3a18 0%, #1a2010 100%); }
+  .unlock-card.locked-poor { opacity: 0.55; }
+  .unlock-preview {
+    width: 56px; height: 56px;
+    margin: 0 auto 4px;
+    background: #0a0805;
+    border: 1px solid var(--iron);
+    border-radius: 3px;
+  }
+  .unlock-name {
+    font-weight: 700; font-size: 11px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .unlock-tier {
+    position: absolute; top: 4px; left: 4px;
+    background: rgba(0,0,0,0.7); padding: 1px 4px;
+    border-radius: 2px; font-size: 9px; color: var(--gold-bright);
+  }
+  .unlock-cost {
+    color: var(--gold-bright);
+    font-size: 11px;
+    margin-top: 2px;
+  }
+  .unlock-owned {
+    color: #8acf60; font-weight: 700;
+  }
+  .lock-icon {
+    position: absolute; top: 4px; right: 4px;
+    color: #a06868; font-size: 12px;
+  }
+  .cat-header {
+    grid-column: 1 / -1;
+    color: var(--gold-bright);
+    font-weight: 700;
+    letter-spacing: 3px;
+    padding: 8px 4px 2px;
+    border-bottom: 1px solid var(--iron);
+    margin-top: 8px;
+  }
+  .cat-header:first-child { margin-top: 0; }
+  .token-stat {
+    display: inline-block;
+    padding: 8px 16px;
+    background: rgba(40,30,15,0.7);
+    border: 1px solid var(--gold);
+    border-radius: 4px;
+    margin: 12px 0;
+    color: var(--gold-bright);
+    font-size: 18px; font-weight: 700;
+  }
 </style>
 </head>
 <body>
@@ -316,9 +406,13 @@
     <div class="subtitle">─ 성벽의 수호자 ─</div>
     <button class="menu-btn" data-action="campaign">⚔ 캠페인</button>
     <button class="menu-btn" data-action="infinite">∞ 무한 모드</button>
+    <button class="menu-btn" data-action="unlock">🔓 타워 잠금해제</button>
     <button class="menu-btn" data-action="codex">📜 타워 도감</button>
     <button class="menu-btn" data-action="help">❓ 조작법</button>
-    <div style="margin-top:24px;font-size:11px;color:var(--parchment-dark);letter-spacing:2px;">
+    <div style="margin-top:16px;">
+      <span class="token-stat">🪙 토큰: <span id="menu-tokens">0</span></span>
+    </div>
+    <div style="margin-top:8px;font-size:11px;color:var(--parchment-dark);letter-spacing:2px;">
       100종 타워 · 3개 전장 · 4단계 난이도
     </div>
   </div>
@@ -363,6 +457,21 @@
       &nbsp;&nbsp;캠페인 — 40 웨이브를 모두 막아라.<br>
       &nbsp;&nbsp;무한 — 한 명이라도 더 막아 점수를 올려라.<br>
     </div>
+  </div>
+</div>
+
+<!-- UNLOCK -->
+<div id="menu-unlock" class="screen">
+  <button class="back-btn" data-action="back-main">← 뒤로</button>
+  <div class="screen-inner" style="min-width:920px;max-height:88vh;">
+    <div class="title" style="font-size:32px;">🔓 타워 잠금해제</div>
+    <div class="subtitle">─ UNLOCK TOWERS WITH TOKENS ─</div>
+    <div class="token-stat">🪙 보유 토큰: <span id="unlock-tokens">0</span></div>
+    <div style="font-size:11px;color:var(--parchment-dark);margin-bottom:8px;">
+      캠페인·무한 플레이로 토큰을 얻고, 새로운 타워를 영구 해제하세요.<br>
+      웨이브 클리어 +1 · 5웨이브마다 +5 · 캠페인 완수 시 난이도 보상 · 무한 10웨이브마다 +10
+    </div>
+    <div id="unlock-grid"></div>
   </div>
 </div>
 
@@ -652,6 +761,61 @@ function upgradeStats(t, level) {
 }
 
 // ===============================================================
+// PROGRESSION / TOKENS (persisted)
+// ===============================================================
+const STARTER_TOWERS = [1, 11, 21, 31, 41, 51, 61, 69, 77, 84]; // one T1 from each major category
+const UNLOCK_COST_BY_TIER = {1: 5, 2: 15, 3: 40, 4: 100, 5: 250};
+
+const progression = {
+  tokens: 0,
+  unlocked: new Set(STARTER_TOWERS),
+  load() {
+    try {
+      const raw = localStorage.getItem('rampart_save');
+      if (!raw) return;
+      const d = JSON.parse(raw);
+      this.tokens = d.tokens || 0;
+      this.unlocked = new Set(d.unlocked || STARTER_TOWERS);
+      // ensure starter always unlocked
+      STARTER_TOWERS.forEach(id => this.unlocked.add(id));
+    } catch (e) { console.warn(e); }
+  },
+  save() {
+    try {
+      localStorage.setItem('rampart_save', JSON.stringify({
+        tokens: this.tokens,
+        unlocked: Array.from(this.unlocked)
+      }));
+    } catch (e) {}
+  },
+  addTokens(n, reason) {
+    this.tokens += n;
+    this.save();
+    refreshTokenDisplays();
+    if (reason) toast('🪙 +' + n + ' 토큰  (' + reason + ')', '#e4bc55', 1500);
+  },
+  unlock(id) {
+    if (this.unlocked.has(id)) return false;
+    const t = TOWER_BY_ID[id];
+    const cost = UNLOCK_COST_BY_TIER[t.tier];
+    if (this.tokens < cost) return false;
+    this.tokens -= cost;
+    this.unlocked.add(id);
+    this.save();
+    refreshTokenDisplays();
+    return true;
+  },
+  isUnlocked(id) { return this.unlocked.has(id); }
+};
+
+function refreshTokenDisplays() {
+  document.getElementById('menu-tokens').textContent = progression.tokens;
+  document.getElementById('unlock-tokens').textContent = progression.tokens;
+  const ig = document.getElementById('ingame-tokens');
+  if (ig) ig.textContent = progression.tokens;
+}
+
+// ===============================================================
 // GAME STATE
 // ===============================================================
 const state = {
@@ -728,6 +892,69 @@ function buildDiffCards() {
   });
 }
 
+function buildUnlock() {
+  const grid = document.getElementById('unlock-grid');
+  grid.innerHTML = '';
+  CATEGORIES.forEach(cat => {
+    const towers = TOWERS.filter(t => t.cat === cat.id).sort((a,b) => a.tier - b.tier || a.cost - b.cost);
+    if (!towers.length) return;
+    const header = document.createElement('div');
+    header.className = 'cat-header';
+    header.style.color = cat.color;
+    header.textContent = cat.name.toUpperCase();
+    grid.appendChild(header);
+    towers.forEach(t => {
+      const owned = progression.isUnlocked(t.id);
+      const cost = UNLOCK_COST_BY_TIER[t.tier];
+      const canBuy = !owned && progression.tokens >= cost;
+      const card = document.createElement('div');
+      card.className = 'unlock-card' + (owned ? ' owned' : (canBuy ? '' : ' locked-poor'));
+      const cv = document.createElement('canvas');
+      cv.className = 'unlock-preview';
+      cv.width = 56; cv.height = 56;
+      card.innerHTML = `<div class="unlock-tier">T${t.tier}</div>`;
+      if (!owned) card.innerHTML += `<div class="lock-icon">🔒</div>`;
+      card.appendChild(cv);
+      const namediv = document.createElement('div');
+      namediv.className = 'unlock-name';
+      namediv.style.color = t.color;
+      namediv.textContent = t.name;
+      card.appendChild(namediv);
+      const costdiv = document.createElement('div');
+      if (owned) {
+        costdiv.className = 'unlock-owned';
+        costdiv.textContent = '✓ 보유중';
+      } else {
+        costdiv.className = 'unlock-cost';
+        costdiv.textContent = '🪙 ' + cost;
+      }
+      card.appendChild(costdiv);
+      drawTowerPreview(cv, t);
+      if (!owned) {
+        card.addEventListener('click', () => {
+          if (progression.unlock(t.id)) {
+            toast('🔓 ' + t.name + ' 해제!', '#8acf60', 1600);
+            buildUnlock();
+          } else {
+            toast('토큰이 부족합니다', '#e88478', 1200);
+          }
+        });
+      }
+      grid.appendChild(card);
+    });
+  });
+}
+
+function drawTowerPreview(cv, t) {
+  const c = cv.getContext('2d');
+  c.fillStyle = '#1a1410';
+  c.fillRect(0, 0, cv.width, cv.height);
+  // Use shared drawing - emulate game ctx
+  const oldCtx = ctx;
+  // Hijack: actually call drawTowerStandalone
+  drawTowerStandalone(c, cv.width/2, cv.height/2, t, 0, 0);
+}
+
 function buildCodex() {
   const c = document.getElementById('codex-list');
   c.innerHTML = '';
@@ -787,8 +1014,9 @@ document.querySelectorAll('[data-action]').forEach(b => {
     if (a === 'campaign') { state.mode = 'campaign'; showScreen('menu-map'); }
     else if (a === 'infinite') { state.mode = 'infinite'; showScreen('menu-map'); }
     else if (a === 'codex') { buildCodex(); showScreen('menu-codex'); }
+    else if (a === 'unlock') { buildUnlock(); showScreen('menu-unlock'); }
     else if (a === 'help') showScreen('menu-help');
-    else if (a === 'back-main') showScreen('menu-main');
+    else if (a === 'back-main') { refreshTokenDisplays(); showScreen('menu-main'); }
     else if (a === 'back-map') showScreen('menu-map');
   });
 });
@@ -815,7 +1043,14 @@ function buildShopTabs() {
 function buildShopList() {
   const list = document.getElementById('shop-list');
   list.innerHTML = '';
-  const towers = TOWERS.filter(t => t.cat === state.shopCategory).sort((a,b) => a.cost - b.cost);
+  const towers = TOWERS.filter(t => t.cat === state.shopCategory && progression.isUnlocked(t.id)).sort((a,b) => a.cost - b.cost);
+  if (!towers.length) {
+    const empty = document.createElement('div');
+    empty.style.cssText = 'padding:20px;text-align:center;color:var(--parchment-dark);font-size:12px;';
+    empty.innerHTML = '이 카테고리의 타워가<br>모두 잠겨있습니다.<br><br>메인 메뉴 → 🔓 타워 잠금해제';
+    list.appendChild(empty);
+    return;
+  }
   towers.forEach(t => {
     const item = document.createElement('div');
     const can = state.gold >= t.cost;
@@ -1341,6 +1576,11 @@ function update(dt) {
     toast('웨이브 ' + state.wave + ' 클리어!  +' + bonus + 'G', '#6bff8a', 1500);
     document.getElementById('startBtn').textContent = '▶ 다음 웨이브';
     document.getElementById('startBtn').style.opacity = 1;
+    // Tokens per wave
+    let earned = 1;
+    if (state.wave % 5 === 0) earned += 5;
+    if (state.mode === 'infinite' && state.wave % 10 === 0) earned += 5;
+    setTimeout(() => progression.addTokens(earned, '웨이브 ' + state.wave), 800);
     if (state.mode === 'campaign' && state.wave >= 40) endGame(true);
     updateHUD();
   }
@@ -1520,10 +1760,26 @@ function toast(text, color, dur) {
 
 function endGame(won) {
   state.gameOver = true; state.victory = won;
+  // Token rewards
+  let bonusTokens = 0;
+  let reason = '';
+  if (won && state.mode === 'campaign') {
+    bonusTokens = {easy: 30, normal: 60, hard: 120, nightmare: 250}[state.diff.id];
+    reason = '캠페인 완수 (' + state.diff.name + ')';
+  } else if (state.mode === 'infinite') {
+    bonusTokens = Math.floor(state.wave / 5) * 5;
+    reason = '무한 ' + state.wave + '웨이브 도달';
+  } else {
+    bonusTokens = Math.floor(state.wave / 3);
+    reason = '플레이 보상';
+  }
+  if (bonusTokens > 0) progression.addTokens(bonusTokens, reason);
+
   setTimeout(() => {
     const msg = won ? '🏆 승리!' : '💀 패배';
-    const subMsg = state.mode === 'infinite' ? `\n${state.wave-1}웨이브 · ${state.kills}처치` : '';
-    if (confirm(msg + subMsg + '\n\n메뉴로 돌아가시겠습니까?')) {
+    const subMsg = state.mode === 'infinite' ? `\n${state.wave}웨이브 · ${state.kills}처치` : '';
+    const tokenMsg = bonusTokens > 0 ? `\n🪙 +${bonusTokens} 토큰 획득` : '';
+    if (confirm(msg + subMsg + tokenMsg + '\n\n메뉴로 돌아가시겠습니까?')) {
       showScreen('menu-main');
     }
   }, 600);
@@ -1753,92 +2009,1339 @@ function drawBanner(x, y, dark, light, char) {
   ctx.fillText(char, x, y + 5);
 }
 
+// ================= TOWER DRAWING (100 unique designs) =================
 function drawTower(t, def) {
-  const x = t.x, y = t.y;
-  const lvl = t.level || 0;
-  const tierBase = def.tier;
-  const totalTier = Math.min(5, tierBase + Math.floor(lvl/2));
+  drawTowerStandalone(ctx, t.x, t.y, def, t.level || 0, t.angle || 0);
+}
 
+function drawTowerStandalone(c, x, y, def, lvl, angle) {
   // Shadow
-  ctx.fillStyle = 'rgba(0,0,0,0.45)';
-  ctx.beginPath(); ctx.ellipse(x + 2, y + 5, 16, 6, 0, 0, Math.PI*2); ctx.fill();
-
+  c.fillStyle = 'rgba(0,0,0,0.45)';
+  c.beginPath(); c.ellipse(x + 2, y + 5, 17, 6, 0, 0, Math.PI*2); c.fill();
   // Base platform
-  ctx.fillStyle = '#3a2f24';
-  ctx.beginPath(); ctx.arc(x, y, 17, 0, Math.PI*2); ctx.fill();
-  ctx.fillStyle = '#5a4a38';
-  ctx.beginPath(); ctx.arc(x, y, 15, 0, Math.PI*2); ctx.fill();
-  // Stone ring details
-  ctx.strokeStyle = '#2a2018';
-  ctx.lineWidth = 1;
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2;
-    ctx.beginPath();
-    ctx.moveTo(x + Math.cos(a) * 11, y + Math.sin(a) * 11);
-    ctx.lineTo(x + Math.cos(a) * 15, y + Math.sin(a) * 15);
-    ctx.stroke();
-  }
-
-  // Tower body - color per category, complexity per tier
-  ctx.save();
-  ctx.translate(x, y);
-
-  if (def.cat === 'support' || def.buff || def.goldGen) {
-    // Banner/structure style
-    ctx.fillStyle = '#3a2820';
-    ctx.fillRect(-4, -8, 8, 14);
-    ctx.fillStyle = def.color;
-    ctx.beginPath();
-    ctx.moveTo(-10, -18);
-    ctx.lineTo(10, -18);
-    ctx.lineTo(8, -8);
-    ctx.lineTo(-8, -8);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = '#1a1410'; ctx.lineWidth = 1.5; ctx.stroke();
-    // emblem
-    ctx.fillStyle = '#e4bc55';
-    ctx.font = 'bold 10px serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(def.goldGen ? '$' : def.buff?.rate < 1 ? '⚡' : def.buff?.dmg > 1 ? '⚔' : '◎', 0, -10);
-  } else {
-    // Combat tower: rotating turret
-    // Inner base
-    ctx.fillStyle = '#2a2018';
-    ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI*2); ctx.fill();
-    ctx.fillStyle = darken(def.color, 0.6);
-    ctx.beginPath(); ctx.arc(0, 0, 9, 0, Math.PI*2); ctx.fill();
-
-    // Turret
-    ctx.rotate(t.angle);
-    const barrelLen = 14 + lvl * 2;
-    const barrelW = 5 + Math.floor(lvl/2);
-
-    // Barrel shadow
-    ctx.fillStyle = '#1a1410';
-    ctx.fillRect(0, -barrelW/2 - 1, barrelLen + 2, barrelW + 2);
-    // Barrel
-    ctx.fillStyle = def.color;
-    ctx.fillRect(0, -barrelW/2, barrelLen, barrelW);
-    // Highlight
-    ctx.fillStyle = lighten(def.color, 0.3);
-    ctx.fillRect(0, -barrelW/2, barrelLen, 1.5);
-    // Muzzle
-    ctx.fillStyle = '#1a1410';
-    ctx.fillRect(barrelLen - 2, -barrelW/2 - 1, 2, barrelW + 2);
-
-    // Turret head
-    ctx.fillStyle = lighten(def.color, 0.1);
-    ctx.beginPath(); ctx.arc(0, 0, 6 + Math.floor(lvl/2), 0, Math.PI*2); ctx.fill();
-    ctx.strokeStyle = '#000'; ctx.lineWidth = 1; ctx.stroke();
-  }
-  ctx.restore();
-
+  drawBase(c, x, y, def, lvl);
+  // Body
+  c.save();
+  c.translate(x, y);
+  const rotates = !def.buff && !def.goldGen && def.dmg > 0;
+  if (rotates) c.rotate(angle);
+  drawBody(c, def, lvl);
+  c.restore();
   // Level pips
   for (let i = 0; i < lvl; i++) {
-    ctx.fillStyle = i < 3 ? '#e4bc55' : '#ff8030';
-    ctx.beginPath(); ctx.arc(x - 8 + i*4.5, y - 19, 1.8, 0, Math.PI*2); ctx.fill();
-    ctx.strokeStyle = '#000'; ctx.lineWidth = 0.5; ctx.stroke();
+    c.fillStyle = i < 3 ? '#e4bc55' : '#ff8030';
+    c.beginPath(); c.arc(x - 8 + i*4.5, y - 22, 1.8, 0, Math.PI*2); c.fill();
+    c.strokeStyle = '#000'; c.lineWidth = 0.5; c.stroke();
+  }
+}
+
+function drawBase(c, x, y, def, lvl) {
+  const tier = Math.min(5, def.tier + Math.floor(lvl/2));
+  let baseClr, ringClr, brickClr;
+  if (tier === 1)      { baseClr = '#6a5440'; ringClr = '#3a2818'; brickClr = '#4a3828'; } // wood
+  else if (tier === 2) { baseClr = '#787068'; ringClr = '#3a3328'; brickClr = '#504838'; } // stone
+  else if (tier === 3) { baseClr = '#888078'; ringClr = '#403830'; brickClr = '#605850'; } // iron
+  else if (tier === 4) { baseClr = '#a09890'; ringClr = '#504838'; brickClr = '#787068'; } // steel
+  else                 { baseClr = '#bca878'; ringClr = '#604a28'; brickClr = '#8a7848'; } // gold
+  // outer dark
+  c.fillStyle = '#1a1410';
+  c.beginPath(); c.arc(x, y, 17, 0, Math.PI*2); c.fill();
+  // main base
+  c.fillStyle = baseClr;
+  c.beginPath(); c.arc(x, y, 15, 0, Math.PI*2); c.fill();
+  // brick segments
+  c.strokeStyle = ringClr; c.lineWidth = 1;
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    c.beginPath();
+    c.moveTo(x + Math.cos(a) * 11, y + Math.sin(a) * 11);
+    c.lineTo(x + Math.cos(a) * 15, y + Math.sin(a) * 15);
+    c.stroke();
+  }
+  // highlight crescent
+  c.fillStyle = 'rgba(255,255,255,0.08)';
+  c.beginPath(); c.arc(x - 2, y - 2, 13, Math.PI, Math.PI * 1.7); c.stroke();
+  // inner top
+  c.fillStyle = brickClr;
+  c.beginPath(); c.arc(x, y, 10, 0, Math.PI*2); c.fill();
+  c.fillStyle = ringClr;
+  c.beginPath(); c.arc(x, y, 9, 0, Math.PI*2); c.fill();
+}
+
+// --- Drawing primitives (operate at origin, ctx already translated/rotated) ---
+function bow(c, r, span, col, str) {
+  c.strokeStyle = darken(col, 0.5); c.lineWidth = 2.5;
+  c.beginPath(); c.arc(0, 0, r, -span, span); c.stroke();
+  c.strokeStyle = str || '#d4c4a0'; c.lineWidth = 1;
+  c.beginPath();
+  c.moveTo(r*Math.cos(-span), r*Math.sin(-span));
+  c.lineTo(r*Math.cos(span), r*Math.sin(span));
+  c.stroke();
+  // Grip
+  c.fillStyle = darken(col, 0.7);
+  c.fillRect(-1.5, -3, 3, 6);
+}
+function barrel(c, len, w, col, ornate) {
+  c.fillStyle = '#1a1410';
+  c.fillRect(-1, -w/2 - 1, len + 2, w + 2);
+  c.fillStyle = col;
+  c.fillRect(0, -w/2, len, w);
+  c.fillStyle = lighten(col, 0.35);
+  c.fillRect(0, -w/2, len, 1.2);
+  c.fillStyle = darken(col, 0.5);
+  c.fillRect(0, w/2 - 1, len, 1);
+  // muzzle
+  c.fillStyle = '#0a0805';
+  c.fillRect(len - 2, -w/2 - 1, 2, w + 2);
+  if (ornate) {
+    c.fillStyle = '#c8a040';
+    c.fillRect(len - 4, -w/2 - 1, 1.5, w + 2);
+  }
+}
+function orb(c, r, col, glow) {
+  if (glow) { c.shadowColor = col; c.shadowBlur = 6; }
+  c.fillStyle = darken(col, 0.3);
+  c.beginPath(); c.arc(0, 0, r, 0, Math.PI*2); c.fill();
+  c.shadowBlur = 0;
+  c.fillStyle = col;
+  c.beginPath(); c.arc(0, 0, r * 0.85, 0, Math.PI*2); c.fill();
+  c.fillStyle = lighten(col, 0.5);
+  c.beginPath(); c.arc(-r*0.3, -r*0.3, r*0.35, 0, Math.PI*2); c.fill();
+}
+function flame(c, x, y, r, col) {
+  c.save(); c.translate(x, y);
+  for (let i = 0; i < 3; i++) {
+    const k = 1 - i * 0.25;
+    c.fillStyle = i === 0 ? col : i === 1 ? '#ffa030' : '#fff0a0';
+    c.beginPath();
+    c.moveTo(0, r * k);
+    c.bezierCurveTo(r*k*0.7, r*k*0.3, r*k*0.6, -r*k*0.4, 0, -r * k);
+    c.bezierCurveTo(-r*k*0.6, -r*k*0.4, -r*k*0.7, r*k*0.3, 0, r * k);
+    c.fill();
+  }
+  c.restore();
+}
+function crystal(c, r, col) {
+  const dk = darken(col, 0.5), lt = lighten(col, 0.4);
+  c.fillStyle = dk;
+  c.beginPath();
+  c.moveTo(0, -r); c.lineTo(r*0.7, 0); c.lineTo(0, r); c.lineTo(-r*0.7, 0);
+  c.closePath(); c.fill();
+  c.fillStyle = col;
+  c.beginPath();
+  c.moveTo(0, -r); c.lineTo(r*0.5, -r*0.1); c.lineTo(0, r*0.3); c.lineTo(-r*0.5, -r*0.1);
+  c.closePath(); c.fill();
+  c.fillStyle = lt;
+  c.beginPath();
+  c.moveTo(-r*0.5, -r*0.1); c.lineTo(0, -r); c.lineTo(0, r*0.3);
+  c.closePath(); c.fill();
+}
+function spike(c, len, w, col) {
+  c.fillStyle = '#1a1410';
+  c.beginPath();
+  c.moveTo(-1, -w-1); c.lineTo(len+1, 0); c.lineTo(-1, w+1);
+  c.closePath(); c.fill();
+  c.fillStyle = col;
+  c.beginPath();
+  c.moveTo(0, -w); c.lineTo(len, 0); c.lineTo(0, w);
+  c.closePath(); c.fill();
+  c.fillStyle = lighten(col, 0.3);
+  c.beginPath();
+  c.moveTo(0, -w); c.lineTo(len, 0); c.lineTo(0, 0);
+  c.closePath(); c.fill();
+}
+function skull(c, r, col) {
+  c.fillStyle = col;
+  c.beginPath(); c.arc(0, 0, r, 0, Math.PI*2); c.fill();
+  c.fillStyle = '#000';
+  c.beginPath();
+  c.arc(-r*0.35, -r*0.1, r*0.22, 0, Math.PI*2);
+  c.arc(r*0.35, -r*0.1, r*0.22, 0, Math.PI*2);
+  c.fill();
+  // teeth
+  c.fillStyle = '#000';
+  c.fillRect(-r*0.4, r*0.4, r*0.8, r*0.25);
+  c.fillStyle = col;
+  c.fillRect(-r*0.25, r*0.4, r*0.1, r*0.25);
+  c.fillRect(-r*0.05, r*0.4, r*0.1, r*0.25);
+  c.fillRect(r*0.15, r*0.4, r*0.1, r*0.25);
+}
+function gear(c, r, col, teeth) {
+  teeth = teeth || 8;
+  c.fillStyle = col;
+  c.beginPath();
+  for (let i = 0; i < teeth * 2; i++) {
+    const a = (i / (teeth*2)) * Math.PI * 2;
+    const rr = i % 2 === 0 ? r : r * 0.75;
+    c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+  }
+  c.closePath(); c.fill();
+  c.fillStyle = '#1a1410';
+  c.beginPath(); c.arc(0, 0, r * 0.3, 0, Math.PI*2); c.fill();
+}
+function bolt(c, col) {
+  c.fillStyle = '#1a1410';
+  c.beginPath();
+  c.moveTo(-2, -6); c.lineTo(3, -2); c.lineTo(-1, 0); c.lineTo(3, 6); c.lineTo(-2, 2); c.lineTo(1, 0);
+  c.closePath(); c.fill();
+  c.fillStyle = col;
+  c.beginPath();
+  c.moveTo(-1.5, -5); c.lineTo(2.5, -1.5); c.lineTo(-0.5, 0); c.lineTo(2.5, 5); c.lineTo(-1.5, 1.5); c.lineTo(0.5, 0);
+  c.closePath(); c.fill();
+}
+function cross(c, h, w, col) {
+  c.fillStyle = col;
+  c.fillRect(-w/2, -h/2, w, h);
+  c.fillRect(-h*0.35, -w/2 - h*0.25, h*0.7, w);
+}
+function wing(c, side, col) {
+  c.fillStyle = col;
+  c.beginPath();
+  c.moveTo(0, 0);
+  c.quadraticCurveTo(side * 6, -3, side * 12, -1);
+  c.quadraticCurveTo(side * 9, 2, 0, 3);
+  c.closePath(); c.fill();
+}
+function smallFigure(c, col, headCol) {
+  // Robe / body
+  c.fillStyle = col;
+  c.beginPath();
+  c.moveTo(-3, 6); c.lineTo(-4, -2); c.lineTo(4, -2); c.lineTo(3, 6);
+  c.closePath(); c.fill();
+  // Head
+  c.fillStyle = headCol || '#d4b890';
+  c.beginPath(); c.arc(0, -4, 2.5, 0, Math.PI*2); c.fill();
+}
+
+// --- The big switch: 100 unique tower bodies ---
+function drawBody(c, def, lvl) {
+  const col = def.color;
+  const dark = darken(col, 0.5);
+  const light = lighten(col, 0.3);
+  const scale = 1 + lvl * 0.05;
+  c.scale(scale, scale);
+  const id = def.id;
+
+  // ARCHERY 1-10
+  if (id === 1) { // 견습 궁수 - small bow + apprentice
+    smallFigure(c, '#6a4828', '#d4b890');
+    c.translate(2, 0); bow(c, 7, Math.PI*0.38, col);
+  }
+  else if (id === 2) { // 궁수 - standard bow with arrow
+    smallFigure(c, '#5a4030', '#d4b890');
+    c.translate(2, 0); bow(c, 9, Math.PI*0.42, col);
+    c.strokeStyle = '#d4c4a0'; c.lineWidth = 1.2;
+    c.beginPath(); c.moveTo(0, 0); c.lineTo(12, 0); c.stroke();
+    c.fillStyle = '#aaa'; c.beginPath();
+    c.moveTo(12, 0); c.lineTo(9, -1.5); c.lineTo(9, 1.5); c.closePath(); c.fill();
+  }
+  else if (id === 3) { // 석궁병 - crossbow horizontal
+    c.fillStyle = darken(col, 0.4); c.fillRect(-1, -2.5, 14, 5); // stock
+    c.strokeStyle = dark; c.lineWidth = 2.5;
+    c.beginPath(); c.moveTo(2, -9); c.lineTo(2, 9); c.stroke();
+    c.strokeStyle = '#d4c4a0'; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(2, -9); c.lineTo(8, 0); c.lineTo(2, 9); c.stroke();
+    c.fillStyle = '#999'; c.beginPath();
+    c.moveTo(13, 0); c.lineTo(10, -1.5); c.lineTo(10, 1.5); c.closePath(); c.fill();
+  }
+  else if (id === 4) { // 장궁병 - tall longbow
+    smallFigure(c, '#4a3a28', '#d4b890');
+    c.translate(2, 0);
+    c.strokeStyle = dark; c.lineWidth = 2;
+    c.beginPath(); c.arc(0, 0, 13, -Math.PI*0.45, Math.PI*0.45); c.stroke();
+    c.strokeStyle = '#e8d8a0'; c.lineWidth = 0.8;
+    c.beginPath();
+    c.moveTo(13*Math.cos(-Math.PI*0.45), 13*Math.sin(-Math.PI*0.45));
+    c.lineTo(13*Math.cos(Math.PI*0.45), 13*Math.sin(Math.PI*0.45));
+    c.stroke();
+  }
+  else if (id === 5) { // 추적자 - bow with eye
+    smallFigure(c, '#4a3020', '#d4b890');
+    c.translate(2, 0); bow(c, 10, Math.PI*0.4, col);
+    c.fillStyle = '#fff'; c.beginPath(); c.arc(8, 0, 2, 0, Math.PI*2); c.fill();
+    c.fillStyle = '#202'; c.beginPath(); c.arc(8.5, 0, 1, 0, Math.PI*2); c.fill();
+  }
+  else if (id === 6) { // 사냥꾼 - bow + quiver
+    smallFigure(c, '#3a2818', '#d4b890');
+    c.fillStyle = darken(col, 0.5); c.fillRect(-7, -1, 4, 8); // quiver
+    c.fillStyle = '#d4c4a0'; c.fillRect(-6, -2, 0.8, 3); c.fillRect(-5, -2, 0.8, 3);
+    c.translate(2, 0); bow(c, 10, Math.PI*0.4, col);
+  }
+  else if (id === 7) { // 명사수 - scoped bow
+    smallFigure(c, '#3a2820', '#d4b890');
+    c.translate(2, 0); bow(c, 10, Math.PI*0.4, col);
+    c.fillStyle = '#1a1410'; c.fillRect(4, -3, 6, 1.5);
+    c.fillStyle = '#444'; c.beginPath(); c.arc(10, -2, 1.5, 0, Math.PI*2); c.fill();
+    c.fillStyle = '#c8a040'; c.beginPath(); c.arc(10, -2, 0.8, 0, Math.PI*2); c.fill();
+  }
+  else if (id === 8) { // 저격수 - very long elven bow with optics
+    c.translate(-2, 0);
+    c.strokeStyle = dark; c.lineWidth = 2.5;
+    c.beginPath(); c.arc(0, 0, 14, -Math.PI*0.38, Math.PI*0.38); c.stroke();
+    c.strokeStyle = '#fff0d0'; c.lineWidth = 0.8;
+    c.beginPath();
+    c.moveTo(14*Math.cos(-Math.PI*0.38), 14*Math.sin(-Math.PI*0.38));
+    c.lineTo(14*Math.cos(Math.PI*0.38), 14*Math.sin(Math.PI*0.38));
+    c.stroke();
+    c.fillStyle = '#c8a040'; c.fillRect(0, -3.5, 16, 1);
+    c.fillStyle = '#1a1410'; c.beginPath(); c.arc(8, -3, 1.5, 0, Math.PI*2); c.fill();
+  }
+  else if (id === 9) { // 매의 눈 - bow with eagle on top
+    c.translate(-1, 0); bow(c, 11, Math.PI*0.42, col);
+    // Eagle silhouette above
+    c.save(); c.translate(0, -13);
+    c.fillStyle = '#3a2818';
+    c.beginPath();
+    c.moveTo(-5, 2); c.quadraticCurveTo(-2, -2, 0, 0); c.quadraticCurveTo(2, -2, 5, 2); c.lineTo(2, 3); c.lineTo(-2, 3);
+    c.closePath(); c.fill();
+    c.fillStyle = '#c8a040'; c.beginPath(); c.arc(0, 0, 0.8, 0, Math.PI*2); c.fill();
+    c.restore();
+  }
+  else if (id === 10) { // 궁신 - golden bow with halo
+    c.translate(-1, 0);
+    // Halo
+    c.strokeStyle = '#fff0a0'; c.lineWidth = 1.5;
+    c.beginPath(); c.arc(0, -10, 5, 0, Math.PI*2); c.stroke();
+    // Bow
+    c.strokeStyle = '#c8a040'; c.lineWidth = 3;
+    c.beginPath(); c.arc(0, 0, 12, -Math.PI*0.5, Math.PI*0.5); c.stroke();
+    c.strokeStyle = '#fff8c0'; c.lineWidth = 1;
+    c.beginPath();
+    c.moveTo(12*Math.cos(-Math.PI*0.5), 12*Math.sin(-Math.PI*0.5));
+    c.lineTo(12*Math.cos(Math.PI*0.5), 12*Math.sin(Math.PI*0.5));
+    c.stroke();
+    c.fillStyle = '#fff0a0'; c.fillRect(-1.5, -3, 3, 6);
+  }
+
+  // ARTILLERY 11-20
+  else if (id === 11) { // 투석기 - catapult
+    c.fillStyle = '#3a2818'; c.fillRect(-7, 2, 14, 3); // base beam
+    c.strokeStyle = dark; c.lineWidth = 2.5;
+    c.beginPath(); c.moveTo(-5, 2); c.lineTo(8, -10); c.stroke();
+    c.fillStyle = col;
+    c.beginPath(); c.arc(8, -10, 3.5, 0, Math.PI); c.fill();
+    c.fillStyle = '#1a1410';
+    c.beginPath(); c.arc(8, -10, 2, 0, Math.PI*2); c.fill();
+    // wheel
+    c.fillStyle = '#3a2818'; c.beginPath(); c.arc(-6, 5, 3, 0, Math.PI*2); c.fill();
+    c.fillStyle = '#5a4838'; c.beginPath(); c.arc(-6, 5, 2, 0, Math.PI*2); c.fill();
+  }
+  else if (id === 12) { // 노포 - giant ballista
+    c.fillStyle = darken(col, 0.4); c.fillRect(-2, -3, 16, 6);
+    c.strokeStyle = dark; c.lineWidth = 3.5;
+    c.beginPath(); c.moveTo(3, -10); c.lineTo(3, 10); c.stroke();
+    c.strokeStyle = '#d4c4a0'; c.lineWidth = 1.2;
+    c.beginPath(); c.moveTo(3, -10); c.lineTo(10, 0); c.lineTo(3, 10); c.stroke();
+    c.fillStyle = '#888'; c.beginPath();
+    c.moveTo(15, 0); c.lineTo(11, -2); c.lineTo(11, 2); c.closePath(); c.fill();
+  }
+  else if (id === 13) { // 트레뷰셋 - counterweight + arm
+    c.strokeStyle = '#3a2818'; c.lineWidth = 2.5;
+    c.beginPath(); c.moveTo(-3, 4); c.lineTo(-3, -8); c.lineTo(3, -8); c.lineTo(3, 4); c.stroke();
+    c.strokeStyle = dark; c.lineWidth = 2.5;
+    c.beginPath(); c.moveTo(-8, -3); c.lineTo(10, -10); c.stroke();
+    c.fillStyle = '#1a1410'; // counterweight
+    c.fillRect(-11, -6, 5, 6);
+    c.fillStyle = col;
+    c.beginPath(); c.arc(10, -10, 3, 0, Math.PI*2); c.fill();
+  }
+  else if (id === 14) { // 박격포 - short fat mortar
+    c.fillStyle = '#1a1410';
+    c.beginPath();
+    c.moveTo(-3, 6); c.lineTo(3, 6); c.lineTo(5, -2); c.lineTo(-5, -2);
+    c.closePath(); c.fill();
+    c.fillStyle = col;
+    c.beginPath();
+    c.moveTo(-2, 5); c.lineTo(2, 5); c.lineTo(4, -1); c.lineTo(-4, -1);
+    c.closePath(); c.fill();
+    c.fillStyle = '#0a0805';
+    c.fillRect(-3.5, -2.5, 7, 1.5);
+  }
+  else if (id === 15) { // 곡사포 - angled howitzer
+    c.rotate(-0.3);
+    barrel(c, 14, 5, col);
+    c.fillStyle = darken(col, 0.4);
+    c.beginPath(); c.arc(-1, 0, 4, 0, Math.PI*2); c.fill();
+  }
+  else if (id === 16) { // 야포 - wheeled field gun
+    barrel(c, 13, 4.5, col);
+    c.fillStyle = '#3a2818';
+    c.beginPath(); c.arc(-2, 5, 3, 0, Math.PI*2); c.fill();
+    c.fillStyle = '#5a4838'; c.beginPath(); c.arc(-2, 5, 2, 0, Math.PI*2); c.fill();
+    c.strokeStyle = '#3a2818'; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(0, 0); c.lineTo(-3, 5); c.stroke();
+  }
+  else if (id === 17) { // 거포 - heavy cannon
+    barrel(c, 14, 6.5, col, true);
+    c.fillStyle = darken(col, 0.5);
+    c.beginPath(); c.arc(0, 0, 5, 0, Math.PI*2); c.fill();
+    c.fillStyle = '#c8a040';
+    c.beginPath(); c.arc(0, 0, 2, 0, Math.PI*2); c.fill();
+  }
+  else if (id === 18) { // 공성포 - siege cannon
+    barrel(c, 16, 7.5, col, true);
+    c.fillStyle = darken(col, 0.5);
+    c.fillRect(-3, -6, 6, 12);
+    c.fillStyle = '#c8a040';
+    c.fillRect(-2, -5, 1, 10);
+    c.fillRect(1, -5, 1, 10);
+  }
+  else if (id === 19) { // 함포 - ship cannon with rope
+    barrel(c, 15, 6, col);
+    c.fillStyle = '#3a2818'; // wood mount
+    c.fillRect(-4, -5, 8, 10);
+    c.strokeStyle = '#8a6f4a'; c.lineWidth = 1; // rope
+    c.beginPath(); c.moveTo(-4, -5); c.lineTo(-7, -7); c.moveTo(-4, 5); c.lineTo(-7, 7); c.stroke();
+  }
+  else if (id === 20) { // 천둥포 - ornate massive cannon
+    barrel(c, 17, 8, col, true);
+    c.fillStyle = darken(col, 0.4);
+    c.beginPath(); c.arc(0, 0, 6, 0, Math.PI*2); c.fill();
+    c.fillStyle = '#c8a040';
+    c.fillRect(2, -1, 13, 0.8);
+    c.fillRect(2, 0.2, 13, 0.8);
+    // skull emblem
+    c.save(); c.translate(0, 0); skull(c, 2.5, '#fff0d0'); c.restore();
+  }
+
+  // FIREARMS 21-30
+  else if (id === 21) { // 머스킷 - long thin with bayonet
+    barrel(c, 14, 2.5, col);
+    c.fillStyle = '#aaa'; // bayonet
+    c.beginPath();
+    c.moveTo(14, -0.5); c.lineTo(18, 0); c.lineTo(14, 0.5); c.closePath(); c.fill();
+    c.fillStyle = '#5a3a20'; // wooden stock
+    c.fillRect(-6, -3, 7, 6);
+  }
+  else if (id === 22) { // 라이플 - rifle + scope
+    barrel(c, 14, 3, col);
+    c.fillStyle = '#5a3a20'; c.fillRect(-7, -3, 8, 6);
+    c.fillStyle = '#1a1410'; c.fillRect(2, -5, 5, 2); // scope
+    c.fillStyle = '#444'; c.beginPath(); c.arc(7, -4, 1.2, 0, Math.PI*2); c.fill();
+  }
+  else if (id === 23) { // 기관총 - belt-fed MG
+    barrel(c, 13, 4, col);
+    c.fillStyle = '#3a2818'; c.fillRect(-7, -3, 6, 6);
+    // ammo belt
+    c.fillStyle = '#c8a040';
+    for (let i = 0; i < 5; i++) c.fillRect(-8, 2 + i, 2, 0.6);
+  }
+  else if (id === 24) { // 개틀링 - rotating gatling
+    // central hub
+    c.fillStyle = darken(col, 0.5);
+    c.beginPath(); c.arc(0, 0, 5, 0, Math.PI*2); c.fill();
+    // 6 barrels in circle
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      c.save();
+      c.rotate(a);
+      barrel(c, 12, 1.8, col);
+      c.restore();
+    }
+    c.fillStyle = '#c8a040';
+    c.beginPath(); c.arc(0, 0, 1.5, 0, Math.PI*2); c.fill();
+  }
+  else if (id === 25) { // 중기관총 - heavy MG tripod
+    barrel(c, 13, 5, col);
+    c.strokeStyle = '#1a1410'; c.lineWidth = 1.5;
+    c.beginPath(); c.moveTo(-3, 0); c.lineTo(-7, 8); c.moveTo(-3, 0); c.lineTo(-7, -8); c.stroke();
+    c.fillStyle = '#3a2818'; c.fillRect(-5, -3, 4, 6);
+  }
+  else if (id === 26) { // 미니건 - long gatling
+    c.fillStyle = darken(col, 0.5);
+    c.beginPath(); c.arc(0, 0, 5, 0, Math.PI*2); c.fill();
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      c.save(); c.rotate(a); barrel(c, 16, 1.5, col); c.restore();
+    }
+  }
+  else if (id === 27) { // 자동포 - autocannon
+    barrel(c, 14, 5.5, col);
+    c.fillStyle = '#c8a040'; c.fillRect(-2, -3, 1, 6);
+    c.fillStyle = '#3a2818'; c.fillRect(-6, -4, 5, 8);
+  }
+  else if (id === 28) { // 체인건 - chain gun
+    barrel(c, 13, 4, col);
+    c.fillStyle = '#1a1410'; c.fillRect(-7, -4, 6, 8);
+    c.fillStyle = '#c8a040';
+    for (let i = 0; i < 4; i++) { c.fillRect(-6, -3 + i*1.7, 1, 0.8); c.fillRect(-3, -3 + i*1.7, 1, 0.8); }
+  }
+  else if (id === 29) { // 발칸포 - 4-barrel vulcan
+    c.fillStyle = darken(col, 0.5);
+    c.fillRect(-4, -5, 8, 10);
+    for (let i = 0; i < 4; i++) {
+      const oy = -3.6 + i * 2.4;
+      c.fillStyle = '#1a1410'; c.fillRect(0, oy - 0.9, 14, 1.8);
+      c.fillStyle = col; c.fillRect(0, oy - 0.7, 13, 1.4);
+    }
+  }
+  else if (id === 30) { // 돌격 터렛 - enclosed turret
+    c.fillStyle = darken(col, 0.4);
+    c.beginPath();
+    c.moveTo(-5, -6); c.lineTo(5, -6); c.lineTo(7, -2); c.lineTo(7, 2); c.lineTo(5, 6); c.lineTo(-5, 6);
+    c.closePath(); c.fill();
+    barrel(c, 12, 4, col);
+    c.fillStyle = '#c8a040';
+    c.beginPath(); c.arc(-3, 0, 1.5, 0, Math.PI*2); c.fill();
+  }
+
+  // FIRE 31-40
+  else if (id === 31) { // 불꽃 견습 - small flame on staff
+    c.fillStyle = '#3a2818'; c.fillRect(-1, -2, 2, 12);
+    flame(c, 0, -5, 4, col);
+  }
+  else if (id === 32) { // 화염 마법사 - hooded mage with fire orb
+    smallFigure(c, '#5a2010', '#2a1008');
+    c.fillStyle = '#3a1008';
+    c.beginPath();
+    c.moveTo(-4, -2); c.lineTo(-2, -7); c.lineTo(2, -7); c.lineTo(4, -2);
+    c.closePath(); c.fill();
+    flame(c, 6, -2, 4, col);
+  }
+  else if (id === 33) { // 화염술사 - larger flame caster, two flames
+    c.fillStyle = '#3a1008'; c.fillRect(-3, -3, 6, 9);
+    flame(c, -5, -3, 3, col);
+    flame(c, 5, -3, 3, col);
+    flame(c, 0, -8, 4, col);
+  }
+  else if (id === 34) { // 화염방사기 - nozzle with cone
+    barrel(c, 10, 4, '#444');
+    c.fillStyle = darken(col, 0.4);
+    c.beginPath();
+    c.moveTo(10, -2.5); c.lineTo(14, -3.5); c.lineTo(14, 3.5); c.lineTo(10, 2.5);
+    c.closePath(); c.fill();
+    // fuel tank
+    c.fillStyle = '#3a2818'; c.fillRect(-6, -3, 4, 6);
+    c.fillStyle = '#c83020'; c.fillRect(-5.5, -2.5, 3, 5);
+  }
+  else if (id === 35) { // 용암 첨탑 - lava-cracked spire
+    c.fillStyle = darken(col, 0.4);
+    c.beginPath();
+    c.moveTo(-5, 6); c.lineTo(-3, -10); c.lineTo(3, -10); c.lineTo(5, 6);
+    c.closePath(); c.fill();
+    c.fillStyle = col;
+    c.fillRect(-2, -8, 1, 14); c.fillRect(1, -6, 1, 12);
+    flame(c, 0, -11, 3, col);
+  }
+  else if (id === 36) { // 불사조 탑 - bird statue
+    c.fillStyle = darken(col, 0.4);
+    // body
+    c.beginPath();
+    c.moveTo(-3, 5); c.lineTo(0, -8); c.lineTo(3, 5);
+    c.closePath(); c.fill();
+    // wings
+    c.fillStyle = col;
+    wing(c, -1, col); wing(c, 1, col);
+    flame(c, 0, -10, 3.5, '#ffa040');
+  }
+  else if (id === 37) { // 지옥불 - demon skull with fire
+    c.fillStyle = '#3a1008';
+    c.fillRect(-2, -2, 4, 8);
+    skull(c, 5, col);
+    // horns
+    c.fillStyle = '#1a1410';
+    c.beginPath();
+    c.moveTo(-3, -4); c.lineTo(-5, -8); c.lineTo(-2, -3); c.closePath(); c.fill();
+    c.beginPath();
+    c.moveTo(3, -4); c.lineTo(5, -8); c.lineTo(2, -3); c.closePath(); c.fill();
+    flame(c, -5, 3, 2, '#ffa040');
+    flame(c, 5, 3, 2, '#ffa040');
+  }
+  else if (id === 38) { // 태양 광선 - sun disk
+    c.fillStyle = '#c8a040';
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      c.save(); c.rotate(a);
+      c.beginPath();
+      c.moveTo(6, -1); c.lineTo(11, 0); c.lineTo(6, 1); c.closePath(); c.fill();
+      c.restore();
+    }
+    orb(c, 6, col, true);
+    c.fillStyle = '#fff0a0';
+    c.beginPath(); c.arc(0, 0, 3, 0, Math.PI*2); c.fill();
+  }
+  else if (id === 39) { // 화염신 - blazing god statue
+    c.fillStyle = darken(col, 0.4);
+    c.beginPath();
+    c.moveTo(-4, 6); c.lineTo(-3, -4); c.lineTo(-5, -8); c.lineTo(5, -8); c.lineTo(3, -4); c.lineTo(4, 6);
+    c.closePath(); c.fill();
+    flame(c, -6, -2, 3, col); flame(c, 6, -2, 3, col);
+    flame(c, 0, -11, 4.5, '#ffe080');
+    c.fillStyle = '#c8a040';
+    c.fillRect(-2, -8, 4, 1);
+  }
+  else if (id === 40) { // 운석 소환사 - arm pointing up
+    c.fillStyle = '#3a1008';
+    c.fillRect(-2, 2, 4, 6);
+    // arm
+    c.strokeStyle = darken(col, 0.4); c.lineWidth = 3;
+    c.beginPath(); c.moveTo(0, 0); c.lineTo(2, -10); c.stroke();
+    // hand
+    c.fillStyle = col;
+    c.beginPath(); c.arc(2, -10, 2, 0, Math.PI*2); c.fill();
+    // meteor above
+    flame(c, 4, -13, 2.5, col);
+    c.fillStyle = '#3a2010';
+    c.beginPath(); c.arc(4, -13, 1.5, 0, Math.PI*2); c.fill();
+  }
+
+  // ICE 41-50
+  else if (id === 41) { // 서리 견습 - small ice crystal staff
+    c.fillStyle = '#3a4858'; c.fillRect(-1, -2, 2, 12);
+    crystal(c, 4, col);
+  }
+  else if (id === 42) { // 얼음 마법사 - blue hooded with orb
+    smallFigure(c, '#2a4868', '#1a2838');
+    c.fillStyle = '#1a3850';
+    c.beginPath();
+    c.moveTo(-4, -2); c.lineTo(-2, -7); c.lineTo(2, -7); c.lineTo(4, -2);
+    c.closePath(); c.fill();
+    orb(c, 4, col, true);
+    c.fillStyle = 'rgba(255,255,255,0.6)';
+    c.beginPath(); c.arc(-1, -1, 1, 0, Math.PI*2); c.fill();
+  }
+  else if (id === 43) { // 빙결술사 - elaborate ice spire
+    c.fillStyle = darken(col, 0.4);
+    c.beginPath();
+    c.moveTo(-4, 6); c.lineTo(0, -10); c.lineTo(4, 6);
+    c.closePath(); c.fill();
+    crystal(c, 3, col);
+    c.save(); c.translate(-5, -3); crystal(c, 2.5, col); c.restore();
+    c.save(); c.translate(5, -3); crystal(c, 2.5, col); c.restore();
+  }
+  else if (id === 44) { // 얼음 창 - ice lance
+    spike(c, 14, 3.5, col);
+    c.strokeStyle = '#fff'; c.lineWidth = 0.5;
+    c.beginPath(); c.moveTo(2, -2.5); c.lineTo(12, 0); c.lineTo(2, 2.5); c.stroke();
+    c.fillStyle = '#1a3850';
+    c.fillRect(-4, -3, 4, 6);
+  }
+  else if (id === 45) { // 눈보라 탑 - swirling ice sphere
+    orb(c, 8, col, true);
+    // swirl
+    c.strokeStyle = '#fff'; c.lineWidth = 1.2;
+    c.beginPath();
+    for (let i = 0; i < 360; i += 40) {
+      const a = i * Math.PI / 180;
+      const r = 6 + Math.sin(a * 2) * 1.5;
+      const x = Math.cos(a) * r, y = Math.sin(a) * r;
+      if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+    }
+    c.stroke();
+  }
+  else if (id === 46) { // 빙하 - large ice block
+    c.fillStyle = darken(col, 0.3);
+    c.beginPath();
+    c.moveTo(-7, 6); c.lineTo(-5, -7); c.lineTo(3, -8); c.lineTo(7, -3); c.lineTo(6, 6);
+    c.closePath(); c.fill();
+    c.fillStyle = col;
+    c.beginPath();
+    c.moveTo(-5, 4); c.lineTo(-4, -5); c.lineTo(2, -6); c.lineTo(5, -2); c.lineTo(4, 4);
+    c.closePath(); c.fill();
+    c.fillStyle = 'rgba(255,255,255,0.4)';
+    c.beginPath();
+    c.moveTo(-4, -4); c.lineTo(0, -6); c.lineTo(-2, 0); c.closePath(); c.fill();
+  }
+  else if (id === 47) { // 영구동토 - tall ice pillar
+    c.fillStyle = darken(col, 0.4);
+    c.beginPath();
+    c.moveTo(-3, 6); c.lineTo(-2, -11); c.lineTo(2, -11); c.lineTo(3, 6);
+    c.closePath(); c.fill();
+    c.fillStyle = col;
+    c.fillRect(-1.5, -10, 3, 16);
+    c.fillStyle = '#fff';
+    c.fillRect(-0.8, -10, 1, 16);
+    // frost cracks
+    c.strokeStyle = 'rgba(255,255,255,0.6)'; c.lineWidth = 0.5;
+    c.beginPath(); c.moveTo(0, -8); c.lineTo(2, -5); c.lineTo(0, -2); c.stroke();
+  }
+  else if (id === 48) { // 절대영도 - dark blue zero sphere
+    c.fillStyle = '#0a1828';
+    c.beginPath(); c.arc(0, 0, 9, 0, Math.PI*2); c.fill();
+    c.strokeStyle = col; c.lineWidth = 1.5;
+    c.beginPath(); c.arc(0, 0, 6, 0, Math.PI*2); c.stroke();
+    c.fillStyle = col;
+    c.font = 'bold 10px serif'; c.textAlign = 'center';
+    c.fillText('0', 0, 4);
+    // ice spikes
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + Math.PI/4;
+      c.save(); c.rotate(a); spike(c, 5, 1.5, col); c.restore();
+    }
+  }
+  else if (id === 49) { // 한기의 군주 - crowned ice figure
+    smallFigure(c, '#1a3050', '#c8d8e8');
+    // crown
+    c.fillStyle = '#c8a040';
+    c.beginPath();
+    c.moveTo(-3, -8); c.lineTo(-3, -10); c.lineTo(-1, -8); c.lineTo(0, -11); c.lineTo(1, -8); c.lineTo(3, -10); c.lineTo(3, -8);
+    c.closePath(); c.fill();
+    crystal(c, 3, col);
+    // staff
+    c.fillStyle = '#3a4858'; c.fillRect(7, -8, 1.5, 14);
+    crystal(c, 2.5, col);
+  }
+  else if (id === 50) { // 빙하의 신 - massive ice spire with halo
+    c.strokeStyle = '#fff'; c.lineWidth = 1;
+    c.beginPath(); c.arc(0, -8, 6, 0, Math.PI*2); c.stroke();
+    c.fillStyle = darken(col, 0.4);
+    c.beginPath();
+    c.moveTo(-5, 6); c.lineTo(0, -14); c.lineTo(5, 6);
+    c.closePath(); c.fill();
+    c.fillStyle = col;
+    c.beginPath();
+    c.moveTo(-3, 4); c.lineTo(0, -12); c.lineTo(3, 4);
+    c.closePath(); c.fill();
+    c.fillStyle = '#fff';
+    c.beginPath();
+    c.moveTo(-1, 2); c.lineTo(0, -12); c.lineTo(1, 2);
+    c.closePath(); c.fill();
+  }
+
+  // LIGHTNING 51-60
+  else if (id === 51) { // 스파크 - small coil
+    c.fillStyle = darken(col, 0.5);
+    c.fillRect(-3, -2, 6, 8);
+    c.strokeStyle = col; c.lineWidth = 1.2;
+    for (let i = 0; i < 3; i++) {
+      c.beginPath();
+      c.arc(0, -2 + i * 2, 2.5, 0, Math.PI*2); c.stroke();
+    }
+    bolt(c, '#fff0a0');
+  }
+  else if (id === 52) { // 테슬라 코일
+    c.fillStyle = darken(col, 0.5); c.fillRect(-3, 0, 6, 8);
+    c.strokeStyle = col; c.lineWidth = 1.5;
+    for (let i = 0; i < 5; i++) {
+      c.beginPath(); c.arc(0, -2 - i * 1.5, 2 + i * 0.3, 0, Math.PI*2); c.stroke();
+    }
+    c.fillStyle = '#fff0a0';
+    c.beginPath(); c.arc(0, -10, 1.5, 0, Math.PI*2); c.fill();
+  }
+  else if (id === 53) { // 피뢰침 - lightning rod tall
+    c.fillStyle = '#3a2818'; c.fillRect(-1.5, 2, 3, 4);
+    spike(c, 0, 0, col);
+    c.strokeStyle = col; c.lineWidth = 2.5;
+    c.beginPath(); c.moveTo(0, 2); c.lineTo(0, -12); c.stroke();
+    // tip
+    c.fillStyle = '#fff0a0';
+    c.beginPath();
+    c.moveTo(0, -14); c.lineTo(-2, -10); c.lineTo(2, -10); c.closePath(); c.fill();
+  }
+  else if (id === 54) { // 폭풍 소환사
+    c.fillStyle = '#3a3848';
+    c.beginPath(); c.arc(-4, -2, 4, 0, Math.PI*2); c.arc(4, -2, 4, 0, Math.PI*2); c.fill();
+    orb(c, 5, col, true);
+    bolt(c, '#fff0a0');
+  }
+  else if (id === 55) { // 천둥 첨탑
+    c.fillStyle = darken(col, 0.4);
+    c.beginPath();
+    c.moveTo(-3, 6); c.lineTo(0, -11); c.lineTo(3, 6); c.closePath(); c.fill();
+    c.fillStyle = col;
+    c.fillRect(-1, -10, 2, 16);
+    // bolt symbol
+    c.save(); c.translate(0, -2); bolt(c, '#fff0a0'); c.restore();
+  }
+  else if (id === 56) { // 플라즈마 코일 - glowing
+    orb(c, 7, col, true);
+    c.strokeStyle = '#fff'; c.lineWidth = 1;
+    for (let i = 0; i < 4; i++) {
+      const a = (i/4) * Math.PI * 2;
+      c.beginPath();
+      c.moveTo(Math.cos(a) * 4, Math.sin(a) * 4);
+      c.lineTo(Math.cos(a) * 8, Math.sin(a) * 8);
+      c.stroke();
+    }
+  }
+  else if (id === 57) { // 아크 탑 - two prongs
+    c.fillStyle = darken(col, 0.5); c.fillRect(-4, 0, 8, 6);
+    c.strokeStyle = col; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(-3, 0); c.lineTo(-3, -10); c.moveTo(3, 0); c.lineTo(3, -10); c.stroke();
+    // arc between
+    c.strokeStyle = '#fff0a0'; c.lineWidth = 1.5;
+    c.beginPath();
+    c.moveTo(-3, -10); c.lineTo(-1, -8); c.lineTo(1, -10); c.lineTo(3, -8);
+    c.stroke();
+  }
+  else if (id === 58) { // 제우스의 번개 - golden bolt
+    c.fillStyle = '#c8a040';
+    c.beginPath();
+    c.moveTo(-4, 8); c.lineTo(2, -3); c.lineTo(-2, 0); c.lineTo(4, -10); c.lineTo(-1, -2); c.lineTo(3, -5);
+    c.closePath(); c.fill();
+    c.fillStyle = '#fff0a0';
+    c.beginPath();
+    c.moveTo(-3, 7); c.lineTo(1, -3); c.lineTo(-1, 0); c.lineTo(3, -9);
+    c.closePath(); c.fill();
+  }
+  else if (id === 59) { // 뇌신 - humanoid lightning god
+    smallFigure(c, '#5a4828', '#e8d8a8');
+    // halo bolt
+    c.save(); c.translate(0, -10); bolt(c, '#fff0a0'); c.restore();
+    // sparks
+    c.fillStyle = '#fff0a0';
+    for (let i = 0; i < 3; i++) {
+      const a = i * 2.1;
+      c.beginPath(); c.arc(Math.cos(a)*8, Math.sin(a)*4, 1, 0, Math.PI*2); c.fill();
+    }
+  }
+  else if (id === 60) { // 번개 폭풍 - massive storm column
+    c.fillStyle = '#3a3848';
+    c.fillRect(-7, -10, 14, 5);
+    c.fillStyle = '#1a1828';
+    c.beginPath();
+    c.arc(-7, -7, 3, 0, Math.PI*2); c.arc(7, -7, 3, 0, Math.PI*2); c.fill();
+    // multiple bolts
+    for (let i = -1; i <= 1; i++) {
+      c.save(); c.translate(i * 5, -2); bolt(c, '#fff0a0'); c.restore();
+    }
+  }
+
+  // POISON 61-68
+  else if (id === 61) { // 독침 - dart blowgun
+    barrel(c, 12, 2.5, col);
+    c.fillStyle = '#3a2818'; c.fillRect(-5, -2, 5, 4);
+    // dart
+    c.fillStyle = '#c8a040';
+    c.beginPath();
+    c.moveTo(12, 0); c.lineTo(10, -1.5); c.lineTo(10, 1.5); c.closePath(); c.fill();
+  }
+  else if (id === 62) { // 독사 탑 - snake on pillar
+    c.fillStyle = '#3a2818'; c.fillRect(-2, 0, 4, 8);
+    // snake body coiled
+    c.strokeStyle = col; c.lineWidth = 2.5;
+    c.beginPath();
+    c.moveTo(-3, 0); c.quadraticCurveTo(0, -3, 3, 0);
+    c.quadraticCurveTo(0, -6, -3, -3);
+    c.quadraticCurveTo(2, -8, 5, -5);
+    c.stroke();
+    // head
+    c.fillStyle = darken(col, 0.3);
+    c.beginPath(); c.arc(5, -6, 2.5, 0, Math.PI*2); c.fill();
+    c.fillStyle = '#c83020';
+    c.beginPath(); c.arc(6, -6, 0.6, 0, Math.PI*2); c.fill();
+  }
+  else if (id === 63) { // 역병 탑 - plague jar
+    c.fillStyle = darken(col, 0.4);
+    c.beginPath();
+    c.moveTo(-5, 6); c.lineTo(-5, -3); c.lineTo(-3, -6); c.lineTo(3, -6); c.lineTo(5, -3); c.lineTo(5, 6);
+    c.closePath(); c.fill();
+    c.fillStyle = col;
+    c.fillRect(-4, -2, 8, 7);
+    // bubbles
+    c.fillStyle = lighten(col, 0.4);
+    c.beginPath(); c.arc(-2, 1, 1, 0, Math.PI*2); c.fill();
+    c.beginPath(); c.arc(1, -1, 1.2, 0, Math.PI*2); c.fill();
+    c.beginPath(); c.arc(2, 3, 0.7, 0, Math.PI*2); c.fill();
+    // skull on lid
+    c.save(); c.translate(0, -7); skull(c, 1.8, col); c.restore();
+  }
+  else if (id === 64) { // 맹독 첨탑
+    c.fillStyle = darken(col, 0.4);
+    c.beginPath();
+    c.moveTo(-4, 6); c.lineTo(-1, -10); c.lineTo(1, -10); c.lineTo(4, 6);
+    c.closePath(); c.fill();
+    c.fillStyle = col;
+    c.fillRect(-1.5, -9, 3, 15);
+    // drips
+    c.fillStyle = col;
+    c.beginPath(); c.arc(-2, 4, 1.5, 0, Math.PI*2); c.fill();
+    c.beginPath(); c.arc(2, 6, 1.2, 0, Math.PI*2); c.fill();
+  }
+  else if (id === 65) { // 산성 분무기 - nozzle with cone
+    barrel(c, 10, 4, darken(col, 0.4));
+    c.fillStyle = lighten(col, 0.3);
+    c.beginPath();
+    c.moveTo(10, -3); c.lineTo(14, -4); c.lineTo(14, 4); c.lineTo(10, 3);
+    c.closePath(); c.fill();
+    c.fillStyle = col; c.fillRect(-7, -3, 5, 6);
+  }
+  else if (id === 66) { // 생화학 - biohazard canister
+    c.fillStyle = '#1a2010';
+    c.fillRect(-5, -7, 10, 12);
+    c.fillStyle = col;
+    c.fillRect(-4, -6, 8, 10);
+    // biohazard symbol
+    c.fillStyle = '#1a1410';
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2 - Math.PI/2;
+      c.save();
+      c.translate(Math.cos(a) * 2, Math.sin(a) * 2);
+      c.beginPath(); c.arc(0, 0, 2, 0, Math.PI*2); c.fill();
+      c.restore();
+    }
+    c.fillStyle = col;
+    c.beginPath(); c.arc(0, 0, 1.5, 0, Math.PI*2); c.fill();
+  }
+  else if (id === 67) { // 신경독 - tank with tubes
+    c.fillStyle = darken(col, 0.4);
+    c.fillRect(-5, -3, 10, 9);
+    c.fillStyle = col;
+    c.fillRect(-4, -2, 8, 7);
+    // tubes
+    c.strokeStyle = '#3a2818'; c.lineWidth = 1.5;
+    c.beginPath();
+    c.moveTo(-4, -3); c.quadraticCurveTo(-6, -8, -3, -10);
+    c.moveTo(4, -3); c.quadraticCurveTo(6, -8, 3, -10);
+    c.stroke();
+    c.fillStyle = lighten(col, 0.3);
+    c.beginPath(); c.arc(-3, -10, 1.5, 0, Math.PI*2); c.fill();
+    c.beginPath(); c.arc(3, -10, 1.5, 0, Math.PI*2); c.fill();
+  }
+  else if (id === 68) { // 죽음의 안개 - skull emitting mist
+    skull(c, 6, '#d8d0b0');
+    // mist
+    c.fillStyle = col;
+    c.globalAlpha = 0.6;
+    c.beginPath(); c.arc(-5, 5, 2.5, 0, Math.PI*2);
+    c.arc(5, 5, 2.5, 0, Math.PI*2);
+    c.arc(0, 7, 3, 0, Math.PI*2);
+    c.fill();
+    c.globalAlpha = 1;
+  }
+
+  // EARTH 69-76
+  else if (id === 69) { // 돌팔매 - sling
+    c.fillStyle = '#3a2818'; c.fillRect(-1, -2, 2, 10);
+    // sling pouch
+    c.strokeStyle = '#8a6f4a'; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(-1, -2); c.lineTo(-5, -6); c.moveTo(1, -2); c.lineTo(5, -6); c.stroke();
+    c.fillStyle = '#5a4a38';
+    c.beginPath(); c.ellipse(0, -7, 5, 2, 0, 0, Math.PI*2); c.fill();
+    // stone
+    c.fillStyle = col;
+    c.beginPath(); c.arc(0, -7, 2.5, 0, Math.PI*2); c.fill();
+  }
+  else if (id === 70) { // 바위 투척기 - arm with rock
+    c.fillStyle = '#3a2818'; c.fillRect(-2, 4, 4, 4);
+    c.strokeStyle = darken(col, 0.4); c.lineWidth = 3;
+    c.beginPath(); c.moveTo(0, 4); c.lineTo(10, -8); c.stroke();
+    c.fillStyle = col;
+    c.beginPath();
+    c.moveTo(8, -8); c.lineTo(12, -10); c.lineTo(14, -7); c.lineTo(11, -5);
+    c.closePath(); c.fill();
+  }
+  else if (id === 71) { // 석공 - hammer and anvil
+    // anvil
+    c.fillStyle = '#1a1410';
+    c.beginPath();
+    c.moveTo(-6, 6); c.lineTo(-4, 0); c.lineTo(4, 0); c.lineTo(6, 6);
+    c.closePath(); c.fill();
+    c.fillStyle = darken(col, 0.4);
+    c.fillRect(-7, -2, 14, 3);
+    // hammer (raised)
+    c.fillStyle = '#3a2818'; c.fillRect(2, -8, 2, 6);
+    c.fillStyle = col; c.fillRect(-1, -10, 7, 4);
+  }
+  else if (id === 72) { // 대지 진동 - rock pile with crack
+    c.fillStyle = darken(col, 0.4);
+    c.beginPath();
+    c.moveTo(-8, 7); c.lineTo(-6, -2); c.lineTo(-2, -8); c.lineTo(3, -7); c.lineTo(7, -3); c.lineTo(8, 7);
+    c.closePath(); c.fill();
+    c.fillStyle = col;
+    c.beginPath();
+    c.moveTo(-6, 5); c.lineTo(-5, -1); c.lineTo(-2, -6); c.lineTo(2, -5); c.lineTo(6, -2); c.lineTo(6, 5);
+    c.closePath(); c.fill();
+    // crack
+    c.strokeStyle = '#1a1410'; c.lineWidth = 0.8;
+    c.beginPath();
+    c.moveTo(-3, -5); c.lineTo(-1, -1); c.lineTo(-3, 2); c.lineTo(-1, 5);
+    c.stroke();
+  }
+  else if (id === 73) { // 지진 탑 - jagged totem
+    c.fillStyle = darken(col, 0.4);
+    c.beginPath();
+    c.moveTo(-5, 7); c.lineTo(-3, -2); c.lineTo(-5, -6); c.lineTo(-2, -11); c.lineTo(2, -11); c.lineTo(5, -6); c.lineTo(3, -2); c.lineTo(5, 7);
+    c.closePath(); c.fill();
+    c.fillStyle = col;
+    c.fillRect(-2, -10, 4, 16);
+    // eyes
+    c.fillStyle = '#c83020';
+    c.beginPath(); c.arc(-1, -7, 0.8, 0, Math.PI*2); c.arc(1, -7, 0.8, 0, Math.PI*2); c.fill();
+  }
+  else if (id === 74) { // 산사태 - pile of rocks
+    c.fillStyle = darken(col, 0.4);
+    c.beginPath(); c.arc(-5, 3, 4, 0, Math.PI*2);
+    c.arc(4, 4, 4, 0, Math.PI*2);
+    c.arc(-1, -3, 4.5, 0, Math.PI*2);
+    c.arc(2, -7, 3, 0, Math.PI*2);
+    c.fill();
+    c.fillStyle = col;
+    c.beginPath(); c.arc(-5, 3, 3, 0, Math.PI*2);
+    c.arc(4, 4, 3, 0, Math.PI*2);
+    c.arc(-1, -3, 3.5, 0, Math.PI*2);
+    c.arc(2, -7, 2, 0, Math.PI*2);
+    c.fill();
+  }
+  else if (id === 75) { // 산 파괴자 - huge boulder lifted
+    c.fillStyle = '#3a2818'; c.fillRect(-2, 3, 4, 5);
+    c.strokeStyle = darken(col, 0.4); c.lineWidth = 3;
+    c.beginPath(); c.moveTo(-4, 3); c.lineTo(-2, -3); c.moveTo(4, 3); c.lineTo(2, -3); c.stroke();
+    // big rock
+    c.fillStyle = darken(col, 0.3);
+    c.beginPath();
+    c.moveTo(-7, -3); c.lineTo(-4, -10); c.lineTo(4, -11); c.lineTo(8, -7); c.lineTo(7, -2); c.lineTo(3, -1); c.lineTo(-4, -2);
+    c.closePath(); c.fill();
+    c.fillStyle = col;
+    c.beginPath();
+    c.moveTo(-5, -5); c.lineTo(-2, -9); c.lineTo(3, -9); c.lineTo(6, -6); c.lineTo(1, -4);
+    c.closePath(); c.fill();
+  }
+  else if (id === 76) { // 지각 변동 - massive rock spire
+    c.fillStyle = darken(col, 0.4);
+    c.beginPath();
+    c.moveTo(-7, 7); c.lineTo(-5, -8); c.lineTo(-2, -12); c.lineTo(3, -12); c.lineTo(6, -7); c.lineTo(8, 7);
+    c.closePath(); c.fill();
+    c.fillStyle = col;
+    c.beginPath();
+    c.moveTo(-5, 6); c.lineTo(-3, -7); c.lineTo(0, -11); c.lineTo(3, -9); c.lineTo(5, -5); c.lineTo(6, 6);
+    c.closePath(); c.fill();
+    // glow cracks
+    c.strokeStyle = '#c83020'; c.lineWidth = 1;
+    c.beginPath();
+    c.moveTo(-2, -8); c.lineTo(0, -2); c.lineTo(-3, 3);
+    c.moveTo(2, -6); c.lineTo(3, 0);
+    c.stroke();
+  }
+
+  // HOLY 77-83
+  else if (id === 77) { // 수도사 - monk with cross staff
+    smallFigure(c, '#5a4a30', '#d4b890');
+    c.fillStyle = '#3a2818'; c.fillRect(7, -8, 1.5, 14);
+    cross(c, 5, 1.2, '#c8a040');
+    c.save(); c.translate(7.5, -10); cross(c, 4, 1, '#c8a040'); c.restore();
+  }
+  else if (id === 78) { // 사제 - priest with book
+    smallFigure(c, '#3a3050', '#e8d8b0');
+    // book
+    c.fillStyle = '#3a2818'; c.fillRect(-4, 1, 8, 5);
+    c.fillStyle = '#e8d8b0'; c.fillRect(-3, 2, 6, 3);
+    cross(c, 2.5, 0.6, '#c8a040');
+    c.save(); c.translate(0, 3); cross(c, 1.5, 0.4, '#c83020'); c.restore();
+  }
+  else if (id === 79) { // 주교 - bishop with mitre
+    smallFigure(c, '#5a3060', '#e8d8b0');
+    // mitre
+    c.fillStyle = '#c8a040';
+    c.beginPath();
+    c.moveTo(-3, -5); c.lineTo(-2, -11); c.lineTo(2, -11); c.lineTo(3, -5);
+    c.closePath(); c.fill();
+    cross(c, 2, 0.6, '#fff0a0');
+    c.save(); c.translate(0, -8); cross(c, 1.5, 0.4, '#fff0a0'); c.restore();
+  }
+  else if (id === 80) { // 추기경 - ornate cross
+    c.fillStyle = '#a04020'; c.fillRect(-5, -2, 10, 8);
+    c.fillStyle = '#c8a040';
+    // big cross
+    c.fillRect(-1.5, -11, 3, 15);
+    c.fillRect(-5, -7, 10, 3);
+    // gem center
+    c.fillStyle = '#c83020';
+    c.beginPath(); c.arc(0, -5.5, 1.5, 0, Math.PI*2); c.fill();
+  }
+  else if (id === 81) { // 대마법사 - wizard with starry hat
+    smallFigure(c, '#1a2050', '#e8d8b0');
+    // hat
+    c.fillStyle = '#1a2050';
+    c.beginPath();
+    c.moveTo(-4, -5); c.lineTo(0, -13); c.lineTo(4, -5);
+    c.closePath(); c.fill();
+    // stars
+    c.fillStyle = '#fff0a0';
+    for (let i = 0; i < 3; i++) {
+      c.beginPath(); c.arc(-2 + i * 2, -7 + i, 0.6, 0, Math.PI*2); c.fill();
+    }
+    // staff
+    c.fillStyle = '#3a2818'; c.fillRect(7, -8, 1.5, 14);
+    orb(c, 2.5, col, true);
+    c.save(); c.translate(7.5, -10); orb(c, 2, col, true); c.restore();
+  }
+  else if (id === 82) { // 빛의 탑 - pillar of light
+    c.fillStyle = darken(col, 0.3);
+    c.beginPath();
+    c.moveTo(-4, 6); c.lineTo(-2, -11); c.lineTo(2, -11); c.lineTo(4, 6);
+    c.closePath(); c.fill();
+    c.fillStyle = col;
+    c.fillRect(-1.5, -10, 3, 16);
+    // beam going up
+    c.fillStyle = 'rgba(255,255,255,0.3)';
+    c.beginPath();
+    c.moveTo(-2, -10); c.lineTo(-1, -18); c.lineTo(1, -18); c.lineTo(2, -10);
+    c.closePath(); c.fill();
+    c.fillStyle = '#fff0a0';
+    cross(c, 0, 0, '#fff'); // placeholder, draw cross at top
+    c.save(); c.translate(0, -13); cross(c, 4, 1, '#fff'); c.restore();
+  }
+  else if (id === 83) { // 천사의 가호 - angel wings + halo
+    c.strokeStyle = '#fff0a0'; c.lineWidth = 1.5;
+    c.beginPath(); c.arc(0, -8, 5, 0, Math.PI*2); c.stroke();
+    smallFigure(c, '#e8d8b0', '#fff0d8');
+    wing(c, -1, '#fff0d8'); wing(c, 1, '#fff0d8');
+    cross(c, 3, 0.7, '#c8a040');
+  }
+
+  // SUPPORT 84-90 (non-rotating)
+  else if (id === 84) { // 망루 - watchtower with telescope
+    c.fillStyle = '#3a2818';
+    c.beginPath();
+    c.moveTo(-5, 6); c.lineTo(-4, -6); c.lineTo(-6, -8); c.lineTo(6, -8); c.lineTo(4, -6); c.lineTo(5, 6);
+    c.closePath(); c.fill();
+    c.fillStyle = col;
+    c.fillRect(-3, -5, 6, 10);
+    // window
+    c.fillStyle = '#1a1410';
+    c.fillRect(-1.5, -3, 3, 4);
+    c.fillStyle = '#c8a040';
+    c.beginPath(); c.arc(0, -1, 0.6, 0, Math.PI*2); c.fill();
+    // telescope
+    c.fillStyle = '#3a2818'; c.fillRect(3, -9, 6, 2);
+  }
+  else if (id === 85) { // 대장간 - forge with anvil
+    c.fillStyle = '#3a2818';
+    c.beginPath();
+    c.moveTo(-6, 6); c.lineTo(-6, -2); c.lineTo(-4, -7); c.lineTo(4, -7); c.lineTo(6, -2); c.lineTo(6, 6);
+    c.closePath(); c.fill();
+    // forge mouth
+    c.fillStyle = '#c83020';
+    c.beginPath(); c.arc(0, 0, 3, 0, Math.PI*2); c.fill();
+    c.fillStyle = '#fff0a0';
+    c.beginPath(); c.arc(0, 0, 1.5, 0, Math.PI*2); c.fill();
+    // chimney smoke
+    c.fillStyle = 'rgba(80,70,60,0.6)';
+    c.beginPath(); c.arc(0, -10, 2.5, 0, Math.PI*2); c.fill();
+    c.beginPath(); c.arc(2, -13, 2, 0, Math.PI*2); c.fill();
+  }
+  else if (id === 86) { // 작업장 - gears
+    gear(c, 5, col, 8);
+    c.save();
+    c.translate(5, -4); gear(c, 3, lighten(col, 0.2), 6);
+    c.restore();
+    c.save();
+    c.translate(-5, -4); gear(c, 3, lighten(col, 0.2), 6);
+    c.restore();
+  }
+  else if (id === 87) { // 전쟁 깃발 - banner pole
+    c.fillStyle = '#3a2818'; c.fillRect(-1, -10, 2, 18);
+    // flag
+    c.fillStyle = col;
+    c.beginPath();
+    c.moveTo(1, -10); c.lineTo(10, -8); c.lineTo(7, -5); c.lineTo(10, -2); c.lineTo(1, 0);
+    c.closePath(); c.fill();
+    // emblem
+    c.fillStyle = '#c8a040';
+    c.font = 'bold 6px serif'; c.textAlign = 'center';
+    c.fillText('⚔', 5, -3);
+    // pole top
+    c.fillStyle = '#c8a040';
+    c.beginPath(); c.arc(0, -11, 1.5, 0, Math.PI*2); c.fill();
+  }
+  else if (id === 88) { // 봉화대 - brazier with flame
+    c.fillStyle = '#3a2818';
+    c.fillRect(-1, 0, 2, 8);
+    // bowl
+    c.fillStyle = darken(col, 0.4);
+    c.beginPath();
+    c.moveTo(-6, -2); c.lineTo(-4, 2); c.lineTo(4, 2); c.lineTo(6, -2);
+    c.closePath(); c.fill();
+    c.fillStyle = col;
+    c.beginPath();
+    c.moveTo(-5, -2); c.lineTo(-3, 1); c.lineTo(3, 1); c.lineTo(5, -2);
+    c.closePath(); c.fill();
+    flame(c, 0, -7, 5, '#ffa030');
+  }
+  else if (id === 89) { // 시장 - tent with coin
+    // tent
+    c.fillStyle = col;
+    c.beginPath();
+    c.moveTo(-7, 6); c.lineTo(-5, -8); c.lineTo(5, -8); c.lineTo(7, 6);
+    c.closePath(); c.fill();
+    // stripes
+    c.fillStyle = lighten(col, 0.3);
+    c.fillRect(-5, -7, 1.5, 13);
+    c.fillRect(-1, -8, 1.5, 14);
+    c.fillRect(3, -7, 1.5, 13);
+    // coin
+    c.fillStyle = '#c8a040';
+    c.beginPath(); c.arc(0, 0, 2.5, 0, Math.PI*2); c.fill();
+    c.fillStyle = '#fff0a0';
+    c.font = 'bold 5px serif'; c.textAlign = 'center';
+    c.fillText('$', 0, 2);
+  }
+  else if (id === 90) { // 학원 - book stack
+    c.fillStyle = '#3a2818'; c.fillRect(-7, 4, 14, 3);
+    // books
+    c.fillStyle = col; c.fillRect(-6, 0, 12, 4);
+    c.fillStyle = lighten(col, 0.2); c.fillRect(-5, -3, 10, 4);
+    c.fillStyle = '#5a4828'; c.fillRect(-4, -6, 8, 4);
+    // pen
+    c.fillStyle = '#c8a040';
+    c.beginPath();
+    c.moveTo(-6, -8); c.lineTo(2, -9); c.lineTo(3, -7); c.lineTo(-5, -6);
+    c.closePath(); c.fill();
+    // book spines
+    c.strokeStyle = '#c8a040'; c.lineWidth = 0.5;
+    c.beginPath();
+    c.moveTo(-6, 1); c.lineTo(6, 1);
+    c.moveTo(-5, -2); c.lineTo(5, -2);
+    c.stroke();
+  }
+
+  // TECH 91-97
+  else if (id === 91) { // 레이저 - lens emitter
+    barrel(c, 10, 4, '#3a3a40');
+    c.fillStyle = col;
+    c.beginPath(); c.arc(10, 0, 3, -Math.PI/2, Math.PI/2); c.fill();
+    c.fillStyle = '#fff';
+    c.beginPath(); c.arc(11, 0, 1.2, 0, Math.PI*2); c.fill();
+    c.fillStyle = '#2a2a30'; c.fillRect(-6, -4, 6, 8);
+    c.fillStyle = '#c83020';
+    c.beginPath(); c.arc(-3, 0, 0.8, 0, Math.PI*2); c.fill();
+  }
+  else if (id === 92) { // 레일건 - parallel rails
+    c.fillStyle = '#2a2a30';
+    c.fillRect(-2, -5, 4, 10);
+    // two rails
+    c.fillStyle = col;
+    c.fillRect(0, -4, 16, 1.2);
+    c.fillRect(0, 2.8, 16, 1.2);
+    // arc between rails near end
+    c.strokeStyle = '#a8c8e8'; c.lineWidth = 1;
+    c.beginPath();
+    c.moveTo(15, -3); c.lineTo(13, 0); c.lineTo(15, 3);
+    c.stroke();
+  }
+  else if (id === 93) { // 플라즈마 캐논 - bulky glow
+    barrel(c, 13, 5, '#3a2848');
+    c.fillStyle = col;
+    c.beginPath(); c.arc(13, 0, 3, 0, Math.PI*2); c.fill();
+    c.fillStyle = lighten(col, 0.5);
+    c.beginPath(); c.arc(13, 0, 1.5, 0, Math.PI*2); c.fill();
+    c.fillStyle = darken(col, 0.4);
+    c.fillRect(-5, -5, 6, 10);
+    c.fillStyle = col;
+    c.beginPath(); c.arc(-2, 0, 1.5, 0, Math.PI*2); c.fill();
+  }
+  else if (id === 94) { // EMP 탑 - dish antenna
+    c.fillStyle = '#3a2818'; c.fillRect(-1.5, 0, 3, 8);
+    // dish
+    c.fillStyle = darken(col, 0.5);
+    c.beginPath(); c.arc(0, -2, 7, Math.PI*1.1, Math.PI*1.9); c.fill();
+    c.fillStyle = col;
+    c.beginPath(); c.arc(0, -3, 5, Math.PI*1.1, Math.PI*1.9); c.fill();
+    // focus point
+    c.fillStyle = '#fff';
+    c.beginPath(); c.arc(0, -4, 1, 0, Math.PI*2); c.fill();
+    // ring
+    c.strokeStyle = col; c.lineWidth = 1;
+    c.beginPath(); c.arc(0, -4, 9, Math.PI*1.2, Math.PI*1.8); c.stroke();
+  }
+  else if (id === 95) { // 입자 가속기 - ring with particle
+    c.strokeStyle = darken(col, 0.4); c.lineWidth = 4;
+    c.beginPath(); c.arc(0, 0, 8, 0, Math.PI*2); c.stroke();
+    c.strokeStyle = col; c.lineWidth = 2;
+    c.beginPath(); c.arc(0, 0, 8, 0, Math.PI*2); c.stroke();
+    // particles
+    for (let i = 0; i < 3; i++) {
+      const a = i * 2.1;
+      c.fillStyle = '#fff';
+      c.beginPath(); c.arc(Math.cos(a) * 8, Math.sin(a) * 8, 1.5, 0, Math.PI*2); c.fill();
+    }
+    // emitter
+    c.fillStyle = '#2a2a30'; c.fillRect(7, -2, 6, 4);
+    c.fillStyle = col; c.fillRect(11, -1, 3, 2);
+  }
+  else if (id === 96) { // 이온 빔 - prism emitter
+    c.fillStyle = '#2a2840';
+    c.beginPath();
+    c.moveTo(-5, 0); c.lineTo(0, -5); c.lineTo(5, 0); c.lineTo(0, 5);
+    c.closePath(); c.fill();
+    c.fillStyle = col;
+    c.beginPath();
+    c.moveTo(-3, 0); c.lineTo(0, -3); c.lineTo(3, 0); c.lineTo(0, 3);
+    c.closePath(); c.fill();
+    // beam direction
+    c.fillStyle = '#1a1410'; c.fillRect(5, -2, 8, 4);
+    c.fillStyle = col; c.fillRect(5, -1.5, 8, 3);
+    c.fillStyle = lighten(col, 0.5); c.fillRect(5, -0.5, 8, 1);
+  }
+  else if (id === 97) { // 광자포 - large lens
+    c.fillStyle = '#2a2848';
+    c.fillRect(-3, -7, 16, 14);
+    c.fillStyle = '#3a3858';
+    c.fillRect(-2, -6, 14, 12);
+    // lens
+    c.fillStyle = col;
+    c.beginPath(); c.arc(13, 0, 6, 0, Math.PI*2); c.fill();
+    c.fillStyle = lighten(col, 0.5);
+    c.beginPath(); c.arc(13, 0, 4, 0, Math.PI*2); c.fill();
+    c.fillStyle = '#fff';
+    c.beginPath(); c.arc(13, 0, 1.5, 0, Math.PI*2); c.fill();
+  }
+
+  // SPECIAL 98-100
+  else if (id === 98) { // 블랙홀 탑 - dark swirling sphere
+    c.fillStyle = '#1a0820';
+    c.beginPath(); c.arc(0, 0, 10, 0, Math.PI*2); c.fill();
+    c.fillStyle = '#000';
+    c.beginPath(); c.arc(0, 0, 7, 0, Math.PI*2); c.fill();
+    // swirl
+    c.strokeStyle = col; c.lineWidth = 1.2;
+    for (let i = 0; i < 3; i++) {
+      const off = i * 0.7;
+      c.beginPath();
+      for (let a = 0; a < Math.PI * 3; a += 0.3) {
+        const r = 2 + a * 0.7;
+        const x = Math.cos(a + off) * r, y = Math.sin(a + off) * r;
+        if (a === 0) c.moveTo(x, y); else c.lineTo(x, y);
+      }
+      c.stroke();
+    }
+  }
+  else if (id === 99) { // 시간 왜곡 - clock face spiral
+    c.fillStyle = darken(col, 0.5);
+    c.beginPath(); c.arc(0, 0, 9, 0, Math.PI*2); c.fill();
+    c.fillStyle = col;
+    c.beginPath(); c.arc(0, 0, 7.5, 0, Math.PI*2); c.fill();
+    // clock marks
+    c.strokeStyle = '#fff'; c.lineWidth = 0.8;
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      c.beginPath();
+      c.moveTo(Math.cos(a) * 5, Math.sin(a) * 5);
+      c.lineTo(Math.cos(a) * 7, Math.sin(a) * 7);
+      c.stroke();
+    }
+    // hands
+    c.strokeStyle = '#fff'; c.lineWidth = 1.5;
+    c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -5); c.stroke();
+    c.lineWidth = 1;
+    c.beginPath(); c.moveTo(0, 0); c.lineTo(4, 2); c.stroke();
+    c.fillStyle = '#fff';
+    c.beginPath(); c.arc(0, 0, 1, 0, Math.PI*2); c.fill();
+  }
+  else if (id === 100) { // 종말의 탑 - ominous eye
+    c.fillStyle = '#000';
+    c.beginPath();
+    c.moveTo(-5, 8); c.lineTo(-3, -8); c.lineTo(-1, -11); c.lineTo(1, -11); c.lineTo(3, -8); c.lineTo(5, 8);
+    c.closePath(); c.fill();
+    // glowing eye
+    c.fillStyle = '#a02020';
+    c.beginPath(); c.ellipse(0, -2, 4, 2.5, 0, 0, Math.PI*2); c.fill();
+    c.fillStyle = '#ff4030';
+    c.beginPath(); c.ellipse(0, -2, 2.5, 1.8, 0, 0, Math.PI*2); c.fill();
+    c.fillStyle = '#000';
+    c.beginPath(); c.arc(0, -2, 1, 0, Math.PI*2); c.fill();
+    // spikes
+    spike(c, 4, 1.5, '#a02020');
+    c.save(); c.rotate(Math.PI); spike(c, 4, 1.5, '#a02020'); c.restore();
+    // flames at base
+    flame(c, -4, 7, 2, '#a02020');
+    flame(c, 4, 7, 2, '#a02020');
+  }
+  // Fallback - shouldn't happen
+  else {
+    barrel(c, 14, 5, col);
+    orb(c, 4, col);
   }
 }
 
@@ -2108,6 +3611,8 @@ function loop(now) {
 }
 
 // Init
+progression.load();
+refreshTokenDisplays();
 buildMapCards();
 buildDiffCards();
 buildShopTabs();

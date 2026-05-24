@@ -78,16 +78,21 @@
   .sq.legal::after {
     content: "";
     position: absolute;
-    width: 30%; height: 30%;
-    background: rgba(0, 0, 0, 0.18);
+    top: 50%; left: 50%;
+    width: 32%; height: 32%;
+    transform: translate(-50%, -50%);
+    background: rgba(0, 0, 0, 0.22);
     border-radius: 50%;
     pointer-events: none;
   }
   .sq.capture::after {
     content: "";
     position: absolute;
-    inset: 0;
-    background: radial-gradient(circle, transparent 58%, rgba(0,0,0,0.22) 60%);
+    top: 50%; left: 50%;
+    width: 92%; height: 92%;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    box-shadow: 0 0 0 6px rgba(0,0,0,0.22) inset;
     pointer-events: none;
   }
   .sq.check {
@@ -146,21 +151,107 @@
     color: #111;
   }
   #promo .choices button:hover { background: #f6e26a; }
+
+  /* ===== Menu screen ===== */
+  #menu {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 28px 20px 60px;
+  }
+  #menu h1 { font-size: 32px; margin-bottom: 6px; }
+  #menu .sub {
+    text-align: center;
+    opacity: 0.75;
+    margin: 0 0 22px;
+    font-size: 14px;
+  }
+  #variants {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 12px;
+    margin: 18px 0 24px;
+  }
+  .vcard {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+    background: #2a2a37;
+    border: 2px solid #3a3a4d;
+    border-radius: 12px;
+    padding: 14px 14px 12px;
+    cursor: pointer;
+    transition: transform 0.12s, border-color 0.12s, background 0.12s;
+    color: #eee;
+    font-family: inherit;
+    font-size: 14px;
+  }
+  .vcard:hover {
+    border-color: #769656;
+    background: #303040;
+    transform: translateY(-2px);
+  }
+  .vcard .vname {
+    font-size: 17px;
+    font-weight: 800;
+    color: #f7ec74;
+    margin-bottom: 6px;
+    letter-spacing: 0.5px;
+  }
+  .vcard .vdesc {
+    font-size: 12.5px;
+    line-height: 1.5;
+    opacity: 0.85;
+  }
+  #menu .settings {
+    display: flex;
+    gap: 14px;
+    justify-content: center;
+    flex-wrap: wrap;
+    padding: 14px;
+    background: #22222d;
+    border-radius: 10px;
+  }
+  #menu .settings label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 14px;
+  }
+  #game { display: none; }
+  #game.active { display: block; }
+  #menu.hidden { display: none; }
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .topbar .vtag {
+    background: #769656;
+    color: #fff;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .topbar h1 { margin: 0; font-size: 20px; }
 </style>
 </head>
 <body>
-<div id="app">
+
+<div id="menu">
   <h1>♚ 체스 vs AI ♛</h1>
-  <div id="controls">
-    <button id="newBtn">새 게임</button>
-    <button id="undoBtn">무르기</button>
-    <label>색깔:
+  <p class="sub">10가지 변형 체스 중 골라 플레이하세요</p>
+  <div id="variants"></div>
+  <div class="settings">
+    <label>색깔
       <select id="sideSel">
         <option value="w">백 (선공)</option>
         <option value="b">흑 (후공)</option>
       </select>
     </label>
-    <label>난이도:
+    <label>난이도
       <select id="depthSel">
         <option value="1">쉬움</option>
         <option value="2" selected>보통</option>
@@ -169,9 +260,23 @@
       </select>
     </label>
   </div>
+</div>
+
+<div id="game">
+<div id="app">
+  <div class="topbar">
+    <h1>♚ 체스 vs AI ♛</h1>
+    <span class="vtag" id="vtag">표준</span>
+  </div>
+  <div id="controls">
+    <button id="menuBtn">← 메뉴</button>
+    <button id="newBtn">다시 시작</button>
+    <button id="undoBtn">무르기</button>
+  </div>
   <div id="status">백 차례</div>
   <div id="board"></div>
   <div id="log"></div>
+</div>
 </div>
 
 <div id="promo">
@@ -304,22 +409,93 @@ const PST = {
   ]
 };
 
-function initialState() {
-  const board = Array.from({length:8}, () => Array(8).fill(null));
-  const back = ['r','n','b','q','k','b','n','r'];
+// ===== Variants =====
+const VARIANTS = {
+  standard:   { name:'표준',         desc:'정통 체스 규칙. 외통수로 승리.' },
+  chess960:   { name:'체스960',      desc:'백·흑 백 랭크 말 위치를 무작위로 섞습니다 (대칭 배치).' },
+  kingHill:   { name:'킹 오브 더 힐', desc:'킹을 보드 중앙 4칸(d4·d5·e4·e5)에 올리면 즉시 승리.' },
+  threeCheck: { name:'3-체크',        desc:'상대에게 체크를 3번 걸면 승리. 외통수도 인정.' },
+  atomic:     { name:'아토믹',        desc:'캡처 시 도착 칸과 인접 8칸의 모든 비-폰 기물이 폭발. 킹이 폭발하면 패배.' },
+  horde:      { name:'호드',          desc:'백은 폰 32개로 시작, 흑은 정상. 백은 모든 폰을 잃으면 패배.' },
+  doublePawn: { name:'더블폰',        desc:'양측 폰이 2줄(랭크 1·2 / 6·7). 폰 더블 무브는 시작 줄에서만.' },
+  pawnless:   { name:'무폰',          desc:'폰 없이 시작. 기물만으로 외통수.' },
+  extinction: { name:'단명',          desc:'체크 개념 없음. 한 기물 종류(K·Q·R·B·N·P)가 전멸하면 패배.' },
+  queenArmy:  { name:'퀸 군대',       desc:'백은 K + 퀸 7개 + 폰 8개로 시작. 흑은 정상. 누가 외통수.' }
+};
+
+function emptyBoard() { return Array.from({length:8}, () => Array(8).fill(null)); }
+
+function setupBackrank(board, perm) {
   for (let f=0; f<8; f++) {
-    board[0][f] = { t: back[f], c: 'w' };
-    board[1][f] = { t: 'p', c: 'w' };
-    board[6][f] = { t: 'p', c: 'b' };
-    board[7][f] = { t: back[f], c: 'b' };
+    board[0][f] = { t: perm[f], c: 'w' };
+    board[7][f] = { t: perm[f], c: 'b' };
+  }
+}
+function setupPawns(board) {
+  for (let f=0; f<8; f++) {
+    board[1][f] = { t:'p', c:'w' };
+    board[6][f] = { t:'p', c:'b' };
+  }
+}
+
+function generate960Perm() {
+  // Random Fischer placement: bishops on opposite colors, king between rooks.
+  const perm = new Array(8).fill(null);
+  const lightSquares = [1,3,5,7], darkSquares = [0,2,4,6];
+  perm[lightSquares[Math.floor(Math.random()*4)]] = 'b';
+  perm[darkSquares[Math.floor(Math.random()*4)]] = 'b';
+  function emptyIdx() { return perm.map((v,i)=>v?null:i).filter(x=>x!==null); }
+  const q1 = emptyIdx(); perm[q1[Math.floor(Math.random()*q1.length)]] = 'q';
+  const q2 = emptyIdx(); perm[q2[Math.floor(Math.random()*q2.length)]] = 'n';
+  const q3 = emptyIdx(); perm[q3[Math.floor(Math.random()*q3.length)]] = 'n';
+  const rem = emptyIdx(); // exactly 3 squares left in order
+  perm[rem[0]] = 'r'; perm[rem[1]] = 'k'; perm[rem[2]] = 'r';
+  return perm;
+}
+
+function initialState(variant) {
+  variant = variant || 'standard';
+  const board = emptyBoard();
+  if (variant === 'standard' || variant === 'kingHill' || variant === 'threeCheck' || variant === 'atomic' || variant === 'extinction') {
+    setupBackrank(board, ['r','n','b','q','k','b','n','r']);
+    setupPawns(board);
+  } else if (variant === 'chess960') {
+    setupBackrank(board, generate960Perm());
+    setupPawns(board);
+  } else if (variant === 'doublePawn') {
+    setupBackrank(board, ['r','n','b','q','k','b','n','r']);
+    setupPawns(board);
+    for (let f=0; f<8; f++) {
+      board[2][f] = { t:'p', c:'w' };
+      board[5][f] = { t:'p', c:'b' };
+    }
+  } else if (variant === 'pawnless') {
+    setupBackrank(board, ['r','n','b','q','k','b','n','r']);
+  } else if (variant === 'horde') {
+    // White: K + flood of pawns. Black: standard.
+    for (let r=0; r<4; r++) for (let f=0; f<8; f++) board[r][f] = { t:'p', c:'w' };
+    board[0][4] = { t:'k', c:'w' };
+    for (let f=0; f<8; f++) board[6][f] = { t:'p', c:'b' };
+    setupBackrank(board, ['r','n','b','q','k','b','n','r']);
+    // Restore black back rank only (setupBackrank above also overwrote board[0] — fix it):
+    for (let f=0; f<8; f++) board[0][f] = (f===4 ? { t:'k', c:'w' } : { t:'p', c:'w' });
+  } else if (variant === 'queenArmy') {
+    for (let f=0; f<8; f++) board[0][f] = { t:'q', c:'w' };
+    board[0][4] = { t:'k', c:'w' };
+    for (let f=0; f<8; f++) board[1][f] = { t:'p', c:'w' };
+    for (let f=0; f<8; f++) board[6][f] = { t:'p', c:'b' };
+    const back = ['r','n','b','q','k','b','n','r'];
+    for (let f=0; f<8; f++) board[7][f] = { t: back[f], c:'b' };
   }
   return {
     board,
+    variant,
     turn: 'w',
     castle: { wK:true, wQ:true, bK:true, bQ:true },
-    ep: null, // [r,f] target square for en passant
+    ep: null,
     halfmove: 0,
-    fullmove: 1
+    fullmove: 1,
+    checkCount: { w:0, b:0 } // checks delivered (against w / against b)
   };
 }
 
@@ -329,11 +505,13 @@ function cloneState(s) {
   const nb = s.board.map(row => row.map(p => p ? {t:p.t, c:p.c} : null));
   return {
     board: nb,
+    variant: s.variant,
     turn: s.turn,
     castle: {...s.castle},
     ep: s.ep ? [s.ep[0], s.ep[1]] : null,
     halfmove: s.halfmove,
-    fullmove: s.fullmove
+    fullmove: s.fullmove,
+    checkCount: { w: s.checkCount?.w || 0, b: s.checkCount?.b || 0 }
   };
 }
 
@@ -570,19 +748,114 @@ function applyMove(s, m) {
   if (m.double) {
     ns.ep = [(fr+tr)/2, ff];
   }
+  // Variant: atomic explosion on any capture
+  if (ns.variant === 'atomic' && (m.captured || m.ep)) {
+    // remove the moving piece (unless it's a pawn capturing — pawns explode too in standard atomic)
+    b[tr][tf] = null;
+    // remove all non-pawn pieces in the 8 surrounding squares (incl. destination)
+    for (let dr=-1; dr<=1; dr++) for (let df=-1; df<=1; df++) {
+      const nr = tr+dr, nf = tf+df;
+      if (!inBounds(nr,nf)) continue;
+      const q = b[nr][nf];
+      if (q && q.t !== 'p') b[nr][nf] = null;
+    }
+  }
   if (ns.turn === 'b') ns.fullmove++;
   ns.turn = opp(ns.turn);
+  // Variant: three-check — count if the side to move is now in check
+  if (ns.variant === 'threeCheck' && inCheck(ns, ns.turn)) {
+    ns.checkCount[ns.turn]++;
+  }
   return ns;
 }
 
 function legalMoves(s, color) {
-  const pseudo = genMoves(s, color || s.turn);
+  const me = color || s.turn;
+  const pseudo = genMoves(s, me);
+  // Extinction: kings can be captured, no self-check filter.
+  if (s.variant === 'extinction') return pseudo;
   const legal = [];
   for (const m of pseudo) {
     const ns = applyMove(s, m);
-    if (!inCheck(ns, color || s.turn)) legal.push(m);
+    if (s.variant === 'atomic') {
+      // Move is illegal only if MY king disappears (and opponent's still standing).
+      const myKing = findKing(ns, me);
+      const oppKing = findKing(ns, opp(me));
+      if (!myKing && oppKing) continue;
+      // If both kings vanish (very rare), treat as illegal.
+      if (!myKing && !oppKing) continue;
+      legal.push(m);
+    } else {
+      // Horde white has no king → never in check.
+      if (s.variant === 'horde' && me === 'w' && !findKing(ns, 'w')) {
+        legal.push(m);
+      } else if (!inCheck(ns, me)) {
+        legal.push(m);
+      }
+    }
   }
   return legal;
+}
+
+// ===== Variant end-condition =====
+// Returns 'w_win' | 'b_win' | 'draw' | 'play'
+function gameStatus(s) {
+  // Atomic: a destroyed king ends the game.
+  if (s.variant === 'atomic') {
+    const wK = findKing(s, 'w'), bK = findKing(s, 'b');
+    if (!wK && !bK) return 'draw';
+    if (!wK) return 'b_win';
+    if (!bK) return 'w_win';
+  }
+  // King of the Hill: any king on d4/d5/e4/e5 (r=3|4, f=3|4) wins.
+  if (s.variant === 'kingHill') {
+    for (const [r,f] of [[3,3],[3,4],[4,3],[4,4]]) {
+      const p = s.board[r][f];
+      if (p && p.t === 'k') return p.c === 'w' ? 'w_win' : 'b_win';
+    }
+  }
+  // Three-check: 3 checks delivered against a color → that color loses.
+  if (s.variant === 'threeCheck') {
+    if (s.checkCount.w >= 3) return 'b_win';
+    if (s.checkCount.b >= 3) return 'w_win';
+  }
+  // Horde: white loses when no white pieces remain.
+  if (s.variant === 'horde') {
+    let wCount = 0;
+    for (let r=0;r<8;r++) for (let f=0;f<8;f++) if (s.board[r][f] && s.board[r][f].c==='w') wCount++;
+    if (wCount === 0) return 'b_win';
+  }
+  // Extinction: any piece type missing on a side → that side loses.
+  if (s.variant === 'extinction') {
+    const present = { w:{}, b:{} };
+    for (let r=0;r<8;r++) for (let f=0;f<8;f++) {
+      const p = s.board[r][f];
+      if (p) present[p.c][p.t] = true;
+    }
+    const types = ['k','q','r','b','n','p'];
+    let wLoss = false, bLoss = false;
+    for (const t of types) {
+      if (!present.w[t]) wLoss = true;
+      if (!present.b[t]) bLoss = true;
+    }
+    if (wLoss && bLoss) return 'draw';
+    if (wLoss) return 'b_win';
+    if (bLoss) return 'w_win';
+  }
+  // Standard end check (and shared base): checkmate or stalemate.
+  if (s.variant !== 'extinction') {
+    const lm = legalMoves(s);
+    if (lm.length === 0) {
+      // Horde white with no king: no moves = white loses.
+      if (s.variant === 'horde' && s.turn === 'w' && !findKing(s, 'w')) return 'b_win';
+      if (inCheck(s, s.turn)) return s.turn === 'w' ? 'b_win' : 'w_win';
+      return 'draw';
+    }
+  } else {
+    const lm = legalMoves(s);
+    if (lm.length === 0) return 'draw';
+  }
+  return 'play';
 }
 
 // ===== Evaluation =====
@@ -596,19 +869,37 @@ function evaluate(s) {
     if (p.c === 'w') score += v + pst;
     else score -= v + pst;
   }
+  // Variant bonuses
+  if (s.variant === 'kingHill') {
+    const wK = findKing(s, 'w'), bK = findKing(s, 'b');
+    const dist = (k) => k ? Math.max(Math.abs(k[0]-3.5), Math.abs(k[1]-3.5)) : 4;
+    score += (4 - dist(wK)) * 40;
+    score -= (4 - dist(bK)) * 40;
+  }
+  if (s.variant === 'threeCheck') {
+    score += (s.checkCount.b - s.checkCount.w) * 300;
+  }
   return score;
 }
 
 // ===== Search (negamax with alpha-beta) =====
 function search(s, depth, alpha, beta) {
+  // Variant terminal check (mid-game wins)
+  const status = gameStatus(s);
+  if (status !== 'play') {
+    if (status === 'draw') return { score: 0, move: null };
+    const meWins = (status === 'w_win' && s.turn === 'w') || (status === 'b_win' && s.turn === 'b');
+    return { score: meWins ? 100000 - (10 - depth) : -100000 + (10 - depth), move: null };
+  }
   if (depth === 0) {
     const sign = s.turn === 'w' ? 1 : -1;
     return { score: sign * evaluate(s), move: null };
   }
   const moves = legalMoves(s);
   if (moves.length === 0) {
-    if (inCheck(s, s.turn)) return { score: -100000 + (10 - depth), move: null }; // mate
-    return { score: 0, move: null }; // stalemate
+    // gameStatus should have caught this, but as a safety net:
+    if (s.variant !== 'extinction' && inCheck(s, s.turn)) return { score: -100000 + (10 - depth), move: null };
+    return { score: 0, move: null };
   }
   // simple ordering: captures first, then by MVV-LVA
   moves.sort((a,b) => {
@@ -636,12 +927,13 @@ function pickAIMove(s, depth) {
 }
 
 // ===== UI =====
-let state = initialState();
-let history = []; // stack of previous states
-let selected = null; // [r,f]
-let legalCache = []; // legal moves from selected
+let state = null;
+let history = [];
+let selected = null;
+let legalCache = [];
 let humanColor = 'w';
 let aiDepth = 2;
+let currentVariant = 'standard';
 let lastMove = null;
 let pendingPromo = null;
 let gameOver = false;
@@ -650,6 +942,9 @@ const boardEl = document.getElementById('board');
 const statusEl = document.getElementById('status');
 const logEl = document.getElementById('log');
 const promoEl = document.getElementById('promo');
+const menuEl = document.getElementById('menu');
+const gameEl = document.getElementById('game');
+const vtagEl = document.getElementById('vtag');
 
 function render() {
   boardEl.innerHTML = '';
@@ -694,8 +989,8 @@ function render() {
           break;
         }
       }
-      // king in check
-      if (p && p.t === 'k' && inCheck(state, p.c)) sq.classList.add('check');
+      // king in check (skip in extinction)
+      if (p && p.t === 'k' && state.variant !== 'extinction' && inCheck(state, p.c)) sq.classList.add('check');
       sq.addEventListener('click', onSquareClick);
       boardEl.appendChild(sq);
     }
@@ -705,19 +1000,21 @@ function render() {
 
 function updateStatus() {
   if (gameOver) return;
-  const legal = legalMoves(state);
-  const check = inCheck(state, state.turn);
-  if (legal.length === 0) {
-    if (check) {
-      statusEl.textContent = (state.turn === 'w' ? '백' : '흑') + ' 외통! ' + (state.turn === 'w' ? '흑' : '백') + ' 승리';
-    } else {
-      statusEl.textContent = '스테일메이트 — 무승부';
-    }
+  const status = gameStatus(state);
+  if (status !== 'play') {
+    let msg;
+    if (status === 'draw') msg = '무승부';
+    else if (status === 'w_win') msg = '백 승리';
+    else msg = '흑 승리';
+    statusEl.textContent = `게임 종료 — ${msg}`;
     gameOver = true;
     return;
   }
   let s = (state.turn === 'w' ? '백' : '흑') + ' 차례';
-  if (check) s += ' (체크!)';
+  if (state.variant !== 'extinction' && inCheck(state, state.turn)) s += ' (체크!)';
+  if (state.variant === 'threeCheck') {
+    s += `  · 체크 카운트  백▶${state.checkCount.b}/3  흑▶${state.checkCount.w}/3`;
+  }
   if (state.turn !== humanColor) s += ' — AI 사고 중...';
   statusEl.textContent = s;
 }
@@ -788,9 +1085,7 @@ function doMove(m) {
   legalCache = [];
   appendLog(san);
   render();
-  // check end
-  const legal = legalMoves(state);
-  if (legal.length === 0) { gameOver = true; updateStatus(); return; }
+  if (gameStatus(state) !== 'play') { gameOver = true; updateStatus(); return; }
   if (state.turn !== humanColor) {
     setTimeout(aiMove, 50);
   }
@@ -806,6 +1101,7 @@ function aiMove() {
   lastMove = m;
   appendLog(san);
   render();
+  if (gameStatus(state) !== 'play') { gameOver = true; updateStatus(); }
 }
 
 function toSAN(s, m) {
@@ -858,7 +1154,7 @@ function appendLog(san) {
 }
 
 function newGame() {
-  state = initialState();
+  state = initialState(currentVariant);
   history = [];
   selected = null;
   legalCache = [];
@@ -869,9 +1165,33 @@ function newGame() {
   logEl.innerHTML = '';
   humanColor = document.getElementById('sideSel').value;
   aiDepth = parseInt(document.getElementById('depthSel').value);
+  vtagEl.textContent = VARIANTS[currentVariant].name;
   render();
   if (state.turn !== humanColor) {
     setTimeout(aiMove, 100);
+  }
+}
+
+function showMenu() {
+  menuEl.classList.remove('hidden');
+  gameEl.classList.remove('active');
+}
+function startGame(variant) {
+  currentVariant = variant;
+  menuEl.classList.add('hidden');
+  gameEl.classList.add('active');
+  newGame();
+}
+
+function buildMenu() {
+  const wrap = document.getElementById('variants');
+  wrap.innerHTML = '';
+  for (const [key, v] of Object.entries(VARIANTS)) {
+    const card = document.createElement('button');
+    card.className = 'vcard';
+    card.innerHTML = `<span class="vname">${v.name}</span><span class="vdesc">${v.desc}</span>`;
+    card.addEventListener('click', () => startGame(key));
+    wrap.appendChild(card);
   }
 }
 
@@ -900,12 +1220,15 @@ function undo() {
 
 document.getElementById('newBtn').addEventListener('click', newGame);
 document.getElementById('undoBtn').addEventListener('click', undo);
-document.getElementById('sideSel').addEventListener('change', newGame);
+document.getElementById('menuBtn').addEventListener('click', showMenu);
+document.getElementById('sideSel').addEventListener('change', () => {
+  humanColor = document.getElementById('sideSel').value;
+});
 document.getElementById('depthSel').addEventListener('change', () => {
   aiDepth = parseInt(document.getElementById('depthSel').value);
 });
 
-newGame();
+buildMenu();
 </script>
 </body>
 </html>

@@ -85,6 +85,8 @@
     <span>WASD</span> 이동
     <span>마우스</span> 조준
     <span>좌클릭</span> 공격
+    <span>좌클릭 길게</span> 차지 슬램
+    <span>우클릭</span> 패리
     <span>SPACE</span> 대시
   </div>
   <div class="blink">▶ 클릭해서 시작</div>
@@ -148,6 +150,11 @@ const SFX = {
   hurt:  () => { blip({type:'sawtooth', f0:300, f1:80, dur:.2, vol:.25}); },
   kill:  () => { blip({type:'square', f0:600, f1:1200, dur:.1, vol:.15}); noise({dur:.3, filter:1500, vol:.4}); },
   combo: (n) => { blip({type:'triangle', f0: 400 + n*40, f1: 800 + n*40, dur:.1, vol:.15}); },
+  charge:() => { blip({type:'sawtooth', f0:80,  f1:400, dur:.5, vol:.12, filter:1200}); },
+  slam:  () => { blip({type:'square', f0:140, f1:40,  dur:.35,vol:.32, filter:800}); noise({dur:.45, filter:600, vol:.55}); },
+  parry: () => { blip({type:'square', f0:1600,f1:400, dur:.12,vol:.22}); blip({type:'sine', f0:2400,f1:800, dur:.08,vol:.15}); },
+  shoot: () => { blip({type:'square', f0:600, f1:200, dur:.1, vol:.1}); },
+  power: () => { blip({type:'triangle', f0:400,f1:1200, dur:.25,vol:.18}); blip({type:'sine', f0:800,f1:1600, dur:.2,vol:.12}); },
 };
 
 // ---------- Game state ----------
@@ -156,15 +163,18 @@ let state = {
   enemies: [],
   particles: [],
   bullets: [],
+  pickups: [],
   damageNums: [],
   ringFlashes: [],
   slashes: [],
   shockwaves: [],
+  trails: [],
   shake: { x:0, y:0, t:0, mag:0 },
   freeze: 0,        // hit-pause frames remaining
   slowmo: 1,        // 1 = normal, <1 = slow
   slowmoT: 0,
   flash: 0,         // white flash 0..1
+  flashColor: '255,255,255',
   vignette: 0,
   chroma: 0,        // chromatic aberration on hit
   score: 0,
@@ -176,7 +186,8 @@ let state = {
   spawnCD: 0,
   time: 0,
   running: false,
-  mouse: { x: W/2, y: H/2, down: false },
+  rage: 0,          // rage power-up timer
+  mouse: { x: W/2, y: H/2, down: false, rdown: false, downTime: 0 },
   keys: {},
 };
 
@@ -185,16 +196,20 @@ function reset() {
   state.enemies = [];
   state.particles = [];
   state.bullets = [];
+  state.pickups = [];
   state.damageNums = [];
   state.ringFlashes = [];
   state.slashes = [];
   state.shockwaves = [];
+  state.trails = [];
   state.shake = { x:0, y:0, t:0, mag:0 };
   state.freeze = 0; state.slowmo = 1; state.slowmoT = 0;
   state.flash = 0; state.chroma = 0; state.vignette = 0;
   state.score = 0; state.combo = 0; state.comboTimer = 0;
   state.wave = 1; state.killsThisWave = 0; state.killsNeeded = 5;
   state.spawnCD = 60; state.time = 0;
+  state.rage = 0;
+  state.mouse.down = false; state.mouse.rdown = false; state.mouse.downTime = 0;
 }
 
 function makePlayer() {
@@ -205,6 +220,8 @@ function makePlayer() {
     swingT: 0, swingDir: 1, swingCD: 0,
     dashT: 0, dashCD: 0, iframes: 0,
     hitFlash: 0, recoil: {x:0,y:0},
+    charging: false, chargeT: 0,
+    parryT: 0, parryCD: 0,
   };
 }
 
@@ -228,10 +245,33 @@ function makeEnemy(type) {
     base.r = 24; base.hp = base.maxHp = 80; base.speed = 0.8; base.color = '#aa44ff'; base.dmg = 18;
   } else if (type === 'fast') {
     base.r = 10; base.hp = base.maxHp = 15; base.speed = 2.4; base.color = '#33ffcc'; base.dmg = 6;
+  } else if (type === 'shooter') {
+    base.r = 14; base.hp = base.maxHp = 25; base.speed = 0.9; base.color = '#ff9933'; base.dmg = 12;
+    base.shootCD = 60 + Math.random()*30; base.shootRange = 280;
   } else if (type === 'boss') {
-    base.r = 38; base.hp = base.maxHp = 400; base.speed = 0.6; base.color = '#ffaa00'; base.dmg = 25;
+    base.r = 42; base.hp = base.maxHp = 500; base.speed = 0.5; base.color = '#ffaa00'; base.dmg = 28;
+    base.shootCD = 120; base.spinCD = 240;
   }
   return base;
+}
+
+function spawnBullet(x, y, vx, vy, opts) {
+  state.bullets.push({
+    x, y, vx, vy,
+    r: opts.r || 8,
+    life: opts.life || 180,
+    color: opts.color || '#ff9933',
+    dmg: opts.dmg || 10,
+    fromEnemy: opts.fromEnemy !== false,
+    trail: [],
+  });
+}
+
+function spawnPickup(x, y, type) {
+  state.pickups.push({
+    x, y, vx: (Math.random()-.5)*2, vy: (Math.random()-.5)*2,
+    type, r: 12, life: 480, pulse: 0,
+  });
 }
 
 // ---------- Particles ----------
@@ -283,7 +323,7 @@ function shake(mag, dur) {
 }
 function freezeFrames(n) { state.freeze = Math.max(state.freeze, n); }
 function slowmo(scale, dur) { state.slowmo = scale; state.slowmoT = dur; }
-function flash(amt) { state.flash = Math.max(state.flash, amt); }
+function flash(amt, color) { state.flash = Math.max(state.flash, amt); if (color) state.flashColor = color; }
 function chroma(amt) { state.chroma = Math.max(state.chroma, amt); }
 
 // ---------- Input ----------
@@ -297,8 +337,20 @@ cvs.addEventListener('mousemove', e => {
   state.mouse.x = (e.clientX - r.left) * (W / r.width);
   state.mouse.y = (e.clientY - r.top)  * (H / r.height);
 });
-cvs.addEventListener('mousedown', e => { state.mouse.down = true; tryAttack(); });
-cvs.addEventListener('mouseup',   e => { state.mouse.down = false; });
+cvs.addEventListener('mousedown', e => {
+  if (e.button === 2) { state.mouse.rdown = true; tryParry(); return; }
+  state.mouse.down = true; state.mouse.downTime = 0;
+  tryAttack();
+});
+cvs.addEventListener('mouseup',   e => {
+  if (e.button === 2) { state.mouse.rdown = false; return; }
+  // release: if charged enough, do slam
+  if (state.mouse.down && state.player && state.mouse.downTime >= 28) {
+    doSlam(state.mouse.downTime);
+  }
+  state.mouse.down = false;
+  state.player && (state.player.charging = false, state.player.chargeT = 0);
+});
 cvs.addEventListener('contextmenu', e => e.preventDefault());
 
 titleEl.addEventListener('click', () => {
@@ -325,6 +377,67 @@ function tryDash() {
   spawnParticles(p.x, p.y, { count:18, color:'#66ddff', speed:5, life:25, size:3, angle: Math.atan2(-dy,-dx), spread: 0.8 });
   spawnRingFlash(p.x, p.y, '#88eeff');
   shake(4, 6);
+}
+
+function tryParry() {
+  if (!state.running) return;
+  const p = state.player;
+  if (p.parryCD > 0) return;
+  p.parryT = 14; p.parryCD = 40;
+  SFX.swing();
+  spawnRingFlash(p.x, p.y, '#88eeff');
+}
+
+function doSlam(charge) {
+  const p = state.player;
+  const power = Math.min(1.6, charge / 60); // 0..1.6
+  p.swingT = 18; p.swingCD = 28;
+  p.charging = false; p.chargeT = 0;
+  const angle = Math.atan2(state.mouse.y - p.y, state.mouse.x - p.x);
+  p.angle = angle;
+  SFX.slam();
+  // big shockwave around player
+  spawnShockwave(p.x, p.y, '#ffee66', 180 + power*180);
+  spawnShockwave(p.x, p.y, '#ffffff', 120 + power*120);
+  spawnRingFlash(p.x, p.y, '#ffee66');
+  spawnParticles(p.x, p.y, { count: 40, color:'#ffee66', speed: 8+power*6, life: 40, size: 5 });
+  spawnParticles(p.x, p.y, { count: 30, color:'#ffffff', speed: 12, life: 20, size: 3 });
+  // hit all enemies in radius
+  const radius = 130 + power*100;
+  for (const e of state.enemies) {
+    if (e.dead) continue;
+    const dx = e.x - p.x, dy = e.y - p.y;
+    const d = Math.hypot(dx, dy);
+    if (d < radius + e.r) {
+      const a = Math.atan2(dy, dx);
+      const dmg = (35 + power*45) * (state.rage>0 ? 1.6 : 1);
+      e.hp -= dmg;
+      e.hitFlash = 12; e.freeze = 6;
+      e.knockx = Math.cos(a) * (22 + power*16);
+      e.knocky = Math.sin(a) * (22 + power*16);
+      spawnDamageNumber(e.x, e.y, dmg, true);
+      spawnParticles(e.x, e.y, { count: 16, color:'#ffaa44', speed:7, life:30, size:4, angle:a, spread:1.5 });
+      state.combo++;
+      state.score += Math.round(dmg);
+      if (e.hp <= 0) killEnemy(e, a);
+    }
+  }
+  // also destroy enemy bullets nearby
+  for (const b of state.bullets) {
+    if (!b.fromEnemy) continue;
+    const dx = b.x - p.x, dy = b.y - p.y;
+    if (Math.hypot(dx, dy) < radius) {
+      b.life = 0;
+      spawnParticles(b.x, b.y, { count: 8, color: b.color, speed: 4, life: 18, size: 3 });
+    }
+  }
+  state.comboTimer = 90;
+  // massive juice
+  shake(20 + power*10, 22);
+  freezeFrames(10);
+  slowmo(0.15, 14);
+  flash(0.9); state.flashColor = '255,238,160';
+  chroma(14);
 }
 
 function tryAttack() {
@@ -364,9 +477,10 @@ function tryAttack() {
 }
 
 function hitEnemy(e, angle, dist) {
-  const crit = Math.random() < 0.18;
+  const crit = Math.random() < 0.18 || state.rage > 0;
   let dmg = (10 + Math.random()*4) * (crit ? 2.5 : 1);
   dmg += state.combo * 0.4;
+  if (state.rage > 0) dmg *= 1.6;
   e.hp -= dmg;
   e.hitFlash = 8;
   e.freeze = 4;
@@ -427,6 +541,15 @@ function killEnemy(e, angle) {
   spawnParticles(e.x, e.y, { count: 12, color: '#ffaa44', speed: 4, life: 60, size: 4, gravity: 0.1 });
   state.killsThisWave++;
   state.score += 50;
+  // drop chance
+  const roll = Math.random();
+  if (e.type === 'boss') {
+    spawnPickup(e.x, e.y, 'rage');
+    spawnPickup(e.x+20, e.y, 'heal');
+    spawnPickup(e.x-20, e.y, 'slow');
+  } else if (roll < 0.08) spawnPickup(e.x, e.y, 'heal');
+  else if (roll < 0.13) spawnPickup(e.x, e.y, 'rage');
+  else if (roll < 0.17) spawnPickup(e.x, e.y, 'slow');
 }
 
 function damagePlayer(amount, from) {
@@ -503,37 +626,192 @@ function update(dt) {
   if (p.dashCD > 0) p.dashCD--;
   if (p.iframes > 0) p.iframes--;
   if (p.hitFlash > 0) p.hitFlash--;
+  if (p.parryT > 0) p.parryT--;
+  if (p.parryCD > 0) p.parryCD--;
   p.recoil.x *= 0.7; p.recoil.y *= 0.7;
+
+  // charge logic
+  if (state.mouse.down) {
+    state.mouse.downTime++;
+    if (state.mouse.downTime >= 14) {
+      if (!p.charging) { p.charging = true; SFX.charge(); }
+      p.chargeT = state.mouse.downTime;
+      // charge particles swirling in
+      if (state.mouse.downTime % 2 === 0) {
+        const a = state.time*0.2 + Math.random()*6.28;
+        const rad = 50 + Math.sin(state.time*0.3)*15;
+        spawnParticles(p.x + Math.cos(a)*rad, p.y + Math.sin(a)*rad, {
+          count: 1, color: state.mouse.downTime > 50 ? '#ffee66' : '#ffaa44',
+          speed: 0, life: 18, size: 3, drag: 0.9, glow: true,
+        });
+      }
+    }
+  } else if (p.charging) {
+    p.charging = false; p.chargeT = 0;
+  }
+
+  // rage decay
+  if (state.rage > 0) state.rage--;
 
   // dash trail
   if (p.dashT > 0) {
     spawnParticles(p.x, p.y, { count: 2, color:'#66ddff', speed: 0.5, life: 14, size: 4, drag: 0.85, glow:true });
   }
+  // motion blur ghosts when moving fast
+  const spd = Math.hypot(p.vx, p.vy);
+  if (spd > 2.5 && Math.floor(state.time) % 2 === 0) {
+    state.trails.push({ x: p.x, y: p.y, r: p.r, life: 12, max: 12, color: p.dashT>0?'#66ddff':'#3aa9ff' });
+  }
+  for (const tr of state.trails) tr.life--;
+  state.trails = state.trails.filter(t => t.life > 0);
 
   // enemies
   for (const e of state.enemies) {
     if (e.dead) continue;
+    const dpx = p.x - e.x, dpy = p.y - e.y;
+    const ed = Math.hypot(dpx, dpy) || 1;
     if (e.freeze > 0) { e.freeze--; }
     else {
-      const dxe = p.x - e.x, dye = p.y - e.y;
-      const dd = Math.hypot(dxe, dye) || 1;
-      e.vx = (dxe/dd) * e.speed;
-      e.vy = (dye/dd) * e.speed;
+      if (e.type === 'shooter') {
+        // keep distance
+        const ideal = 220;
+        const sign = ed < ideal ? -1 : (ed > ideal+40 ? 1 : 0);
+        e.vx = (dpx/ed) * e.speed * sign;
+        e.vy = (dpy/ed) * e.speed * sign;
+      } else {
+        e.vx = (dpx/ed) * e.speed;
+        e.vy = (dpy/ed) * e.speed;
+      }
     }
     e.x += (e.vx + e.knockx) * slow;
     e.y += (e.vy + e.knocky) * slow;
     e.knockx *= 0.78; e.knocky *= 0.78;
     if (e.hitFlash > 0) e.hitFlash--;
     if (e.attackCD > 0) e.attackCD--;
-    // attack
-    const dpx = p.x - e.x, dpy = p.y - e.y;
-    const ed = Math.hypot(dpx, dpy);
+    // shooter behavior
+    if (e.type === 'shooter' && e.freeze <= 0) {
+      e.shootCD--;
+      if (e.shootCD <= 0 && ed < 400) {
+        const a = Math.atan2(dpy, dpx);
+        const sp = 4.5;
+        spawnBullet(e.x + Math.cos(a)*e.r, e.y + Math.sin(a)*e.r, Math.cos(a)*sp, Math.sin(a)*sp, {
+          color: '#ff7733', dmg: 12, r: 7, life: 160,
+        });
+        SFX.shoot();
+        e.shootCD = 90 + Math.random()*40;
+        e.knockx -= Math.cos(a)*3; e.knocky -= Math.sin(a)*3;
+      }
+    }
+    // boss behavior
+    if (e.type === 'boss' && e.freeze <= 0) {
+      e.shootCD--;
+      if (e.shootCD <= 0) {
+        // 8-way burst
+        for (let i = 0; i < 10; i++) {
+          const a = (i/10) * Math.PI*2 + state.time*0.01;
+          const sp = 3.5;
+          spawnBullet(e.x, e.y, Math.cos(a)*sp, Math.sin(a)*sp, {
+            color: '#ffaa00', dmg: 14, r: 9, life: 200,
+          });
+        }
+        SFX.shoot();
+        shake(4, 6);
+        e.shootCD = 140;
+      }
+    }
+    // melee attack
     if (ed < e.r + p.r + 2 && e.attackCD <= 0) {
       damagePlayer(e.dmg, e);
       e.attackCD = 30;
     }
   }
   state.enemies = state.enemies.filter(e => !e.dead);
+
+  // bullets
+  for (const b of state.bullets) {
+    b.x += b.vx * slow; b.y += b.vy * slow;
+    b.life--;
+    b.trail.push({x: b.x, y: b.y});
+    if (b.trail.length > 8) b.trail.shift();
+    if (b.x < -30 || b.x > W+30 || b.y < -30 || b.y > H+30) b.life = 0;
+    if (b.fromEnemy) {
+      // parry check
+      if (p.parryT > 0) {
+        const dx = b.x - p.x, dy = b.y - p.y;
+        if (Math.hypot(dx, dy) < 60) {
+          // reflect
+          b.fromEnemy = false;
+          const a = Math.atan2(state.mouse.y - p.y, state.mouse.x - p.x);
+          const sp = 9;
+          b.vx = Math.cos(a)*sp; b.vy = Math.sin(a)*sp;
+          b.color = '#88eeff'; b.dmg = 35; b.r = 10;
+          b.trail = [];
+          SFX.parry();
+          spawnRingFlash(b.x, b.y, '#88eeff');
+          spawnParticles(b.x, b.y, { count: 18, color:'#88eeff', speed:6, life:25, size:3 });
+          shake(8, 10);
+          freezeFrames(6);
+          slowmo(0.2, 12);
+          flash(0.5); state.flashColor = '160,238,255';
+          state.combo++;
+          state.score += 30;
+          continue;
+        }
+      }
+      // hit player
+      const dx = b.x - p.x, dy = b.y - p.y;
+      if (Math.hypot(dx, dy) < p.r + b.r) {
+        damagePlayer(b.dmg, b);
+        b.life = 0;
+        spawnParticles(b.x, b.y, { count: 12, color: b.color, speed: 5, life: 22, size: 3 });
+      }
+    } else {
+      // hit enemy
+      for (const e of state.enemies) {
+        if (e.dead) continue;
+        const dx = b.x - e.x, dy = b.y - e.y;
+        if (Math.hypot(dx, dy) < e.r + b.r) {
+          const a = Math.atan2(dy, dx);
+          e.hp -= b.dmg; e.hitFlash = 8; e.freeze = 4;
+          e.knockx = Math.cos(a)*12; e.knocky = Math.sin(a)*12;
+          spawnDamageNumber(e.x, e.y, b.dmg, true);
+          spawnParticles(b.x, b.y, { count: 14, color:'#88eeff', speed:6, life:25, size:3 });
+          shake(6, 8); freezeFrames(3); chroma(4);
+          state.score += Math.round(b.dmg);
+          if (e.hp <= 0) killEnemy(e, a);
+          b.life = 0;
+          break;
+        }
+      }
+    }
+  }
+  state.bullets = state.bullets.filter(b => b.life > 0);
+
+  // pickups
+  for (const pk of state.pickups) {
+    pk.x += pk.vx; pk.y += pk.vy;
+    pk.vx *= 0.95; pk.vy *= 0.95;
+    pk.life--; pk.pulse += 0.15;
+    // magnet
+    const dx = p.x - pk.x, dy = p.y - pk.y;
+    const d = Math.hypot(dx, dy);
+    if (d < 100) {
+      pk.vx += (dx/d) * 0.4;
+      pk.vy += (dy/d) * 0.4;
+    }
+    if (d < p.r + pk.r) {
+      pk.life = 0;
+      SFX.power();
+      flash(0.4);
+      shake(5, 8);
+      spawnRingFlash(p.x, p.y, pk.type === 'heal' ? '#33ff88' : pk.type === 'rage' ? '#ff3366' : '#88eeff');
+      spawnParticles(p.x, p.y, { count: 24, color: pk.type === 'heal' ? '#33ff88' : pk.type === 'rage' ? '#ff3366' : '#88eeff', speed: 6, life: 30, size: 4 });
+      if (pk.type === 'heal') { p.hp = Math.min(p.maxHp, p.hp + 35); }
+      else if (pk.type === 'rage') { state.rage = 360; }
+      else if (pk.type === 'slow') { slowmo(0.35, 180); }
+    }
+  }
+  state.pickups = state.pickups.filter(pk => pk.life > 0);
 
   // particles
   for (const pa of state.particles) {
@@ -572,7 +850,8 @@ function update(dt) {
     let type = 'grunt';
     const r = Math.random();
     if (state.wave >= 3 && r < 0.15) type = 'tank';
-    else if (state.wave >= 2 && r < 0.35) type = 'fast';
+    else if (state.wave >= 2 && r < 0.30) type = 'fast';
+    else if (state.wave >= 2 && r < 0.50) type = 'shooter';
     state.enemies.push(makeEnemy(type));
     state.spawnCD = Math.max(20, 60 - state.wave * 4);
   }
@@ -626,6 +905,17 @@ function render() {
   for (let x = offX; x < W; x += grid) { ctx.moveTo(x, 0); ctx.lineTo(x, H); }
   for (let y = offY; y < H; y += grid) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
   ctx.stroke();
+
+  // motion trails (behind everything)
+  ctx.globalCompositeOperation = 'lighter';
+  for (const tr of state.trails) {
+    const a = tr.life / tr.max;
+    ctx.fillStyle = tr.color;
+    ctx.globalAlpha = a * 0.35;
+    ctx.beginPath(); ctx.arc(tr.x, tr.y, tr.r * (0.6 + a*0.4), 0, Math.PI*2); ctx.fill();
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
 
   // shockwaves
   for (const sw of state.shockwaves) {
@@ -706,8 +996,89 @@ function render() {
     }
   }
 
+  // pickups
+  for (const pk of state.pickups) {
+    const a = pk.life < 60 ? (pk.life % 8 < 4 ? 0.3 : 1) : 1;
+    const col = pk.type === 'heal' ? '#33ff88' : pk.type === 'rage' ? '#ff3366' : '#88eeff';
+    ctx.save();
+    ctx.translate(pk.x, pk.y);
+    ctx.rotate(pk.pulse * 0.3);
+    const pulse = 1 + Math.sin(pk.pulse) * 0.15;
+    ctx.globalAlpha = a;
+    ctx.fillStyle = col;
+    ctx.shadowColor = col; ctx.shadowBlur = 16;
+    ctx.beginPath();
+    for (let i = 0; i < 4; i++) {
+      const ang = i*Math.PI/2;
+      ctx.lineTo(Math.cos(ang)*pk.r*pulse, Math.sin(ang)*pk.r*pulse);
+      ctx.lineTo(Math.cos(ang+Math.PI/4)*pk.r*0.5*pulse, Math.sin(ang+Math.PI/4)*pk.r*0.5*pulse);
+    }
+    ctx.closePath(); ctx.fill();
+    ctx.shadowBlur = 0;
+    // letter
+    ctx.fillStyle = '#000'; ctx.font = '900 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(pk.type === 'heal' ? '+' : pk.type === 'rage' ? 'R' : 'S', 0, 1);
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+
+  // bullets
+  for (const b of state.bullets) {
+    // trail
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < b.trail.length; i++) {
+      const t = i / b.trail.length;
+      ctx.fillStyle = b.color;
+      ctx.globalAlpha = t * 0.5;
+      ctx.beginPath(); ctx.arc(b.trail[i].x, b.trail[i].y, b.r * (0.4 + t*0.6), 0, Math.PI*2); ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = b.color;
+    ctx.shadowColor = b.color; ctx.shadowBlur = 12;
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI*2); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#fff'; ctx.globalAlpha = 0.8;
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.r*0.4, 0, Math.PI*2); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
   // player
   const p = state.player;
+  // charge ring around player
+  if (p.charging) {
+    const cp = Math.min(1, p.chargeT / 60);
+    const ringR = p.r + 20 + Math.sin(state.time*0.4)*4;
+    ctx.strokeStyle = cp >= 1 ? '#ffee66' : '#ffaa44';
+    ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 20;
+    ctx.lineWidth = 3 + cp*3;
+    ctx.globalAlpha = 0.5 + cp*0.5;
+    ctx.beginPath(); ctx.arc(p.x, p.y, ringR, -Math.PI/2, -Math.PI/2 + cp*Math.PI*2); ctx.stroke();
+    ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+    if (cp >= 1 && state.time % 6 < 3) {
+      // ready flicker
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(p.x, p.y, ringR + 6, 0, Math.PI*2); ctx.stroke();
+    }
+  }
+  // parry shield
+  if (p.parryT > 0) {
+    const a = p.parryT / 14;
+    ctx.strokeStyle = '#88eeff';
+    ctx.shadowColor = '#88eeff'; ctx.shadowBlur = 20;
+    ctx.globalAlpha = a;
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 25 + (1-a)*15, 0, Math.PI*2); ctx.stroke();
+    ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+  }
+  // rage aura
+  if (state.rage > 0) {
+    const a = Math.min(1, state.rage/60) * (0.5 + Math.sin(state.time*0.4)*0.2);
+    ctx.fillStyle = '#ff3366';
+    ctx.globalAlpha = a * 0.3;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 12 + Math.sin(state.time*0.6)*3, 0, Math.PI*2); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
   ctx.save();
   ctx.translate(p.x + p.recoil.x, p.y + p.recoil.y);
   // shadow
@@ -717,6 +1088,7 @@ function render() {
   const flicker = p.iframes > 0 && Math.floor(p.iframes/3)%2 === 0;
   if (p.hitFlash > 0) ctx.fillStyle = '#ffffff';
   else if (flicker) ctx.fillStyle = '#888888';
+  else if (state.rage > 0) ctx.fillStyle = '#ff5577';
   else ctx.fillStyle = '#3aa9ff';
   ctx.beginPath(); ctx.arc(0, 0, p.r, 0, Math.PI*2); ctx.fill();
   ctx.strokeStyle = '#000'; ctx.lineWidth = 2; ctx.stroke();
@@ -796,8 +1168,16 @@ function render() {
 
   // hit flash
   if (state.flash > 0.02) {
-    ctx.fillStyle = `rgba(255,255,255,${state.flash})`;
+    ctx.fillStyle = `rgba(${state.flashColor || '255,255,255'},${state.flash})`;
     ctx.fillRect(0, 0, W, H);
+  }
+  // rage red vignette
+  if (state.rage > 0) {
+    const a = Math.min(1, state.rage/60) * 0.25;
+    const rg = ctx.createRadialGradient(W/2, H/2, Math.min(W,H)*0.2, W/2, H/2, Math.max(W,H)*0.7);
+    rg.addColorStop(0, 'rgba(255,50,80,0)');
+    rg.addColorStop(1, `rgba(255,50,80,${a})`);
+    ctx.fillStyle = rg; ctx.fillRect(0,0,W,H);
   }
 
   // vignette

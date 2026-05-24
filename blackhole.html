@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>BLACK HOLE - 도시를 삼켜라</title>
+<style>
+  html, body {
+    margin: 0; padding: 0;
+    background: #05060a;
+    color: #fff;
+    font-family: -apple-system, "Segoe UI", "Pretendard", sans-serif;
+    overflow: hidden;
+    height: 100%;
+    user-select: none;
+  }
+  #wrap {
+    position: fixed; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  canvas {
+    background: #1a2438;
+    box-shadow: 0 0 100px rgba(120, 80, 255, 0.35);
+    cursor: none;
+  }
+  #hud {
+    position: fixed; top: 14px; left: 16px;
+    font-size: 14px; line-height: 1.6;
+    text-shadow: 0 2px 8px #000;
+    pointer-events: none;
+  }
+  #hud .label { opacity: 0.7; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; }
+  #hud .big { font-size: 32px; font-weight: 900; letter-spacing: 1px; }
+  #hud .mid { font-size: 18px; font-weight: 700; }
+
+  #timer {
+    position: fixed; top: 14px; right: 16px;
+    text-align: right;
+    text-shadow: 0 2px 8px #000;
+    pointer-events: none;
+  }
+  #timer .big { font-size: 32px; font-weight: 900; }
+  #timer.warn .big { color: #ff5566; animation: pulse 0.6s infinite; }
+
+  @keyframes pulse {
+    50% { transform: scale(1.1); }
+  }
+
+  #levelup {
+    position: fixed; left: 50%; top: 30%;
+    transform: translate(-50%, -50%) scale(0.5);
+    font-size: 64px; font-weight: 900;
+    color: #ffd96b;
+    text-shadow: 0 0 24px #ff6a00, 0 4px 0 #000, 0 8px 30px #000;
+    pointer-events: none;
+    opacity: 0;
+    letter-spacing: 4px;
+  }
+
+  #title, #gameover {
+    position: fixed; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: radial-gradient(circle at center, rgba(80,40,180,0.35), #000 70%);
+    text-align: center;
+    z-index: 10;
+  }
+  #title h1, #gameover h1 {
+    font-size: 80px; font-weight: 900;
+    margin: 0; letter-spacing: 8px;
+    background: linear-gradient(180deg, #fff, #8a6bff 60%, #5a2bff);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    text-shadow: 0 0 60px rgba(140, 100, 255, 0.6);
+  }
+  #title .sub, #gameover .sub {
+    margin-top: 8px;
+    opacity: 0.8; font-size: 16px; letter-spacing: 4px;
+  }
+  #title button, #gameover button {
+    margin-top: 36px;
+    padding: 14px 40px;
+    font-size: 18px; font-weight: 800; letter-spacing: 2px;
+    background: linear-gradient(180deg, #7a4bff, #4a1bcc);
+    color: white; border: 2px solid #b89bff;
+    border-radius: 999px;
+    cursor: pointer;
+    box-shadow: 0 0 30px rgba(120, 80, 255, 0.6);
+    transition: transform .1s;
+  }
+  #title button:hover, #gameover button:hover {
+    transform: scale(1.05);
+  }
+  #hint {
+    margin-top: 24px; font-size: 13px; opacity: 0.6;
+    letter-spacing: 1px;
+  }
+  #score-final {
+    font-size: 56px; font-weight: 900;
+    color: #ffd96b;
+    margin-top: 12px;
+    text-shadow: 0 0 30px #ff6a00;
+  }
+  .hide { display: none !important; }
+
+  #cursor {
+    position: fixed; width: 14px; height: 14px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 0 10px #000;
+    display: none;
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="900" height="640"></canvas>
+</div>
+
+<div id="hud" class="hide">
+  <div class="label">SCORE</div>
+  <div class="big" id="score">0</div>
+  <div class="label" style="margin-top:8px;">LEVEL</div>
+  <div class="mid" id="level">1</div>
+</div>
+
+<div id="timer" class="hide">
+  <div class="label">TIME</div>
+  <div class="big" id="time">90</div>
+</div>
+
+<div id="levelup">LEVEL UP!</div>
+<div id="cursor"></div>
+
+<div id="title">
+  <h1>BLACK&nbsp;HOLE</h1>
+  <div class="sub">도시를 통째로 삼켜라</div>
+  <button id="startBtn">START</button>
+  <div id="hint">마우스로 블랙홀 이동 · 작은 것부터 빨아들이면 점점 커집니다</div>
+</div>
+
+<div id="gameover" class="hide">
+  <h1>TIME UP</h1>
+  <div class="sub">FINAL SCORE</div>
+  <div id="score-final">0</div>
+  <button id="restartBtn">RESTART</button>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+
+  const titleEl = document.getElementById('title');
+  const gameoverEl = document.getElementById('gameover');
+  const hudEl = document.getElementById('hud');
+  const timerEl = document.getElementById('timer');
+  const scoreEl = document.getElementById('score');
+  const levelEl = document.getElementById('level');
+  const timeEl = document.getElementById('time');
+  const finalEl = document.getElementById('score-final');
+  const levelupEl = document.getElementById('levelup');
+  const cursorEl = document.getElementById('cursor');
+
+  // -------- World --------
+  const WORLD = { w: 2400, h: 1800 };
+  const camera = { x: 0, y: 0 };
+  const mouse = { x: W/2, y: H/2, inside: false };
+
+  let hole;
+  let objects = [];
+  let particles = [];
+  let popups = [];
+  let score, level, timeLeft, gameRunning, lastTime;
+
+  // -------- Object types --------
+  // size = visual radius; absorbRadius needed = roughly size * 1.05
+  // each gives points proportional to size^2
+  const TYPES = [
+    { name: 'bush',    color: '#3aa66a', size: 8,  shape: 'circle' },
+    { name: 'cone',    color: '#ff7a3a', size: 9,  shape: 'triangle' },
+    { name: 'person',  color: '#ffd6a8', size: 10, shape: 'person' },
+    { name: 'trash',   color: '#6b7280', size: 12, shape: 'rect' },
+    { name: 'bench',   color: '#8b5a2b', size: 14, shape: 'rect' },
+    { name: 'tree',    color: '#2f8a4e', size: 18, shape: 'tree' },
+    { name: 'car',     color: '#e6394e', size: 22, shape: 'car' },
+    { name: 'car2',    color: '#3e9bff', size: 24, shape: 'car' },
+    { name: 'truck',   color: '#f0a832', size: 32, shape: 'car' },
+    { name: 'kiosk',   color: '#c84cd9', size: 36, shape: 'rect' },
+    { name: 'house',   color: '#d4a574', size: 48, shape: 'house' },
+    { name: 'tower',   color: '#9aa1ad', size: 72, shape: 'tower' },
+    { name: 'skyscraper', color: '#5a6478', size: 110, shape: 'tower' },
+  ];
+
+  function spawnWorld() {
+    objects = [];
+    // Distribute objects across world
+    for (let i = 0; i < 220; i++) {
+      const t = TYPES[Math.floor(Math.pow(Math.random(), 1.6) * TYPES.length)];
+      objects.push(makeObj(t,
+        20 + Math.random() * (WORLD.w - 40),
+        20 + Math.random() * (WORLD.h - 40)
+      ));
+    }
+  }
+
+  function makeObj(type, x, y) {
+    return {
+      type,
+      x, y,
+      vx: 0, vy: 0,
+      rot: Math.random() * Math.PI * 2,
+      sinking: 0, // 0..1
+      dead: false,
+    };
+  }
+
+  // -------- Init --------
+  function reset() {
+    hole = {
+      x: WORLD.w/2, y: WORLD.h/2,
+      r: 14,
+      vx: 0, vy: 0,
+      pulse: 0,
+    };
+    score = 0;
+    level = 1;
+    timeLeft = 90;
+    particles = [];
+    popups = [];
+    spawnWorld();
+    updateHUD();
+  }
+
+  function updateHUD() {
+    scoreEl.textContent = score.toLocaleString();
+    levelEl.textContent = level;
+    timeEl.textContent = Math.max(0, Math.ceil(timeLeft));
+    timerEl.classList.toggle('warn', timeLeft <= 10);
+  }
+
+  // Hole can absorb if object size <= hole.r * factor
+  function canAbsorb(obj) {
+    return obj.type.size <= hole.r * 0.85;
+  }
+
+  function tryLevelUp() {
+    const thresholds = [0, 200, 600, 1500, 3500, 7000, 12000, 20000, 35000];
+    let newLevel = 1;
+    for (let i = 0; i < thresholds.length; i++) {
+      if (score >= thresholds[i]) newLevel = i + 1;
+    }
+    if (newLevel > level) {
+      level = newLevel;
+      showLevelUp();
+    }
+  }
+
+  function showLevelUp() {
+    levelupEl.style.transition = 'none';
+    levelupEl.style.opacity = '0';
+    levelupEl.style.transform = 'translate(-50%, -50%) scale(0.5)';
+    requestAnimationFrame(() => {
+      levelupEl.style.transition = 'all 0.4s cubic-bezier(.2,2,.4,1)';
+      levelupEl.style.opacity = '1';
+      levelupEl.style.transform = 'translate(-50%, -50%) scale(1)';
+      setTimeout(() => {
+        levelupEl.style.opacity = '0';
+        levelupEl.style.transform = 'translate(-50%, -50%) scale(1.4)';
+      }, 700);
+    });
+  }
+
+  // -------- Update --------
+  function update(dt) {
+    // Hole movement: follow mouse in world coordinates
+    const worldMx = mouse.x + camera.x;
+    const worldMy = mouse.y + camera.y;
+    const dx = worldMx - hole.x;
+    const dy = worldMy - hole.y;
+    const dist = Math.hypot(dx, dy);
+    const speed = Math.min(dist, 320 + hole.r * 1.2); // px/s
+    if (dist > 1) {
+      hole.x += (dx / dist) * speed * dt;
+      hole.y += (dy / dist) * speed * dt;
+    }
+    hole.x = Math.max(hole.r, Math.min(WORLD.w - hole.r, hole.x));
+    hole.y = Math.max(hole.r, Math.min(WORLD.h - hole.r, hole.y));
+    hole.pulse += dt * 4;
+
+    // Camera follows hole
+    camera.x = hole.x - W/2;
+    camera.y = hole.y - H/2;
+    camera.x = Math.max(0, Math.min(WORLD.w - W, camera.x));
+    camera.y = Math.max(0, Math.min(WORLD.h - H, camera.y));
+
+    // Objects: get pulled toward hole if close, absorbed if inside
+    for (const obj of objects) {
+      if (obj.dead) continue;
+      if (obj.sinking > 0) {
+        obj.sinking += dt * 3.5;
+        // spiral toward hole
+        const ang = Math.atan2(hole.y - obj.y, hole.x - obj.x) + dt * 8;
+        const pullDist = Math.hypot(hole.x - obj.x, hole.y - obj.y);
+        const pullSpd = 400 + hole.r * 4;
+        obj.x += Math.cos(ang) * pullSpd * dt;
+        obj.y += Math.sin(ang) * pullSpd * dt;
+        obj.rot += dt * 12;
+        if (obj.sinking >= 1 || pullDist < 4) {
+          absorb(obj);
+        }
+        continue;
+      }
+      const ddx = hole.x - obj.x;
+      const ddy = hole.y - obj.y;
+      const d = Math.hypot(ddx, ddy);
+      const reach = hole.r + obj.type.size * 0.3;
+      if (d < reach && canAbsorb(obj)) {
+        obj.sinking = 0.01;
+      } else if (d < hole.r * 2.5 && canAbsorb(obj)) {
+        // Slight attraction
+        const pull = (1 - d / (hole.r * 2.5)) * 50 * dt;
+        obj.x += (ddx / d) * pull;
+        obj.y += (ddy / d) * pull;
+      }
+    }
+    objects = objects.filter(o => !o.dead);
+
+    // Particles
+    for (const p of particles) {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= 0.96;
+      p.vy *= 0.96;
+      p.life -= dt;
+    }
+    particles = particles.filter(p => p.life > 0);
+
+    // Popups (score text)
+    for (const p of popups) {
+      p.y -= 30 * dt;
+      p.life -= dt;
+    }
+    popups = popups.filter(p => p.life > 0);
+
+    // Timer
+    timeLeft -= dt;
+    if (timeLeft <= 0) {
+      timeLeft = 0;
+      endGame();
+    }
+    updateHUD();
+  }
+
+  function absorb(obj) {
+    obj.dead = true;
+    const gain = Math.round(obj.type.size * obj.type.size * 0.6);
+    score += gain;
+    // grow
+    const growth = Math.sqrt(obj.type.size) * 0.18;
+    hole.r += growth;
+    if (hole.r > 240) hole.r = 240;
+
+    // particles
+    for (let i = 0; i < 8; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const s = 50 + Math.random() * 120;
+      particles.push({
+        x: obj.x, y: obj.y,
+        vx: Math.cos(a) * s, vy: Math.sin(a) * s,
+        life: 0.5 + Math.random() * 0.4,
+        maxLife: 0.9,
+        color: obj.type.color,
+        size: 2 + Math.random() * 3,
+      });
+    }
+    popups.push({
+      x: obj.x, y: obj.y,
+      text: '+' + gain,
+      life: 0.8, maxLife: 0.8,
+      color: gain >= 200 ? '#ffd96b' : '#fff',
+    });
+    tryLevelUp();
+  }
+
+  // -------- Render --------
+  function render() {
+    // Background gradient
+    ctx.fillStyle = '#1a2438';
+    ctx.fillRect(0, 0, W, H);
+
+    // Ground grid (city blocks)
+    const gridSize = 120;
+    const startX = -((camera.x) % gridSize);
+    const startY = -((camera.y) % gridSize);
+    ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+    ctx.lineWidth = 1;
+    for (let x = startX; x < W; x += gridSize) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+    }
+    for (let y = startY; y < H; y += gridSize) {
+      ctx.beginPath();
+      ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    }
+
+    // Roads (every other grid line darker)
+    const roadStep = gridSize * 2;
+    const rx = -((camera.x) % roadStep);
+    const ry = -((camera.y) % roadStep);
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+    ctx.lineWidth = 16;
+    for (let x = rx; x < W; x += roadStep) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+    }
+    for (let y = ry; y < H; y += roadStep) {
+      ctx.beginPath();
+      ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    }
+
+    // World boundary
+    ctx.strokeStyle = 'rgba(255,100,100,0.4)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(-camera.x, -camera.y, WORLD.w, WORLD.h);
+
+    // Sort objects by size desc so big things render behind small (visually bigger underneath)
+    const sorted = [...objects].sort((a, b) => b.type.size - a.type.size);
+
+    // Shadows for objects
+    for (const obj of sorted) {
+      if (obj.dead) continue;
+      const sx = obj.x - camera.x;
+      const sy = obj.y - camera.y;
+      if (sx < -100 || sx > W + 100 || sy < -100 || sy > H + 100) continue;
+      const scale = 1 - obj.sinking * 0.95;
+      if (scale <= 0) continue;
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.beginPath();
+      ctx.ellipse(sx + 3, sy + obj.type.size * 0.6 + 3, obj.type.size * 0.7 * scale, obj.type.size * 0.25 * scale, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Objects
+    for (const obj of sorted) {
+      if (obj.dead) continue;
+      const sx = obj.x - camera.x;
+      const sy = obj.y - camera.y;
+      if (sx < -100 || sx > W + 100 || sy < -100 || sy > H + 100) continue;
+      const scale = 1 - obj.sinking * 0.95;
+      if (scale <= 0) continue;
+      drawObject(obj, sx, sy, scale);
+    }
+
+    // Black hole
+    drawHole(hole.x - camera.x, hole.y - camera.y, hole.r);
+
+    // Particles
+    for (const p of particles) {
+      const t = p.life / p.maxLife;
+      ctx.globalAlpha = Math.max(0, t);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x - camera.x, p.y - camera.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Popups
+    for (const p of popups) {
+      const t = p.life / p.maxLife;
+      ctx.globalAlpha = Math.max(0, t);
+      ctx.fillStyle = p.color;
+      ctx.font = 'bold 18px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(p.text, p.x - camera.x, p.y - camera.y);
+    }
+    ctx.globalAlpha = 1;
+    ctx.textAlign = 'start';
+
+    // Mini-map
+    drawMinimap();
+
+    // Edge fade / vignette
+    const grad = ctx.createRadialGradient(W/2, H/2, Math.min(W,H)*0.4, W/2, H/2, Math.max(W,H)*0.75);
+    grad.addColorStop(0, 'rgba(0,0,0,0)');
+    grad.addColorStop(1, 'rgba(0,0,0,0.55)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function drawObject(obj, x, y, scale) {
+    const t = obj.type;
+    const s = t.size * scale;
+    ctx.save();
+    ctx.translate(x, y);
+    if (obj.sinking > 0) ctx.rotate(obj.rot);
+    ctx.fillStyle = t.color;
+
+    switch (t.shape) {
+      case 'circle':
+        ctx.beginPath();
+        ctx.arc(0, 0, s, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(0,0,0,0.2)';
+        ctx.beginPath();
+        ctx.arc(0, 0, s * 0.6, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      case 'triangle':
+        ctx.beginPath();
+        ctx.moveTo(0, -s);
+        ctx.lineTo(s * 0.9, s * 0.8);
+        ctx.lineTo(-s * 0.9, s * 0.8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(-s * 0.5, -s * 0.1, s, s * 0.15);
+        break;
+      case 'rect':
+        ctx.fillRect(-s, -s, s * 2, s * 2);
+        ctx.fillStyle = 'rgba(255,255,255,0.15)';
+        ctx.fillRect(-s, -s, s * 2, s * 0.4);
+        break;
+      case 'person':
+        ctx.beginPath();
+        ctx.arc(0, -s * 0.5, s * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#3a5fa8';
+        ctx.fillRect(-s * 0.5, -s * 0.1, s, s);
+        break;
+      case 'tree':
+        ctx.fillStyle = '#5a3a1a';
+        ctx.fillRect(-s * 0.2, 0, s * 0.4, s * 0.6);
+        ctx.fillStyle = t.color;
+        ctx.beginPath();
+        ctx.arc(0, -s * 0.2, s * 0.95, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(0,0,0,0.2)';
+        ctx.beginPath();
+        ctx.arc(s * 0.3, 0, s * 0.4, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      case 'car':
+        ctx.fillRect(-s, -s * 0.5, s * 2, s);
+        ctx.fillStyle = 'rgba(0,0,0,0.3)';
+        ctx.fillRect(-s * 0.6, -s * 0.35, s * 1.2, s * 0.7);
+        ctx.fillStyle = '#222';
+        ctx.beginPath();
+        ctx.arc(-s * 0.7, s * 0.5, s * 0.25, 0, Math.PI * 2);
+        ctx.arc( s * 0.7, s * 0.5, s * 0.25, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      case 'house':
+        ctx.fillRect(-s * 0.9, -s * 0.3, s * 1.8, s * 1.3);
+        ctx.fillStyle = '#7a3030';
+        ctx.beginPath();
+        ctx.moveTo(-s, -s * 0.3);
+        ctx.lineTo(0, -s);
+        ctx.lineTo(s, -s * 0.3);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#4a3020';
+        ctx.fillRect(-s * 0.2, s * 0.4, s * 0.4, s * 0.6);
+        ctx.fillStyle = '#a8d4ff';
+        ctx.fillRect(-s * 0.7, s * 0.1, s * 0.3, s * 0.3);
+        ctx.fillRect( s * 0.4, s * 0.1, s * 0.3, s * 0.3);
+        break;
+      case 'tower':
+        ctx.fillRect(-s * 0.5, -s, s, s * 2);
+        ctx.fillStyle = 'rgba(255,255,200,0.7)';
+        for (let row = 0; row < 6; row++) {
+          for (let col = 0; col < 3; col++) {
+            ctx.fillRect(-s * 0.4 + col * s * 0.3, -s * 0.9 + row * s * 0.3, s * 0.18, s * 0.18);
+          }
+        }
+        ctx.fillStyle = 'rgba(0,0,0,0.2)';
+        ctx.fillRect(0, -s, s * 0.5, s * 2);
+        break;
+    }
+    ctx.restore();
+  }
+
+  function drawHole(x, y, r) {
+    // Outer swirl
+    const g = ctx.createRadialGradient(x, y, r * 0.2, x, y, r * 1.6);
+    g.addColorStop(0, '#000');
+    g.addColorStop(0.55, '#000');
+    g.addColorStop(0.75, 'rgba(80, 30, 180, 0.7)');
+    g.addColorStop(0.9, 'rgba(160, 80, 255, 0.3)');
+    g.addColorStop(1, 'rgba(160, 80, 255, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, r * 1.6, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Spinning ring
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(hole.pulse);
+    ctx.strokeStyle = 'rgba(180, 120, 255, 0.5)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      const rr = r * (1.05 + Math.sin(i * 1.7 + hole.pulse) * 0.05);
+      if (i === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+      else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    }
+    ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
+
+    // Core
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Highlight rim
+    ctx.strokeStyle = 'rgba(140, 100, 255, 0.6)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  function drawMinimap() {
+    const mw = 140, mh = mw * (WORLD.h / WORLD.w);
+    const mx = W - mw - 14, my = H - mh - 14;
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.fillRect(mx - 4, my - 4, mw + 8, mh + 8);
+    ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+    ctx.strokeRect(mx - 4, my - 4, mw + 8, mh + 8);
+
+    for (const obj of objects) {
+      if (obj.dead) continue;
+      const px = mx + (obj.x / WORLD.w) * mw;
+      const py = my + (obj.y / WORLD.h) * mh;
+      ctx.fillStyle = canAbsorb(obj) ? 'rgba(180,255,180,0.7)' : 'rgba(255,120,120,0.5)';
+      ctx.fillRect(px - 1, py - 1, 2, 2);
+    }
+    // hole
+    const hx = mx + (hole.x / WORLD.w) * mw;
+    const hy = my + (hole.y / WORLD.h) * mh;
+    ctx.fillStyle = '#a880ff';
+    ctx.beginPath();
+    ctx.arc(hx, hy, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // -------- Loop --------
+  function loop(ts) {
+    if (!lastTime) lastTime = ts;
+    const dt = Math.min(0.05, (ts - lastTime) / 1000);
+    lastTime = ts;
+    if (gameRunning) update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  // -------- Input --------
+  canvas.addEventListener('mousemove', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    mouse.x = (e.clientX - rect.left) * (canvas.width / rect.width);
+    mouse.y = (e.clientY - rect.top) * (canvas.height / rect.height);
+    mouse.inside = true;
+    cursorEl.style.left = e.clientX + 'px';
+    cursorEl.style.top = e.clientY + 'px';
+  });
+  canvas.addEventListener('mouseleave', () => { mouse.inside = false; });
+
+  // Touch support
+  canvas.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    const rect = canvas.getBoundingClientRect();
+    const t = e.touches[0];
+    mouse.x = (t.clientX - rect.left) * (canvas.width / rect.width);
+    mouse.y = (t.clientY - rect.top) * (canvas.height / rect.height);
+  }, { passive: false });
+
+  // -------- Game flow --------
+  function startGame() {
+    titleEl.classList.add('hide');
+    gameoverEl.classList.add('hide');
+    hudEl.classList.remove('hide');
+    timerEl.classList.remove('hide');
+    cursorEl.style.display = 'block';
+    reset();
+    lastTime = 0;
+    gameRunning = true;
+  }
+
+  function endGame() {
+    gameRunning = false;
+    cursorEl.style.display = 'none';
+    finalEl.textContent = score.toLocaleString();
+    gameoverEl.classList.remove('hide');
+    hudEl.classList.add('hide');
+    timerEl.classList.add('hide');
+  }
+
+  document.getElementById('startBtn').addEventListener('click', startGame);
+  document.getElementById('restartBtn').addEventListener('click', startGame);
+
+  // -------- Responsive canvas --------
+  function fit() {
+    const ratio = W / H;
+    const wRatio = window.innerWidth / window.innerHeight;
+    let w, h;
+    if (wRatio > ratio) {
+      h = Math.min(window.innerHeight - 20, H);
+      w = h * ratio;
+    } else {
+      w = Math.min(window.innerWidth - 20, W);
+      h = w / ratio;
+    }
+    canvas.style.width = w + 'px';
+    canvas.style.height = h + 'px';
+  }
+  window.addEventListener('resize', fit);
+  fit();
+
+  // First render
+  reset();
+  gameRunning = false;
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

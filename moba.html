@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>RIFT BRAWL - MOBA Prototype</title>
+<style>
+  html, body { margin:0; padding:0; background:#06090c; color:#fff;
+    font-family:-apple-system,"Segoe UI",sans-serif; overflow:hidden; height:100%; user-select:none; }
+  #wrap { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; }
+  canvas { background:#1a2820; cursor:crosshair; box-shadow:0 0 60px rgba(80,180,255,0.25); image-rendering:auto; }
+  #topbar { position:fixed; top:0; left:0; right:0; padding:8px 14px;
+    background:linear-gradient(180deg,rgba(0,0,0,0.7),rgba(0,0,0,0.0));
+    display:flex; justify-content:space-between; font-size:14px; pointer-events:none; }
+  #topbar b { color:#ffcc33; }
+  #hud { position:fixed; bottom:0; left:0; right:0; height:96px;
+    background:linear-gradient(180deg,rgba(0,0,0,0.4),rgba(0,0,0,0.9));
+    display:flex; align-items:center; justify-content:center; gap:14px; padding:0 16px; }
+  .skill { width:58px; height:58px; background:#1c1c22; border:2px solid #555;
+    border-radius:6px; position:relative; display:flex; align-items:center; justify-content:center;
+    font-size:22px; font-weight:900; color:#ffcc33; }
+  .skill.ready { border-color:#ffcc33; box-shadow:0 0 12px rgba(255,204,51,0.5); }
+  .skill .cd { position:absolute; inset:0; background:rgba(0,0,0,0.75);
+    display:flex; align-items:center; justify-content:center; font-size:18px; color:#fff;
+    border-radius:4px; }
+  .skill .key { position:absolute; bottom:-16px; left:0; right:0; text-align:center;
+    font-size:11px; color:#aaa; }
+  #stats, #hint { font-size:13px; line-height:1.45; }
+  #hint { opacity:0.65; font-size:11px; }
+  #title { position:fixed; inset:0; display:flex; flex-direction:column;
+    align-items:center; justify-content:center;
+    background:radial-gradient(circle at center, rgba(80,180,255,0.18), #000 70%);
+    z-index:10; cursor:pointer; }
+  #title h1 { font-size:68px; margin:0;
+    background:linear-gradient(180deg,#fff,#5cc8ff); -webkit-background-clip:text;
+    background-clip:text; color:transparent; letter-spacing:6px; }
+  #title h2 { font-weight:400; font-size:18px; opacity:0.85; margin:6px 0 18px; }
+  .keys span { display:inline-block; padding:3px 8px; border:1px solid #555;
+    border-radius:4px; margin:2px; font-size:12px; }
+  .blink { animation:blink 1s infinite; color:#ffcc33; margin-top:24px; font-size:20px; }
+  @keyframes blink { 50% { opacity:0.3; } }
+  #result { position:fixed; inset:0; display:none; flex-direction:column;
+    align-items:center; justify-content:center; background:rgba(0,0,0,0.85); z-index:20; }
+  #result h1 { font-size:84px; margin:0; letter-spacing:6px; }
+  #result.victory h1 { color:#5cc8ff; text-shadow:0 0 30px #5cc8ff; }
+  #result.defeat h1  { color:#ff5566; text-shadow:0 0 30px #ff5566; }
+  #result button { margin-top:24px; padding:10px 24px; background:#222;
+    border:1px solid #888; color:#fff; cursor:pointer; font-size:16px; border-radius:4px; }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="game" width="1100" height="560"></canvas></div>
+
+<div id="topbar">
+  <div><b>BLUE NEXUS</b> HP: <span id="blueNexus">2500</span></div>
+  <div>골드: <b id="gold">0</b> · 레벨: <b id="lvl">1</b> · KDA: <b id="kda">0/0/0</b> · 시간: <span id="time">0:00</span></div>
+  <div><b style="color:#ff6677">RED NEXUS</b> HP: <span id="redNexus">2500</span></div>
+</div>
+
+<div id="hud">
+  <div id="stats">
+    <div><b id="champName">AEGIS</b></div>
+    <div>HP <span id="hp">600</span>/<span id="hpMax">600</span></div>
+    <div>MP <span id="mp">280</span>/<span id="mpMax">280</span></div>
+  </div>
+  <div class="skill ready" id="skQ">Q<div class="cd" style="display:none">0</div><div class="key">Q · 돌진강타</div></div>
+  <div class="skill ready" id="skW">W<div class="cd" style="display:none">0</div><div class="key">W · 보호막</div></div>
+  <div class="skill ready" id="skE">E<div class="cd" style="display:none">0</div><div class="key">E · 둔화장</div></div>
+  <div class="skill ready" id="skR">R<div class="cd" style="display:none">0</div><div class="key">R · 처형</div></div>
+  <div id="hint">
+    우클릭: 이동/공격 이동<br>
+    좌클릭: 적 지정 공격<br>
+    QWER: 스킬 (커서 위치)<br>
+    B: 귀환 (4초 채널)
+  </div>
+</div>
+
+<div id="title">
+  <h1>RIFT BRAWL</h1>
+  <h2>오리지널 MOBA 프로토타입</h2>
+  <div class="keys">
+    <span>우클릭</span> 이동
+    <span>좌클릭</span> 적 평타
+    <span>Q W E R</span> 스킬
+    <span>B</span> 귀환
+  </div>
+  <p style="opacity:.7; max-width:520px; text-align:center; font-size:13px;">
+    AEGIS(블루)로 VEX(레드)와 대결. 미니언·포탑을 부수고 적 넥서스를 파괴하세요.
+  </p>
+  <div class="blink">CLICK TO START</div>
+</div>
+
+<div id="result"><h1></h1><button onclick="location.reload()">다시 시작</button></div>
+
+<script>
+'use strict';
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+const LANE_Y = 300;
+const LANE_HALF = 60;
+
+let player=null, foe=null, blueNexus=null, redNexus=null;
+let entities=[], projectiles=[], effects=[];
+let gameStarted=false, gameOver=false, lastTime=0;
+let waveTimer=0, goldTick=0, gameTime=0, waveIndex=0;
+const mouse = { x: W/2, y: LANE_Y };
+
+const XP_TABLE = [0,100,220,360,520,700,900,1130,1380,1650,1950,2280,2630,3000,3400,3830,4290,4780];
+const dist = (a,b) => Math.hypot(a.x-b.x, a.y-b.y);
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+
+// ============ Unit ============
+class Unit {
+  constructor(o) {
+    Object.assign(this, {
+      x:0, y:0, team:'blue', hp:100, ad:10, atkRange:30, atkSpd:1.0,
+      speed:80, aggroRange:300, radius:12, ranged:false,
+      bounty:20, xpReward:25, kind:'unit', color:'#888'
+    }, o);
+    this.maxHp = this.hp;
+    this.attackCd = 0; this.target=null; this.dead=false;
+    this.stunT=0; this.slowT=0; this.shield=0;
+  }
+  speedNow() { return this.speed * (this.slowT>0 ? 0.5 : 1); }
+  update(dt) {
+    if (this.dead) return;
+    this.attackCd = Math.max(0, this.attackCd - dt);
+    this.stunT = Math.max(0, this.stunT - dt);
+    this.slowT = Math.max(0, this.slowT - dt);
+    if (this.stunT>0) return;
+    this.ai(dt);
+  }
+  ai(dt) {
+    if (this.target && (this.target.dead || dist(this, this.target) > this.aggroRange*1.6)) this.target=null;
+    if (!this.target) this.target = findNearestEnemy(this, this.aggroRange);
+    if (this.target) {
+      const d = dist(this, this.target);
+      if (d <= this.atkRange) this.tryAttack();
+      else this.moveTo(this.target.x, this.target.y, dt);
+    } else this.marchLane(dt);
+  }
+  marchLane(dt) {
+    const dir = this.team==='blue' ? 1 : -1;
+    const dy = LANE_Y - this.y;
+    this.y += Math.sign(dy) * Math.min(Math.abs(dy), this.speedNow()*dt*0.6);
+    this.x += dir * this.speedNow() * dt;
+  }
+  moveTo(tx, ty, dt) {
+    const dx = tx - this.x, dy = ty - this.y;
+    const d = Math.hypot(dx, dy);
+    if (d < 1) return;
+    this.x += (dx/d) * this.speedNow() * dt;
+    this.y += (dy/d) * this.speedNow() * dt;
+    this.x = clamp(this.x, 10, W-10);
+    this.y = clamp(this.y, 60, H-110);
+  }
+  tryAttack() {
+    if (this.attackCd>0 || !this.target || this.target.dead) return;
+    this.attackCd = 1 / this.atkSpd;
+    if (this.ranged) {
+      projectiles.push(new Projectile({
+        x:this.x, y:this.y, target:this.target, damage:this.ad,
+        team:this.team, src:this, color:this.color==='#3aa0ff'?'#8cf':'#f9a',
+        radius:5, life:2.5, speed:380
+      }));
+    } else {
+      this.target.takeDamage(this.ad, this);
+      effects.push(new HitFlash(this.target.x, this.target.y));
+    }
+  }
+  takeDamage(amt, src) {
+    if (this.dead) return;
+    if (this.shield>0) {
+      const a = Math.min(this.shield, amt);
+      this.shield -= a; amt -= a;
+    }
+    this.hp -= amt;
+    effects.push(new DmgText(this.x, this.y - this.radius - 4, Math.round(amt)));
+    if (this.hp <= 0) { this.dead = true; this.onDeath(src); }
+  }
+  onDeath(src) {
+    effects.push(new DeathBurst(this.x, this.y, this.color));
+    const killer = findChampKiller(src);
+    if (killer && killer.team !== this.team) {
+      killer.gold += this.bounty;
+      killer.gainXp(this.xpReward);
+    }
+    entities.forEach(e => {
+      if (e.isChampion && e !== killer && e.team !== this.team && !e.dead && dist(e, this) < 280) {
+        e.gainXp(this.xpReward * 0.5);
+        if (this.kind === 'champion' && killer) e.assists = (e.assists||0)+1;
+      }
+    });
+  }
+  drawHpBar() {
+    const w = Math.max(this.radius*2, 28);
+    const y = this.y - this.radius - 8;
+    ctx.fillStyle='#000'; ctx.fillRect(this.x-w/2-1, y-1, w+2, 5);
+    ctx.fillStyle='#330'; ctx.fillRect(this.x-w/2, y, w, 3);
+    ctx.fillStyle = this.team==='blue' ? '#3aa0ff' : '#ff4040';
+    ctx.fillRect(this.x-w/2, y, w*(this.hp/this.maxHp), 3);
+  }
+  draw() {
+    if (this.dead) return;
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    ctx.beginPath();
+    ctx.ellipse(this.x, this.y + this.radius - 2, this.radius*0.9, this.radius*0.32, 0, 0, Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle = this.color;
+    ctx.beginPath(); ctx.arc(this.x, this.y, this.radius, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = this.team==='blue' ? '#a8e0ff' : '#ffb0b0';
+    ctx.lineWidth = 2; ctx.stroke();
+    if (this.shield > 0) {
+      ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(this.x, this.y, this.radius+3, 0, Math.PI*2); ctx.stroke();
+    }
+    if (this.slowT > 0) {
+      ctx.strokeStyle = 'rgba(120,200,255,0.7)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(this.x, this.y, this.radius+6, 0, Math.PI*2); ctx.stroke();
+    }
+    this.drawHpBar();
+  }
+}
+
+// ============ Champion ============
+class Champion extends Unit {
+  constructor(o) {
+    super(Object.assign({ kind:'champion' }, o));
+    this.isChampion = true;
+    this.mp = o.mp || 250; this.maxMp = this.mp;
+    this.gold = 0; this.xp = 0; this.level = 1;
+    this.kills = 0; this.deaths = 0; this.assists = 0;
+    this.moveTarget = null; this.attackTarget = null;
+    this.cd = { q:0, w:0, e:0, r:0 };
+    this.recallT = 0;
+    this.respawnT = 0;
+    this.name = o.name || 'Champion';
+  }
+  gainXp(amt) {
+    this.xp += amt;
+    while (this.level < 18 && this.xp >= XP_TABLE[this.level]) {
+      this.level++;
+      this.maxHp += 80; this.hp += 80;
+      this.maxMp += 30; this.mp += 30;
+      this.ad += 4;
+      effects.push(new LevelUp(this.x, this.y));
+    }
+  }
+  update(dt) {
+    if (this.dead) {
+      this.respawnT -= dt;
+      if (this.respawnT <= 0) this.respawn();
+      return;
+    }
+    this.attackCd = Math.max(0, this.attackCd - dt);
+    this.stunT = Math.max(0, this.stunT - dt);
+    this.slowT = Math.max(0, this.slowT - dt);
+    for (const k in this.cd) this.cd[k] = Math.max(0, this.cd[k] - dt);
+    this.mp = Math.min(this.maxMp, this.mp + 7*dt);
+    this.hp = Math.min(this.maxHp, this.hp + 1.5*dt);
+    if (this.recallT > 0) {
+      this.recallT -= dt;
+      if (this.recallT <= 0) {
+        const sp = this.team==='blue' ? {x:60,y:LANE_Y} : {x:W-60,y:LANE_Y};
+        this.x=sp.x; this.y=sp.y;
+        this.hp=this.maxHp; this.mp=this.maxMp;
+        effects.push(new RecallBurst(this.x, this.y));
+      }
+      return;
+    }
+    if (this.stunT > 0) return;
+    if (this === player) this.playerCtrl(dt); else this.foeAi(dt);
+  }
+  playerCtrl(dt) {
+    if (this.attackTarget && !this.attackTarget.dead) {
+      const d = dist(this, this.attackTarget);
+      if (d <= this.atkRange) { this.target = this.attackTarget; this.tryAttack(); }
+      else this.moveTo(this.attackTarget.x, this.attackTarget.y, dt);
+    } else if (this.moveTarget) {
+      const d = Math.hypot(this.moveTarget.x - this.x, this.moveTarget.y - this.y);
+      if (d < 4) this.moveTarget = null;
+      else this.moveTo(this.moveTarget.x, this.moveTarget.y, dt);
+    }
+  }
+  foeAi(dt) {
+    if (this.hp < this.maxHp * 0.22 && !this.retreating) { this.retreating = true; this.retreatT = 4; }
+    if (this.retreating) {
+      this.retreatT -= dt;
+      this.moveTo(W-80, LANE_Y, dt);
+      if (this.retreatT <= 0 || this.hp > this.maxHp * 0.75) this.retreating = false;
+      return;
+    }
+    if (!this.target || this.target.dead) this.target = findNearestEnemy(this, 420);
+    if (this.target) {
+      const d = dist(this, this.target);
+      if (d <= this.atkRange) {
+        this.tryAttack();
+        if (this.target.isChampion) {
+          if (this.cd.q<=0 && this.mp>=50) this.castQ(this.target.x, this.target.y);
+          else if (this.cd.e<=0 && this.mp>=60) this.castE(this.target.x, this.target.y);
+          else if (this.cd.r<=0 && this.target.hp < this.target.maxHp*0.45 && this.mp>=100)
+            this.castR(this.target.x, this.target.y);
+        }
+      } else this.moveTo(this.target.x, this.target.y, dt);
+    } else this.marchLane(dt);
+  }
+  recall() { if (this.recallT > 0 || this.dead) return; this.recallT = 4; }
+  onDeath(src) {
+    super.onDeath(src);
+    this.deaths++;
+    const killer = findChampKiller(src);
+    if (killer) { killer.kills++; killer.gold += 300; }
+    this.respawnT = 8 + this.level * 1.5;
+    this.recallT = 0;
+  }
+  respawn() {
+    this.dead = false;
+    this.hp = this.maxHp; this.mp = this.maxMp; this.shield = 0;
+    const sp = this.team==='blue' ? {x:60,y:LANE_Y} : {x:W-60,y:LANE_Y};
+    this.x = sp.x; this.y = sp.y;
+    this.moveTarget = null; this.attackTarget = null;
+  }
+  castQ() {} castW() {} castE() {} castR() {}
+  draw() {
+    if (this.dead) return;
+    super.draw();
+    ctx.fillStyle='#fff'; ctx.font='bold 11px sans-serif'; ctx.textAlign='center';
+    ctx.fillText(this.name + ' Lv.' + this.level, this.x, this.y - this.radius - 14);
+    const w = this.radius * 2;
+    ctx.fillStyle='#001a44'; ctx.fillRect(this.x-w/2, this.y - this.radius - 5, w, 2);
+    ctx.fillStyle='#3aaaff'; ctx.fillRect(this.x-w/2, this.y - this.radius - 5, w*(this.mp/this.maxMp), 2);
+    if (this.recallT > 0) {
+      const p = 1 - this.recallT/4;
+      ctx.strokeStyle='#ffe066'; ctx.lineWidth=2;
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, this.radius+10, -Math.PI/2, -Math.PI/2 + Math.PI*2*p);
+      ctx.stroke();
+    }
+  }
+}
+
+class Aegis extends Champion {
+  constructor(o) {
+    super(Object.assign({
+      name:'AEGIS', hp:620, mp:280, ad:55, atkRange:55, atkSpd:0.9,
+      speed:150, aggroRange:360, radius:14, color:'#3aa0ff', ranged:false
+    }, o));
+  }
+  castQ(tx, ty) {
+    if (this.cd.q>0 || this.mp<50 || this.recallT>0) return;
+    this.cd.q = 6; this.mp -= 50;
+    const dx = tx-this.x, dy = ty-this.y, d = Math.hypot(dx,dy) || 1;
+    const len = Math.min(180, Math.max(60, d));
+    const nx = clamp(this.x + dx/d*len, 20, W-20);
+    const ny = clamp(this.y + dy/d*len, 70, H-110);
+    effects.push(new DashTrail(this.x, this.y, nx, ny, this.color));
+    this.x = nx; this.y = ny;
+    const dmg = 60 + this.level*14;
+    entities.forEach(e => { if (!e.dead && e.team!==this.team && dist(e,this)<70) e.takeDamage(dmg, this); });
+    effects.push(new Shockwave(this.x, this.y, 70, this.color));
+  }
+  castW() {
+    if (this.cd.w>0 || this.mp<60 || this.recallT>0) return;
+    this.cd.w = 12; this.mp -= 60;
+    this.shield = 80 + this.level*18;
+    this.hp = Math.min(this.maxHp, this.hp + 40 + this.level*7);
+    effects.push(new ShieldFx(this));
+  }
+  castE(tx, ty) {
+    if (this.cd.e>0 || this.mp<70 || this.recallT>0) return;
+    this.cd.e = 10; this.mp -= 70;
+    effects.push(new SlowZone(tx, ty, 85, 3, this.team, this));
+  }
+  castR(tx, ty) {
+    if (this.cd.r>0 || this.mp<100 || this.recallT>0) return;
+    let best=null, bd=90;
+    entities.forEach(e => {
+      if (!e.dead && e.team!==this.team) {
+        const d = Math.hypot(e.x-tx, e.y-ty);
+        if (d < bd) { bd = d; best = e; }
+      }
+    });
+    if (!best) return;
+    this.cd.r = 60; this.mp -= 100;
+    const dmg = 200 + this.level*36 + (best.maxHp - best.hp)*0.25;
+    best.takeDamage(dmg, this);
+    effects.push(new Execute(this.x, this.y, best.x, best.y));
+  }
+}
+
+class Vex extends Champion {
+  constructor(o) {
+    super(Object.assign({
+      name:'VEX', hp:520, mp:340, ad:42, atkRange:130, atkSpd:0.78,
+      speed:135, aggroRange:380, radius:13, color:'#ff5588', ranged:true
+    }, o));
+  }
+  castQ(tx, ty) {
+    if (this.cd.q>0 || this.mp<50 || this.recallT>0) return;
+    this.cd.q = 5; this.mp -= 50;
+    const ang = Math.atan2(ty-this.y, tx-this.x);
+    projectiles.push(new Projectile({
+      x:this.x, y:this.y, vx:Math.cos(ang)*430, vy:Math.sin(ang)*430,
+      damage:65 + this.level*16, team:this.team, src:this,
+      color:'#ff66aa', radius:7, life:1.4, isSkill:true
+    }));
+  }
+  castE(tx, ty) {
+    if (this.cd.e>0 || this.mp<60 || this.recallT>0) return;
+    this.cd.e = 9; this.mp -= 60;
+    effects.push(new SlowZone(tx, ty, 75, 2.6, this.team, this));
+  }
+  castR(tx, ty) {
+    if (this.cd.r>0 || this.mp<100 || this.recallT>0) return;
+    this.cd.r = 70; this.mp -= 100;
+    effects.push(new Meteor(tx, ty, this));
+  }
+}
+
+// ============ Projectile ============
+class Projectile {
+  constructor(o) {
+    Object.assign(this, {
+      x:0, y:0, target:null, damage:10, team:'blue', src:null,
+      color:'#fa0', radius:4, life:2.5, speed:360, isSkill:false
+    }, o);
+    this.hit = false;
+    this.homing = (o.vx === undefined && this.target);
+  }
+  update(dt) {
+    this.life -= dt;
+    if (this.life <= 0) { this.hit = true; return; }
+    if (this.homing && this.target && !this.target.dead) {
+      const dx = this.target.x - this.x, dy = this.target.y - this.y;
+      const d = Math.hypot(dx, dy);
+      if (d < this.radius + (this.target.radius||8)) {
+        this.target.takeDamage(this.damage, this.src);
+        effects.push(new HitFlash(this.target.x, this.target.y));
+        this.hit = true; return;
+      }
+      this.x += dx/d * this.speed * dt;
+      this.y += dy/d * this.speed * dt;
+    } else if (this.vx !== undefined) {
+      this.x += this.vx * dt; this.y += this.vy * dt;
+      if (this.x<-20 || this.x>W+20 || this.y<-20 || this.y>H+20) { this.hit = true; return; }
+      for (const e of entities) {
+        if (!e.dead && e.team !== this.team && dist(e, this) < this.radius + e.radius) {
+          e.takeDamage(this.damage, this.src);
+          effects.push(new HitFlash(e.x, e.y));
+          this.hit = true; return;
+        }
+      }
+    } else { this.hit = true; }
+  }
+  draw() {
+    ctx.shadowColor = this.color; ctx.shadowBlur = 10;
+    ctx.fillStyle = this.color;
+    ctx.beginPath(); ctx.arc(this.x, this.y, this.radius, 0, Math.PI*2); ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+}
+
+// ============ Effects ============
+class DmgText { constructor(x,y,a){this.x=x;this.y=y;this.a=a;this.t=0;this.dead=false;}
+  update(dt){this.t+=dt; this.y-=20*dt; if(this.t>0.8)this.dead=true;}
+  draw(){ ctx.fillStyle=`rgba(255,210,90,${1-this.t/0.8})`; ctx.font='bold 14px sans-serif';
+    ctx.textAlign='center'; ctx.fillText(this.a, this.x, this.y); } }
+class HitFlash { constructor(x,y){this.x=x;this.y=y;this.t=0;this.dead=false;}
+  update(dt){this.t+=dt;if(this.t>0.15)this.dead=true;}
+  draw(){ ctx.fillStyle=`rgba(255,255,255,${1-this.t/0.15})`;
+    ctx.beginPath();ctx.arc(this.x,this.y,9,0,Math.PI*2);ctx.fill(); } }
+class DeathBurst { constructor(x,y,c){this.x=x;this.y=y;this.c=c;this.t=0;this.dead=false;
+    this.ps=Array.from({length:12},()=>{const a=Math.random()*Math.PI*2,s=60+Math.random()*120;
+      return {x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s};});}
+  update(dt){this.t+=dt;this.ps.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=0.94;p.vy*=0.94;});
+    if(this.t>0.6)this.dead=true;}
+  draw(){const a=1-this.t/0.6;this.ps.forEach(p=>{ctx.fillStyle=`rgba(255,210,120,${a})`;
+    ctx.beginPath();ctx.arc(p.x,p.y,2.5,0,Math.PI*2);ctx.fill();});} }
+class LevelUp { constructor(x,y){this.x=x;this.y=y;this.t=0;this.dead=false;}
+  update(dt){this.t+=dt;if(this.t>0.9)this.dead=true;}
+  draw(){const a=1-this.t/0.9; ctx.strokeStyle=`rgba(255,220,80,${a})`; ctx.lineWidth=3;
+    ctx.beginPath();ctx.arc(this.x,this.y,10+this.t*70,0,Math.PI*2);ctx.stroke();
+    ctx.fillStyle=`rgba(255,220,80,${a})`; ctx.font='bold 12px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('LEVEL UP', this.x, this.y - 20 - this.t*40);} }
+class ShieldFx { constructor(u){this.u=u;this.t=0;this.dead=false;}
+  update(dt){this.t+=dt;if(this.t>0.7||this.u.dead)this.dead=true;}
+  draw(){const a=1-this.t/0.7;ctx.strokeStyle=`rgba(255,224,102,${a})`;ctx.lineWidth=3;
+    ctx.beginPath();ctx.arc(this.u.x,this.u.y,this.u.radius+5+this.t*10,0,Math.PI*2);ctx.stroke();} }
+class Shockwave { constructor(x,y,r,c){this.x=x;this.y=y;this.r=r;this.c=c;this.t=0;this.dead=false;}
+  update(dt){this.t+=dt;if(this.t>0.45)this.dead=true;}
+  draw(){const a=1-this.t/0.45; ctx.globalAlpha=a; ctx.strokeStyle=this.c; ctx.lineWidth=4;
+    ctx.beginPath();ctx.arc(this.x,this.y,this.r*(0.5+this.t*1.4),0,Math.PI*2);ctx.stroke();
+    ctx.globalAlpha=1;} }
+class DashTrail { constructor(x1,y1,x2,y2,c){this.x1=x1;this.y1=y1;this.x2=x2;this.y2=y2;
+    this.c=c;this.t=0;this.dead=false;}
+  update(dt){this.t+=dt;if(this.t>0.35)this.dead=true;}
+  draw(){const a=1-this.t/0.35;ctx.strokeStyle=this.c;ctx.globalAlpha=a*0.7;ctx.lineWidth=8;
+    ctx.beginPath();ctx.moveTo(this.x1,this.y1);ctx.lineTo(this.x2,this.y2);ctx.stroke();
+    ctx.globalAlpha=1;} }
+class SlowZone { constructor(x,y,r,d,team,src){this.x=x;this.y=y;this.r=r;this.d=d;
+    this.team=team;this.src=src;this.t=0;this.tick=0;this.dead=false;}
+  update(dt){this.t+=dt;this.tick+=dt;
+    if(this.tick>0.5){this.tick=0;
+      entities.forEach(e=>{ if(!e.dead && e.team!==this.team && dist(e,this)<this.r){
+        e.slowT=Math.max(e.slowT,0.7);
+        e.takeDamage(15 + (this.src.level||1)*4, this.src);
+      }});}
+    if(this.t>this.d)this.dead=true;}
+  draw(){const a=0.35*(1-this.t/this.d);
+    ctx.fillStyle=`rgba(120,200,255,${a})`;
+    ctx.beginPath();ctx.arc(this.x,this.y,this.r,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='rgba(160,220,255,0.55)';ctx.lineWidth=2;ctx.stroke();} }
+class Execute { constructor(x1,y1,x2,y2){this.x1=x1;this.y1=y1;this.x2=x2;this.y2=y2;
+    this.t=0;this.dead=false;}
+  update(dt){this.t+=dt;if(this.t>0.5)this.dead=true;}
+  draw(){const a=1-this.t/0.5;
+    ctx.strokeStyle=`rgba(255,255,180,${a})`;ctx.lineWidth=6;
+    ctx.beginPath();ctx.moveTo(this.x1,this.y1);ctx.lineTo(this.x2,this.y2);ctx.stroke();
+    ctx.fillStyle=`rgba(255,210,90,${a})`;
+    ctx.beginPath();ctx.arc(this.x2,this.y2,28+this.t*42,0,Math.PI*2);ctx.fill();} }
+class Meteor { constructor(x,y,src){this.x=x;this.y=y;this.src=src;this.t=0;this.boom=false;this.dead=false;}
+  update(dt){this.t+=dt;
+    if(!this.boom && this.t>1.2){this.boom=true;
+      const dmg=240 + this.src.level*42;
+      entities.forEach(e=>{ if(!e.dead && e.team!==this.src.team && dist(e,this)<100) e.takeDamage(dmg, this.src);});
+      effects.push(new Shockwave(this.x,this.y,120,'#ff66aa'));}
+    if(this.t>1.8)this.dead=true;}
+  draw(){ if(this.t<1.2){const p=this.t/1.2;
+      ctx.strokeStyle=`rgba(255,80,120,${0.4+p*0.6})`;ctx.lineWidth=3;
+      ctx.beginPath();ctx.arc(this.x,this.y,100,0,Math.PI*2);ctx.stroke();
+      ctx.fillStyle=`rgba(255,80,120,${0.08+p*0.25})`;
+      ctx.beginPath();ctx.arc(this.x,this.y,100,0,Math.PI*2);ctx.fill();
+      const ry = this.y - 320*(1-p);
+      ctx.shadowColor='#ff66aa';ctx.shadowBlur=20;
+      ctx.fillStyle='#ff66aa';
+      ctx.beginPath();ctx.arc(this.x,ry,13,0,Math.PI*2);ctx.fill();
+      ctx.shadowBlur=0;
+    } else { const a=1-(this.t-1.2)/0.6;
+      ctx.fillStyle=`rgba(255,180,90,${a})`;
+      ctx.beginPath();ctx.arc(this.x,this.y,100,0,Math.PI*2);ctx.fill();
+    } } }
+class RecallBurst { constructor(x,y){this.x=x;this.y=y;this.t=0;this.dead=false;}
+  update(dt){this.t+=dt;if(this.t>0.6)this.dead=true;}
+  draw(){const a=1-this.t/0.6;ctx.fillStyle=`rgba(255,224,102,${a*0.5})`;
+    ctx.beginPath();ctx.arc(this.x,this.y,30+this.t*30,0,Math.PI*2);ctx.fill();} }
+
+// ============ Turret / Nexus / Minion ============
+class Turret extends Unit {
+  constructor(o) {
+    super(Object.assign({ hp:1400, ad:75, atkRange:185, atkSpd:0.8, speed:0,
+      aggroRange:185, radius:20, ranged:true, bounty:120, xpReward:90, kind:'turret' }, o));
+    this.color = o.team==='blue' ? '#5577ff' : '#ff5566';
+  }
+  ai() {
+    if (this.target && (this.target.dead || dist(this, this.target) > this.atkRange)) this.target = null;
+    if (!this.target) {
+      // prefer minions
+      let best = null, bd = this.atkRange;
+      for (const e of entities) {
+        if (!e.dead && e.team !== this.team && e.kind === 'minion' && dist(e,this) < bd) {
+          bd = dist(e,this); best = e;
+        }
+      }
+      if (!best) for (const e of entities) {
+        if (!e.dead && e.team !== this.team && e.isChampion && dist(e,this) < this.atkRange) { best = e; break; }
+      }
+      this.target = best;
+    }
+    if (this.target) this.tryAttack();
+  }
+  draw() {
+    if (this.dead) return;
+    ctx.fillStyle='rgba(0,0,0,0.5)';
+    ctx.beginPath();ctx.ellipse(this.x, this.y + this.radius - 4, this.radius*1.1, this.radius*0.35, 0, 0, Math.PI*2);ctx.fill();
+    ctx.fillStyle='#3a3a44';
+    ctx.fillRect(this.x-this.radius, this.y-this.radius+4, this.radius*2, this.radius*2-4);
+    ctx.fillStyle=this.color;
+    ctx.beginPath();
+    ctx.moveTo(this.x - this.radius - 2, this.y - this.radius + 4);
+    ctx.lineTo(this.x, this.y - this.radius - 18);
+    ctx.lineTo(this.x + this.radius + 2, this.y - this.radius + 4);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle='#fff'; ctx.lineWidth=1; ctx.stroke();
+    ctx.fillStyle='#fff';
+    ctx.fillRect(this.x-2, this.y - this.radius - 6, 4, 4);
+    this.drawHpBar();
+  }
+}
+
+class Nexus extends Unit {
+  constructor(o) {
+    super(Object.assign({ hp:2500, ad:60, atkRange:160, atkSpd:0.6, speed:0,
+      aggroRange:160, radius:28, ranged:true, bounty:0, xpReward:200, kind:'nexus' }, o));
+    this.color = o.team==='blue' ? '#5577ff' : '#ff5566';
+  }
+  ai() {
+    if (this.target && (this.target.dead || dist(this, this.target) > this.atkRange)) this.target = null;
+    if (!this.target) this.target = findNearestEnemy(this, this.atkRange);
+    if (this.target) this.tryAttack();
+  }
+  draw() {
+    if (this.dead) return;
+    const t = performance.now()/1000;
+    const pulse = 1 + Math.sin(t*4)*0.08;
+    ctx.fillStyle='rgba(0,0,0,0.55)';
+    ctx.beginPath();ctx.ellipse(this.x, this.y + 6, this.radius*1.2, this.radius*0.4, 0, 0, Math.PI*2);ctx.fill();
+    ctx.shadowColor=this.color; ctx.shadowBlur=28*pulse;
+    ctx.fillStyle=this.color;
+    ctx.beginPath();
+    for (let i=0; i<8; i++) {
+      const a = i*Math.PI/4 + t*0.4;
+      const r = this.radius * (i%2===0 ? 1 : 0.55);
+      const x = this.x + Math.cos(a)*r, y = this.y + Math.sin(a)*r;
+      i===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+    }
+    ctx.closePath(); ctx.fill();
+    ctx.shadowBlur=0;
+    ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.stroke();
+    this.drawHpBar();
+  }
+}
+
+class Minion extends Unit {
+  constructor(o) {
+    const ranged = !!o.ranged;
+    super(Object.assign({
+      hp: ranged ? 65 : 140, ad: ranged ? 18 : 12,
+      atkRange: ranged ? 95 : 26, atkSpd:1.0, speed:70, aggroRange:140, radius:8,
+      ranged, bounty: ranged ? 18 : 22, xpReward: ranged ? 22 : 30, kind:'minion'
+    }, o));
+    this.color = o.team==='blue' ? (ranged?'#aaccff':'#7799ee') : (ranged?'#ffaabb':'#dd6677');
+  }
+}
+
+// ============ Helpers ============
+function findNearestEnemy(u, range) {
+  let best=null, bd=range;
+  for (const e of entities) {
+    if (e===u || e.dead || e.team===u.team) continue;
+    const d = dist(u, e);
+    if (d < bd) { bd = d; best = e; }
+  }
+  return best;
+}
+function findChampKiller(src) {
+  if (!src) return null;
+  if (src.isChampion) return src;
+  if (src.src && src.src.isChampion) return src.src;
+  return null;
+}
+
+function spawnWave() {
+  waveIndex++;
+  const buff = Math.floor(gameTime / 60) * 0.15;
+  for (let i=0; i<4; i++) {
+    entities.push(new Minion({ x: 60 + i*8, y: LANE_Y - 12 + (i%2)*24, team:'blue', ranged:false }));
+    entities.push(new Minion({ x: W - 60 - i*8, y: LANE_Y - 12 + (i%2)*24, team:'red', ranged:false }));
+  }
+  for (let i=0; i<3; i++) {
+    entities.push(new Minion({ x: 40 + i*8, y: LANE_Y + 12 + (i%2)*18, team:'blue', ranged:true }));
+    entities.push(new Minion({ x: W - 40 - i*8, y: LANE_Y + 12 + (i%2)*18, team:'red', ranged:true }));
+  }
+  // scale buff
+  entities.forEach(e => {
+    if (e.kind==='minion' && e._scaled !== true) {
+      e._scaled = true;
+      e.hp += e.hp*buff; e.maxHp = e.hp; e.ad += e.ad*buff*0.5;
+    }
+  });
+}
+
+function initGame() {
+  entities=[]; projectiles=[]; effects=[];
+  blueNexus = new Nexus({ x: 40, y: LANE_Y, team:'blue' });
+  redNexus  = new Nexus({ x: W - 40, y: LANE_Y, team:'red' });
+  entities.push(blueNexus, redNexus);
+  entities.push(new Turret({ x: 180, y: LANE_Y, team:'blue' }));
+  entities.push(new Turret({ x: 400, y: LANE_Y, team:'blue' }));
+  entities.push(new Turret({ x: W - 180, y: LANE_Y, team:'red' }));
+  entities.push(new Turret({ x: W - 400, y: LANE_Y, team:'red' }));
+  player = new Aegis({ x: 90, y: LANE_Y, team:'blue' });
+  foe    = new Vex({ x: W - 90, y: LANE_Y, team:'red' });
+  entities.push(player, foe);
+  waveTimer = 3; goldTick = 0; gameTime = 0; waveIndex = 0;
+  gameOver = false;
+  player.gold = 500;
+}
+
+// ============ Inputs ============
+canvas.addEventListener('mousemove', e => {
+  const r = canvas.getBoundingClientRect();
+  mouse.x = (e.clientX - r.left) * (W / r.width);
+  mouse.y = (e.clientY - r.top)  * (H / r.height);
+});
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('mousedown', e => {
+  if (!gameStarted || gameOver || !player || player.dead) return;
+  if (e.button === 2) {
+    player.recallT = 0;
+    const tgt = pickAt(mouse);
+    if (tgt && tgt.team !== player.team) { player.attackTarget = tgt; player.moveTarget = null; }
+    else { player.moveTarget = { x: mouse.x, y: mouse.y }; player.attackTarget = null; }
+  } else if (e.button === 0) {
+    const tgt = pickAt(mouse);
+    if (tgt && tgt.team !== player.team) { player.attackTarget = tgt; player.moveTarget = null; }
+  }
+});
+function pickAt(p) {
+  for (const e of entities) if (!e.dead && dist(e,p) < e.radius + 4) return e;
+  return null;
+}
+window.addEventListener('keydown', e => {
+  if (!gameStarted || gameOver || !player || player.dead) return;
+  const k = e.key.toLowerCase();
+  if (k==='q') player.castQ(mouse.x, mouse.y);
+  else if (k==='w') player.castW(mouse.x, mouse.y);
+  else if (k==='e') player.castE(mouse.x, mouse.y);
+  else if (k==='r') player.castR(mouse.x, mouse.y);
+  else if (k==='b') player.recall();
+  else if (k==='s') { player.moveTarget=null; player.attackTarget=null; }
+});
+
+// ============ HUD ============
+const $ = id => document.getElementById(id);
+function updateHud() {
+  if (!player) return;
+  $('hp').textContent = Math.ceil(player.hp);
+  $('hpMax').textContent = Math.ceil(player.maxHp);
+  $('mp').textContent = Math.ceil(player.mp);
+  $('mpMax').textContent = Math.ceil(player.maxMp);
+  $('gold').textContent = Math.floor(player.gold);
+  $('lvl').textContent = player.level;
+  $('kda').textContent = `${player.kills}/${player.deaths}/${player.assists}`;
+  $('blueNexus').textContent = Math.max(0, Math.ceil(blueNexus.hp));
+  $('redNexus').textContent = Math.max(0, Math.ceil(redNexus.hp));
+  const m = Math.floor(gameTime/60), s = Math.floor(gameTime%60);
+  $('time').textContent = `${m}:${String(s).padStart(2,'0')}`;
+  ['q','w','e','r'].forEach(k => {
+    const el = $('sk'+k.toUpperCase());
+    const cd = player.cd[k];
+    const cdEl = el.querySelector('.cd');
+    if (cd > 0) { cdEl.style.display='flex'; cdEl.textContent = Math.ceil(cd); el.classList.remove('ready'); }
+    else { cdEl.style.display='none'; el.classList.add('ready'); }
+  });
+}
+
+// ============ Map drawing ============
+function drawMap() {
+  ctx.fillStyle = '#1a2820';
+  ctx.fillRect(0,0,W,H);
+  // jungle blobs
+  ctx.fillStyle = '#142018';
+  const seed = [137,71,53,29,113,41,89,17,67,101];
+  for (let i=0; i<40; i++) {
+    const x = (i*137 + 23) % W;
+    let y = ((i*seed[i%10] + 19) % (H-100)) + 30;
+    if (y > LANE_Y - 90 && y < LANE_Y + 90) y = y < LANE_Y ? y - 100 : y + 100;
+    if (y < 30 || y > H - 110) continue;
+    ctx.beginPath(); ctx.arc(x, y, 16 + (i%5)*4, 0, Math.PI*2); ctx.fill();
+  }
+  // lane
+  ctx.fillStyle = '#2a3828';
+  ctx.fillRect(0, LANE_Y - LANE_HALF, W, LANE_HALF*2);
+  ctx.strokeStyle = '#3a4a38'; ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, LANE_Y - LANE_HALF); ctx.lineTo(W, LANE_Y - LANE_HALF);
+  ctx.moveTo(0, LANE_Y + LANE_HALF); ctx.lineTo(W, LANE_Y + LANE_HALF);
+  ctx.stroke();
+  // mid river
+  ctx.fillStyle = 'rgba(80,140,180,0.18)';
+  ctx.fillRect(W/2 - 18, LANE_Y - LANE_HALF, 36, LANE_HALF*2);
+  // base zones
+  ctx.fillStyle = 'rgba(70,130,255,0.08)';
+  ctx.fillRect(0, LANE_Y - LANE_HALF - 10, 120, LANE_HALF*2 + 20);
+  ctx.fillStyle = 'rgba(255,80,90,0.08)';
+  ctx.fillRect(W-120, LANE_Y - LANE_HALF - 10, 120, LANE_HALF*2 + 20);
+}
+
+// ============ Loop ============
+function loop(t) {
+  const dt = Math.min(0.05, (t - lastTime) / 1000) || 0;
+  lastTime = t;
+  if (gameStarted && !gameOver) {
+    gameTime += dt;
+    waveTimer -= dt;
+    if (waveTimer <= 0) { spawnWave(); waveTimer = 25; }
+    goldTick += dt;
+    if (goldTick > 1) { goldTick = 0; player.gold += 2; }
+
+    entities.forEach(e => e.update(dt));
+    projectiles.forEach(p => p.update(dt));
+    effects.forEach(ef => ef.update(dt));
+
+    // separation push to avoid stacking
+    for (let i=0; i<entities.length; i++) {
+      const a = entities[i]; if (a.dead || a.kind==='turret' || a.kind==='nexus') continue;
+      for (let j=i+1; j<entities.length; j++) {
+        const b = entities[j]; if (b.dead || b.kind==='turret' || b.kind==='nexus') continue;
+        const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx,dy);
+        const min = a.radius + b.radius;
+        if (d > 0 && d < min) {
+          const push = (min - d) / 2;
+          a.x -= dx/d * push; a.y -= dy/d * push;
+          b.x += dx/d * push; b.y += dy/d * push;
+        }
+      }
+    }
+
+    entities = entities.filter(e => !e.dead || e.isChampion);
+    projectiles = projectiles.filter(p => !p.hit);
+    effects = effects.filter(e => !e.dead);
+
+    if (blueNexus.dead) endGame(false);
+    else if (redNexus.dead) endGame(true);
+  }
+  draw();
+  updateHud();
+  requestAnimationFrame(loop);
+}
+
+function draw() {
+  drawMap();
+  const order = [...entities].sort((a,b) => a.y - b.y);
+  order.forEach(e => e.draw());
+  projectiles.forEach(p => p.draw());
+  effects.forEach(e => e.draw());
+  if (player && !player.dead && player.moveTarget) {
+    ctx.strokeStyle = '#88ff88'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(player.moveTarget.x, player.moveTarget.y, 8, 0, Math.PI*2); ctx.stroke();
+  }
+  // cursor target ring
+  const hover = pickAt(mouse);
+  if (hover) {
+    ctx.strokeStyle = hover.team === (player&&player.team) ? '#88ff88' : '#ff8888';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(hover.x, hover.y, hover.radius + 4, 0, Math.PI*2); ctx.stroke();
+  }
+  if (player && player.dead) {
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.fillRect(0,0,W,H);
+    ctx.fillStyle = '#ff5566'; ctx.font = 'bold 38px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('사망', W/2, H/2 - 20);
+    ctx.fillStyle = '#fff'; ctx.font = '18px sans-serif';
+    ctx.fillText('부활까지 ' + Math.ceil(player.respawnT) + '초', W/2, H/2 + 15);
+  }
+}
+
+function endGame(victory) {
+  gameOver = true;
+  const r = $('result');
+  r.className = victory ? 'victory' : 'defeat';
+  r.querySelector('h1').textContent = victory ? 'VICTORY' : 'DEFEAT';
+  r.style.display = 'flex';
+}
+
+$('title').addEventListener('click', () => {
+  $('title').style.display = 'none';
+  gameStarted = true;
+});
+
+initGame();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

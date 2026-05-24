@@ -110,7 +110,7 @@ const titleEl = document.getElementById('title');
 const AC = window.AudioContext || window.webkitAudioContext;
 let actx = null;
 function initAudio() {
-  if (!actx) actx = new AC();
+  if (!actx && AC) { try { actx = new AC(); } catch (e) { console.warn('audio disabled:', e); } }
 }
 function blip(opt) {
   if (!actx) return;
@@ -893,6 +893,9 @@ function render() {
   ctx.fillStyle = '#0a0a12';
   ctx.fillRect(0,0,W,H);
 
+  // bail if no player yet (title screen state)
+  if (!state.player) return;
+
   // grid
   ctx.save();
   ctx.translate(state.shake.x, state.shake.y);
@@ -1196,10 +1199,14 @@ function render() {
 // ---------- Main loop ----------
 let last = performance.now();
 function loop(now) {
-  const dt = Math.min(2, (now - last) / 16.67);
-  last = now;
-  if (state.running) update(dt);
-  render();
+  try {
+    const dt = Math.min(2, (now - last) / 16.67);
+    last = now;
+    if (state.running) update(dt);
+    render();
+  } catch (e) {
+    console.error('loop error:', e);
+  }
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);

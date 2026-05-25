@@ -1627,7 +1627,7 @@ const Render = {
   },
 
   drawCharacter(px, py, opts) {
-    const { color = '#ffcc66', skin = '#ffddaa', facing = 'down', sprite = null, shadow = true } = opts;
+    const { color = '#ffcc66', skin = '#ffddaa', facing = 'down', sprite = null, shadow = true, walk = -1 } = opts;
     if (shadow) {
       ctx.fillStyle = 'rgba(0,0,0,0.3)';
       ctx.beginPath();
@@ -1665,10 +1665,30 @@ const Render = {
     // Belt
     ctx.fillStyle = '#3a2810';
     ctx.fillRect(px + 8, py + 22, 16, 2);
-    // Legs
+    // Legs (animated when walking)
     ctx.fillStyle = '#2a1a08';
-    ctx.fillRect(px + 10, py + 28, 4, 4);
-    ctx.fillRect(px + 18, py + 28, 4, 4);
+    if (walk === 0) {
+      ctx.fillRect(px + 10, py + 28, 4, 3);
+      ctx.fillRect(px + 18, py + 27, 4, 4);
+    } else if (walk === 1) {
+      ctx.fillRect(px + 10, py + 27, 4, 4);
+      ctx.fillRect(px + 18, py + 28, 4, 3);
+    } else {
+      ctx.fillRect(px + 10, py + 28, 4, 4);
+      ctx.fillRect(px + 18, py + 28, 4, 4);
+    }
+    // Arms (subtle swing)
+    ctx.fillStyle = skin;
+    if (walk === 0) {
+      ctx.fillRect(px + 6, py + 17, 3, 6);
+      ctx.fillRect(px + 23, py + 19, 3, 6);
+    } else if (walk === 1) {
+      ctx.fillRect(px + 6, py + 19, 3, 6);
+      ctx.fillRect(px + 23, py + 17, 3, 6);
+    } else {
+      ctx.fillRect(px + 6, py + 18, 3, 7);
+      ctx.fillRect(px + 23, py + 18, 3, 7);
+    }
   },
 
   renderMap() {
@@ -1677,9 +1697,24 @@ const Render = {
     const tiles = map.tiles;
     const mapH = tiles.length;
     const mapW = tiles[0].length;
-    // Camera follows player
-    this.cam.x = Math.max(0, Math.min(mapW - VIEW_W, Game.player.x - VIEW_W/2 + 0.5));
-    this.cam.y = Math.max(0, Math.min(mapH - VIEW_H, Game.player.y - VIEW_H/2 + 0.5));
+    const p = Game.player;
+    // Interpolated render position (smooth motion between tiles)
+    if (p.rx === undefined) { p.rx = p.x; p.ry = p.y; }
+    const moveSpeed = 0.22;
+    p.rx += (p.x - p.rx) * moveSpeed;
+    p.ry += (p.y - p.ry) * moveSpeed;
+    if (Math.abs(p.x - p.rx) < 0.01) p.rx = p.x;
+    if (Math.abs(p.y - p.ry) < 0.01) p.ry = p.y;
+    // Smooth camera follow (lerp toward target)
+    const targetCamX = Math.max(0, Math.min(mapW - VIEW_W, p.rx - VIEW_W/2 + 0.5));
+    const targetCamY = Math.max(0, Math.min(mapH - VIEW_H, p.ry - VIEW_H/2 + 0.5));
+    if (this.cam.initialized !== p.map) {
+      this.cam.x = targetCamX; this.cam.y = targetCamY;
+      this.cam.initialized = p.map;
+    } else {
+      this.cam.x += (targetCamX - this.cam.x) * 0.18;
+      this.cam.y += (targetCamY - this.cam.y) * 0.18;
+    }
     const camX = Math.floor(this.cam.x), camY = Math.floor(this.cam.y);
     // Sky/background
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cvs.width, cvs.height);
@@ -1762,11 +1797,16 @@ const Render = {
         ctx.fillText('🚪', px + 16, py + 22);
       });
     }
-    // Player
-    const p = Game.player;
-    const ppx = p.x * TILE, ppy = p.y * TILE;
+    // Player (rendered at interpolated position)
+    const ppx = p.rx * TILE, ppy = p.ry * TILE;
     const cls = CLASSES[p.classId];
-    this.drawCharacter(ppx, ppy, { facing: p.facing, color: { warrior: '#cc4444', mage: '#4466cc', archer: '#44aa55', rogue: '#666666' }[p.classId] });
+    const moving = Math.abs(p.x - p.rx) > 0.05 || Math.abs(p.y - p.ry) > 0.05;
+    const bob = moving ? Math.sin(Date.now() * 0.018) * 1.5 : 0;
+    this.drawCharacter(ppx, ppy - bob, {
+      facing: p.facing,
+      color: { warrior: '#cc4444', mage: '#4466cc', archer: '#44aa55', rogue: '#666666' }[p.classId],
+      walk: moving ? Math.floor(Date.now() / 120) % 2 : -1
+    });
     // Player name (above)
     ctx.font = 'bold 11px sans-serif';
     ctx.textAlign = 'center';
@@ -3252,7 +3292,7 @@ function processMovement() {
   if (overlays.some(o => document.getElementById(o).classList.contains('active'))) return;
 
   const now = performance.now();
-  if (now - lastMoveTime < 130) return;
+  if (now - lastMoveTime < 110) return;
 
   let dx = 0, dy = 0;
   if (keys['w'] || keys['arrowup']) dy = -1;

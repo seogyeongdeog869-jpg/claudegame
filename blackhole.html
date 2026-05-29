@@ -223,6 +223,10 @@ const UP = {
   time:   { ic:'⏱️', nm:'시간 연장',  ds:'라운드 제한 시간 +4초',       base:55,  mul:1.7,  lvl:0, val: l => 30 + 4 * l },
   auto:   { ic:'🤖', nm:'분해 드론',  ds:'천체를 자동으로 분해하는 드론', base:110, mul:1.85, lvl:0, val: l => l },
   chain:  { ic:'⚡', nm:'연쇄 번개',  ds:'분해 시 주변 천체로 전이',     base:140, mul:1.95, lvl:0, val: l => l },
+  crit:   { ic:'💥', nm:'크리티컬',  ds:'분해 시 황금 조각(매터 ×3) 확률', base:90,  mul:1.7,  lvl:0, val: l => Math.min(0.6, 0.09 * l) },
+  shock:  { ic:'🔥', nm:'충격파',    ds:'천체 파괴 시 주변 폭발(연쇄)', base:130, mul:1.85, lvl:0, val: l => l },
+  pulver: { ic:'✨', nm:'분쇄력',    ds:'한 번에 더 많은 조각으로 분해', base:70,  mul:1.6,  lvl:0, val: l => 1 + 0.5 * l },
+  density:{ ic:'🌠', nm:'천체 밀도',  ds:'천체가 더 많이·빠르게 생성',   base:120, mul:1.8,  lvl:0, val: l => l },
 };
 const UP_KEYS = Object.keys(UP);
 const cost = u => Math.round(u.base * Math.pow(u.mul, u.lvl));
@@ -245,7 +249,7 @@ const BODY = {
 const G = {
   phase: 'title',            // title | play | shop
   hole: { r: 34, baseR: 34, spin: 0, pulse: 0, consumed: 0 },
-  bodies: [], frags: [], parts: [], arcs: [], drones: [],
+  bodies: [], frags: [], parts: [], arcs: [], drones: [], rings: [],
   motes: [],
   mouse: { x: 0, y: 0, active: false },
   matter: 0,                 // currency (spent in shop)
@@ -259,7 +263,7 @@ const G = {
 };
 
 function milestoneFor(r) { return Math.round(90 * Math.pow(1.5, r - 1)); }
-function desiredBodies() { return clamp(4 + G.round, 4, 14); }
+function desiredBodies() { return clamp(4 + G.round + UP.density.lvl, 4, 14 + UP.density.lvl); }
 
 // ---- upgrade-derived getters ----
 const cursorPower  = () => UP.power.val(UP.power.lvl);
@@ -267,6 +271,8 @@ const cursorRadius = () => UP.radius.val(UP.radius.lvl);
 const fragMu       = () => 9000 * UP.absorb.val(UP.absorb.lvl);
 const matterMult   = () => UP.value.val(UP.value.lvl);
 const roundBaseTime= () => UP.time.val(UP.time.lvl);
+const critChance   = () => UP.crit.val(UP.crit.lvl);
+const pulverMult   = () => UP.pulver.val(UP.pulver.lvl);
 
 const BODY_MU = 1500;        // gentle pull keeping bodies in orbit
 
@@ -306,13 +312,13 @@ function spawnBody(typeKey, atEdge) {
     dead: false,
   };
 }
-function spawnFrag(x, y, val, spread) {
+function spawnFrag(x, y, val, spread, gold) {
   const dx = cx() - x, dy = cy() - y, d = Math.hypot(dx, dy) || 1;
   const nx = dx / d, ny = dy / d, tx = -ny, ty = nx;
   const sin = rand(0.4, 2.0), st = rand(-1, 1) * (spread || 2.4);
   G.frags.push({ x, y, px: x, py: y,
     vx: nx * sin + tx * st, vy: ny * sin + ty * st,
-    val, r: rand(1.6, 3.2), hue: rand(255, 300), dead: false });
+    val, r: gold ? rand(2.6, 4.2) : rand(1.6, 3.2), hue: gold ? 48 : rand(255, 300), gold: !!gold, dead: false });
 }
 function spawnParts(x, y, color, n, sp) {
   for (let i = 0; i < n; i++) { const a = rand(0, TAU), s = rand(1, sp || 4);
@@ -338,7 +344,7 @@ nextBtn.addEventListener('click', () => { initAudio(); nextRound(); });
 // =====================================================================
 function startRun() {
   G.hole = { r: 34, baseR: 34, spin: 0, pulse: 0, consumed: 0 };
-  G.bodies = []; G.frags = []; G.parts = []; G.arcs = []; G.drones = [];
+  G.bodies = []; G.frags = []; G.parts = []; G.arcs = []; G.drones = []; G.rings = [];
   buildMotes();
   for (const k of UP_KEYS) UP[k].lvl = 0;
   G.matter = 0; G.round = 1;
@@ -387,9 +393,12 @@ function buildShop() {
     const u = UP[k], c = cost(u), can = G.matter >= c;
     const card = document.createElement('div');
     card.className = 'card' + (can ? '' : ' broke');
-    let effTxt = '';
-    if (k === 'auto' || k === 'chain') effTxt = `Lv.${u.lvl} → Lv.${u.lvl + 1}`;
-    else effTxt = `${(+u.val(u.lvl)).toFixed(k==='absorb'||k==='value'?2:0)} → ${(+u.val(u.lvl+1)).toFixed(k==='absorb'||k==='value'?2:0)}`;
+    let effTxt;
+    const a = u.val(u.lvl), bb = u.val(u.lvl + 1);
+    if (k === 'crit') effTxt = `${Math.round(a * 100)}% → ${Math.round(bb * 100)}%`;
+    else if (k === 'auto' || k === 'chain' || k === 'shock' || k === 'density') effTxt = `Lv.${u.lvl} → Lv.${u.lvl + 1}`;
+    else if (k === 'absorb' || k === 'value' || k === 'pulver') effTxt = `${(+a).toFixed(2)} → ${(+bb).toFixed(2)}`;
+    else effTxt = `${Math.round(a)} → ${Math.round(bb)}`;
     card.innerHTML =
       `<div class="lv">Lv.${u.lvl}</div>` +
       `<div class="ic">${u.ic}</div>` +
@@ -443,19 +452,38 @@ function destroyBody(b) {
   G.shake = Math.min(30, G.shake + 6 + b.tier * 3);
   G.flash = Math.min(0.6, G.flash + 0.12 + b.tier * 0.04);
   spawnParts(b.x, b.y, b.tier >= 3 ? '#ffd23f' : '#9ad0ff', 16 + b.tier * 6, 5 + b.tier);
-  for (let i = 0; i < b.burst; i++) spawnFrag(b.x + rand(-b.r, b.r) * 0.5, b.y + rand(-b.r, b.r) * 0.5, b.fragVal, 3.2);
+  const cc = critChance();
+  for (let i = 0; i < b.burst; i++) {
+    let v = b.fragVal, gold = false;
+    if (cc > 0 && Math.random() < cc) { v *= 3; gold = true; }
+    spawnFrag(b.x + rand(-b.r, b.r) * 0.5, b.y + rand(-b.r, b.r) * 0.5, v, 3.2, gold);
+  }
+  // shockwave: damage nearby bodies, can trigger chain reactions
+  const sl = UP.shock.lvl;
+  if (sl > 0) {
+    const sr = 70 + 24 * sl, sdmg = b.maxHp * (0.12 + 0.05 * sl);
+    G.rings.push({ x: b.x, y: b.y, r: b.r, max: sr, life: 1 });
+    for (const o of G.bodies) {
+      if (o.dead || o === b) continue;
+      if (Math.hypot(o.x - b.x, o.y - b.y) < sr) applyBreak(o, sdmg, b.x, b.y);
+    }
+  }
 }
 
 // =====================================================================
 //  Update
 // =====================================================================
 function applyBreak(b, dmg, fromX, fromY) {
+  if (b.dead) return;
   b.hp -= dmg; b.breakAcc += dmg; b.target = 1;
-  const per = 4.5; // dmg per matter fragment
+  const per = 4.5 / pulverMult(); // dmg per matter fragment
+  const cc = critChance();
   while (b.breakAcc >= per && !b.dead) {
     b.breakAcc -= per;
     const ang = rand(0, TAU);
-    spawnFrag(b.x + Math.cos(ang) * b.r * 0.8, b.y + Math.sin(ang) * b.r * 0.8, b.fragVal, 2.4);
+    let v = b.fragVal, gold = false;
+    if (cc > 0 && Math.random() < cc) { v *= 3; gold = true; }
+    spawnFrag(b.x + Math.cos(ang) * b.r * 0.8, b.y + Math.sin(ang) * b.r * 0.8, v, 2.4, gold);
     SFX.brk(b.tier);
   }
   // shrink as it breaks
@@ -549,7 +577,7 @@ function update(dt, dtSec) {
   G.spawnCD -= dtSec;
   if (G.bodies.length < desiredBodies() && G.spawnCD <= 0) {
     G.bodies.push(spawnBody(pickBodyType(), true));
-    G.spawnCD = 0.35;
+    G.spawnCD = Math.max(0.12, 0.35 - 0.03 * UP.density.lvl);
   }
 
   // fragments
@@ -568,6 +596,10 @@ function update(dt, dtSec) {
   // particles
   for (const p of G.parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= Math.pow(0.9, dt); p.vy *= Math.pow(0.9, dt); p.life -= dt; }
   if (G.parts.length) G.parts = G.parts.filter(p => p.life > 0);
+
+  // shockwave rings
+  for (const rg of G.rings) { rg.life -= dtSec * 1.7; rg.r += (rg.max - rg.r) * (1 - Math.pow(0.7, dt)); }
+  if (G.rings.length) G.rings = G.rings.filter(r => r.life > 0);
 
   // timer
   G.timeLeft -= dtSec;
@@ -733,6 +765,11 @@ function render() {
   for (const dr of G.drones) {
     if (dr.firing && dr.tx != null) drawLightning(dr.x, dr.y, dr.tx, dr.ty, 0.5);
   }
+
+  // shockwave rings
+  for (const rg of G.rings) { ctx.globalAlpha = clamp(rg.life, 0, 1) * 0.7; ctx.strokeStyle = '#ffb066'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(rg.x, rg.y, rg.r, 0, TAU); ctx.stroke(); }
+  ctx.globalAlpha = 1;
 
   // fragments (streaks)
   for (const f of G.frags) {

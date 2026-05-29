@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>BLACK HOLE · 블랙홀</title>
+<style>
+  html, body {
+    margin: 0; padding: 0;
+    background: #04040a;
+    color: #fff;
+    font-family: -apple-system, "Segoe UI", "Malgun Gothic", sans-serif;
+    overflow: hidden;
+    height: 100%;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+  #game { display: block; position: fixed; inset: 0; cursor: none; }
+
+  /* ---------- HUD ---------- */
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+  #score {
+    position: absolute; top: 16px; left: 20px;
+    font-weight: 900; font-size: 40px; line-height: 1;
+    text-shadow: 0 0 18px rgba(120,90,255,.8), 0 3px 0 #000;
+    letter-spacing: 1px;
+  }
+  #score small { display:block; font-size: 12px; font-weight: 700; opacity:.6; letter-spacing: 3px; margin-bottom: 2px; }
+
+  #timerWrap {
+    position: absolute; top: 20px; left: 50%; transform: translateX(-50%);
+    width: min(46vw, 420px);
+  }
+  #timerText { text-align:center; font-weight:900; font-size:22px; text-shadow:0 2px 8px #000; margin-bottom:6px; letter-spacing:1px;}
+  #timerBar { height: 10px; border-radius: 6px; background: rgba(255,255,255,.12); overflow:hidden; box-shadow: inset 0 0 0 1px rgba(255,255,255,.15);}
+  #timerFill { height:100%; width:100%; border-radius:6px;
+    background: linear-gradient(90deg,#43e8d8,#7a5cff); transition: width .1s linear; }
+
+  #sizeBox { position:absolute; top:16px; right:20px; text-align:right; }
+  #sizeLabel { font-weight:900; font-size: 18px; text-shadow:0 0 14px rgba(67,232,216,.8),0 2px 0 #000; letter-spacing:1px; }
+  #sizeLabel b { color:#43e8d8; }
+  #tierBarWrap { margin-top:8px; margin-left:auto; width: 180px; height:8px; border-radius:6px; background: rgba(255,255,255,.12); overflow:hidden; box-shadow: inset 0 0 0 1px rgba(255,255,255,.15);}
+  #tierBar { height:100%; width:0%; border-radius:6px; background: linear-gradient(90deg,#ffd23f,#ff7a1a); transition: width .15s ease;}
+  #tierNext { margin-top:5px; font-size:11px; opacity:.65; letter-spacing:1px; }
+
+  #combo {
+    position: absolute; left:50%; top: 30%;
+    transform: translate(-50%,-50%) scale(1);
+    font-weight: 900; font-size: 64px;
+    color:#ffd23f; text-shadow: 0 0 24px #ff7a1a, 0 4px 0 #000;
+    opacity: 0; transition: transform .1s cubic-bezier(.2,2,.4,1);
+  }
+  #popup {
+    position:absolute; left:50%; top:42%; transform: translate(-50%,-50%);
+    text-align:center; opacity:0; pointer-events:none;
+  }
+  #popup .p1 { font-weight:900; font-size:34px; color:#fff; text-shadow:0 0 26px #7a5cff,0 3px 0 #000; }
+  #popup .p2 { font-weight:700; font-size:16px; opacity:.85; margin-top:4px; letter-spacing:2px; }
+
+  /* ---------- Overlays ---------- */
+  .overlay {
+    position: fixed; inset:0; z-index: 20;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center; padding: 24px;
+    background: radial-gradient(circle at center, rgba(70,40,140,.35), rgba(3,3,10,.92) 65%);
+    cursor:pointer;
+  }
+  .overlay h1 {
+    margin:0; font-size: clamp(48px, 12vw, 110px); font-weight:900; letter-spacing: 6px;
+    background: linear-gradient(180deg,#fff, #7a5cff);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    text-shadow: 0 0 60px rgba(122,92,255,.55);
+  }
+  .overlay h1 .ko { display:block; font-size: clamp(20px,5vw,34px); letter-spacing: 10px; margin-top:-4px;
+    background: linear-gradient(180deg,#43e8d8,#43a0e8); -webkit-background-clip:text; background-clip:text; color:transparent;}
+  .overlay p { font-size: 16px; opacity:.85; margin: 6px 0; line-height:1.6; max-width: 560px; }
+  .overlay .blink { margin-top: 26px; font-size: 22px; font-weight:800; color:#ffd23f; animation: blink 1.05s infinite; }
+  @keyframes blink { 50% { opacity:.25; } }
+  .ctrls { margin-top: 14px; font-size: 13px; opacity:.65; line-height: 2; }
+  .ctrls span { padding: 4px 9px; border:1px solid #555; border-radius:6px; margin: 0 3px; background: rgba(255,255,255,.04); }
+  #finalStats { display:flex; gap: 28px; margin: 18px 0 4px; flex-wrap:wrap; justify-content:center; }
+  #finalStats .stat b { display:block; font-size: 34px; font-weight:900; color:#43e8d8; text-shadow:0 0 18px rgba(67,232,216,.6); }
+  #finalStats .stat span { font-size:12px; opacity:.7; letter-spacing:2px; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <div id="score"><small>SCORE</small><span id="scoreVal">0</span></div>
+  <div id="timerWrap">
+    <div id="timerText">2:00</div>
+    <div id="timerBar"><div id="timerFill"></div></div>
+  </div>
+  <div id="sizeBox">
+    <div id="sizeLabel">크기 <b id="sizeVal">1</b></div>
+    <div id="tierBarWrap"><div id="tierBar"></div></div>
+    <div id="tierNext">다음: 자동차</div>
+  </div>
+  <div id="combo"></div>
+  <div id="popup"><div class="p1"></div><div class="p2"></div></div>
+</div>
+
+<div id="title" class="overlay">
+  <h1>BLACK HOLE<span class="ko">블 랙 홀</span></h1>
+  <p>당신은 모든 것을 삼키는 <b>블랙홀</b>입니다.<br>도시를 빨아들여 점점 더 커지세요. 커질수록 더 큰 것을 삼킬 수 있습니다!</p>
+  <div class="ctrls">
+    <span>마우스</span> 따라 이동 &nbsp;·&nbsp; <span>WASD</span> / <span>방향키</span> 이동 &nbsp;·&nbsp; <span>터치</span> 드래그
+  </div>
+  <p style="opacity:.65; font-size:14px;">제한 시간 <b>2분</b> 안에 도시를 최대한 삼켜라.</p>
+  <div class="blink">▶ 클릭 / 탭 해서 시작</div>
+</div>
+
+<div id="gameover" class="overlay hidden">
+  <h1 style="font-size:clamp(40px,10vw,84px);">GAME OVER</h1>
+  <div id="finalStats">
+    <div class="stat"><b id="fScore">0</b><span>SCORE</span></div>
+    <div class="stat"><b id="fDevour">0%</b><span>DEVOURED</span></div>
+    <div class="stat"><b id="fSize">1</b><span>MAX SIZE</span></div>
+  </div>
+  <p id="rankLine" style="font-weight:800;font-size:20px;color:#ffd23f;text-shadow:0 0 16px #ff7a1a;"></p>
+  <div class="blink">▶ 클릭해서 다시 시작</div>
+</div>
+
+<script>
+"use strict";
+// =====================================================================
+//  BLACK HOLE  ·  블랙홀  —  swallow the whole city, single-file, no assets
+// =====================================================================
+
+const cvs = document.getElementById('game');
+const ctx = cvs.getContext('2d');
+
+// ----- DOM HUD refs -----
+const titleEl   = document.getElementById('title');
+const overEl    = document.getElementById('gameover');
+const scoreVal  = document.getElementById('scoreVal');
+const timerText = document.getElementById('timerText');
+const timerFill = document.getElementById('timerFill');
+const sizeVal   = document.getElementById('sizeVal');
+const tierBar   = document.getElementById('tierBar');
+const tierNextEl= document.getElementById('tierNext');
+const comboEl   = document.getElementById('combo');
+const popupEl   = document.getElementById('popup');
+const fScore    = document.getElementById('fScore');
+const fDevour   = document.getElementById('fDevour');
+const fSize     = document.getElementById('fSize');
+const rankLine  = document.getElementById('rankLine');
+
+// ----- Canvas / DPR -----
+let W = 0, H = 0, DPR = 1;
+function resize() {
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = window.innerWidth; H = window.innerHeight;
+  cvs.width = Math.floor(W * DPR);
+  cvs.height = Math.floor(H * DPR);
+  cvs.style.width = W + 'px';
+  cvs.style.height = H + 'px';
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ----- Math helpers -----
+const TAU = Math.PI * 2;
+const rand  = (a, b) => a + Math.random() * (b - a);
+const randi = (a, b) => Math.floor(rand(a, b + 1));
+const pick  = arr => arr[Math.floor(Math.random() * arr.length)];
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp  = (a, b, t) => a + (b - a) * t;
+// frame-rate independent damping toward target
+const damp  = (cur, tgt, k, dt) => lerp(cur, tgt, 1 - Math.pow(1 - k, dt));
+
+// =====================================================================
+//  Audio (WebAudio synth)
+// =====================================================================
+const ACtx = window.AudioContext || window.webkitAudioContext;
+let actx = null, master = null;
+function initAudio() {
+  if (actx) { if (actx.state === 'suspended') actx.resume(); return; }
+  actx = new ACtx();
+  master = actx.createGain();
+  master.gain.value = 0.6;
+  master.connect(actx.destination);
+}
+function blip(o) {
+  if (!actx) return;
+  const t = actx.currentTime, dur = o.dur || 0.1;
+  const osc = actx.createOscillator(), g = actx.createGain();
+  osc.type = o.type || 'sine';
+  osc.frequency.setValueAtTime(o.f0 || 300, t);
+  if (o.f1 != null) osc.frequency.exponentialRampToValueAtTime(Math.max(1, o.f1), t + dur);
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(o.vol || 0.2, t + 0.006);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  osc.connect(g); g.connect(master);
+  osc.start(t); osc.stop(t + dur + 0.02);
+}
+function noise(o) {
+  if (!actx) return;
+  const t = actx.currentTime, dur = o.dur || 0.15;
+  const buf = actx.createBuffer(1, (actx.sampleRate * dur) | 0, actx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+  const src = actx.createBufferSource(); src.buffer = buf;
+  const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.filter || 1800;
+  const g = actx.createGain(); g.gain.value = o.vol || 0.25;
+  src.connect(f); f.connect(g); g.connect(master);
+  src.start(t);
+}
+const SFX = {
+  eat(combo, size) {
+    const base = 220 + Math.min(28, combo) * 22 + size * 1.5;
+    blip({ type: 'triangle', f0: base, f1: base * 1.9, dur: 0.09, vol: 0.13 });
+    noise({ dur: 0.06, filter: 1400 + size * 30, vol: 0.06 + Math.min(0.12, size * 0.0015) });
+  },
+  big()    { blip({ type: 'sawtooth', f0: 90, f1: 200, dur: 0.32, vol: 0.22 }); noise({ dur: 0.3, filter: 900, vol: 0.3 }); },
+  level()  { blip({ type: 'square', f0: 400, f1: 1000, dur: 0.16, vol: 0.16 }); blip({ type: 'triangle', f0: 600, f1: 1400, dur: 0.22, vol: 0.12 }); },
+  bump()   { blip({ type: 'sine', f0: 140, f1: 70, dur: 0.09, vol: 0.12 }); },
+  start()  { blip({ type: 'sine', f0: 120, f1: 420, dur: 0.4, vol: 0.2 }); },
+  over()   { blip({ type: 'sawtooth', f0: 420, f1: 60, dur: 0.7, vol: 0.22 }); noise({ dur: 0.6, filter: 700, vol: 0.2 }); },
+};
+
+// =====================================================================
+//  World / object definitions
+// =====================================================================
+const WORLD_W = 2800, WORLD_H = 2000;
+const GAME_TIME = 120;                 // seconds
+const GROWTH = 0.135;                  // how fast hole grows per swallowed unit
+const HOLE_START_R = 19;
+const HOLE_MAX_R = 270;
+
+// Tier names shown in HUD / popups
+const TIER_NAMES = ['먼지', '동전·표지판', '사람·벤치', '자동차·나무', '버스·트럭', '주택', '마천루'];
+
+// Object archetypes.  `size` ≈ collision radius.  Hole eats it when r >= size*0.9
+const TYPES = {
+  coin:    { tier: 0, size: 7,   pts: 5,    draw: drawCoin },
+  cone:    { tier: 1, size: 13,  pts: 12,   draw: drawCone },
+  hydrant: { tier: 1, size: 12,  pts: 14,   draw: drawHydrant },
+  bin:     { tier: 1, size: 14,  pts: 14,   draw: drawBin },
+  sign:    { tier: 1, size: 13,  pts: 12,   draw: drawSign },
+  bush:    { tier: 1, size: 16,  pts: 10,   draw: drawBush },
+  person:  { tier: 2, size: 14,  pts: 30,   draw: drawPerson },
+  bench:   { tier: 2, size: 21,  pts: 22,   draw: drawBench },
+  tree:    { tier: 3, size: 30,  pts: 50,   draw: drawTree },
+  car:     { tier: 3, size: 30,  pts: 70,   draw: drawCar },
+  bus:     { tier: 4, size: 46,  pts: 160,  draw: drawBus },
+  truck:   { tier: 4, size: 48,  pts: 180,  draw: drawTruck },
+  house:   { tier: 5, size: 70,  pts: 450,  draw: drawHouse },
+  tower:   { tier: 6, size: 110, pts: 1400, draw: drawTower },
+};
+// smallest hole radius able to eat each tier
+const TIER_R = [];
+for (const k in TYPES) { const t = TYPES[k]; TIER_R[t.tier] = Math.min(TIER_R[t.tier] ?? 1e9, t.size * 0.9); }
+
+const CAR_COLORS = ['#ff4d6d', '#43a0e8', '#ffd23f', '#39d353', '#ff7a1a', '#c56cff', '#ffffff', '#43e8d8'];
+const SHIRT      = ['#ff4d6d', '#43a0e8', '#39d353', '#ffd23f', '#c56cff', '#ff7a1a', '#43e8d8', '#ff9fb0'];
+
+// =====================================================================
+//  Game state
+// =====================================================================
+const G = {
+  running: false,
+  hole: null,
+  objects: [],
+  totalObjects: 0,
+  particles: [],
+  motes: [],
+  cam: { x: WORLD_W / 2, y: WORLD_H / 2, zoom: 1 },
+  zoom: 1,
+  score: 0,
+  eaten: 0,
+  combo: 0, comboT: 0,
+  maxTier: 0,
+  timeLeft: GAME_TIME,
+  shake: 0,
+  flash: 0,
+  time: 0,
+  input: { mx: 0, my: 0, active: false, keys: {} },
+};
+
+function makeHole() {
+  return { x: WORLD_W / 2, y: WORLD_H / 2, vx: 0, vy: 0, r: HOLE_START_R, targetR: HOLE_START_R, spin: 0, pulse: 0 };
+}
+
+function makeObject(typeKey, x, y) {
+  const T = TYPES[typeKey];
+  return {
+    type: typeKey, x, y,
+    size: T.size, tier: T.tier, pts: T.pts, draw: T.draw,
+    color: typeKey === 'car' ? pick(CAR_COLORS) : (typeKey === 'person' ? pick(SHIRT) : null),
+    rot: (typeKey === 'car' || typeKey === 'bus' || typeKey === 'truck') ? (Math.random() < 0.5 ? 0 : Math.PI / 2) + rand(-0.08, 0.08) : rand(-0.25, 0.25),
+    seed: Math.random() * 1000,
+    scale: 1, spin: 0, eating: false, ea: 0, ed: 0, es: 1, spinDir: Math.random() < 0.5 ? 1 : -1,
+    bump: 0, dead: false,
+  };
+}
+
+function buildWorld() {
+  G.objects = [];
+  const counts = { coin: 150, cone: 42, hydrant: 22, bin: 30, sign: 30, bush: 56,
+                   person: 70, bench: 28, tree: 50, car: 46, bus: 16, truck: 16, house: 20, tower: 12 };
+  const cx = WORLD_W / 2, cy = WORLD_H / 2;
+  for (const key in counts) {
+    const T = TYPES[key];
+    for (let i = 0; i < counts[key]; i++) {
+      let x, y, tries = 0;
+      do {
+        x = rand(T.size + 10, WORLD_W - T.size - 10);
+        y = rand(T.size + 10, WORLD_H - T.size - 10);
+        tries++;
+      } while (T.tier >= 4 && Math.hypot(x - cx, y - cy) < 300 && tries < 12); // keep big stuff away from spawn
+      G.objects.push(makeObject(key, x, y));
+    }
+  }
+  G.totalObjects = G.objects.length;
+}
+
+function buildMotes() {
+  G.motes = [];
+  for (let i = 0; i < 42; i++) {
+    G.motes.push({ a: rand(0, TAU), df: rand(1.02, 1.9), sp: rand(0.6, 1.8) * (Math.random() < 0.5 ? 1 : -1), hue: rand(255, 300), sz: rand(1, 2.6) });
+  }
+}
+
+// =====================================================================
+//  Particles
+// =====================================================================
+function spawnSparkle(x, y, color, n) {
+  for (let i = 0; i < n; i++) {
+    const a = rand(0, TAU), sp = rand(1, 5);
+    G.particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rand(14, 30), max: 30,
+      size: rand(1.5, 4), color: Math.random() < 0.5 ? '#ffffff' : color, drag: 0.9 });
+  }
+}
+
+// =====================================================================
+//  Input
+// =====================================================================
+function setMouseFromEvent(e) {
+  const r = cvs.getBoundingClientRect();
+  G.input.mx = e.clientX - r.left;
+  G.input.my = e.clientY - r.top;
+  G.input.active = true;
+}
+window.addEventListener('mousemove', setMouseFromEvent);
+window.addEventListener('touchstart', e => { if (e.touches[0]) { setMouseFromEvent(e.touches[0]); } }, { passive: true });
+window.addEventListener('touchmove',  e => { if (e.touches[0]) { setMouseFromEvent(e.touches[0]); e.preventDefault(); } }, { passive: false });
+window.addEventListener('keydown', e => {
+  G.input.keys[e.key.toLowerCase()] = true;
+  if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(e.key.toLowerCase())) e.preventDefault();
+});
+window.addEventListener('keyup', e => { G.input.keys[e.key.toLowerCase()] = false; });
+
+titleEl.addEventListener('click', startGame);
+overEl.addEventListener('click', startGame);
+
+function startGame() {
+  initAudio();
+  SFX.start();
+  G.hole = makeHole();
+  buildWorld();
+  buildMotes();
+  G.particles = [];
+  G.score = 0; G.eaten = 0; G.combo = 0; G.comboT = 0;
+  G.maxTier = maxEatableTier(G.hole.r);
+  G.timeLeft = GAME_TIME;
+  G.shake = 0; G.flash = 0; G.time = 0;
+  G.zoom = 1;
+  G.cam.x = G.hole.x; G.cam.y = G.hole.y; G.cam.zoom = 1;
+  // initialise mouse target to centre so it doesn't bolt on start
+  const r = cvs.getBoundingClientRect();
+  G.input.mx = (r.width || W) / 2; G.input.my = (r.height || H) / 2; G.input.active = false;
+  titleEl.classList.add('hidden');
+  overEl.classList.add('hidden');
+  comboEl.style.opacity = 0; popupEl.style.opacity = 0;
+  G.running = true;
+}
+
+function maxEatableTier(r) {
+  let m = 0;
+  for (let t = 0; t < TIER_R.length; t++) if (r >= TIER_R[t]) m = t;
+  return m;
+}
+
+// =====================================================================
+//  Effects helpers
+// =====================================================================
+function addShake(v) { G.shake = Math.min(34, G.shake + v); }
+function addFlash(v) { G.flash = Math.min(1, G.flash + v); }
+let popupT = 0;
+function showPopup(p1, p2) {
+  popupEl.querySelector('.p1').textContent = p1;
+  popupEl.querySelector('.p2').textContent = p2 || '';
+  popupT = 1.6;
+  popupEl.style.transition = 'none';
+  popupEl.style.opacity = 1;
+  popupEl.style.transform = 'translate(-50%,-50%) scale(1.25)';
+  requestAnimationFrame(() => {
+    popupEl.style.transition = 'transform .5s cubic-bezier(.2,1.6,.4,1)';
+    popupEl.style.transform = 'translate(-50%,-50%) scale(1)';
+  });
+}
+
+// =====================================================================
+//  Update
+// =====================================================================
+function consume(o) {
+  o.dead = true;
+  G.eaten++;
+  G.combo++; G.comboT = 1.1;
+  const gain = Math.round(o.pts * (1 + Math.min(G.combo, 30) * 0.05));
+  G.score += gain;
+  // grow
+  const h = G.hole;
+  h.targetR = Math.min(HOLE_MAX_R, h.targetR + o.size * GROWTH);
+  h.pulse = Math.min(1, h.pulse + o.size * 0.012);
+  spawnSparkle(o.x, o.y, '#c9a6ff', o.tier >= 4 ? 16 : 7);
+  if (o.tier >= 4) { addShake(o.size * 0.12); addFlash(0.12); SFX.big(); }
+  else SFX.eat(G.combo, o.size);
+}
+
+function updateHole(dt) {
+  const h = G.hole;
+  // smooth grow
+  h.r = damp(h.r, h.targetR, 0.12, dt);
+  h.spin += dt * 0.05;
+  h.pulse = damp(h.pulse, 0, 0.08, dt);
+
+  // ----- target point (world space) -----
+  const k = G.input.keys;
+  let kx = 0, ky = 0;
+  if (k['w'] || k['arrowup'])    ky -= 1;
+  if (k['s'] || k['arrowdown'])  ky += 1;
+  if (k['a'] || k['arrowleft'])  kx -= 1;
+  if (k['d'] || k['arrowright'])  kx += 1;
+  const usingKeys = (kx !== 0 || ky !== 0);
+
+  const speed = Math.max(4.3, 7.6 * Math.pow(HOLE_START_R / h.r, 0.22));
+  let dvx = 0, dvy = 0;
+  if (usingKeys) {
+    const L = Math.hypot(kx, ky);
+    dvx = (kx / L) * speed; dvy = (ky / L) * speed;
+  } else {
+    // mouse -> world
+    const wx = (G.input.mx - W / 2) / G.zoom + G.cam.x;
+    const wy = (G.input.my - H / 2) / G.zoom + G.cam.y;
+    const dx = wx - h.x, dy = wy - h.y, d = Math.hypot(dx, dy);
+    if (d > 0.001) {
+      const approach = clamp(d / (speed * 2.2), 0, 1); // ease near cursor
+      dvx = (dx / d) * speed * approach;
+      dvy = (dy / d) * speed * approach;
+    }
+  }
+  h.vx = damp(h.vx, dvx, 0.22, dt);
+  h.vy = damp(h.vy, dvy, 0.22, dt);
+  h.x += h.vx * dt;
+  h.y += h.vy * dt;
+  h.x = clamp(h.x, h.r, WORLD_W - h.r);
+  h.y = clamp(h.y, h.r, WORLD_H - h.r);
+}
+
+function updateObjects(dt) {
+  const h = G.hole;
+  const eatReach = h.r * 1.28;
+  for (const o of G.objects) {
+    if (o.dead) continue;
+    if (o.bump > 0) o.bump = Math.max(0, o.bump - dt * 0.08);
+
+    if (o.eating) {
+      // spiral into the hole
+      o.ed = Math.max(0, o.ed - o.ed * (1 - Math.pow(0.84, dt)) - 0.4 * dt);
+      o.ea += o.spinDir * (0.18 + 0.5 * (1 - o.ed / Math.max(1, o.es))) * dt;
+      o.x = h.x + Math.cos(o.ea) * o.ed;
+      o.y = h.y + Math.sin(o.ea) * o.ed;
+      o.scale = clamp(o.ed / Math.max(1, o.es), 0.02, 1);
+      o.spin += o.spinDir * 0.25 * dt;
+      if (o.ed < h.r * 0.22) consume(o);
+      continue;
+    }
+
+    const dx = o.x - h.x, dy = o.y - h.y, d = Math.hypot(dx, dy);
+    const canEat = h.r >= o.size * 0.9;
+    if (canEat) {
+      if (d < eatReach + o.size * 0.3) {
+        // start swallowing
+        o.eating = true;
+        o.ea = Math.atan2(dy, dx);
+        o.ed = d; o.es = Math.max(h.r, d);
+      }
+    } else {
+      // too big: solid — push the hole out, jiggle the object
+      const minD = h.r + o.size * 0.72;
+      if (d < minD && d > 0.001) {
+        const push = (minD - d);
+        const nx = dx / d, ny = dy / d;
+        h.x -= nx * push; h.y -= ny * push;
+        h.vx *= 0.4; h.vy *= 0.4;
+        if (o.bump <= 0.01) { SFX.bump(); }
+        o.bump = 1;
+      }
+    }
+  }
+}
+
+function updateParticles(dt) {
+  for (const p of G.particles) {
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    p.vx *= Math.pow(p.drag, dt); p.vy *= Math.pow(p.drag, dt);
+    p.life -= dt;
+  }
+  if (G.particles.length) G.particles = G.particles.filter(p => p.life > 0);
+}
+
+function updateCamera(dt) {
+  const h = G.hole;
+  // zoom out gently as the hole grows so you keep seeing the city
+  const targetZoom = clamp(34 / (h.r + 15), 0.46, 1.15);
+  G.zoom = damp(G.zoom, targetZoom, 0.06, dt);
+  // follow
+  let tx = h.x, ty = h.y;
+  const halfW = (W / 2) / G.zoom, halfH = (H / 2) / G.zoom;
+  if (WORLD_W > halfW * 2) tx = clamp(tx, halfW, WORLD_W - halfW); else tx = WORLD_W / 2;
+  if (WORLD_H > halfH * 2) ty = clamp(ty, halfH, WORLD_H - halfH); else ty = WORLD_H / 2;
+  G.cam.x = damp(G.cam.x, tx, 0.14, dt);
+  G.cam.y = damp(G.cam.y, ty, 0.14, dt);
+}
+
+function update(dt, dtSec) {
+  G.time += dt;
+  G.shake = Math.max(0, G.shake - dt * 1.6);
+  G.flash = Math.max(0, G.flash - dt * 0.07);
+
+  updateHole(dt);
+  updateObjects(dt);
+  updateParticles(dt);
+  for (const m of G.motes) m.a += m.sp * 0.04 * dt;
+  updateCamera(dt);
+
+  // combo timer
+  if (G.comboT > 0) { G.comboT -= dtSec; if (G.comboT <= 0) G.combo = 0; }
+
+  // tier-up detection
+  const mt = maxEatableTier(G.hole.r);
+  if (mt > G.maxTier) {
+    G.maxTier = mt;
+    addFlash(0.25); addShake(6);
+    SFX.level();
+    showPopup('진화!', '이제 ' + TIER_NAMES[mt] + ' 까지 삼킬 수 있다');
+  }
+
+  // timer
+  G.timeLeft -= dtSec;
+  if (G.timeLeft <= 0) { G.timeLeft = 0; endGame(); }
+
+  // popup fade
+  if (popupT > 0) { popupT -= dtSec; if (popupT <= 0) popupEl.style.opacity = 0; }
+
+  updateHUD();
+}
+
+function endGame() {
+  G.running = false;
+  SFX.over();
+  const pct = Math.round((G.eaten / G.totalObjects) * 100);
+  fScore.textContent = G.score.toLocaleString();
+  fDevour.textContent = pct + '%';
+  fSize.textContent = (G.maxTier + 1);
+  let rank;
+  if (pct >= 90)      rank = '🌌 우주적 포식자 — 도시가 사라졌다!';
+  else if (pct >= 70) rank = '🕳️ 초대형 블랙홀!';
+  else if (pct >= 45) rank = '🪐 거대한 블랙홀';
+  else if (pct >= 22) rank = '⭐ 성장하는 특이점';
+  else                rank = '✨ 아기 블랙홀 — 더 먹어보자!';
+  rankLine.textContent = rank;
+  overEl.classList.remove('hidden');
+}
+
+// =====================================================================
+//  HUD update (DOM)
+// =====================================================================
+function updateHUD() {
+  scoreVal.textContent = G.score.toLocaleString();
+  const m = Math.floor(G.timeLeft / 60), s = Math.floor(G.timeLeft % 60);
+  timerText.textContent = m + ':' + (s < 10 ? '0' + s : s);
+  const frac = G.timeLeft / GAME_TIME;
+  timerFill.style.width = (frac * 100) + '%';
+  timerFill.style.background = frac < 0.2 ? 'linear-gradient(90deg,#ff4d6d,#ff7a1a)' : 'linear-gradient(90deg,#43e8d8,#7a5cff)';
+
+  sizeVal.textContent = (G.maxTier + 1);
+  // progress to next tier (based on radius)
+  const cur = TIER_R[G.maxTier] ?? HOLE_START_R;
+  const nxt = TIER_R[G.maxTier + 1];
+  if (nxt != null) {
+    const f = clamp((G.hole.r - cur) / (nxt - cur), 0, 1);
+    tierBar.style.width = (f * 100) + '%';
+    tierNextEl.textContent = '다음: ' + TIER_NAMES[G.maxTier + 1];
+  } else {
+    tierBar.style.width = '100%';
+    tierNextEl.textContent = 'MAX — 모든 것을 삼킨다';
+  }
+
+  // combo
+  if (G.combo >= 3) {
+    comboEl.textContent = G.combo + ' COMBO';
+    comboEl.style.opacity = clamp(G.comboT / 0.7, 0, 1);
+    const sc = 1 + Math.min(0.7, G.combo * 0.02);
+    comboEl.style.transform = `translate(-50%,-50%) scale(${sc})`;
+  } else comboEl.style.opacity = 0;
+}
+
+// =====================================================================
+//  Object draw functions  (centred at 0,0, size s)
+// =====================================================================
+function softShadow(s) {
+  ctx.fillStyle = 'rgba(0,0,0,0.32)';
+  ctx.beginPath(); ctx.ellipse(0, s * 0.7, s * 0.95, s * 0.34, 0, 0, TAU); ctx.fill();
+}
+function neonBody(path, fill, stroke, lw) {
+  ctx.fillStyle = fill; path(); ctx.fill();
+  ctx.lineWidth = lw || 2; ctx.strokeStyle = stroke; ctx.stroke();
+}
+function rrect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function drawCoin(o, s) {
+  ctx.fillStyle = 'rgba(255,210,63,.25)'; ctx.beginPath(); ctx.arc(0, 0, s * 1.7, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.arc(0, 0, s, 0, TAU); ctx.fill();
+  ctx.lineWidth = 1.5; ctx.strokeStyle = '#b8860b'; ctx.stroke();
+  ctx.fillStyle = '#fff7d6'; ctx.beginPath(); ctx.arc(-s * 0.3, -s * 0.3, s * 0.32, 0, TAU); ctx.fill();
+}
+function drawCone(o, s) {
+  softShadow(s);
+  ctx.fillStyle = '#ff7a1a';
+  ctx.beginPath(); ctx.moveTo(0, -s); ctx.lineTo(s * 0.78, s * 0.7); ctx.lineTo(-s * 0.78, s * 0.7); ctx.closePath(); ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = '#a84500'; ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.fillRect(-s * 0.5, -s * 0.05, s, s * 0.28);
+  ctx.fillStyle = '#ffb066'; ctx.fillRect(-s * 0.85, s * 0.6, s * 1.7, s * 0.28);
+}
+function drawHydrant(o, s) {
+  softShadow(s);
+  neonBody(() => rrect(-s * 0.5, -s * 0.7, s, s * 1.4, s * 0.3), '#ff3b3b', '#9a1414', 2);
+  ctx.fillStyle = '#ff7b7b'; ctx.beginPath(); ctx.arc(0, -s * 0.7, s * 0.3, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#9a1414'; ctx.fillRect(-s * 0.8, -s * 0.1, s * 1.6, s * 0.22);
+}
+function drawBin(o, s) {
+  softShadow(s);
+  neonBody(() => rrect(-s * 0.55, -s * 0.6, s * 1.1, s * 1.3, s * 0.18), '#5b6168', '#2c2f33', 2);
+  ctx.fillStyle = '#888f96'; ctx.fillRect(-s * 0.7, -s * 0.75, s * 1.4, s * 0.22);
+  ctx.strokeStyle = '#3a3d42'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(-s * 0.2, -s * 0.4); ctx.lineTo(-s * 0.2, s * 0.5);
+  ctx.moveTo(s * 0.2, -s * 0.4); ctx.lineTo(s * 0.2, s * 0.5); ctx.stroke();
+}
+function drawSign(o, s) {
+  softShadow(s);
+  ctx.strokeStyle = '#8a8f96'; ctx.lineWidth = s * 0.18;
+  ctx.beginPath(); ctx.moveTo(0, s * 0.7); ctx.lineTo(0, -s * 0.2); ctx.stroke();
+  neonBody(() => rrect(-s * 0.6, -s, s * 1.2, s * 0.85, s * 0.18), '#43a0e8', '#16456e', 2);
+  ctx.fillStyle = '#cdeaff'; ctx.fillRect(-s * 0.4, -s * 0.78, s * 0.8, s * 0.18);
+  ctx.fillRect(-s * 0.4, -s * 0.45, s * 0.55, s * 0.16);
+}
+function drawBush(o, s) {
+  softShadow(s);
+  ctx.fillStyle = '#2a9d45';
+  for (const [dx, dy, r] of [[-s * 0.45, 0.1, s * 0.6], [s * 0.45, 0.1, s * 0.6], [0, -s * 0.35, s * 0.7], [0, s * 0.2, s * 0.7]]) {
+    ctx.beginPath(); ctx.arc(dx, dy, r, 0, TAU); ctx.fill();
+  }
+  ctx.fillStyle = '#39d353';
+  ctx.beginPath(); ctx.arc(-s * 0.2, -s * 0.2, s * 0.4, 0, TAU); ctx.fill();
+}
+function drawPerson(o, s) {
+  softShadow(s);
+  ctx.fillStyle = o.color || '#43a0e8';
+  rrect(-s * 0.42, -s * 0.15, s * 0.84, s * 0.95, s * 0.3); ctx.fill();
+  ctx.fillStyle = '#ffd2a6';
+  ctx.beginPath(); ctx.arc(0, -s * 0.5, s * 0.42, 0, TAU); ctx.fill();
+  ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.stroke();
+}
+function drawBench(o, s) {
+  softShadow(s);
+  ctx.fillStyle = '#7a4a1f';
+  ctx.fillRect(-s, -s * 0.25, s * 2, s * 0.32);
+  ctx.fillRect(-s, -s * 0.7, s * 2, s * 0.28);
+  ctx.fillStyle = '#5a3414';
+  ctx.fillRect(-s * 0.85, s * 0.05, s * 0.16, s * 0.55);
+  ctx.fillRect(s * 0.7, s * 0.05, s * 0.16, s * 0.55);
+  ctx.lineWidth = 1.5; ctx.strokeStyle = '#3d220c';
+  ctx.strokeRect(-s, -s * 0.25, s * 2, s * 0.32);
+}
+function drawTree(o, s) {
+  softShadow(s);
+  ctx.fillStyle = '#6b4423'; ctx.fillRect(-s * 0.14, 0, s * 0.28, s * 0.7);
+  ctx.fillStyle = '#1f7a36';
+  ctx.beginPath(); ctx.arc(0, -s * 0.25, s * 0.85, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#2fbf4f';
+  ctx.beginPath(); ctx.arc(-s * 0.3, -s * 0.45, s * 0.5, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.arc(s * 0.3, -s * 0.3, s * 0.45, 0, TAU); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.12)';
+  ctx.beginPath(); ctx.arc(-s * 0.35, -s * 0.55, s * 0.25, 0, TAU); ctx.fill();
+}
+function drawCar(o, s) {
+  ctx.save(); ctx.rotate(o.rot);
+  // body is longer than wide
+  const w = s * 2.0, h = s * 1.05;
+  ctx.fillStyle = 'rgba(0,0,0,.3)'; rrect(-w / 2, -h / 2 + s * 0.25, w, h, s * 0.3); ctx.fill();
+  ctx.fillStyle = o.color || '#ff4d6d';
+  rrect(-w / 2, -h / 2, w, h, s * 0.32); ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.stroke();
+  // windows
+  ctx.fillStyle = '#bfe9ff';
+  rrect(-w * 0.22, -h * 0.32, w * 0.44, h * 0.64, s * 0.16); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.35)';
+  rrect(-w * 0.18, -h * 0.28, w * 0.16, h * 0.55, s * 0.1); ctx.fill();
+  ctx.restore();
+}
+function drawBus(o, s) {
+  ctx.save(); ctx.rotate(o.rot);
+  const w = s * 2.4, h = s * 1.1;
+  ctx.fillStyle = '#ffd23f';
+  rrect(-w / 2, -h / 2, w, h, s * 0.3); ctx.fill();
+  ctx.lineWidth = 2.5; ctx.strokeStyle = '#a8860b'; ctx.stroke();
+  ctx.fillStyle = '#bfe9ff';
+  for (let i = 0; i < 4; i++) rrect(-w * 0.42 + i * w * 0.22, -h * 0.28, w * 0.16, h * 0.5, 3), ctx.fill();
+  ctx.fillStyle = '#2c2f33';
+  ctx.beginPath(); ctx.arc(-w * 0.28, h * 0.5, s * 0.22, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.arc(w * 0.28, h * 0.5, s * 0.22, 0, TAU); ctx.fill();
+  ctx.restore();
+}
+function drawTruck(o, s) {
+  ctx.save(); ctx.rotate(o.rot);
+  const w = s * 2.5, h = s * 1.15;
+  // container
+  ctx.fillStyle = '#5ab0ff';
+  rrect(-w / 2, -h / 2, w * 0.62, h, s * 0.14); ctx.fill();
+  ctx.lineWidth = 2.5; ctx.strokeStyle = '#1f5e96'; ctx.stroke();
+  // cab
+  ctx.fillStyle = '#e8edf2';
+  rrect(w * 0.14, -h * 0.45, w * 0.36, h * 0.9, s * 0.18); ctx.fill();
+  ctx.fillStyle = '#bfe9ff'; rrect(w * 0.3, -h * 0.3, w * 0.18, h * 0.45, 3); ctx.fill();
+  ctx.restore();
+}
+function drawHouse(o, s) {
+  ctx.save(); ctx.rotate(o.rot * 0.3);
+  ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(-s * 0.75, s * 0.1, s * 1.6, s * 0.7);
+  ctx.fillStyle = '#e8e2d6';
+  ctx.fillRect(-s * 0.8, -s * 0.2, s * 1.6, s * 1.0);
+  ctx.lineWidth = 2.5; ctx.strokeStyle = '#8a7e68'; ctx.strokeRect(-s * 0.8, -s * 0.2, s * 1.6, s * 1.0);
+  // roof
+  ctx.fillStyle = '#c0392b';
+  ctx.beginPath(); ctx.moveTo(-s * 0.95, -s * 0.18); ctx.lineTo(0, -s * 0.95); ctx.lineTo(s * 0.95, -s * 0.18); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#7a2318'; ctx.stroke();
+  // door + windows
+  ctx.fillStyle = '#6b4423'; ctx.fillRect(-s * 0.18, s * 0.35, s * 0.36, s * 0.45);
+  ctx.fillStyle = '#bfe9ff';
+  ctx.fillRect(-s * 0.6, s * 0.0, s * 0.3, s * 0.3);
+  ctx.fillRect(s * 0.3, s * 0.0, s * 0.3, s * 0.3);
+  ctx.restore();
+}
+function drawTower(o, s) {
+  ctx.save(); ctx.rotate(o.rot * 0.15);
+  const w = s * 1.15, h = s * 1.9;
+  ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(-w / 2 + s * 0.1, -h / 2 + s * 0.1, w, h);
+  const grad = ctx.createLinearGradient(-w / 2, 0, w / 2, 0);
+  grad.addColorStop(0, '#3a4a6b'); grad.addColorStop(0.5, '#56688f'); grad.addColorStop(1, '#2c3a57');
+  ctx.fillStyle = grad;
+  ctx.fillRect(-w / 2, -h / 2, w, h);
+  ctx.lineWidth = 3; ctx.strokeStyle = '#1a2438'; ctx.strokeRect(-w / 2, -h / 2, w, h);
+  // window grid (some lit)
+  const cols = 4, rows = 9, pad = w * 0.14;
+  const cw = (w - pad * 2) / cols, ch = (h - pad * 2) / rows;
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const lit = ((r * 7 + c * 3 + ((o.seed | 0))) % 5) < 2;
+    ctx.fillStyle = lit ? '#ffe9a8' : '#1c2740';
+    ctx.fillRect(-w / 2 + pad + c * cw + cw * 0.15, -h / 2 + pad + r * ch + ch * 0.15, cw * 0.7, ch * 0.7);
+  }
+  // antenna
+  ctx.strokeStyle = '#9aa6bd'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(0, -h / 2); ctx.lineTo(0, -h / 2 - s * 0.4); ctx.stroke();
+  ctx.fillStyle = '#ff4d6d'; ctx.beginPath(); ctx.arc(0, -h / 2 - s * 0.4, 2.5, 0, TAU); ctx.fill();
+  ctx.restore();
+}
+
+// =====================================================================
+//  Render
+// =====================================================================
+function drawStarfield() {
+  // parallax background — screen space, slight drift with camera
+  ctx.save();
+  const ox = -G.cam.x * 0.12, oy = -G.cam.y * 0.12;
+  ctx.fillStyle = '#fff';
+  for (let i = 0; i < 90; i++) {
+    const sx = ((i * 137.5 + ox) % (W + 40) + (W + 40)) % (W + 40) - 20;
+    const sy = ((i * 311.7 + oy) % (H + 40) + (H + 40)) % (H + 40) - 20;
+    const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(G.time * 0.05 + i));
+    ctx.globalAlpha = 0.18 + 0.32 * tw * ((i % 5) / 4);
+    const r = (i % 7 === 0) ? 1.8 : 0.9;
+    ctx.fillRect(sx, sy, r, r);
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
+function drawWorld() {
+  // ground
+  const g = ctx.createLinearGradient(0, 0, 0, WORLD_H);
+  g.addColorStop(0, '#0c1326'); g.addColorStop(1, '#0a0f1f');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+  // street grid
+  ctx.strokeStyle = 'rgba(90,130,210,0.12)'; ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let x = 0; x <= WORLD_W; x += 200) { ctx.moveTo(x, 0); ctx.lineTo(x, WORLD_H); }
+  for (let y = 0; y <= WORLD_H; y += 200) { ctx.moveTo(0, y); ctx.lineTo(WORLD_W, y); }
+  ctx.stroke();
+  // wider avenues
+  ctx.strokeStyle = 'rgba(120,150,230,0.10)'; ctx.lineWidth = 22;
+  ctx.beginPath();
+  for (let x = 0; x <= WORLD_W; x += 600) { ctx.moveTo(x, 0); ctx.lineTo(x, WORLD_H); }
+  for (let y = 0; y <= WORLD_H; y += 600) { ctx.moveTo(0, y); ctx.lineTo(WORLD_W, y); }
+  ctx.stroke();
+  // border glow
+  ctx.strokeStyle = 'rgba(122,92,255,.5)'; ctx.lineWidth = 6;
+  ctx.strokeRect(0, 0, WORLD_W, WORLD_H);
+}
+
+function drawHoleGlow(h) {
+  // soft outer glow under everything
+  const r = h.r;
+  const g = ctx.createRadialGradient(h.x, h.y, r * 0.4, h.x, h.y, r * 3.2);
+  g.addColorStop(0, 'rgba(60,20,90,0.55)');
+  g.addColorStop(0.5, 'rgba(80,40,160,0.22)');
+  g.addColorStop(1, 'rgba(80,40,160,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(h.x, h.y, r * 3.2, 0, TAU); ctx.fill();
+}
+
+function drawHoleCore(h) {
+  const r = h.r * (1 + h.pulse * 0.12);
+  ctx.save();
+  ctx.translate(h.x, h.y);
+
+  // accretion disk (additive rotating arcs)
+  ctx.globalCompositeOperation = 'lighter';
+  const diskR = r * 1.5;
+  for (let i = 0; i < 3; i++) {
+    const a0 = h.spin * (1.3 + i * 0.5) + i * 2.1;
+    const grad = ctx.createRadialGradient(0, 0, r * 0.9, 0, 0, diskR);
+    const cols = [['rgba(255,180,60,', 'rgba(255,90,180,'], ['rgba(120,90,255,', 'rgba(60,220,220,'], ['rgba(255,120,80,', 'rgba(200,80,255,']][i];
+    grad.addColorStop(0, cols[0] + '0.0)');
+    grad.addColorStop(0.5, cols[0] + (0.5 - i * 0.1) + ')');
+    grad.addColorStop(1, cols[1] + '0)');
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = r * (0.55 - i * 0.12);
+    ctx.beginPath();
+    ctx.arc(0, 0, r * (1.12 + i * 0.18), a0, a0 + 4.2);
+    ctx.stroke();
+  }
+  ctx.globalCompositeOperation = 'source-over';
+
+  // event horizon (pure black, with thin hot rim)
+  const rim = ctx.createRadialGradient(0, 0, r * 0.7, 0, 0, r * 1.04);
+  rim.addColorStop(0, '#000');
+  rim.addColorStop(0.82, '#000');
+  rim.addColorStop(0.93, 'rgba(160,110,255,0.9)');
+  rim.addColorStop(1, 'rgba(120,200,255,0)');
+  ctx.fillStyle = rim;
+  ctx.beginPath(); ctx.arc(0, 0, r * 1.04, 0, TAU); ctx.fill();
+  // inner black to be safe
+  ctx.fillStyle = '#000';
+  ctx.beginPath(); ctx.arc(0, 0, r * 0.86, 0, TAU); ctx.fill();
+
+  ctx.restore();
+
+  // orbiting motes
+  ctx.globalCompositeOperation = 'lighter';
+  for (const m of G.motes) {
+    const rr = r * m.df;
+    const x = h.x + Math.cos(m.a) * rr;
+    const y = h.y + Math.sin(m.a) * rr * 0.96;
+    ctx.fillStyle = `hsl(${m.hue},90%,70%)`;
+    ctx.globalAlpha = 0.5 + 0.5 * Math.sin(m.a * 2 + G.time * 0.1);
+    ctx.beginPath(); ctx.arc(x, y, m.sz, 0, TAU); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+function drawObject(o) {
+  ctx.save();
+  ctx.translate(o.x, o.y);
+  if (o.scale !== 1) ctx.scale(o.scale, o.scale);
+  if (o.bump > 0) {
+    const j = Math.sin(G.time * 1.2) * o.bump * 2.5;
+    ctx.translate(j, 0);
+    ctx.rotate(Math.sin(G.time) * o.bump * 0.06);
+  }
+  if (o.spin) ctx.rotate(o.spin);
+  o.draw(o, o.size);
+  // "too big" hint ring
+  if (o.bump > 0.05) {
+    ctx.globalAlpha = o.bump * 0.6;
+    ctx.strokeStyle = '#ff4d6d'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, o.size * 1.15, 0, TAU); ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+}
+
+function render() {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  // deep space base
+  ctx.fillStyle = '#05050d';
+  ctx.fillRect(0, 0, W, H);
+
+  drawStarfield();
+
+  // ---- world camera transform ----
+  const shx = G.shake ? rand(-G.shake, G.shake) : 0;
+  const shy = G.shake ? rand(-G.shake, G.shake) : 0;
+  ctx.save();
+  ctx.translate(W / 2 + shx, H / 2 + shy);
+  ctx.scale(G.zoom, G.zoom);
+  ctx.translate(-G.cam.x, -G.cam.y);
+
+  drawWorld();
+
+  // cull bounds
+  const halfW = (W / 2) / G.zoom + 140, halfH = (H / 2) / G.zoom + 140;
+  const minX = G.cam.x - halfW, maxX = G.cam.x + halfW;
+  const minY = G.cam.y - halfH, maxY = G.cam.y + halfH;
+
+  const h = G.hole;
+  drawHoleGlow(h);
+
+  // objects: draw non-eating first, then eating (so they spiral above the disk)
+  const eatingList = [];
+  for (const o of G.objects) {
+    if (o.dead) continue;
+    if (o.x < minX || o.x > maxX || o.y < minY || o.y > maxY) continue;
+    if (o.eating) { eatingList.push(o); continue; }
+    drawObject(o);
+  }
+  for (const o of eatingList) drawObject(o);
+
+  // the hole on top swallows whatever reached the centre
+  drawHoleCore(h);
+
+  // particles
+  ctx.globalCompositeOperation = 'lighter';
+  for (const p of G.particles) {
+    const a = clamp(p.life / p.max, 0, 1);
+    ctx.globalAlpha = a;
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.size * a, 0, TAU); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+
+  ctx.restore(); // end camera
+
+  // ---- custom cursor (target reticle) when using mouse ----
+  if (G.running && G.input.active) {
+    ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(G.input.mx, G.input.my, 9, 0, TAU); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(G.input.mx - 14, G.input.my); ctx.lineTo(G.input.mx - 4, G.input.my);
+    ctx.moveTo(G.input.mx + 4, G.input.my); ctx.lineTo(G.input.mx + 14, G.input.my);
+    ctx.moveTo(G.input.mx, G.input.my - 14); ctx.lineTo(G.input.mx, G.input.my - 4);
+    ctx.moveTo(G.input.mx, G.input.my + 4); ctx.lineTo(G.input.mx, G.input.my + 14);
+    ctx.stroke();
+  }
+
+  // flash
+  if (G.flash > 0.01) {
+    ctx.fillStyle = `rgba(200,170,255,${G.flash})`;
+    ctx.fillRect(0, 0, W, H);
+  }
+  // vignette
+  const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.72);
+  vg.addColorStop(0, 'rgba(0,0,0,0)');
+  vg.addColorStop(1, 'rgba(0,0,0,0.5)');
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+}
+
+// =====================================================================
+//  Main loop
+// =====================================================================
+let last = performance.now();
+function loop(now) {
+  let dtSec = (now - last) / 1000;
+  last = now;
+  if (dtSec > 0.05) dtSec = 0.05;            // clamp big gaps (tab switch)
+  if (dtSec < 0) dtSec = 0;                   // guard against clock going backwards
+  const dt = dtSec * 60;                      // dt in 60fps-frames
+  if (G.running) update(dt, dtSec);
+  render();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

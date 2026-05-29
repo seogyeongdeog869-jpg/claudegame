@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>PLANET MERGE · 우주 합치기</title>
+<style>
+  :root { --accent:#7cc4ff; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: radial-gradient(120% 120% at 50% 0%, #161634 0%, #0a0a18 55%, #050509 100%);
+    color: #eef1ff;
+    font-family: -apple-system, "Segoe UI", "Noto Sans KR", system-ui, sans-serif;
+    overflow: hidden;
+    user-select: none; -webkit-user-select: none;
+    touch-action: none;
+  }
+  #app {
+    position: fixed; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 10px;
+  }
+  #topbar {
+    display: flex; align-items: stretch; gap: 12px;
+    width: min(92vw, 420px);
+  }
+  .panel {
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.09);
+    border-radius: 14px;
+    padding: 8px 14px;
+    backdrop-filter: blur(6px);
+  }
+  #scorebox { flex: 1; }
+  #scorebox .label { font-size: 11px; letter-spacing: 2px; color: #8b93b8; }
+  #scorebox .val { font-size: 30px; font-weight: 800; line-height: 1.05; }
+  #bestbox { display:flex; flex-direction:column; justify-content:center; align-items:flex-end; min-width:78px; }
+  #bestbox .label { font-size: 10px; letter-spacing: 1px; color:#8b93b8; }
+  #bestbox .val { font-size: 18px; font-weight: 700; color: var(--accent); }
+  #nextbox {
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    min-width: 70px; gap:2px;
+  }
+  #nextbox .label { font-size: 10px; letter-spacing:1px; color:#8b93b8; }
+  #nextCanvas { width:42px; height:42px; }
+  #stage { position: relative; }
+  canvas#game {
+    display: block;
+    border-radius: 18px;
+    box-shadow: 0 0 1px rgba(255,255,255,0.15) inset,
+                0 24px 60px rgba(0,0,0,0.6),
+                0 0 70px rgba(70,110,255,0.18);
+    cursor: crosshair;
+  }
+  #hint {
+    font-size: 12px; color: #6f78a0; letter-spacing: .5px;
+    height: 14px;
+  }
+  /* 진화 트리 */
+  #tree {
+    display:flex; gap:5px; align-items:center; flex-wrap:wrap; justify-content:center;
+    width: min(92vw, 420px);
+    font-size: 0;
+  }
+  #tree .node {
+    width: 16px; height: 16px; border-radius: 50%;
+    box-shadow: 0 0 6px rgba(0,0,0,0.4) inset;
+    opacity: .35; transition: opacity .25s, transform .25s;
+  }
+  #tree .node.seen { opacity: 1; transform: scale(1.12); }
+  #tree .arrow { font-size: 9px; color:#444c70; }
+  /* overlay */
+  #overlay {
+    position: fixed; inset: 0; z-index: 20;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 18px;
+    background: radial-gradient(60% 60% at 50% 45%, rgba(10,10,25,0.82), rgba(5,5,12,0.95));
+    backdrop-filter: blur(3px);
+    text-align: center;
+    transition: opacity .35s;
+  }
+  #overlay.hidden { opacity: 0; pointer-events: none; }
+  #overlay h1 {
+    margin: 0; font-size: 44px; font-weight: 900; letter-spacing: 2px;
+    background: linear-gradient(90deg,#8ad,#c9a4ff,#ffd27c);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    text-shadow: 0 8px 40px rgba(120,150,255,0.25);
+  }
+  #overlay .sub { color:#aab1d6; font-size:15px; max-width: 300px; line-height:1.6; }
+  #overlay .finalScore { font-size: 22px; font-weight: 700; }
+  #overlay .finalScore b { color: var(--accent); font-size: 30px; }
+  button.play {
+    font-family: inherit; font-size: 18px; font-weight: 800; letter-spacing:1px;
+    color: #08111f;
+    background: linear-gradient(180deg,#9fd4ff,#5aa6ff);
+    border: none; border-radius: 40px;
+    padding: 14px 42px; cursor: pointer;
+    box-shadow: 0 10px 30px rgba(70,130,255,0.45), 0 0 0 1px rgba(255,255,255,0.4) inset;
+    transition: transform .12s, box-shadow .12s;
+  }
+  button.play:hover { transform: translateY(-2px); box-shadow: 0 16px 40px rgba(70,130,255,0.6); }
+  button.play:active { transform: translateY(1px) scale(.98); }
+  #overlay .keyrow { font-size:13px; color:#7e86ad; }
+  #overlay .keyrow b { color:#cfd5f5; }
+  a.back {
+    position: fixed; left: 14px; bottom: 12px; z-index: 25;
+    font-size: 12px; color: #6f78a0; text-decoration: none;
+    border: 1px solid rgba(255,255,255,0.1); border-radius: 20px;
+    padding: 6px 14px; background: rgba(255,255,255,0.03);
+  }
+  a.back:hover { color:#cfd5f5; border-color: rgba(255,255,255,0.25); }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="topbar">
+    <div class="panel" id="scorebox">
+      <div class="label">SCORE</div>
+      <div class="val" id="score">0</div>
+    </div>
+    <div class="panel" id="nextbox">
+      <div class="label">NEXT</div>
+      <canvas id="nextCanvas" width="84" height="84"></canvas>
+    </div>
+    <div class="panel" id="bestbox">
+      <div class="label">BEST</div>
+      <div class="val" id="best">0</div>
+    </div>
+  </div>
+
+  <div id="stage">
+    <canvas id="game"></canvas>
+  </div>
+
+  <div id="hint">움직여서 조준 · 클릭 / 탭으로 떨어뜨리기</div>
+  <div id="tree"></div>
+</div>
+
+<div id="overlay">
+  <h1>PLANET&nbsp;MERGE</h1>
+  <div class="sub">같은 천체를 떨어뜨려 합치세요.<br>운석에서 시작해 <b style="color:#ffd27c">태양</b>까지 키워보세요!</div>
+  <div class="finalScore" id="finalScore" style="display:none"></div>
+  <button class="play" id="playBtn">시작하기</button>
+  <div class="keyrow"><b>마우스/터치</b> 로 조준 · 떨어뜨리기 &nbsp;|&nbsp; <b>R</b> 다시하기</div>
+</div>
+
+<a class="back" href="index.html">← 게임 선택</a>
+
+<script>
+(() => {
+  "use strict";
+
+  // ===== 논리 보드 좌표 =====
+  const BOARD_W = 386;
+  const BOARD_H = 564;
+  const WALL = 0;               // 내부 좌표 기준 벽 두께
+  const DEAD_Y = 96;            // 위험선 (이 위로 정착하면 게임오버)
+  const SPAWN_Y = 52;           // 대기 중인 공의 중심 y
+
+  // ===== 천체 정의 (0 = 가장 작음) =====
+  const PLANETS = [
+    { r:15, name:"운석",   c1:"#b9bdc7", c2:"#6d717c", glow:"#9aa0aa" },
+    { r:21, name:"달",     c1:"#f1f2f7", c2:"#b9bccb", glow:"#dfe2ef" },
+    { r:28, name:"수성",   c1:"#d8b27c", c2:"#8a6233", glow:"#c79a5e" },
+    { r:36, name:"화성",   c1:"#ff7a4d", c2:"#9e2f12", glow:"#ff6a3c" },
+    { r:45, name:"금성",   c1:"#ffd98a", c2:"#c98c2e", glow:"#ffcf6a" },
+    { r:55, name:"지구",   c1:"#69c6ff", c2:"#1d5fae", glow:"#46a8ff" },
+    { r:66, name:"해왕성", c1:"#6f8bff", c2:"#26338f", glow:"#5566ff" },
+    { r:78, name:"천왕성", c1:"#9af0ec", c2:"#2f9aa0", glow:"#7fe6e2" },
+    { r:92, name:"토성",   c1:"#ffe2a0", c2:"#b88a3a", glow:"#ffd06a", ring:true },
+    { r:108,name:"목성",   c1:"#f0bd8c", c2:"#9c5f33", glow:"#e8a86a", bands:true },
+    { r:128,name:"태양",   c1:"#fff2a8", c2:"#ff8a00", glow:"#ffcf33", star:true },
+  ];
+  const MAX_SPAWN_LEVEL = 4;    // 떨어뜨릴 수 있는 최대 레벨(0~4)
+  const TOP_LEVEL = PLANETS.length - 1;
+
+  // ===== 물리 상수 =====
+  const GRAVITY = 0.62;
+  const WALL_REST = 0.18;
+  const BALL_REST = 0.08;
+  const FLOOR_FRICTION = 0.985;
+  const AIR = 0.999;
+  const MAX_SPEED = 34;
+  const ITER = 9;                // 충돌 해소 반복
+  const DROP_COOLDOWN = 22;      // 프레임
+  const DANGER_LIMIT = 90;       // 위험선 위 정착 허용 프레임(약 1.5초)
+  const SETTLE_GRACE = 36;       // 드롭 직후 위험 체크 유예
+
+  // ===== 캔버스 =====
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d");
+  const nextCanvas = document.getElementById("nextCanvas");
+  const nctx = nextCanvas.getContext("2d");
+  let scale = 1, dpr = 1;
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    const availW = Math.min(window.innerWidth * 0.92, 420);
+    // 위/아래 UI 영역 약 200px 확보
+    const availH = window.innerHeight - 210;
+    const ratio = BOARD_W / BOARD_H;
+    let w = availW, h = w / ratio;
+    if (h > availH) { h = availH; w = h * ratio; }
+    scale = w / BOARD_W;
+    canvas.style.width = w + "px";
+    canvas.style.height = h + "px";
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    ctx.setTransform(canvas.width / BOARD_W, 0, 0, canvas.height / BOARD_H, 0, 0);
+
+    const ndpr = dpr;
+    nextCanvas.width = 42 * ndpr; nextCanvas.height = 42 * ndpr;
+    nctx.setTransform(ndpr, 0, 0, ndpr, 0, 0);
+  }
+  window.addEventListener("resize", resize);
+
+  // ===== 사운드 (WebAudio) =====
+  let actx = null;
+  function audio() {
+    if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){} }
+    return actx;
+  }
+  function beep(freq, dur, type, vol, slideTo) {
+    const a = audio(); if (!a) return;
+    const t = a.currentTime;
+    const o = a.createOscillator();
+    const g = a.createGain();
+    o.type = type || "sine";
+    o.frequency.setValueAtTime(freq, t);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol || 0.12, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(a.destination);
+    o.start(t); o.stop(t + dur + 0.02);
+  }
+  function sndDrop() { beep(180, 0.09, "triangle", 0.08, 120); }
+  function sndMerge(level) {
+    const base = 240 * Math.pow(1.09, level);
+    beep(base, 0.14, "sine", 0.14, base * 1.5);
+    beep(base * 2.01, 0.10, "sine", 0.05);
+  }
+  function sndBig() { beep(523, 0.5, "sine", 0.18, 1046); beep(330, 0.5, "triangle", 0.08); }
+  function sndOver() { beep(220, 0.7, "sawtooth", 0.12, 60); }
+
+  // ===== 게임 상태 =====
+  let balls = [];
+  let particles = [];
+  let popups = [];
+  let score = 0;
+  let best = +(localStorage.getItem("planetmerge_best") || 0);
+  let current = randSpawnLevel();
+  let nextLevel = randSpawnLevel();
+  let dropX = BOARD_W / 2;
+  let cooldown = 0;
+  let running = false;
+  let gameOver = false;
+  let dangerFlash = 0;
+  let seen = new Array(PLANETS.length).fill(false);
+  let idCounter = 1;
+  let shakeT = 0, shakeMag = 0;
+
+  function randSpawnLevel() {
+    // 작은 것일수록 자주
+    const r = Math.random();
+    if (r < 0.40) return 0;
+    if (r < 0.70) return 1;
+    if (r < 0.88) return 2;
+    if (r < 0.97) return 3;
+    return 4;
+  }
+
+  function reset() {
+    balls = []; particles = []; popups = [];
+    score = 0; cooldown = 0; gameOver = false; dangerFlash = 0;
+    current = randSpawnLevel();
+    nextLevel = randSpawnLevel();
+    dropX = BOARD_W / 2;
+    seen = new Array(PLANETS.length).fill(false);
+    updateScore();
+    buildTree();
+  }
+
+  function newBall(x, y, level, vx, vy) {
+    return {
+      id: idCounter++, x, y, level,
+      vx: vx || 0, vy: vy || 0,
+      r: PLANETS[level].r,
+      age: 0, danger: 0, merged: false,
+      pop: 1.25,                 // 등장 스케일 애니메이션
+    };
+  }
+
+  // ===== 입력 =====
+  function clientToBoardX(clientX) {
+    const rect = canvas.getBoundingClientRect();
+    let x = (clientX - rect.left) / rect.width * BOARD_W;
+    return x;
+  }
+  function aimTo(clientX) {
+    if (!running || gameOver) return;
+    const r = PLANETS[current].r;
+    dropX = Math.max(r + 2, Math.min(BOARD_W - r - 2, clientToBoardX(clientX)));
+  }
+  function doDrop() {
+    if (!running || gameOver || cooldown > 0) return;
+    const r = PLANETS[current].r;
+    const x = Math.max(r + 2, Math.min(BOARD_W - r - 2, dropX));
+    const b = newBall(x, SPAWN_Y, current, 0, 0.5);
+    balls.push(b);
+    markSeen(current);
+    cooldown = DROP_COOLDOWN;
+    current = nextLevel;
+    nextLevel = randSpawnLevel();
+    drawNext();
+    sndDrop();
+  }
+
+  canvas.addEventListener("pointermove", e => aimTo(e.clientX));
+  canvas.addEventListener("pointerdown", e => { audio(); aimTo(e.clientX); });
+  canvas.addEventListener("pointerup", e => { aimTo(e.clientX); doDrop(); });
+  window.addEventListener("keydown", e => {
+    if (e.key === "r" || e.key === "R") { if (running) startGame(); }
+    if (e.key === " " && running && !gameOver) { e.preventDefault(); doDrop(); }
+    if (e.key === "ArrowLeft") dropX = Math.max(PLANETS[current].r+2, dropX - 14);
+    if (e.key === "ArrowRight") dropX = Math.min(BOARD_W-PLANETS[current].r-2, dropX + 14);
+  });
+
+  // ===== 물리 업데이트 =====
+  function physics() {
+    const n = balls.length;
+    // 적분 + 벽
+    for (let i = 0; i < n; i++) {
+      const b = balls[i];
+      b.age++;
+      b.vy += GRAVITY;
+      b.vx *= AIR; b.vy *= AIR;
+      // 속도 제한
+      const sp = Math.hypot(b.vx, b.vy);
+      if (sp > MAX_SPEED) { b.vx = b.vx / sp * MAX_SPEED; b.vy = b.vy / sp * MAX_SPEED; }
+      b.x += b.vx; b.y += b.vy;
+      // 좌우 벽
+      if (b.x - b.r < WALL) { b.x = WALL + b.r; b.vx = Math.abs(b.vx) * WALL_REST; }
+      if (b.x + b.r > BOARD_W - WALL) { b.x = BOARD_W - WALL - b.r; b.vx = -Math.abs(b.vx) * WALL_REST; }
+      // 바닥
+      if (b.y + b.r > BOARD_H - WALL) {
+        b.y = BOARD_H - WALL - b.r;
+        b.vy = -Math.abs(b.vy) * WALL_REST;
+        b.vx *= FLOOR_FRICTION;
+      }
+    }
+
+    // 충돌 해소 (여러 번 반복) + 머지 수집
+    const mergePairs = [];
+    for (let it = 0; it < ITER; it++) {
+      for (let i = 0; i < n; i++) {
+        const a = balls[i];
+        if (a.merged) continue;
+        for (let j = i + 1; j < n; j++) {
+          const b = balls[j];
+          if (b.merged) continue;
+          let dx = b.x - a.x, dy = b.y - a.y;
+          let dist = Math.hypot(dx, dy);
+          const minDist = a.r + b.r;
+          if (dist >= minDist) continue;
+          if (dist === 0) { dx = 0.5; dy = 0.5; dist = 0.707; }
+          const nx = dx / dist, ny = dy / dist;
+
+          // 같은 레벨 → 머지 (최종 레벨 제외)
+          // break: a가 한 프레임에 두 번 머지되어 공/점수가 중복 생성되는 것 방지
+          if (a.level === b.level && a.level < TOP_LEVEL && it === 0) {
+            a.merged = b.merged = true;
+            mergePairs.push([a, b]);
+            break;
+          }
+
+          // 위치 보정 (질량 = r^2 에 반비례)
+          const overlap = minDist - dist;
+          const ma = a.r * a.r, mb = b.r * b.r, mt = ma + mb;
+          a.x -= nx * overlap * (mb / mt);
+          a.y -= ny * overlap * (mb / mt);
+          b.x += nx * overlap * (ma / mt);
+          b.y += ny * overlap * (ma / mt);
+
+          // 속도 임펄스
+          const rvx = b.vx - a.vx, rvy = b.vy - a.vy;
+          const vn = rvx * nx + rvy * ny;
+          if (vn < 0) {
+            const jimp = -(1 + BALL_REST) * vn / mt;
+            a.vx -= jimp * mb * nx; a.vy -= jimp * mb * ny;
+            b.vx += jimp * ma * nx; b.vy += jimp * ma * ny;
+          }
+        }
+        // 벽 재투영 (보정으로 밀려난 경우)
+        if (a.x - a.r < WALL) a.x = WALL + a.r;
+        if (a.x + a.r > BOARD_W - WALL) a.x = BOARD_W - WALL - a.r;
+        if (a.y + a.r > BOARD_H - WALL) a.y = BOARD_H - WALL - a.r;
+      }
+    }
+
+    // 머지 실행
+    for (const [a, b] of mergePairs) {
+      const nl = a.level + 1;
+      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      const nb = newBall(mx, my, nl, (a.vx + b.vx) / 2, (a.vy + b.vy) / 2 - 1.5);
+      balls.push(nb);
+      // 점수: 합쳐진 결과 레벨 가중
+      const gain = (nl + 1) * (nl + 2);
+      addScore(gain, mx, my, nl);
+      burst(mx, my, PLANETS[nl].glow, 14 + nl * 2);
+      markSeen(nl);
+      if (nl >= 8) { shake(6 + nl); sndBig(); } else { sndMerge(nl); }
+      if (nl === TOP_LEVEL) { /* 태양 완성 보너스 */ addScore(500, mx, my - 30, nl); }
+    }
+    // 머지된 공 제거
+    if (mergePairs.length) balls = balls.filter(b => !b.merged);
+
+    // 위험 체크
+    let danger = false;
+    for (const b of balls) {
+      const top = b.y - b.r;
+      const slow = Math.hypot(b.vx, b.vy) < 1.2;
+      if (b.age > SETTLE_GRACE && top < DEAD_Y && slow) {
+        b.danger++;
+        if (top < DEAD_Y - 6) danger = true;
+        if (b.danger > DANGER_LIMIT) { endGame(); return; }
+      } else {
+        b.danger = Math.max(0, b.danger - 2);
+      }
+    }
+    dangerFlash = danger ? Math.min(dangerFlash + 1, 30) : Math.max(dangerFlash - 1, 0);
+  }
+
+  function addScore(v, x, y, level) {
+    score += v;
+    updateScore();
+    popups.push({ x, y, text: "+" + v, life: 50, color: level != null ? PLANETS[level].glow : "#fff" });
+  }
+  function updateScore() {
+    document.getElementById("score").textContent = score.toLocaleString();
+    if (score > best) { best = score; localStorage.setItem("planetmerge_best", best); }
+    document.getElementById("best").textContent = best.toLocaleString();
+  }
+  function markSeen(level) {
+    if (!seen[level]) { seen[level] = true; updateTree(); }
+  }
+
+  // ===== 파티클 / 흔들림 =====
+  function burst(x, y, color, count) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 1.5 + Math.random() * 5;
+      particles.push({
+        x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1,
+        life: 22 + Math.random() * 20, max: 42, color,
+        r: 1.5 + Math.random() * 3,
+      });
+    }
+  }
+  function shake(mag) { shakeT = 14; shakeMag = mag; }
+
+  function updateParticles() {
+    for (const p of particles) {
+      p.vy += 0.18; p.x += p.vx; p.y += p.vy; p.vx *= 0.96; p.life--;
+    }
+    particles = particles.filter(p => p.life > 0);
+    for (const p of popups) { p.y -= 0.7; p.life--; }
+    popups = popups.filter(p => p.life > 0);
+    if (shakeT > 0) shakeT--;
+  }
+
+  // ===== 렌더링 =====
+  function drawPlanet(g, x, y, r, level, t) {
+    const P = PLANETS[level];
+    g.save();
+    g.translate(x, y);
+
+    // 글로우
+    g.globalCompositeOperation = "lighter";
+    const glowR = r * (P.star ? 2.2 : 1.5);
+    const gg = g.createRadialGradient(0, 0, r * 0.6, 0, 0, glowR);
+    gg.addColorStop(0, hexA(P.glow, P.star ? 0.55 : 0.30));
+    gg.addColorStop(1, hexA(P.glow, 0));
+    g.fillStyle = gg;
+    g.beginPath(); g.arc(0, 0, glowR, 0, Math.PI * 2); g.fill();
+    g.globalCompositeOperation = "source-over";
+
+    // 토성 고리 (뒤)
+    if (P.ring) {
+      g.save();
+      g.rotate(-0.42);
+      g.strokeStyle = hexA("#ffe6b0", 0.22);
+      g.lineWidth = r * 0.16;
+      g.beginPath(); g.ellipse(0, 0, r * 1.7, r * 0.5, 0, Math.PI, Math.PI * 2); g.stroke();
+      g.restore();
+    }
+
+    // 본체 구
+    const grad = g.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.1, 0, 0, r);
+    grad.addColorStop(0, P.c1);
+    grad.addColorStop(1, P.c2);
+    g.fillStyle = grad;
+    g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill();
+
+    // 목성 줄무늬
+    if (P.bands) {
+      g.save();
+      g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.clip();
+      g.globalAlpha = 0.18; g.fillStyle = "#5a3a22";
+      for (let i = -3; i <= 3; i++) {
+        g.beginPath();
+        g.ellipse(0, i * r * 0.28, r, r * 0.10, 0, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.restore();
+    }
+
+    // 태양 코로나 펄스
+    if (P.star) {
+      g.globalCompositeOperation = "lighter";
+      g.globalAlpha = 0.25 + 0.15 * Math.sin(t * 0.12);
+      g.fillStyle = "#fff4c0";
+      g.beginPath(); g.arc(0, 0, r * 0.9, 0, Math.PI * 2); g.fill();
+      g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
+    }
+
+    // 하이라이트
+    const hl = g.createRadialGradient(-r * 0.38, -r * 0.42, 0, -r * 0.38, -r * 0.42, r * 0.9);
+    hl.addColorStop(0, "rgba(255,255,255,0.45)");
+    hl.addColorStop(0.4, "rgba(255,255,255,0.05)");
+    hl.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = hl;
+    g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill();
+
+    // 토성 고리 (앞)
+    if (P.ring) {
+      g.save();
+      g.rotate(-0.42);
+      g.strokeStyle = hexA("#ffe6b0", 0.5);
+      g.lineWidth = r * 0.16;
+      g.beginPath(); g.ellipse(0, 0, r * 1.7, r * 0.5, 0, 0, Math.PI); g.stroke();
+      g.restore();
+    }
+    g.restore();
+  }
+
+  let frame = 0;
+  function render() {
+    const t = frame;
+    ctx.save();
+    // 흔들림
+    if (shakeT > 0) {
+      const m = shakeMag * (shakeT / 14);
+      ctx.translate((Math.random() - 0.5) * m, (Math.random() - 0.5) * m);
+    }
+
+    // 배경
+    ctx.clearRect(-20, -20, BOARD_W + 40, BOARD_H + 40);
+    const bg = ctx.createLinearGradient(0, 0, 0, BOARD_H);
+    bg.addColorStop(0, "#10122e");
+    bg.addColorStop(1, "#070710");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, BOARD_W, BOARD_H);
+    drawStars(t);
+
+    // 위험선
+    const df = dangerFlash / 30;
+    ctx.strokeStyle = `rgba(255,${Math.round(90 - df*70)},${Math.round(110 - df*90)},${0.25 + df*0.55})`;
+    ctx.lineWidth = 2; ctx.setLineDash([8, 8]);
+    ctx.beginPath(); ctx.moveTo(0, DEAD_Y); ctx.lineTo(BOARD_W, DEAD_Y); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 조준선 + 대기 공
+    if (running && !gameOver && cooldown <= 0) {
+      const r = PLANETS[current].r;
+      ctx.strokeStyle = "rgba(255,255,255,0.18)";
+      ctx.lineWidth = 2; ctx.setLineDash([4, 8]);
+      ctx.beginPath(); ctx.moveTo(dropX, SPAWN_Y + r); ctx.lineTo(dropX, BOARD_H); ctx.stroke();
+      ctx.setLineDash([]);
+      drawPlanet(ctx, dropX, SPAWN_Y, r, current, t);
+    } else if (running && !gameOver) {
+      // 쿨다운 중 다음 공 살짝 표시
+      const r = PLANETS[current].r;
+      ctx.globalAlpha = 0.35;
+      drawPlanet(ctx, dropX, SPAWN_Y, r, current, t);
+      ctx.globalAlpha = 1;
+    }
+
+    // 공들
+    for (const b of balls) {
+      let r = b.r;
+      if (b.pop > 1) { r = b.r * b.pop; b.pop -= 0.04; if (b.pop < 1) b.pop = 1; }
+      drawPlanet(ctx, b.x, b.y, r, b.level, t);
+    }
+
+    // 파티클
+    ctx.globalCompositeOperation = "lighter";
+    for (const p of particles) {
+      ctx.globalAlpha = Math.max(0, p.life / p.max);
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+
+    // 점수 팝업
+    ctx.textAlign = "center"; ctx.font = "bold 18px system-ui, sans-serif";
+    for (const p of popups) {
+      ctx.globalAlpha = Math.min(1, p.life / 22);
+      ctx.fillStyle = p.color;
+      ctx.fillText(p.text, p.x, p.y);
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.restore();
+  }
+
+  // 배경 별
+  const stars = [];
+  for (let i = 0; i < 70; i++) {
+    stars.push({ x: Math.random() * BOARD_W, y: Math.random() * BOARD_H, r: Math.random() * 1.3 + 0.2, ph: Math.random() * 6.28, sp: 0.5 + Math.random() });
+  }
+  function drawStars(t) {
+    for (const s of stars) {
+      const tw = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(t * 0.03 * s.sp + s.ph));
+      ctx.fillStyle = `rgba(200,215,255,${tw * 0.7})`;
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  // 다음 행성 미리보기
+  function drawNext() {
+    nctx.clearRect(0, 0, 42, 42);
+    const r = Math.min(16, PLANETS[nextLevel].r * 0.5);
+    drawPlanet(nctx, 21, 21, r, nextLevel, frame);
+  }
+
+  // ===== 진화 트리 UI =====
+  function buildTree() {
+    const tree = document.getElementById("tree");
+    tree.innerHTML = "";
+    PLANETS.forEach((P, i) => {
+      const node = document.createElement("div");
+      node.className = "node" + (seen[i] ? " seen" : "");
+      node.dataset.idx = i;
+      node.style.background = `radial-gradient(circle at 35% 35%, ${P.c1}, ${P.c2})`;
+      node.style.width = node.style.height = (10 + i * 1.1) + "px";
+      node.title = P.name;
+      tree.appendChild(node);
+      if (i < PLANETS.length - 1) {
+        const ar = document.createElement("span");
+        ar.className = "arrow"; ar.textContent = "›";
+        tree.appendChild(ar);
+      }
+    });
+  }
+  function updateTree() {
+    const nodes = document.querySelectorAll("#tree .node");
+    nodes.forEach(n => { if (seen[+n.dataset.idx]) n.classList.add("seen"); });
+  }
+
+  // ===== 유틸 =====
+  function hexA(hex, a) {
+    hex = hex.replace("#", "");
+    if (hex.length === 3) hex = hex.split("").map(c => c + c).join("");
+    const n = parseInt(hex, 16);
+    return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${a})`;
+  }
+
+  // ===== 게임 루프 =====
+  let acc = 0, last = 0;
+  const STEP = 1000 / 60;
+  function loop(ts) {
+    if (!last) last = ts;
+    let dt = ts - last; last = ts;
+    if (dt > 100) dt = 100;
+    acc += dt;
+    let steps = 0;
+    while (acc >= STEP && steps < 5) {
+      if (running && !gameOver) {
+        if (cooldown > 0) cooldown--;
+        physics();
+        updateParticles();
+      } else {
+        updateParticles();
+      }
+      acc -= STEP; steps++; frame++;
+    }
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  // ===== 시작 / 종료 =====
+  const overlay = document.getElementById("overlay");
+  function startGame() {
+    audio();
+    reset();
+    running = true; gameOver = false;
+    overlay.classList.add("hidden");
+    drawNext();
+  }
+  function endGame() {
+    gameOver = true;
+    sndOver();
+    // 큰 폭발
+    for (const b of balls) burst(b.x, b.y, PLANETS[b.level].glow, 6);
+    shake(10);
+    const fs = document.getElementById("finalScore");
+    fs.style.display = "block";
+    fs.innerHTML = `점수 <b>${score.toLocaleString()}</b>${score >= best ? " &nbsp;🏆 최고기록!" : ""}`;
+    overlay.querySelector(".sub").innerHTML =
+      `가장 큰 천체: <b style="color:${PLANETS[maxSeen()].glow}">${PLANETS[maxSeen()].name}</b><br>다시 도전해보세요!`;
+    overlay.querySelector("h1").textContent = "GAME OVER";
+    document.getElementById("playBtn").textContent = "다시하기";
+    setTimeout(() => overlay.classList.remove("hidden"), 700);
+  }
+  function maxSeen() {
+    let m = 0; for (let i = 0; i < seen.length; i++) if (seen[i]) m = i; return m;
+  }
+
+  document.getElementById("playBtn").addEventListener("click", startGame);
+
+  // ===== 초기화 =====
+  resize();
+  buildTree();
+  updateScore();
+  drawNext();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

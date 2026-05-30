@@ -2,166 +2,197 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+
 <title>블랙홀에게 먹이주기 · Feed the Black Hole</title>
 <style>
-  :root { --acc:#7a5cff; --acc2:#43e8d8; --gold:#ffd23f; }
-  html, body {
-    margin:0; padding:0; height:100%;
-    background:#04040a; color:#fff; overflow:hidden;
-    font-family:-apple-system,"Segoe UI","Malgun Gothic",sans-serif;
-    user-select:none; -webkit-user-select:none; touch-action:none;
-  }
+  :root { --acc:#8a6cff; --acc2:#43e8d8; --gold:#ffd23f; --dm:#ff5ce0; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; padding:0; height:100%; background:#03030a; color:#fff; overflow:hidden;
+    font-family:-apple-system,"Segoe UI","Malgun Gothic",sans-serif; user-select:none; -webkit-user-select:none; touch-action:none; }
   #game { display:block; position:fixed; inset:0; cursor:none; }
 
   /* ---------- HUD ---------- */
   #hud { position:fixed; inset:0; pointer-events:none; z-index:5; }
-  #matter {
-    position:absolute; top:14px; left:20px; font-weight:900; line-height:1;
-    text-shadow:0 0 18px rgba(122,92,255,.8),0 3px 0 #000;
-  }
-  #matter small { display:block; font-size:11px; font-weight:700; letter-spacing:3px; opacity:.6; margin-bottom:3px; }
-  #matter span { font-size:40px; }
-  #matter b { color:var(--acc2); }
+  .panel { background:rgba(14,14,28,.42); border:1px solid rgba(255,255,255,.10);
+    border-radius:14px; backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); box-shadow:0 6px 24px rgba(0,0,0,.35); }
+  #matter { position:absolute; top:14px; left:16px; padding:10px 16px; }
+  #matter small { display:block; font-size:10px; font-weight:800; letter-spacing:3px; opacity:.55; }
+  #matter span { font-weight:900; font-size:34px; line-height:1.05; text-shadow:0 0 16px rgba(138,108,255,.7); }
+  #matter span b { color:var(--acc2); }
+  #rate { font-size:12px; opacity:.6; font-weight:700; }
 
-  #center { position:absolute; top:16px; left:50%; transform:translateX(-50%); width:min(54vw,460px); text-align:center; }
-  #roundLbl { font-weight:900; font-size:16px; letter-spacing:1px; text-shadow:0 2px 6px #000; }
-  #timeLbl  { font-weight:900; font-size:24px; letter-spacing:1px; text-shadow:0 2px 8px #000; margin:2px 0 6px; }
-  #goalBarWrap { height:12px; border-radius:7px; background:rgba(255,255,255,.12); overflow:hidden; box-shadow:inset 0 0 0 1px rgba(255,255,255,.15); }
+  #center { position:absolute; top:14px; left:50%; transform:translateX(-50%); width:min(56vw,460px); padding:8px 14px 11px; text-align:center; }
+  #roundLbl { font-weight:900; font-size:15px; letter-spacing:1px; }
+  #roundLbl b { color:var(--acc2); }
+  #timeLbl  { font-weight:900; font-size:22px; margin:1px 0 6px; }
+  #goalBarWrap { height:12px; border-radius:7px; background:rgba(255,255,255,.10); overflow:hidden; box-shadow:inset 0 0 0 1px rgba(255,255,255,.12); }
   #goalBar { height:100%; width:0%; border-radius:7px; background:linear-gradient(90deg,var(--acc2),var(--acc)); transition:width .12s linear; }
-  #goalTxt { font-size:11px; opacity:.7; margin-top:5px; letter-spacing:1px; }
+  #goalTxt { font-size:11px; opacity:.72; margin-top:5px; letter-spacing:.5px; }
 
-  #tip { position:absolute; bottom:18px; left:50%; transform:translateX(-50%); font-size:13px; opacity:.5; letter-spacing:1px; text-align:center; }
+  #dmBox { position:absolute; top:14px; right:16px; padding:9px 14px; text-align:right; }
+  #dmBox small { display:block; font-size:10px; font-weight:800; letter-spacing:2px; opacity:.55; }
+  #dmBox span { font-weight:900; font-size:22px; color:var(--dm); text-shadow:0 0 16px rgba(255,92,224,.6); }
+  #dmBox em { font-style:normal; font-size:11px; opacity:.6; display:block; }
 
-  /* ---------- popups ---------- */
-  #popup { position:absolute; left:50%; top:34%; transform:translate(-50%,-50%); text-align:center; opacity:0; pointer-events:none; }
+  #tip { position:absolute; bottom:16px; left:50%; transform:translateX(-50%); font-size:13px; opacity:.45; letter-spacing:.5px; text-align:center; }
+
+  #popup { position:absolute; left:50%; top:32%; transform:translate(-50%,-50%); text-align:center; opacity:0; pointer-events:none; }
   #popup .p1 { font-weight:900; font-size:38px; text-shadow:0 0 26px var(--acc),0 3px 0 #000; }
   #popup .p2 { font-weight:700; font-size:15px; opacity:.85; margin-top:4px; letter-spacing:2px; }
 
   /* ---------- overlays ---------- */
-  .overlay { position:fixed; inset:0; z-index:20; display:flex; flex-direction:column;
-    align-items:center; justify-content:center; text-align:center; padding:24px;
-    background:radial-gradient(circle at center, rgba(70,40,140,.35), rgba(3,3,10,.94) 65%); }
-  #title { cursor:pointer; }
-  #title h1 { margin:0; font-weight:900; letter-spacing:4px; font-size:clamp(34px,8vw,76px);
-    background:linear-gradient(180deg,#fff,var(--acc)); -webkit-background-clip:text; background-clip:text; color:transparent;
-    text-shadow:0 0 60px rgba(122,92,255,.5); }
-  #title h1 .ko { display:block; font-size:clamp(18px,4.5vw,30px); letter-spacing:8px; margin-top:2px;
+  .overlay { position:fixed; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center; padding:24px; overflow-y:auto; background:radial-gradient(circle at center, rgba(60,30,120,.34), rgba(3,3,10,.95) 66%); }
+  #title { cursor:default; }
+  #title h1 { margin:0; font-weight:900; letter-spacing:3px; font-size:clamp(32px,8vw,74px);
+    background:linear-gradient(180deg,#fff,var(--acc)); -webkit-background-clip:text; background-clip:text; color:transparent; text-shadow:0 0 70px rgba(138,108,255,.5); }
+  #title h1 .ko { display:block; font-size:clamp(17px,4.5vw,30px); letter-spacing:8px; margin-top:2px;
     background:linear-gradient(180deg,var(--acc2),#43a0e8); -webkit-background-clip:text; background-clip:text; color:transparent; }
-  .overlay p { font-size:16px; opacity:.88; margin:7px 0; line-height:1.6; max-width:600px; }
-  .overlay .blink { margin-top:24px; font-size:22px; font-weight:800; color:var(--gold); animation:blink 1.05s infinite; }
-  @keyframes blink { 50% { opacity:.25; } }
+  .overlay p { font-size:15px; opacity:.88; margin:7px 0; line-height:1.6; max-width:600px; }
+  .btn { margin-top:8px; padding:13px 34px; font-weight:900; font-size:17px; letter-spacing:1px; border:none; border-radius:12px;
+    cursor:pointer; color:#0a0a14; background:linear-gradient(90deg,var(--acc2),var(--acc)); box-shadow:0 6px 24px rgba(138,108,255,.5); transition:filter .12s, transform .08s; }
+  .btn:hover { filter:brightness(1.1); transform:translateY(-1px); }
+  .btn.ghost { background:transparent; color:#fff; border:1px solid rgba(255,255,255,.25); box-shadow:none; font-size:13px; padding:9px 18px; }
+  .btn.dm { background:linear-gradient(90deg,var(--dm),#a93bff); color:#fff; }
+  .row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; justify-content:center; margin-top:14px; }
+  #titleStats { font-size:13px; opacity:.7; margin-top:6px; line-height:1.7; }
 
-  /* ---------- shop ---------- */
-  #shop { display:none; }
-  #shop h2 { margin:0 0 2px; font-size:clamp(26px,5vw,40px); font-weight:900; letter-spacing:2px;
+  /* shop / prestige */
+  #shop, #prestige { display:none; }
+  .ov h2 { margin:0 0 2px; font-size:clamp(24px,5vw,38px); font-weight:900; letter-spacing:2px;
     background:linear-gradient(180deg,#fff,var(--acc2)); -webkit-background-clip:text; background-clip:text; color:transparent; }
-  #shopSub { font-size:14px; opacity:.7; margin-bottom:14px; }
-  #shopMatter { font-weight:900; font-size:26px; margin-bottom:16px; }
-  #shopMatter b { color:var(--acc2); }
-  #cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px;
-    width:min(94vw,820px); max-height:58vh; overflow:auto; padding:4px; }
-  .card { background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.12); border-radius:14px;
-    padding:14px; text-align:left; cursor:pointer; transition:transform .08s, background .15s, border-color .15s; position:relative; }
-  .card:hover { background:rgba(122,92,255,.16); border-color:var(--acc); transform:translateY(-2px); }
-  .card.broke { opacity:.45; cursor:not-allowed; }
-  .card .ic { font-size:26px; }
-  .card .nm { font-weight:900; font-size:16px; margin-top:4px; }
-  .card .lv { position:absolute; top:12px; right:12px; font-size:12px; font-weight:800; color:var(--acc2);
-    background:rgba(67,232,216,.12); padding:3px 8px; border-radius:8px; }
-  .card .ds { font-size:12px; opacity:.72; margin:6px 0 10px; line-height:1.45; min-height:34px; }
-  .card .cost { font-weight:900; font-size:15px; color:var(--gold); }
+  #prestige h2 { background:linear-gradient(180deg,#fff,var(--dm)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .ovSub { font-size:13px; opacity:.72; margin-bottom:10px; }
+  .cur { font-weight:900; font-size:24px; margin-bottom:14px; }
+  .cur b { color:var(--acc2); } #prestige .cur b { color:var(--dm); }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(186px,1fr)); gap:11px; width:min(95vw,880px); max-height:56vh; overflow:auto; padding:4px; touch-action:pan-y; -webkit-overflow-scrolling:touch; }
+  .card { background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.12); border-radius:14px; padding:13px; text-align:left;
+    cursor:pointer; position:relative; transition:transform .08s, background .15s, border-color .15s; }
+  .card:hover { background:rgba(138,108,255,.16); border-color:var(--acc); transform:translateY(-2px); }
+  #prestige .card:hover { background:rgba(255,92,224,.14); border-color:var(--dm); }
+  .card.broke { opacity:.42; cursor:not-allowed; }
+  .card .ic { font-size:25px; }
+  .card .nm { font-weight:900; font-size:15px; margin-top:3px; }
+  .card .lv { position:absolute; top:11px; right:11px; font-size:11px; font-weight:800; color:var(--acc2); background:rgba(67,232,216,.12); padding:3px 8px; border-radius:8px; }
+  #prestige .card .lv { color:var(--dm); background:rgba(255,92,224,.12); }
+  .card .ds { font-size:11.5px; opacity:.72; margin:5px 0 9px; line-height:1.42; min-height:32px; }
+  .card .cost { font-weight:900; font-size:14px; color:var(--gold); }
   .card .cost.cant { color:#ff5c7a; }
-  #nextBtn { margin-top:18px; padding:14px 40px; font-weight:900; font-size:18px; letter-spacing:1px;
-    border:none; border-radius:12px; cursor:pointer; color:#0a0a14;
-    background:linear-gradient(90deg,var(--acc2),var(--acc)); box-shadow:0 6px 24px rgba(122,92,255,.5); }
-  #nextBtn:hover { filter:brightness(1.1); }
   .hidden { display:none !important; }
+  ::-webkit-scrollbar { width:9px; } ::-webkit-scrollbar-thumb { background:rgba(255,255,255,.18); border-radius:6px; }
+  /* ---------- mobile / narrow screens ---------- */
+  @media (max-width:600px) {
+    #matter { padding:7px 11px; } #matter span { font-size:23px; } #matter small { font-size:9px; letter-spacing:2px; } #rate { font-size:10px; }
+    #center { width:90vw; top:58px; padding:5px 12px 7px; } #timeLbl { font-size:18px; } #roundLbl { font-size:12px; } #goalTxt { font-size:10px; }
+    #dmBox { padding:6px 9px; } #dmBox span { font-size:15px; } #dmBox small { font-size:8px; }
+    #tip { font-size:11px; bottom:10px; width:94vw; line-height:1.4; }
+    #popup .p1 { font-size:28px; } #popup .p2 { font-size:12px; }
+    .overlay { padding:18px; } .overlay p { font-size:13px; }
+    .cards { grid-template-columns:repeat(auto-fit,minmax(136px,1fr)); max-height:48vh; gap:8px; }
+    .card { padding:10px; } .card .ic { font-size:21px; } .card .nm { font-size:12.5px; } .card .ds { font-size:10px; min-height:30px; } .card .cost { font-size:12.5px; }
+    .card .lv { top:9px; right:9px; font-size:10px; padding:2px 6px; }
+    .btn { padding:14px 22px; font-size:16px; } .btn.ghost { padding:11px 16px; }
+    .cur { font-size:20px; }
+  }
 </style>
 </head>
 <body>
 <canvas id="game"></canvas>
 
 <div id="hud">
-  <div id="matter"><small>MATTER</small><span><b id="matterVal">0</b></span></div>
-  <div id="center">
-    <div id="roundLbl">라운드 1</div>
+  <div id="matter" class="panel"><small>MATTER 매터</small><span>◈ <b id="matterVal">0</b></span><div id="rate">+0 /초</div></div>
+  <div id="center" class="panel">
+    <div id="roundLbl">라운드 <b>1</b></div>
     <div id="timeLbl">0:30</div>
     <div id="goalBarWrap"><div id="goalBar"></div></div>
     <div id="goalTxt">목표 0</div>
   </div>
+  <div id="dmBox" class="panel"><small>DARK MATTER</small><span>✦ <b id="dmVal">0</b></span><em id="dmMult">×1.0</em></div>
   <div id="popup"><div class="p1"></div><div class="p2"></div></div>
-  <div id="tip">커서를 천체 위에 올려두면 부서져 빨려 들어갑니다 · 클릭 X</div>
+  <div id="tip">천체 위에 <b>커서·손가락</b>을 올려두면 부서져 빨려 들어갑니다 · 클릭/탭 길게 X</div>
 </div>
 
-<!-- start -->
 <div id="title" class="overlay">
   <h1>FEED THE BLACK HOLE<span class="ko">블랙홀에게 먹이주기</span></h1>
-  <p>화면 가운데 <b>블랙홀</b>에게 먹이를 주세요.<br>
-     <b>커서를 천체(소행성·행성·별) 위에 올리기만</b> 하면 부서지고,
+  <p>화면 가운데 <b>블랙홀</b>에게 먹이를 주세요. <b>커서를 천체 위에 올리기만</b> 하면 부서지고,
      그 조각이 블랙홀로 빨려 들어가며 <b>매터</b>를 모읍니다.</p>
-  <p style="opacity:.7;font-size:14px;">라운드마다 제한 시간 안에 목표를 채우고, 매터로 업그레이드를 사서 더 강해지세요.</p>
-  <div class="blink">▶ 클릭 / 탭 해서 시작</div>
+  <div id="titleStats"></div>
+  <div class="row">
+    <button class="btn" id="startBtn">▶ 시작</button>
+    <button class="btn ghost" id="wipeBtn">기록 초기화</button>
+  </div>
 </div>
 
-<!-- shop -->
-<div id="shop" class="overlay">
+<div id="shop" class="overlay ov">
   <h2>업그레이드 상점</h2>
-  <div id="shopSub"></div>
-  <div id="shopMatter">보유 매터 <b id="shopMatterVal">0</b></div>
-  <div id="cards"></div>
-  <button id="nextBtn">다음 라운드 ▶</button>
+  <div class="ovSub" id="shopSub"></div>
+  <div class="cur">보유 매터 <b id="shopMatterVal">0</b></div>
+  <div class="cards" id="cards"></div>
+  <div class="row">
+    <button class="btn" id="nextBtn">다음 라운드 ▶</button>
+    <button class="btn dm" id="toPrestige">✦ 특이점 붕괴</button>
+  </div>
+</div>
+
+<div id="prestige" class="overlay ov">
+  <h2>특이점 붕괴 · PRESTIGE</h2>
+  <div class="ovSub" id="prestigeSub"></div>
+  <div class="cur">보유 암흑물질 <b id="dmShopVal">0</b></div>
+  <div class="cards" id="pcards"></div>
+  <div class="row">
+    <button class="btn dm" id="collapseBtn">✦ 붕괴하고 환생</button>
+    <button class="btn ghost" id="backBtn">← 돌아가기</button>
+  </div>
 </div>
 
 <script>
 "use strict";
 // =====================================================================
-//  FEED THE BLACK HOLE  ·  블랙홀에게 먹이주기
-//  Hover the cursor over celestial bodies -> they crumble -> matter
-//  spirals into the central black hole. Timed rounds + upgrade shop.
-//  Single file, no assets.
+//  FEED THE BLACK HOLE · 블랙홀에게 먹이주기
+//  Hover cursor over celestial bodies -> they crumble -> matter spirals
+//  into the central black hole. Timed rounds, upgrade shop, prestige,
+//  autosave. Single file, no assets.
 // =====================================================================
 
 const cvs = document.getElementById('game');
 const ctx = cvs.getContext('2d');
 
-// HUD refs
-const matterVal = document.getElementById('matterVal');
-const roundLbl  = document.getElementById('roundLbl');
-const timeLbl   = document.getElementById('timeLbl');
-const goalBar   = document.getElementById('goalBar');
-const goalTxt   = document.getElementById('goalTxt');
-const popupEl   = document.getElementById('popup');
-const titleEl   = document.getElementById('title');
-const shopEl    = document.getElementById('shop');
-const shopSub   = document.getElementById('shopSub');
-const shopMatterVal = document.getElementById('shopMatterVal');
-const cardsEl   = document.getElementById('cards');
-const nextBtn   = document.getElementById('nextBtn');
+const $ = id => document.getElementById(id);
+const matterVal = $('matterVal'), rateEl = $('rate'), roundLbl = $('roundLbl'),
+  timeLbl = $('timeLbl'), goalBar = $('goalBar'), goalTxt = $('goalTxt'),
+  dmVal = $('dmVal'), dmMult = $('dmMult'), popupEl = $('popup'),
+  titleEl = $('title'), titleStats = $('titleStats'), shopEl = $('shop'),
+  shopSub = $('shopSub'), shopMatterVal = $('shopMatterVal'), cardsEl = $('cards'),
+  prestigeEl = $('prestige'), prestigeSub = $('prestigeSub'), dmShopVal = $('dmShopVal'), pcardsEl = $('pcards');
 
-let W = 0, H = 0, DPR = 1;
+const MOBILE = (typeof matchMedia !== 'undefined' && matchMedia('(pointer:coarse)').matches)
+  || (typeof navigator !== 'undefined' && /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || ''));
+let W = 0, H = 0, DPR = 1, bg = null;
 function resize() {
-  DPR = Math.min(2, window.devicePixelRatio || 1);
+  DPR = Math.min(MOBILE ? 1.5 : 2, window.devicePixelRatio || 1);
   W = window.innerWidth; H = window.innerHeight;
   cvs.width = Math.floor(W * DPR); cvs.height = Math.floor(H * DPR);
   cvs.style.width = W + 'px'; cvs.style.height = H + 'px';
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  buildBG();
 }
-window.addEventListener('resize', resize); resize();
+window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', () => setTimeout(resize, 250));
 const cx = () => W / 2, cy = () => H / 2;
 
-// ---- math ----
 const TAU = Math.PI * 2;
-const rand  = (a, b) => a + Math.random() * (b - a);
+const rand = (a, b) => a + Math.random() * (b - a);
 const randi = (a, b) => Math.floor(rand(a, b + 1));
-const pick  = a => a[(Math.random() * a.length) | 0];
+const pick = a => a[(Math.random() * a.length) | 0];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
-const lerp  = (a, b, t) => a + (b - a) * t;
-const damp  = (c, t, k, dt) => lerp(c, t, 1 - Math.pow(1 - k, dt));
+const lerp = (a, b, t) => a + (b - a) * t;
+const damp = (c, t, k, dt) => lerp(c, t, 1 - Math.pow(1 - k, dt));
 function fmt(n) { n = Math.floor(n);
-  if (n >= 1e9) return (n/1e9).toFixed(2)+'B';
-  if (n >= 1e6) return (n/1e6).toFixed(2)+'M';
-  if (n >= 1e3) return (n/1e3).toFixed(1)+'K';
+  if (n >= 1e12) return (n / 1e12).toFixed(2) + 'T';
+  if (n >= 1e9) return (n / 1e9).toFixed(2) + 'B';
+  if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M';
+  if (n >= 1e3) return (n / 1e3).toFixed(2) + 'K';
   return '' + n;
 }
 
@@ -170,198 +201,245 @@ function fmt(n) { n = Math.floor(n);
 // =====================================================================
 const ACtx = window.AudioContext || window.webkitAudioContext;
 let actx = null, master = null;
-function initAudio() {
-  if (actx) { if (actx.state === 'suspended') actx.resume(); return; }
-  actx = new ACtx(); master = actx.createGain(); master.gain.value = 0.5; master.connect(actx.destination);
-}
-function blip(o) {
-  if (!actx) return;
-  const t = actx.currentTime, dur = o.dur || 0.1;
+function initAudio() { if (actx) { if (actx.state === 'suspended') actx.resume(); return; }
+  actx = new ACtx(); master = actx.createGain(); master.gain.value = 0.45; master.connect(actx.destination); }
+function blip(o) { if (!actx) return; const t = actx.currentTime, dur = o.dur || 0.1;
   const osc = actx.createOscillator(), g = actx.createGain();
-  osc.type = o.type || 'sine';
-  osc.frequency.setValueAtTime(o.f0 || 300, t);
+  osc.type = o.type || 'sine'; osc.frequency.setValueAtTime(o.f0 || 300, t);
   if (o.f1 != null) osc.frequency.exponentialRampToValueAtTime(Math.max(1, o.f1), t + dur);
-  g.gain.setValueAtTime(0, t);
-  g.gain.linearRampToValueAtTime(o.vol || 0.18, t + 0.005);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(o.vol || 0.18, t + 0.005);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  osc.connect(g); g.connect(master); osc.start(t); osc.stop(t + dur + 0.02);
-}
-function noise(o) {
-  if (!actx) return;
-  const t = actx.currentTime, dur = o.dur || 0.12;
+  osc.connect(g); g.connect(master); osc.start(t); osc.stop(t + dur + 0.02); }
+function noise(o) { if (!actx) return; const t = actx.currentTime, dur = o.dur || 0.12;
   const buf = actx.createBuffer(1, Math.max(1, (actx.sampleRate * dur) | 0), actx.sampleRate);
-  const d = buf.getChannelData(0);
-  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+  const d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
   const src = actx.createBufferSource(); src.buffer = buf;
   const f = actx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = o.filter || 1800; f.Q.value = o.q || 1;
-  const g = actx.createGain(); g.gain.value = o.vol || 0.2;
-  src.connect(f); f.connect(g); g.connect(master); src.start(t);
-}
-let lastConsumeSfx = 0, lastBreakSfx = 0;
+  const g = actx.createGain(); g.gain.value = o.vol || 0.2; src.connect(f); f.connect(g); g.connect(master); src.start(t); }
+let lastConsume = 0, lastBreak = 0;
 const SFX = {
-  consume(v) { const now = performance.now(); if (now - lastConsumeSfx < 45) return; lastConsumeSfx = now;
-    blip({ type: 'triangle', f0: 500 + Math.random() * 300, f1: 1100, dur: 0.06, vol: 0.05 }); },
-  brk(tier) { const now = performance.now(); if (now - lastBreakSfx < 55) return; lastBreakSfx = now;
-    noise({ dur: 0.05, filter: 2600 - tier * 300, q: 0.7, vol: 0.05 }); },
-  destroy(tier) { blip({ type: 'sawtooth', f0: 150 + tier * 20, f1: 50, dur: 0.32, vol: 0.2 });
-    noise({ dur: 0.3, filter: 700 + tier * 120, q: 0.5, vol: 0.28 }); },
-  buy()    { blip({ type: 'square', f0: 700, f1: 1300, dur: 0.09, vol: 0.14 }); blip({ type: 'triangle', f0: 1000, f1: 1600, dur: 0.12, vol: 0.1 }); },
-  clear()  { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => blip({ type: 'triangle', f0: f, f1: f, dur: 0.18, vol: 0.14 }), i * 80)); },
-  round()  { blip({ type: 'sine', f0: 120, f1: 380, dur: 0.4, vol: 0.18 }); },
-  time()   { blip({ type: 'sawtooth', f0: 300, f1: 90, dur: 0.5, vol: 0.18 }); },
-  zap()    { const now = performance.now(); if (now - lastBreakSfx < 40) return; noise({ dur: 0.05, filter: 4000, q: 2, vol: 0.05 }); },
+  consume() { const n = performance.now(); if (n - lastConsume < 50) return; lastConsume = n;
+    blip({ type: 'triangle', f0: 520 + Math.random() * 320, f1: 1150, dur: 0.06, vol: 0.045 }); },
+  brk(t) { const n = performance.now(); if (n - lastBreak < 55) return; lastBreak = n;
+    noise({ dur: 0.05, filter: 2600 - t * 280, q: 0.7, vol: 0.05 }); },
+  destroy(t) { blip({ type: 'sawtooth', f0: 150 + t * 18, f1: 48, dur: 0.34, vol: 0.2 }); noise({ dur: 0.32, filter: 680 + t * 110, q: 0.5, vol: 0.28 }); },
+  buy() { blip({ type: 'square', f0: 720, f1: 1320, dur: 0.09, vol: 0.13 }); blip({ type: 'triangle', f0: 1000, f1: 1650, dur: 0.12, vol: 0.1 }); },
+  clear() { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => blip({ type: 'triangle', f0: f, f1: f, dur: 0.18, vol: 0.13 }), i * 80)); },
+  round() { blip({ type: 'sine', f0: 120, f1: 380, dur: 0.4, vol: 0.17 }); },
+  time() { blip({ type: 'sawtooth', f0: 300, f1: 90, dur: 0.5, vol: 0.17 }); },
+  zap() { const n = performance.now(); if (n - lastBreak < 40) return; noise({ dur: 0.05, filter: 4200, q: 2, vol: 0.05 }); },
+  prestige() { [392, 523, 659, 784, 1047].forEach((f, i) => setTimeout(() => blip({ type: 'sawtooth', f0: f, f1: f * 1.5, dur: 0.3, vol: 0.14 }), i * 90)); },
 };
 
 // =====================================================================
-//  Upgrades
+//  Upgrades (reset on prestige) + Prestige upgrades (permanent)
 // =====================================================================
 const UP = {
-  power:  { ic:'🛠️', nm:'커서 파워',  ds:'커서가 천체를 더 빨리 분해', base:25,  mul:1.5,  lvl:0, val: l => 16 + 11 * l },
-  radius: { ic:'🎯', nm:'커서 범위',  ds:'커서의 분해 반경이 커짐',     base:30,  mul:1.55, lvl:0, val: l => 44 + 12 * l },
-  absorb: { ic:'🌀', nm:'흡입력',     ds:'매터가 블랙홀로 더 빠르게',   base:35,  mul:1.5,  lvl:0, val: l => 1 + 0.35 * l },
-  value:  { ic:'💎', nm:'매터 가치',  ds:'매터 한 조각의 가치 증가',    base:50,  mul:1.65, lvl:0, val: l => 1 + 0.6 * l },
-  time:   { ic:'⏱️', nm:'시간 연장',  ds:'라운드 제한 시간 +4초',       base:55,  mul:1.7,  lvl:0, val: l => 30 + 4 * l },
-  auto:   { ic:'🤖', nm:'분해 드론',  ds:'천체를 자동으로 분해하는 드론', base:110, mul:1.85, lvl:0, val: l => l },
-  chain:  { ic:'⚡', nm:'연쇄 번개',  ds:'분해 시 주변 천체로 전이',     base:140, mul:1.95, lvl:0, val: l => l },
-  crit:   { ic:'💥', nm:'크리티컬',  ds:'분해 시 황금 조각(매터 ×3) 확률', base:90,  mul:1.7,  lvl:0, val: l => Math.min(0.6, 0.09 * l) },
-  shock:  { ic:'🔥', nm:'충격파',    ds:'천체 파괴 시 주변 폭발(연쇄)', base:130, mul:1.85, lvl:0, val: l => l },
-  pulver: { ic:'✨', nm:'분쇄력',    ds:'한 번에 더 많은 조각으로 분해', base:70,  mul:1.6,  lvl:0, val: l => 1 + 0.5 * l },
-  density:{ ic:'🌠', nm:'천체 밀도',  ds:'천체가 더 많이·빠르게 생성',   base:120, mul:1.8,  lvl:0, val: l => l },
+  power:  { ic:'🛠️', nm:'커서 파워',  ds:'천체를 더 빨리 분해',          base:25,  mul:1.5,  lvl:0, val:l=>16+11*l },
+  radius: { ic:'🎯', nm:'커서 범위',  ds:'커서 분해 반경 증가',           base:30,  mul:1.55, lvl:0, val:l=>44+12*l },
+  absorb: { ic:'🌀', nm:'흡입력',     ds:'매터가 더 빠르게 빨려듦',        base:35,  mul:1.5,  lvl:0, val:l=>1+0.35*l },
+  value:  { ic:'💎', nm:'매터 가치',  ds:'조각당 기본 매터 증가',         base:50,  mul:1.62, lvl:0, val:l=>1+0.6*l },
+  time:   { ic:'⏱️', nm:'시간 연장',  ds:'라운드 제한 시간 +4초',         base:55,  mul:1.7,  lvl:0, val:l=>30+4*l },
+  auto:   { ic:'🤖', nm:'분해 드론',  ds:'천체를 자동 분해하는 드론',      base:110, mul:1.82, lvl:0, val:l=>l },
+  chain:  { ic:'⚡', nm:'연쇄 번개',  ds:'분해 시 주변 천체로 전이',       base:140, mul:1.92, lvl:0, val:l=>l },
+  crit:   { ic:'💥', nm:'크리티컬',  ds:'황금 조각(매터 ×3) 확률',        base:90,  mul:1.7,  lvl:0, val:l=>Math.min(0.6,0.09*l) },
+  shock:  { ic:'🔥', nm:'충격파',    ds:'천체 파괴 시 주변 폭발(연쇄)',   base:130, mul:1.85, lvl:0, val:l=>l },
+  pulver: { ic:'✨', nm:'분쇄력',    ds:'분해당 조각 수 증가',           base:70,  mul:1.6,  lvl:0, val:l=>1+0.5*l },
+  density:{ ic:'🌠', nm:'천체 밀도',  ds:'천체가 더 많이·빠르게 생성',     base:120, mul:1.78, lvl:0, val:l=>l },
+  rare:   { ic:'🪐', nm:'희귀 천체',  ds:'더 크고 값진 천체 등장↑',        base:160, mul:1.85, lvl:0, val:l=>l },
+  amp:    { ic:'💠', nm:'매터 증폭',  ds:'모든 매터 ×(1+0.2·Lv)',         base:200, mul:2.0,  lvl:0, val:l=>1+0.2*l },
 };
 const UP_KEYS = Object.keys(UP);
 const cost = u => Math.round(u.base * Math.pow(u.mul, u.lvl));
 
+const PUP = {
+  dark:  { ic:'🌌', nm:'암흑 에너지', ds:'모든 매터 ×(1+0.3·Lv) 영구',    base:1, mul:1.6, lvl:0, val:l=>1+0.3*l },
+  seed:  { ic:'💰', nm:'시작 자본',   ds:'환생 시 시작 매터 증가',         base:1, mul:1.7, lvl:0, val:l=>l===0?0:Math.round(60*Math.pow(3,l-1)) },
+  drone: { ic:'🛰️', nm:'영구 드론',   ds:'매 우주마다 드론 +Lv로 시작',    base:2, mul:1.8, lvl:0, val:l=>l },
+  warp:  { ic:'🕳️', nm:'시공 도약',   ds:'환생 시 라운드 +Lv부터 시작',    base:3, mul:2.0, lvl:0, val:l=>l },
+};
+const PUP_KEYS = Object.keys(PUP);
+const pcost = u => Math.round(u.base * Math.pow(u.mul, u.lvl));
+
 // =====================================================================
-//  Body types (tier ~ scale)
+//  Body types
 // =====================================================================
 const BODY = {
-  asteroid: { tier:0, r:26, hp:38,  frag:1,   burst:8,  ds:'소행성', minRound:1, w:5 },
-  comet:    { tier:0, r:22, hp:30,  frag:1.3, burst:7,  ds:'혜성',   minRound:1, w:3 },
-  planet:   { tier:1, r:46, hp:150, frag:2,   burst:14, ds:'행성',   minRound:2, w:4 },
-  moon:     { tier:1, r:34, hp:95,  frag:1.8, burst:10, ds:'위성',   minRound:2, w:3 },
-  gas:      { tier:2, r:62, hp:300, frag:3,   burst:18, ds:'가스행성', minRound:4, w:3 },
-  star:     { tier:3, r:74, hp:520, frag:5,   burst:24, ds:'항성',   minRound:5, w:2 },
+  asteroid:{ tier:0, r:26, hp:36,   frag:1,   burst:8,  minR:1,  w:6,  nm:'소행성' },
+  comet:   { tier:0, r:22, hp:30,   frag:1.4, burst:7,  minR:1,  w:3,  nm:'혜성' },
+  moon:    { tier:1, r:34, hp:95,   frag:2,   burst:10, minR:2,  w:4,  nm:'위성' },
+  planet:  { tier:1, r:46, hp:150,  frag:3,   burst:14, minR:2,  w:4,  nm:'행성' },
+  gas:     { tier:2, r:62, hp:330,  frag:6,   burst:18, minR:4,  w:3,  nm:'가스행성' },
+  star:    { tier:3, r:74, hp:600,  frag:12,  burst:24, minR:5,  w:2,  nm:'항성' },
+  neutron: { tier:4, r:28, hp:1500, frag:42,  burst:30, minR:7,  w:2,  nm:'중성자별' },
+  nebula:  { tier:5, r:98, hp:1000, frag:34,  burst:44, minR:9,  w:2,  nm:'성운' },
 };
 
 // =====================================================================
 //  State
 // =====================================================================
 const G = {
-  phase: 'title',            // title | play | shop
-  hole: { r: 34, baseR: 34, spin: 0, pulse: 0, consumed: 0 },
-  bodies: [], frags: [], parts: [], arcs: [], drones: [], rings: [],
-  motes: [],
-  mouse: { x: 0, y: 0, active: false },
-  matter: 0,                 // currency (spent in shop)
-  roundCollected: 0,
-  round: 1,
-  milestone: 40,
-  roundTime: 30, timeLeft: 30,
-  spawnCD: 0,
-  shake: 0, flash: 0, time: 0,
-  clearedFlash: 0,
+  phase:'title',
+  hole:{ r:30, baseR:30, spin:0, pulse:0, consumed:0 },
+  bodies:[], frags:[], parts:[], arcs:[], rings:[], drones:[], motes:[], pops:[], stars:[],
+  mouse:{ x:0, y:0, active:false },
+  matter:0, totalRun:0, totalAll:0,
+  darkMatter:0, bestRound:1,
+  round:1, milestone:90, roundTime:30, timeLeft:30, spawnCD:0,
+  shake:0, flash:0, time:0,
+  rateAccum:0, rateTimer:0, rateShown:0,
+  popAccum:0, popTimer:0,
+  roundCollected:0, pendingFresh:false,
 };
+const milestoneFor = r => Math.round(90 * Math.pow(1.5, r - 1));
+const BODY_MU = 1500;
 
-function milestoneFor(r) { return Math.round(90 * Math.pow(1.5, r - 1)); }
-function desiredBodies() { return clamp(4 + G.round + UP.density.lvl, 4, 14 + UP.density.lvl); }
-
-// ---- upgrade-derived getters ----
+// derived getters
 const cursorPower  = () => UP.power.val(UP.power.lvl);
 const cursorRadius = () => UP.radius.val(UP.radius.lvl);
 const fragMu       = () => 9000 * UP.absorb.val(UP.absorb.lvl);
-const matterMult   = () => UP.value.val(UP.value.lvl);
-const roundBaseTime= () => UP.time.val(UP.time.lvl);
 const critChance   = () => UP.crit.val(UP.crit.lvl);
 const pulverMult   = () => UP.pulver.val(UP.pulver.lvl);
+const roundBaseTime= () => UP.time.val(UP.time.lvl);
+const darkMult     = () => PUP.dark.val(PUP.dark.lvl);
+const matterMult   = () => UP.value.val(UP.value.lvl) * UP.amp.val(UP.amp.lvl) * darkMult();
+function desiredBodies() { return clamp(4 + G.round + UP.density.lvl, 4, 16 + UP.density.lvl); }
 
-const BODY_MU = 1500;        // gentle pull keeping bodies in orbit
+// =====================================================================
+//  Save / Load
+// =====================================================================
+const SAVE_KEY = 'feedblackhole_v3';
+function save() {
+  try {
+    const up = {}; for (const k of UP_KEYS) up[k] = UP[k].lvl;
+    const pup = {}; for (const k of PUP_KEYS) pup[k] = PUP[k].lvl;
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      matter:G.matter, totalRun:G.totalRun, totalAll:G.totalAll, darkMatter:G.darkMatter, round:G.round,
+      bestRound:G.bestRound, up, pup, has:true,
+    }));
+  } catch (e) {}
+}
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+    if (!s || !s.has) return false;
+    G.matter = s.matter || 0; G.totalRun = s.totalRun || 0; G.totalAll = s.totalAll || 0; G.darkMatter = s.darkMatter || 0;
+    G.round = Math.max(1, s.round || 1); G.bestRound = s.bestRound || 1;
+    for (const k of UP_KEYS) UP[k].lvl = (s.up && s.up[k]) || 0;
+    for (const k of PUP_KEYS) PUP[k].lvl = (s.pup && s.pup[k]) || 0;
+    return true;
+  } catch (e) { return false; }
+}
+function wipe() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+  for (const k of UP_KEYS) UP[k].lvl = 0; for (const k of PUP_KEYS) PUP[k].lvl = 0;
+  G.matter = 0; G.totalAll = 0; G.darkMatter = 0; G.round = 1; G.bestRound = 1; }
 
 // =====================================================================
 //  Spawning
 // =====================================================================
 function pickBodyType() {
   const avail = [];
-  for (const k in BODY) if (BODY[k].minRound <= G.round) for (let i = 0; i < BODY[k].w; i++) avail.push(k);
+  for (const k in BODY) { const b = BODY[k]; if (b.minR > G.round) continue;
+    let w = b.w + (b.tier >= 2 ? UP.rare.lvl * b.tier * 0.4 : 0);
+    for (let i = 0; i < Math.ceil(w); i++) avail.push(k); }
   return pick(avail);
 }
 function spawnBody(typeKey, atEdge) {
   const T = BODY[typeKey];
   const inner = G.hole.r + 150, outer = Math.min(W, H) * 0.46;
-  const d = atEdge ? outer : rand(inner, Math.max(inner + 40, outer));
+  const d = atEdge ? Math.max(inner + 60, outer) : rand(inner, Math.max(inner + 40, outer));
   const a = rand(0, TAU);
   const x = cx() + Math.cos(a) * d, y = cy() + Math.sin(a) * d;
-  // circular-ish orbital velocity
-  const v = Math.sqrt(BODY_MU / d) * rand(0.85, 1.05);
-  const sign = Math.random() < 0.5 ? 1 : -1;
+  const v = Math.sqrt(BODY_MU / d) * rand(0.85, 1.05), sign = Math.random() < 0.5 ? 1 : -1;
   const tx = -Math.sin(a) * sign, ty = Math.cos(a) * sign;
-  // body cosmetic data
   const verts = [];
-  if (typeKey === 'asteroid' || typeKey === 'comet') {
-    const n = randi(7, 10);
-    for (let i = 0; i < n; i++) verts.push(rand(0.74, 1.06));
-  }
+  if (typeKey === 'asteroid' || typeKey === 'comet') { const n = randi(8, 11); for (let i = 0; i < n; i++) verts.push(rand(0.72, 1.08)); }
   const craters = [];
-  if (T.tier <= 1) for (let i = 0; i < randi(2, 5); i++) craters.push({ a: rand(0, TAU), d: rand(0.1, 0.6), s: rand(0.12, 0.28) });
-  return {
-    type: typeKey, tier: T.tier, x, y, vx: tx * v, vy: ty * v,
+  if (T.tier <= 1 || typeKey === 'neutron') for (let i = 0; i < randi(3, 6); i++) craters.push({ a: rand(0, TAU), d: rand(0.1, 0.62), s: rand(0.1, 0.26) });
+  const hue = typeKey === 'planet' ? pick([200, 150, 30, 280, 0, 110]) : rand(0, 360);
+  return { type: typeKey, tier: T.tier, x, y, vx: tx * v, vy: ty * v,
     baseR: T.r, r: T.r, hp: T.hp, maxHp: T.hp, fragVal: T.frag, burst: T.burst,
     spin: rand(0, TAU), spinV: rand(-0.01, 0.01) * (Math.random() < 0.5 ? 1 : -1),
-    breakAcc: 0, target: 0, hue: rand(0, 360), seed: rand(0, 1000),
-    verts, craters, ringed: typeKey === 'planet' && Math.random() < 0.4,
-    band1: `hsl(${rand(20,50)},70%,55%)`, band2: `hsl(${rand(20,50)},60%,42%)`,
-    dead: false,
-  };
+    breakAcc: 0, target: 0, hue, seed: rand(0, 1000), verts, craters,
+    ringed: typeKey === 'planet' && Math.random() < 0.45,
+    band1: `hsl(${rand(20,45)},65%,58%)`, band2: `hsl(${rand(20,45)},55%,40%)`,
+    storm: { a: rand(0, TAU), d: rand(0.2, 0.5) }, dead: false };
 }
 function spawnFrag(x, y, val, spread, gold) {
   const dx = cx() - x, dy = cy() - y, d = Math.hypot(dx, dy) || 1;
   const nx = dx / d, ny = dy / d, tx = -ny, ty = nx;
-  const sin = rand(0.4, 2.0), st = rand(-1, 1) * (spread || 2.4);
-  G.frags.push({ x, y, px: x, py: y,
-    vx: nx * sin + tx * st, vy: ny * sin + ty * st,
-    val, r: gold ? rand(2.6, 4.2) : rand(1.6, 3.2), hue: gold ? 48 : rand(255, 300), gold: !!gold, dead: false });
+  const si = rand(0.4, 2.0), st = rand(-1, 1) * (spread || 2.4);
+  G.frags.push({ x, y, px: x, py: y, vx: nx * si + tx * st, vy: ny * si + ty * st,
+    val, r: gold ? rand(2.6, 4.2) : rand(1.6, 3.0), hue: gold ? 48 : rand(255, 300), gold: !!gold, dead: false });
 }
-function spawnParts(x, y, color, n, sp) {
-  for (let i = 0; i < n; i++) { const a = rand(0, TAU), s = rand(1, sp || 4);
-    G.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(12, 28), max: 28, r: rand(1.2, 3), color }); }
+function spawnParts(x, y, color, n, sp) { for (let i = 0; i < n; i++) { const a = rand(0, TAU), s = rand(1, sp || 4);
+  G.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(12, 30), max: 30, r: rand(1.2, 3.2), color }); } }
+function buildMotes() { G.motes = []; const N = MOBILE ? 32 : 50; for (let i = 0; i < N; i++) G.motes.push({ a: rand(0, TAU), df: rand(1.04, 1.95), sp: rand(0.6, 1.8) * (Math.random()<.5?1:-1), hue: rand(255, 305), sz: rand(1, 2.6) }); }
+function buildStars() { G.stars = []; const N = MOBILE ? 48 : 90; for (let i = 0; i < N; i++) G.stars.push({ x: rand(0, W), y: rand(0, H), s: rand(0.5, 1.8), p: rand(0, TAU), sp: rand(0.02, 0.08) }); }
+
+// pre-rendered nebula background
+function buildBG() {
+  try { bg = document.createElement('canvas'); bg.width = Math.max(1, W); bg.height = Math.max(1, H);
+    const c = bg.getContext('2d');
+    c.fillStyle = '#03030a'; c.fillRect(0, 0, W, H);
+    for (let i = 0; i < 7; i++) { const x = rand(0, W), y = rand(0, H), r = rand(W * 0.18, W * 0.5), hue = pick([260, 280, 200, 305, 330, 175, 230]);
+      const g = c.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, `hsla(${hue},75%,55%,0.11)`); g.addColorStop(0.5, `hsla(${hue},75%,50%,0.04)`); g.addColorStop(1, `hsla(${hue},75%,50%,0)`);
+      c.fillStyle = g; c.fillRect(0, 0, W, H); }
+    const NS = MOBILE ? 150 : 300;
+    for (let i = 0; i < NS; i++) { const x = rand(0, W), y = rand(0, H), s = rand(0.4, 1.5);
+      c.fillStyle = `rgba(255,255,255,${rand(0.08,0.6)})`; c.fillRect(x, y, s, s); }
+    // a couple distant galaxies
+    for (let i = 0; i < 2; i++) { const x = rand(W*0.15, W*0.85), y = rand(H*0.15, H*0.85), r = rand(40, 80), hue = pick([40, 280, 200]);
+      const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `hsla(${hue},80%,70%,0.5)`); g.addColorStop(0.4, `hsla(${hue},80%,60%,0.12)`); g.addColorStop(1, `hsla(${hue},80%,60%,0)`);
+      c.save(); c.translate(x, y); c.scale(1, 0.4); c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill(); c.restore(); }
+  } catch (e) { bg = null; }
 }
-function buildMotes() { G.motes = [];
-  for (let i = 0; i < 46; i++) G.motes.push({ a: rand(0, TAU), df: rand(1.05, 1.95), sp: rand(0.6, 1.8) * (Math.random()<.5?1:-1), hue: rand(255, 300), sz: rand(1, 2.6) }); }
 
 // =====================================================================
 //  Input
 // =====================================================================
 function setMouse(e) { const r = cvs.getBoundingClientRect(); G.mouse.x = e.clientX - r.left; G.mouse.y = e.clientY - r.top; G.mouse.active = true; }
 window.addEventListener('mousemove', setMouse);
-window.addEventListener('touchstart', e => { if (e.touches[0]) setMouse(e.touches[0]); }, { passive: true });
-window.addEventListener('touchmove',  e => { if (e.touches[0]) { setMouse(e.touches[0]); e.preventDefault(); } }, { passive: false });
-window.addEventListener('touchend',   () => { G.mouse.active = false; }); // stop beam on lift (touch)
+// only the canvas drives the game; touches on overlays/buttons/cards behave normally (tap/scroll)
+window.addEventListener('touchstart', e => { if (e.target === cvs && e.touches[0]) setMouse(e.touches[0]); }, { passive: true });
+window.addEventListener('touchmove', e => { if (e.target === cvs && e.touches[0]) { setMouse(e.touches[0]); e.preventDefault(); } }, { passive: false });
+window.addEventListener('touchend', e => { if (e.target === cvs) G.mouse.active = false; });
 
-titleEl.addEventListener('click', () => { initAudio(); startRun(); });
-nextBtn.addEventListener('click', () => { initAudio(); nextRound(); });
+$('startBtn').addEventListener('click', () => { initAudio(); startRun(); });
+$('wipeBtn').addEventListener('click', () => { if (confirm('모든 기록(매터·업그레이드·암흑물질)을 삭제할까요?')) { wipe(); save(); refreshTitle(); } });
+$('nextBtn').addEventListener('click', () => { initAudio(); nextRound(); });
+$('toPrestige').addEventListener('click', () => openPrestige());
+$('backBtn').addEventListener('click', () => { prestigeEl.style.display = 'none'; if (G.pendingFresh) startRun(); else shopEl.style.display = 'flex'; });
+$('collapseBtn').addEventListener('click', doCollapse);
 
 // =====================================================================
 //  Round flow
 // =====================================================================
 function startRun() {
-  G.hole = { r: 34, baseR: 34, spin: 0, pulse: 0, consumed: 0 };
-  G.bodies = []; G.frags = []; G.parts = []; G.arcs = []; G.drones = []; G.rings = [];
-  buildMotes();
-  for (const k of UP_KEYS) UP[k].lvl = 0;
-  G.matter = 0; G.round = 1;
+  if (G.pendingFresh) { // brand-new universe after a collapse: apply prestige perks
+    G.matter = PUP.seed.val(PUP.seed.lvl);
+    G.round = 1 + PUP.warp.lvl;
+    G.totalRun = 0; G.pendingFresh = false;
+  }
+  G.hole = { r: 30, baseR: 30, spin: 0, pulse: 0, consumed: 0 };
+  G.bodies = []; G.frags = []; G.parts = []; G.arcs = []; G.rings = []; G.drones = []; G.pops = [];
+  buildMotes(); buildStars();
   G.mouse.x = cx(); G.mouse.y = cy(); G.mouse.active = false;
-  titleEl.classList.add('hidden'); shopEl.style.display = 'none';
+  titleEl.classList.add('hidden'); shopEl.style.display = 'none'; prestigeEl.style.display = 'none';
   startRound();
 }
 function startRound() {
   G.phase = 'play';
   G.milestone = milestoneFor(G.round);
   G.roundTime = roundBaseTime(); G.timeLeft = G.roundTime;
-  G.roundCollected = 0; G.spawnCD = 0;
+  G.totalRunBefore = G.totalRun;
+  G.roundCollected = 0; G.spawnCD = 0; G.rateAccum = 0; G.rateTimer = 0;
   syncDrones();
-  // seed some bodies immediately
   G.bodies = [];
   const n = desiredBodies();
   for (let i = 0; i < n; i++) G.bodies.push(spawnBody(pickBodyType(), Math.random() < 0.5));
+  if (G.round > G.bestRound) G.bestRound = G.round;
   SFX.round();
   showPopup('라운드 ' + G.round, '목표 매터 ' + fmt(G.milestone));
   updateHUD();
@@ -369,243 +447,184 @@ function startRound() {
 function endRound() {
   G.phase = 'shop';
   const reached = G.roundCollected >= G.milestone;
-  if (reached) { const bonus = Math.round(G.milestone * 0.4); G.matter += bonus; SFX.clear();
-    shopSub.textContent = `라운드 ${G.round} 목표 달성! 보너스 +${fmt(bonus)} 매터`; }
+  if (reached) { const b2 = Math.round(G.milestone * 0.4);
+    G.matter += b2; G.totalRun += b2; G.totalAll += b2; SFX.clear();
+    shopSub.textContent = `라운드 ${G.round} 목표 달성! 보너스 +${fmt(b2)} 매터`; }
   else { SFX.time(); shopSub.textContent = `라운드 ${G.round} 종료 — 업그레이드로 더 강해지세요`; }
-  buildShop();
+  buildShop(); save();
   shopEl.style.display = 'flex';
 }
 function nextRound() { shopEl.style.display = 'none'; G.round++; startRound(); }
-
-function syncDrones() {
-  const want = UP.auto.lvl;
+function syncDrones() { const want = UP.auto.lvl + PUP.drone.lvl;
   while (G.drones.length < want) G.drones.push({ a: rand(0, TAU), spd: rand(0.012, 0.02) * (Math.random()<.5?1:-1) });
-  while (G.drones.length > want) G.drones.pop();
-}
+  while (G.drones.length > want) G.drones.pop(); }
 
 // =====================================================================
 //  Shop UI
 // =====================================================================
+function effText(k, u) { const a = u.val(u.lvl), b = u.val(u.lvl + 1);
+  if (k === 'crit') return `${Math.round(a*100)}% → ${Math.round(b*100)}%`;
+  if (['auto','chain','shock','density','rare','drone','warp'].includes(k)) return `Lv.${u.lvl} → Lv.${u.lvl+1}`;
+  if (['absorb','value','pulver','amp','dark'].includes(k)) return `${(+a).toFixed(2)} → ${(+b).toFixed(2)}`;
+  if (k === 'seed') return `${fmt(a)} → ${fmt(b)} 매터`;
+  return `${Math.round(a)} → ${Math.round(b)}`;
+}
 function buildShop() {
   shopMatterVal.textContent = fmt(G.matter);
   cardsEl.innerHTML = '';
-  for (const k of UP_KEYS) {
-    const u = UP[k], c = cost(u), can = G.matter >= c;
-    const card = document.createElement('div');
-    card.className = 'card' + (can ? '' : ' broke');
-    let effTxt;
-    const a = u.val(u.lvl), bb = u.val(u.lvl + 1);
-    if (k === 'crit') effTxt = `${Math.round(a * 100)}% → ${Math.round(bb * 100)}%`;
-    else if (k === 'auto' || k === 'chain' || k === 'shock' || k === 'density') effTxt = `Lv.${u.lvl} → Lv.${u.lvl + 1}`;
-    else if (k === 'absorb' || k === 'value' || k === 'pulver') effTxt = `${(+a).toFixed(2)} → ${(+bb).toFixed(2)}`;
-    else effTxt = `${Math.round(a)} → ${Math.round(bb)}`;
-    card.innerHTML =
-      `<div class="lv">Lv.${u.lvl}</div>` +
-      `<div class="ic">${u.ic}</div>` +
-      `<div class="nm">${u.nm}</div>` +
-      `<div class="ds">${u.ds}<br><span style="opacity:.6">${effTxt}</span></div>` +
-      `<div class="cost ${can ? '' : 'cant'}">◈ ${fmt(c)}</div>`;
+  for (const k of UP_KEYS) { const u = UP[k], c = cost(u), can = G.matter >= c;
+    const card = document.createElement('div'); card.className = 'card' + (can ? '' : ' broke');
+    card.innerHTML = `<div class="lv">Lv.${u.lvl}</div><div class="ic">${u.ic}</div><div class="nm">${u.nm}</div>`
+      + `<div class="ds">${u.ds}<br><span style="opacity:.6">${effText(k,u)}</span></div>`
+      + `<div class="cost ${can?'':'cant'}">◈ ${fmt(c)}</div>`;
     card.addEventListener('click', () => buyUpgrade(k));
-    cardsEl.appendChild(card);
+    cardsEl.appendChild(card); }
+  $('toPrestige').textContent = `✦ 특이점 붕괴 (+${fmt(prestigeGain())})`;
+}
+function buyUpgrade(k) { const u = UP[k], c = cost(u); if (G.matter < c) return;
+  G.matter -= c; u.lvl++; SFX.buy(); if (k === 'auto') syncDrones(); buildShop(); updateHUD(); save(); }
+
+// =====================================================================
+//  Prestige
+// =====================================================================
+function prestigeGain() { return Math.floor(Math.sqrt(G.totalRun / 8000)); }
+function openPrestige() { prestigeEl.style.display = 'flex'; shopEl.style.display = 'none'; buildPrestige(); }
+function buildPrestige() {
+  const gain = prestigeGain();
+  prestigeSub.innerHTML = `지금 붕괴하면 <b style="color:var(--dm)">암흑물질 +${fmt(gain)}</b> 획득 · 이번 우주 총 획득 ${fmt(G.totalRun)} 매터<br>`
+    + `<span style="opacity:.7">붕괴하면 매터·업그레이드·라운드가 초기화되지만, 암흑물질과 영구 강화는 남습니다.</span>`;
+  dmShopVal.textContent = fmt(G.darkMatter);
+  pcardsEl.innerHTML = '';
+  for (const k of PUP_KEYS) { const u = PUP[k], c = pcost(u), can = G.darkMatter >= c;
+    const card = document.createElement('div'); card.className = 'card' + (can ? '' : ' broke');
+    card.innerHTML = `<div class="lv">Lv.${u.lvl}</div><div class="ic">${u.ic}</div><div class="nm">${u.nm}</div>`
+      + `<div class="ds">${u.ds}<br><span style="opacity:.6">${effText(k,u)}</span></div>`
+      + `<div class="cost ${can?'':'cant'}">✦ ${fmt(c)}</div>`;
+    card.addEventListener('click', () => buyPrestige(k));
+    pcardsEl.appendChild(card); }
+  if (G.pendingFresh) {
+    $('collapseBtn').style.display = 'none';
+    $('backBtn').textContent = '🌌 새 우주 시작';
+  } else {
+    $('collapseBtn').style.display = '';
+    $('collapseBtn').textContent = gain > 0 ? `✦ 붕괴하고 환생 (+${fmt(gain)})` : '✦ 더 모아야 붕괴 가능';
+    $('collapseBtn').style.opacity = gain > 0 ? 1 : 0.5;
+    $('backBtn').textContent = '← 돌아가기';
   }
 }
-function buyUpgrade(k) {
-  const u = UP[k], c = cost(u);
-  if (G.matter < c) return;
-  G.matter -= c; u.lvl++;
-  SFX.buy();
-  if (k === 'auto') syncDrones();
-  buildShop();
-  updateHUD();
+function buyPrestige(k) { const u = PUP[k], c = pcost(u); if (G.darkMatter < c) return;
+  G.darkMatter -= c; u.lvl++; SFX.buy(); if (k === 'drone') syncDrones(); buildPrestige(); updateHUD(); save(); }
+function doCollapse() {
+  if (G.pendingFresh) return;
+  const gain = prestigeGain(); if (gain <= 0) return;
+  G.darkMatter += gain; SFX.prestige();
+  for (const k of UP_KEYS) UP[k].lvl = 0;
+  G.matter = 0; G.round = 1; G.totalRun = 0; G.pendingFresh = true;
+  save(); buildPrestige();
+  prestigeSub.innerHTML = `붕괴 완료! <b style="color:var(--dm)">암흑물질 +${fmt(gain)}</b> 획득 · 영구 강화를 구매한 뒤 <b>새 우주 시작</b>을 누르세요.`;
 }
 
 // =====================================================================
-//  Popup
+//  Popup banner
 // =====================================================================
 let popupT = 0;
-function showPopup(p1, p2) {
-  popupEl.querySelector('.p1').textContent = p1;
-  popupEl.querySelector('.p2').textContent = p2 || '';
-  popupT = 1.7;
-  popupEl.style.transition = 'none'; popupEl.style.opacity = 1;
-  popupEl.style.transform = 'translate(-50%,-50%) scale(1.2)';
-  requestAnimationFrame(() => { popupEl.style.transition = 'transform .5s cubic-bezier(.2,1.6,.4,1)';
-    popupEl.style.transform = 'translate(-50%,-50%) scale(1)'; });
-}
+function showPopup(p1, p2) { popupEl.querySelector('.p1').textContent = p1; popupEl.querySelector('.p2').textContent = p2 || '';
+  popupT = 1.7; popupEl.style.transition = 'none'; popupEl.style.opacity = 1; popupEl.style.transform = 'translate(-50%,-50%) scale(1.2)';
+  requestAnimationFrame(() => { popupEl.style.transition = 'transform .5s cubic-bezier(.2,1.6,.4,1)'; popupEl.style.transform = 'translate(-50%,-50%) scale(1)'; }); }
 
 // =====================================================================
-//  Consume helpers
+//  Consume / break / destroy
 // =====================================================================
-function gainMatter(v) { const g = v * matterMult(); G.matter += g; G.roundCollected += g; }
-function consumeFrag(f) {
-  f.dead = true;
-  gainMatter(f.val);
-  G.hole.consumed++;
-  G.hole.pulse = Math.min(1.2, G.hole.pulse + 0.04);
-  G.hole.r = Math.min(G.hole.baseR + Math.sqrt(G.hole.consumed) * 0.8, Math.min(W, H) * 0.16);
-  if (Math.random() < 0.5) spawnParts(f.x, f.y, '#c9a6ff', 1, 2);
-  SFX.consume(f.val);
-}
-function destroyBody(b) {
-  b.dead = true;
-  SFX.destroy(b.tier);
-  G.shake = Math.min(30, G.shake + 6 + b.tier * 3);
-  G.flash = Math.min(0.6, G.flash + 0.12 + b.tier * 0.04);
+function gainMatter(v) { const g = v * matterMult(); G.matter += g; G.roundCollected += g; G.totalRun += g; G.totalAll += g; G.rateAccum += g; G.popAccum += g; }
+function consumeFrag(f) { f.dead = true; gainMatter(f.val); G.hole.consumed++;
+  G.hole.pulse = Math.min(1.3, G.hole.pulse + 0.035);
+  G.hole.r = Math.min(G.hole.baseR + Math.sqrt(G.hole.consumed) * 0.7, Math.min(W, H) * 0.17);
+  if (Math.random() < 0.4) spawnParts(f.x, f.y, f.gold ? '#ffe27a' : '#c9a6ff', 1, 2);
+  SFX.consume(); }
+function destroyBody(b) { b.dead = true; SFX.destroy(b.tier);
+  G.shake = Math.min(32, G.shake + 6 + b.tier * 3); G.flash = Math.min(0.6, G.flash + 0.1 + b.tier * 0.04);
   spawnParts(b.x, b.y, b.tier >= 3 ? '#ffd23f' : '#9ad0ff', 16 + b.tier * 6, 5 + b.tier);
   const cc = critChance();
-  for (let i = 0; i < b.burst; i++) {
-    let v = b.fragVal, gold = false;
-    if (cc > 0 && Math.random() < cc) { v *= 3; gold = true; }
-    spawnFrag(b.x + rand(-b.r, b.r) * 0.5, b.y + rand(-b.r, b.r) * 0.5, v, 3.2, gold);
-  }
-  // shockwave: damage nearby bodies, can trigger chain reactions
+  for (let i = 0; i < b.burst; i++) { let v = b.fragVal, gold = false; if (cc > 0 && Math.random() < cc) { v *= 3; gold = true; }
+    spawnFrag(b.x + rand(-b.r, b.r) * 0.5, b.y + rand(-b.r, b.r) * 0.5, v, 3.2, gold); }
   const sl = UP.shock.lvl;
-  if (sl > 0) {
-    const sr = 70 + 24 * sl, sdmg = b.maxHp * (0.12 + 0.05 * sl);
+  if (sl > 0) { const sr = 70 + 24 * sl, sd = b.maxHp * (0.12 + 0.05 * sl);
     G.rings.push({ x: b.x, y: b.y, r: b.r, max: sr, life: 1 });
-    for (const o of G.bodies) {
-      if (o.dead || o === b) continue;
-      if (Math.hypot(o.x - b.x, o.y - b.y) < sr) applyBreak(o, sdmg, b.x, b.y);
-    }
-  }
+    for (const o of G.bodies) { if (o.dead || o === b) continue; if (Math.hypot(o.x - b.x, o.y - b.y) < sr) applyBreak(o, sd, b.x, b.y); } }
 }
+function applyBreak(b, dmg) { if (b.dead) return; b.hp -= dmg; b.breakAcc += dmg; b.target = 1;
+  const per = 4.5 / pulverMult(), cc = critChance();
+  while (b.breakAcc >= per && !b.dead) { b.breakAcc -= per; const ang = rand(0, TAU);
+    let v = b.fragVal, gold = false; if (cc > 0 && Math.random() < cc) { v *= 3; gold = true; }
+    spawnFrag(b.x + Math.cos(ang) * b.r * 0.8, b.y + Math.sin(ang) * b.r * 0.8, v, 2.4, gold); SFX.brk(b.tier); }
+  b.r = b.baseR * (0.45 + 0.55 * Math.max(0, b.hp / b.maxHp));
+  if (b.hp <= 0) destroyBody(b); }
+
+function breakWithCursor(dtSec) { if (!G.mouse.active) return;
+  const cr = cursorRadius(), pw = cursorPower(); let primary = null, pd = 1e9;
+  for (const b of G.bodies) { if (b.dead) continue; const d = Math.hypot(b.x - G.mouse.x, b.y - G.mouse.y);
+    if (d < cr + b.r) { applyBreak(b, pw * dtSec); if (d < pd) { pd = d; primary = b; } } }
+  const ch = UP.chain.lvl;
+  if (ch > 0 && primary) { const others = G.bodies.filter(b => !b.dead && b !== primary)
+      .map(b => ({ b, d: Math.hypot(b.x - primary.x, b.y - primary.y) })).filter(o => o.d < 260).sort((a, z) => a.d - z.d).slice(0, ch);
+    let src = primary; for (const o of others) { applyBreak(o.b, pw * dtSec * 0.5); G.arcs.push({ x1: src.x, y1: src.y, x2: o.b.x, y2: o.b.y, life: 1 }); src = o.b; }
+    if (others.length) SFX.zap(); } }
+function updateDrones(dtSec) { const pw = cursorPower() * 0.7;
+  for (const dr of G.drones) { dr.a += dr.spd * dtSec * 60; const rr = G.hole.r + 60;
+    dr.x = cx() + Math.cos(dr.a) * rr; dr.y = cy() + Math.sin(dr.a) * rr;
+    let best = null, bd = 1e9; for (const b of G.bodies) { if (b.dead) continue; const d = Math.hypot(b.x - dr.x, b.y - dr.y); if (d < bd) { bd = d; best = b; } }
+    if (best && bd < 380) { applyBreak(best, pw * dtSec); dr.tx = best.x; dr.ty = best.y; dr.firing = true; } else dr.firing = false; } }
+function gravity(o, mu, dt) { const dx = cx() - o.x, dy = cy() - o.y; let d2 = dx * dx + dy * dy; const d = Math.sqrt(d2) || 1;
+  const minD = G.hole.r * 0.8; if (d < minD) d2 = minD * minD; const a = mu / d2; o.vx += (dx / d) * a * dt; o.vy += (dy / d) * a * dt; }
 
 // =====================================================================
 //  Update
 // =====================================================================
-function applyBreak(b, dmg, fromX, fromY) {
-  if (b.dead) return;
-  b.hp -= dmg; b.breakAcc += dmg; b.target = 1;
-  const per = 4.5 / pulverMult(); // dmg per matter fragment
-  const cc = critChance();
-  while (b.breakAcc >= per && !b.dead) {
-    b.breakAcc -= per;
-    const ang = rand(0, TAU);
-    let v = b.fragVal, gold = false;
-    if (cc > 0 && Math.random() < cc) { v *= 3; gold = true; }
-    spawnFrag(b.x + Math.cos(ang) * b.r * 0.8, b.y + Math.sin(ang) * b.r * 0.8, v, 2.4, gold);
-    SFX.brk(b.tier);
-  }
-  // shrink as it breaks
-  b.r = b.baseR * (0.45 + 0.55 * Math.max(0, b.hp / b.maxHp));
-  if (b.hp <= 0) destroyBody(b);
-}
-
-function breakWithCursor(dtSec) {
-  if (!G.mouse.active) return;
-  const cr = cursorRadius(), pw = cursorPower();   // pw = damage per second
-  let primary = null, pd = 1e9;
-  for (const b of G.bodies) {
-    if (b.dead) continue;
-    const d = Math.hypot(b.x - G.mouse.x, b.y - G.mouse.y);
-    if (d < cr + b.r) {
-      applyBreak(b, pw * dtSec, G.mouse.x, G.mouse.y);
-      if (d < pd) { pd = d; primary = b; }
-    }
-  }
-  // chain lightning
-  const ch = UP.chain.lvl;
-  if (ch > 0 && primary) {
-    const others = G.bodies.filter(b => !b.dead && b !== primary)
-      .map(b => ({ b, d: Math.hypot(b.x - primary.x, b.y - primary.y) }))
-      .filter(o => o.d < 260).sort((a, z) => a.d - z.d).slice(0, ch);
-    let src = primary;
-    for (const o of others) {
-      applyBreak(o.b, pw * dtSec * 0.5, src.x, src.y);
-      G.arcs.push({ x1: src.x, y1: src.y, x2: o.b.x, y2: o.b.y, life: 1 });
-      src = o.b;
-    }
-    if (others.length) SFX.zap();
-  }
-}
-
-function updateDrones(dtSec) {
-  const pw = cursorPower() * 0.7;                  // damage per second
-  for (const dr of G.drones) {
-    dr.a += dr.spd * dtSec * 60;
-    const rr = G.hole.r + 60;
-    dr.x = cx() + Math.cos(dr.a) * rr; dr.y = cy() + Math.sin(dr.a) * rr;
-    // nearest body
-    let best = null, bd = 1e9;
-    for (const b of G.bodies) { if (b.dead) continue; const d = Math.hypot(b.x - dr.x, b.y - dr.y); if (d < bd) { bd = d; best = b; } }
-    if (best && bd < 360) { applyBreak(best, pw * dtSec, dr.x, dr.y); dr.tx = best.x; dr.ty = best.y; dr.firing = true; }
-    else dr.firing = false;
-  }
-}
-
-function gravity(obj, mu, dt) {
-  const dx = cx() - obj.x, dy = cy() - obj.y;
-  let d2 = dx * dx + dy * dy; const d = Math.sqrt(d2);
-  const minD = G.hole.r * 0.8; if (d < minD) d2 = minD * minD;
-  const a = mu / d2;
-  obj.vx += (dx / d) * a * dt; obj.vy += (dy / d) * a * dt;
-}
-
 function update(dt, dtSec) {
   G.time += dt;
   G.shake = Math.max(0, G.shake - dt * 1.6);
   G.flash = Math.max(0, G.flash - dt * 0.06);
-  G.hole.spin += dt * 0.05;
-  G.hole.pulse = damp(G.hole.pulse, 0, 0.08, dt);
+  G.hole.spin += dt * 0.05; G.hole.pulse = damp(G.hole.pulse, 0, 0.08, dt);
   for (const m of G.motes) m.a += m.sp * 0.04 * dt;
-
+  for (const s of G.stars) s.p += s.sp * dt;
   if (G.phase !== 'play') return;
 
-  breakWithCursor(dtSec);
-  updateDrones(dtSec);
+  breakWithCursor(dtSec); updateDrones(dtSec);
+  for (const ar of G.arcs) ar.life -= dt * 0.12; if (G.arcs.length) G.arcs = G.arcs.filter(a => a.life > 0);
 
-  // arcs fade
-  for (const ar of G.arcs) ar.life -= dt * 0.12;
-  if (G.arcs.length) G.arcs = G.arcs.filter(a => a.life > 0);
-
-  // bodies
-  for (const b of G.bodies) {
-    if (b.dead) continue;
-    gravity(b, BODY_MU, dt);
-    b.vx *= Math.pow(0.9997, dt); b.vy *= Math.pow(0.9997, dt); // very slow orbital decay
-    b.x += b.vx * dt; b.y += b.vy * dt;
-    b.spin += b.spinV * dt;
-    b.target = Math.max(0, b.target - dt * 0.1);
-    const d = Math.hypot(b.x - cx(), b.y - cy());
-    if (d < G.hole.r + b.r * 0.35) { // drifted into hole unbroken -> small payout
-      gainMatter(b.fragVal); G.hole.consumed += 1; destroyBody(b);
-    }
-  }
+  for (const b of G.bodies) { if (b.dead) continue;
+    gravity(b, BODY_MU, dt); b.vx *= Math.pow(0.9997, dt); b.vy *= Math.pow(0.9997, dt);
+    b.x += b.vx * dt; b.y += b.vy * dt; b.spin += b.spinV * dt; b.target = Math.max(0, b.target - dt * 0.1);
+    if (Math.hypot(b.x - cx(), b.y - cy()) < G.hole.r + b.r * 0.35) { gainMatter(b.fragVal); G.hole.consumed++; destroyBody(b); } }
   if (G.bodies.length) G.bodies = G.bodies.filter(b => !b.dead);
-
-  // maintain population
   G.spawnCD -= dtSec;
-  if (G.bodies.length < desiredBodies() && G.spawnCD <= 0) {
-    G.bodies.push(spawnBody(pickBodyType(), true));
-    G.spawnCD = Math.max(0.12, 0.35 - 0.03 * UP.density.lvl);
-  }
+  if (G.bodies.length < desiredBodies() && G.spawnCD <= 0) { G.bodies.push(spawnBody(pickBodyType(), true)); G.spawnCD = Math.max(0.12, 0.35 - 0.03 * UP.density.lvl); }
 
-  // fragments
   const mu = fragMu();
-  for (const f of G.frags) {
-    if (f.dead) continue;
-    f.px = f.x; f.py = f.y;
-    gravity(f, mu, dt);
-    f.vx *= Math.pow(0.992, dt); f.vy *= Math.pow(0.992, dt);
-    f.x += f.vx * dt; f.y += f.vy * dt;
-    if (Math.hypot(f.x - cx(), f.y - cy()) < G.hole.r * 0.92) consumeFrag(f);
-  }
+  for (const f of G.frags) { if (f.dead) continue; f.px = f.x; f.py = f.y;
+    gravity(f, mu, dt); f.vx *= Math.pow(0.992, dt); f.vy *= Math.pow(0.992, dt); f.x += f.vx * dt; f.y += f.vy * dt;
+    if (Math.hypot(f.x - cx(), f.y - cy()) < G.hole.r * 0.92) consumeFrag(f); }
   if (G.frags.length) G.frags = G.frags.filter(f => !f.dead);
-  if (G.frags.length > 900) G.frags.splice(0, G.frags.length - 900);
+  const FCAP = MOBILE ? 550 : 1100;
+  if (G.frags.length > FCAP) G.frags.splice(0, G.frags.length - FCAP);
 
-  // particles
   for (const p of G.parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= Math.pow(0.9, dt); p.vy *= Math.pow(0.9, dt); p.life -= dt; }
   if (G.parts.length) G.parts = G.parts.filter(p => p.life > 0);
-
-  // shockwave rings
   for (const rg of G.rings) { rg.life -= dtSec * 1.7; rg.r += (rg.max - rg.r) * (1 - Math.pow(0.7, dt)); }
   if (G.rings.length) G.rings = G.rings.filter(r => r.life > 0);
+  for (const pp of G.pops) { pp.y -= 0.6 * dt; pp.life -= dtSec; }
+  if (G.pops.length) G.pops = G.pops.filter(p => p.life > 0);
 
-  // timer
+  // batched floating matter numbers
+  G.popTimer += dtSec; if (G.popTimer > 0.14 && G.popAccum > 0) { G.popTimer = 0;
+    G.pops.push({ x: cx() + rand(-30, 30), y: cy() - G.hole.r - 14, life: 0.9, val: G.popAccum, gold: false }); G.popAccum = 0; }
+
+  // matter/sec readout
+  G.rateTimer += dtSec; if (G.rateTimer >= 0.5) { G.rateShown = G.rateAccum / G.rateTimer; G.rateAccum = 0; G.rateTimer = 0; }
+
   G.timeLeft -= dtSec;
   if (popupT > 0) { popupT -= dtSec; if (popupT <= 0) popupEl.style.opacity = 0; }
   if (G.timeLeft <= 0) { G.timeLeft = 0; endRound(); }
-
   updateHUD();
 }
 
@@ -614,204 +633,272 @@ function update(dt, dtSec) {
 // =====================================================================
 function updateHUD() {
   matterVal.textContent = fmt(G.matter);
-  roundLbl.textContent = '라운드 ' + G.round;
+  rateEl.textContent = '+' + fmt(G.rateShown) + ' /초';
+  roundLbl.innerHTML = '라운드 <b>' + G.round + '</b>';
   const m = Math.floor(G.timeLeft / 60), s = Math.floor(G.timeLeft % 60);
   timeLbl.textContent = m + ':' + (s < 10 ? '0' + s : s);
+  timeLbl.style.color = G.timeLeft < 6 ? '#ff5c7a' : '#fff';
   const f = clamp(G.roundCollected / G.milestone, 0, 1);
   goalBar.style.width = (f * 100) + '%';
   goalBar.style.background = f >= 1 ? 'linear-gradient(90deg,#39d353,#43e8d8)' : 'linear-gradient(90deg,var(--acc2),var(--acc))';
-  goalTxt.textContent = `목표 ${fmt(G.roundCollected)} / ${fmt(G.milestone)}` + (f >= 1 ? '  ✓ 달성!' : '');
-  timeLbl.style.color = G.timeLeft < 6 ? '#ff5c7a' : '#fff';
+  goalTxt.textContent = `목표 ${fmt(G.roundCollected)} / ${fmt(G.milestone)}` + (f >= 1 ? '  ✓' : '');
+  dmVal.textContent = fmt(G.darkMatter);
+  dmMult.textContent = '×' + matterMult().toFixed(2);
+}
+function refreshTitle() {
+  const has = G.totalAll > 0 || G.darkMatter > 0 || G.round > 1;
+  $('startBtn').textContent = has ? '▶ 계속하기' : '▶ 시작';
+  titleStats.innerHTML = has
+    ? `보유 매터 <b style="color:var(--acc2)">◈ ${fmt(G.matter)}</b> · 암흑물질 <b style="color:var(--dm)">✦ ${fmt(G.darkMatter)}</b> · 최고 라운드 <b>${G.bestRound}</b><br>매터 배율 <b>×${matterMult().toFixed(2)}</b>`
+    : `2분이 아니라 몇 시간을 빨아들이세요. 자동 저장됩니다.`;
 }
 
 // =====================================================================
-//  Render
+//  Graphics helpers
 // =====================================================================
-function drawStarfield() {
-  ctx.save(); ctx.fillStyle = '#fff';
-  for (let i = 0; i < 90; i++) {
-    const sx = (i * 137.5) % W, sy = (i * 311.7) % H;
-    const tw = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(G.time * 0.04 + i));
-    ctx.globalAlpha = 0.12 + 0.3 * tw * ((i % 5) / 4);
-    const r = (i % 7 === 0) ? 1.7 : 0.9;
-    ctx.fillRect(sx, sy, r, r);
-  }
-  ctx.globalAlpha = 1; ctx.restore();
+function lightDir(b) { const dx = cx() - b.x, dy = cy() - b.y, d = Math.hypot(dx, dy) || 1; return [dx / d, dy / d]; }
+function sphere(r, cl, cd, lx, ly) {
+  const g = ctx.createRadialGradient(lx * r * 0.5, ly * r * 0.5, r * 0.08, 0, 0, r);
+  g.addColorStop(0, cl); g.addColorStop(1, cd);
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill();
 }
+function atmo(r, hue, lx, ly) {
+  ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createRadialGradient(0, 0, r * 0.85, 0, 0, r * 1.22);
+  g.addColorStop(0, `hsla(${hue},90%,70%,0)`); g.addColorStop(0.6, `hsla(${hue},90%,70%,0.25)`); g.addColorStop(1, `hsla(${hue},90%,70%,0)`);
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r * 1.22, 0, TAU); ctx.fill();
+  ctx.globalCompositeOperation = 'source-over';
+}
+function cracks(b, r) { const dmg = 1 - b.hp / b.maxHp; if (dmg <= 0.04) return;
+  ctx.strokeStyle = `rgba(0,0,0,${0.22 + dmg * 0.5})`; ctx.lineWidth = 1.4;
+  const nc = Math.floor(dmg * 6) + 1;
+  for (let i = 0; i < nc; i++) { const a = (b.seed + i * 97) % TAU;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * r * 0.95, Math.sin(a) * r * 0.95);
+    ctx.lineTo(Math.cos(a + 0.4) * r * 0.6, Math.sin(a + 0.4) * r * 0.6); ctx.stroke(); } }
 
 function drawBody(b) {
-  ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.spin);
-  const r = b.r, dmg = 1 - b.hp / b.maxHp;
+  const [lx, ly] = lightDir(b), r = b.r;
+  ctx.save(); ctx.translate(b.x, b.y);
+
   if (b.type === 'asteroid' || b.type === 'comet') {
-    ctx.beginPath();
-    for (let i = 0; i < b.verts.length; i++) { const a = (i / b.verts.length) * TAU, rr = r * b.verts[i];
-      const X = Math.cos(a) * rr, Y = Math.sin(a) * rr; i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); }
-    ctx.closePath();
-    ctx.fillStyle = b.type === 'comet' ? '#9fd9ff' : '#8a7f72'; ctx.fill();
-    ctx.lineWidth = 2; ctx.strokeStyle = b.type === 'comet' ? '#4f9fd0' : '#52483d'; ctx.stroke();
-    ctx.fillStyle = b.type === 'comet' ? 'rgba(60,120,160,.5)' : 'rgba(50,42,34,.6)';
+    if (b.type === 'comet') { // tail + coma first (additive, behind nucleus, points away from hole)
+      const ex = -lx, ey = -ly;
+      ctx.globalCompositeOperation = 'lighter';
+      const tg = ctx.createLinearGradient(0, 0, ex * r * 5, ey * r * 5);
+      tg.addColorStop(0, 'rgba(150,220,255,.55)'); tg.addColorStop(1, 'rgba(150,220,255,0)');
+      ctx.strokeStyle = tg; ctx.lineWidth = r * 1.1; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(ex * r * 5, ey * r * 5); ctx.stroke();
+      const cg = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 1.8); cg.addColorStop(0, 'rgba(180,235,255,.5)'); cg.addColorStop(1, 'rgba(180,235,255,0)');
+      ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(0, 0, r * 1.8, 0, TAU); ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    ctx.save(); ctx.rotate(b.spin);
+    ctx.beginPath(); for (let i = 0; i < b.verts.length; i++) { const a = (i / b.verts.length) * TAU, rr = r * b.verts[i];
+      const X = Math.cos(a) * rr, Y = Math.sin(a) * rr; i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); } ctx.closePath();
+    ctx.clip();
+    sphere(r * 1.15, b.type === 'comet' ? '#dff3ff' : '#b3a392', b.type === 'comet' ? '#5a7f97' : '#43392e', lx, ly);
+    ctx.fillStyle = b.type === 'comet' ? 'rgba(70,120,150,.5)' : 'rgba(40,33,26,.6)';
     for (const c of b.craters) { ctx.beginPath(); ctx.arc(Math.cos(c.a) * r * c.d, Math.sin(c.a) * r * c.d, r * c.s, 0, TAU); ctx.fill(); }
-  } else if (b.type === 'planet' || b.type === 'moon') {
-    const g = ctx.createLinearGradient(-r, -r, r, r);
-    g.addColorStop(0, `hsl(${b.hue},65%,60%)`); g.addColorStop(1, `hsl(${(b.hue+40)%360},60%,38%)`);
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill();
-    ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.stroke();
-    ctx.fillStyle = `hsla(${(b.hue+200)%360},50%,70%,.4)`;
-    for (const c of b.craters) { ctx.beginPath(); ctx.arc(Math.cos(c.a) * r * c.d, Math.sin(c.a) * r * c.d, r * c.s, 0, TAU); ctx.fill(); }
-    if (b.ringed) { ctx.save(); ctx.rotate(-0.5); ctx.scale(1, 0.32); ctx.strokeStyle = 'rgba(255,230,180,.6)'; ctx.lineWidth = r * 0.18;
-      ctx.beginPath(); ctx.arc(0, 0, r * 1.5, 0, TAU); ctx.stroke(); ctx.restore(); }
-  } else if (b.type === 'gas') {
+    cracks(b, r); ctx.restore();
+    ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(0,0,0,.4)';
+    ctx.beginPath(); for (let i = 0; i < b.verts.length; i++) { const a = (b.spin + (i / b.verts.length) * TAU), rr = r * b.verts[i];
+      const X = Math.cos(a) * rr, Y = Math.sin(a) * rr; i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); } ctx.closePath(); ctx.stroke();
+
+  } else if (b.type === 'moon' || b.type === 'planet') {
+    if (b.type === 'planet' && b.ringed) { ctx.save(); ctx.rotate(-0.5); ctx.scale(1, 0.32);
+      ctx.strokeStyle = 'rgba(120,90,60,.5)'; ctx.lineWidth = r * 0.5; ctx.beginPath(); ctx.arc(0, 0, r * 1.55, Math.PI, TAU); ctx.stroke(); ctx.restore(); }
+    if (b.type === 'planet') atmo(r, b.hue, lx, ly);
     ctx.save(); ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.clip();
-    for (let i = -3; i <= 3; i++) { ctx.fillStyle = (i % 2 ? b.band1 : b.band2); ctx.fillRect(-r, i * r * 0.3 - r * 0.15, r * 2, r * 0.32); }
+    if (b.type === 'moon') sphere(r, '#e6e6ea', '#3a3a44', lx, ly);
+    else { sphere(r, `hsl(${b.hue},55%,68%)`, `hsl(${b.hue},45%,22%)`, lx, ly);
+      // continents
+      ctx.fillStyle = `hsla(${(b.hue+30)%360},50%,40%,.55)`;
+      for (let i = 0; i < 5; i++) { const a = b.spin + i * 1.7 + b.seed, dd = r * (0.2 + (i % 3) * 0.22);
+        ctx.beginPath(); ctx.ellipse(Math.cos(a) * dd, Math.sin(a) * dd, r * 0.4, r * 0.26, a, 0, TAU); ctx.fill(); } }
+    ctx.fillStyle = b.type === 'moon' ? 'rgba(30,30,40,.5)' : 'rgba(255,255,255,.10)';
+    for (const c of b.craters) { ctx.beginPath(); ctx.arc(Math.cos(c.a + b.spin) * r * c.d, Math.sin(c.a + b.spin) * r * c.d, r * c.s, 0, TAU); ctx.fill(); }
+    // night terminator shadow on the far side
+    const tg = ctx.createRadialGradient(-lx * r * 0.4, -ly * r * 0.4, r * 0.2, -lx * r, -ly * r, r * 1.6);
+    tg.addColorStop(0, 'rgba(0,0,0,0)'); tg.addColorStop(1, 'rgba(0,0,8,.6)'); ctx.fillStyle = tg; ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill();
+    cracks(b, r); ctx.restore();
+
+  } else if (b.type === 'gas') {
+    atmo(r, b.hue, lx, ly);
+    ctx.save(); ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.clip();
+    sphere(r, b.band1, b.band2, lx, ly);
+    ctx.save(); ctx.rotate(b.spin * 0.2);
+    for (let i = -3; i <= 3; i++) { ctx.globalAlpha = 0.5; ctx.fillStyle = (i % 2 ? b.band1 : b.band2);
+      const yy = i * r * 0.3 + Math.sin(G.time * 0.02 + i) * 3; ctx.fillRect(-r, yy - r * 0.16, r * 2, r * 0.32); }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = 'rgba(220,110,70,.8)'; ctx.beginPath();
+    ctx.ellipse(Math.cos(b.storm.a) * r * b.storm.d, Math.sin(b.storm.a) * r * b.storm.d, r * 0.24, r * 0.15, b.storm.a, 0, TAU); ctx.fill();
     ctx.restore();
-    ctx.fillStyle = 'rgba(220,120,80,.7)'; ctx.beginPath(); ctx.ellipse(r * 0.3, r * 0.15, r * 0.22, r * 0.13, 0, 0, TAU); ctx.fill();
-    ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.stroke();
+    const tg = ctx.createRadialGradient(-lx * r * 0.4, -ly * r * 0.4, r * 0.2, -lx * r, -ly * r, r * 1.6);
+    tg.addColorStop(0, 'rgba(0,0,0,0)'); tg.addColorStop(1, 'rgba(0,0,8,.55)'); ctx.fillStyle = tg; ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill();
+    cracks(b, r); ctx.restore();
+
   } else if (b.type === 'star') {
+    const pulse = 1 + Math.sin(G.time * 0.08 + b.seed) * 0.05;
     ctx.globalCompositeOperation = 'lighter';
-    const g = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 1.7);
-    g.addColorStop(0, '#fff6c8'); g.addColorStop(0.4, '#ffcf4d'); g.addColorStop(0.75, 'rgba(255,120,40,.6)'); g.addColorStop(1, 'rgba(255,80,20,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r * 1.7, 0, TAU); ctx.fill();
+    const cg = ctx.createRadialGradient(0, 0, r * 0.3, 0, 0, r * 2.1 * pulse);
+    cg.addColorStop(0, '#fff7d6'); cg.addColorStop(0.35, '#ffd24d'); cg.addColorStop(0.7, 'rgba(255,120,40,.55)'); cg.addColorStop(1, 'rgba(255,80,20,0)');
+    ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(0, 0, r * 2.1 * pulse, 0, TAU); ctx.fill();
+    // flare spikes
+    ctx.save(); ctx.rotate(b.spin * 0.3); ctx.strokeStyle = 'rgba(255,225,150,.4)'; ctx.lineWidth = 2;
+    for (let i = 0; i < 6; i++) { const a = i * (TAU / 6); ctx.beginPath(); ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r); ctx.lineTo(Math.cos(a) * r * 2 * pulse, Math.sin(a) * r * 2 * pulse); ctx.stroke(); }
+    ctx.restore();
     ctx.globalCompositeOperation = 'source-over';
-    ctx.fillStyle = '#fff3c0'; ctx.beginPath(); ctx.arc(0, 0, r * 0.8, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#fff3c0'; ctx.beginPath(); ctx.arc(0, 0, r * 0.82, 0, TAU); ctx.fill();
+    ctx.save(); ctx.beginPath(); ctx.arc(0, 0, r * 0.82, 0, TAU); ctx.clip();
+    ctx.fillStyle = 'rgba(255,160,40,.4)'; for (const c of b.craters) { ctx.beginPath(); ctx.arc(Math.cos(c.a + b.spin) * r * c.d, Math.sin(c.a + b.spin) * r * c.d, r * c.s, 0, TAU); ctx.fill(); }
+    ctx.restore();
+
+  } else if (b.type === 'neutron') {
+    ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 2.4); g.addColorStop(0, '#dffaff'); g.addColorStop(0.4, 'rgba(120,200,255,.6)'); g.addColorStop(1, 'rgba(80,150,255,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r * 2.4, 0, TAU); ctx.fill();
+    ctx.save(); ctx.rotate(b.spin * 3); // fast pulsar beams
+    const bg = ctx.createLinearGradient(0, -r * 5, 0, r * 5); bg.addColorStop(0, 'rgba(150,220,255,0)'); bg.addColorStop(0.5, 'rgba(190,235,255,.5)'); bg.addColorStop(1, 'rgba(150,220,255,0)');
+    ctx.fillStyle = bg; ctx.beginPath(); ctx.moveTo(-r * 0.5, 0); ctx.lineTo(-r * 0.15, -r * 5); ctx.lineTo(r * 0.15, -r * 5); ctx.lineTo(r * 0.5, 0);
+    ctx.lineTo(r * 0.15, r * 5); ctx.lineTo(-r * 0.15, r * 5); ctx.closePath(); ctx.fill(); ctx.restore();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = '#eafcff'; ctx.beginPath(); ctx.arc(0, 0, r * 0.7, 0, TAU); ctx.fill();
+
+  } else if (b.type === 'nebula') {
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 5; i++) { const a = b.spin * 0.2 + i * 1.3, dd = r * 0.4, hue = (b.hue + i * 30) % 360;
+      const x = Math.cos(a) * dd, y = Math.sin(a) * dd; const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, `hsla(${hue},85%,68%,.4)`); g.addColorStop(1, `hsla(${hue},85%,60%,0)`);
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); }
+    ctx.globalCompositeOperation = 'source-over';
+    // bright knots
+    ctx.fillStyle = 'rgba(255,255,255,.7)'; for (const c of b.craters) { ctx.beginPath(); ctx.arc(Math.cos(c.a + b.spin) * r * c.d, Math.sin(c.a + b.spin) * r * c.d, 1.6, 0, TAU); ctx.fill(); }
   }
-  // crack overlay
-  if (dmg > 0.04) {
-    ctx.strokeStyle = `rgba(0,0,0,${0.25 + dmg * 0.5})`; ctx.lineWidth = 1.4;
-    const nc = Math.floor(dmg * 6) + 1;
-    for (let i = 0; i < nc; i++) { const a = (b.seed + i * 97) % TAU;
-      ctx.beginPath(); ctx.moveTo(0, 0);
-      ctx.lineTo(Math.cos(a) * r * 0.95, Math.sin(a) * r * 0.95);
-      ctx.lineTo(Math.cos(a + 0.4) * r * 0.6, Math.sin(a + 0.4) * r * 0.6); ctx.stroke(); }
-  }
+
   ctx.restore();
 
-  // comet tail (points away from hole)
-  if (b.type === 'comet') {
-    const dx = b.x - cx(), dy = b.y - cy(), d = Math.hypot(dx, dy) || 1;
-    ctx.globalCompositeOperation = 'lighter';
-    const g = ctx.createLinearGradient(b.x, b.y, b.x + dx / d * b.r * 4, b.y + dy / d * b.r * 4);
-    g.addColorStop(0, 'rgba(160,220,255,.5)'); g.addColorStop(1, 'rgba(160,220,255,0)');
-    ctx.strokeStyle = g; ctx.lineWidth = b.r * 0.9; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x + dx / d * b.r * 4, b.y + dy / d * b.r * 4); ctx.stroke();
-    ctx.globalCompositeOperation = 'source-over';
-  }
-
   // targeting ring
-  if (b.target > 0.02) { ctx.globalAlpha = b.target * 0.8; ctx.strokeStyle = '#ff5c7a'; ctx.lineWidth = 2;
-    ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.arc(b.x, b.y, b.r + 6, 0, TAU); ctx.stroke();
-    ctx.setLineDash([]); ctx.globalAlpha = 1; }
+  if (b.target > 0.02) { ctx.globalAlpha = b.target * 0.8; ctx.strokeStyle = '#ff5c7a'; ctx.lineWidth = 2; ctx.setLineDash([6, 6]);
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.r + 7, 0, TAU); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; }
 }
 
-function drawHole() {
-  const h = G.hole, r = h.r * (1 + h.pulse * 0.1), X = cx(), Y = cy();
-  // outer glow
-  let g = ctx.createRadialGradient(X, Y, r * 0.5, X, Y, r * 3.4);
-  g.addColorStop(0, 'rgba(60,20,90,.6)'); g.addColorStop(.5, 'rgba(80,40,160,.2)'); g.addColorStop(1, 'rgba(80,40,160,0)');
-  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(X, Y, r * 3.4, 0, TAU); ctx.fill();
+function drawHoleGlow() { const h = G.hole, r = h.r * (1 + h.pulse * 0.1), X = cx(), Y = cy();
+  const g = ctx.createRadialGradient(X, Y, r * 0.5, X, Y, r * 4.2);
+  g.addColorStop(0, 'rgba(70,25,110,.6)'); g.addColorStop(0.4, 'rgba(90,45,170,.22)'); g.addColorStop(1, 'rgba(90,45,170,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(X, Y, r * 4.2, 0, TAU); ctx.fill(); }
 
+function drawHoleCore() {
+  const h = G.hole, r = h.r * (1 + h.pulse * 0.1), X = cx(), Y = cy();
   ctx.save(); ctx.translate(X, Y);
-  // accretion disk
   ctx.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 3; i++) {
-    const a0 = h.spin * (1.3 + i * 0.5) + i * 2.1;
-    const grad = ctx.createRadialGradient(0, 0, r * 0.9, 0, 0, r * 1.6);
-    const cols = [['rgba(255,180,60,', 'rgba(255,90,180,'], ['rgba(120,90,255,', 'rgba(60,220,220,'], ['rgba(255,120,80,', 'rgba(200,80,255,']][i];
-    grad.addColorStop(0, cols[0] + '0)'); grad.addColorStop(.5, cols[0] + (0.5 - i * 0.1) + ')'); grad.addColorStop(1, cols[1] + '0)');
-    ctx.strokeStyle = grad; ctx.lineWidth = r * (0.55 - i * 0.12);
-    ctx.beginPath(); ctx.arc(0, 0, r * (1.12 + i * 0.18), a0, a0 + 4.2); ctx.stroke();
+  // accretion disk — layered rotating arcs with doppler-bright side
+  for (let i = 0; i < 4; i++) {
+    const a0 = h.spin * (1.3 + i * 0.45) + i * 1.9;
+    const grad = ctx.createRadialGradient(0, 0, r * 0.92, 0, 0, r * (1.7 + i * 0.12));
+    const cols = [['rgba(255,200,90,', 'rgba(255,110,180,'], ['rgba(150,110,255,', 'rgba(70,225,225,'],
+      ['rgba(255,150,80,', 'rgba(210,90,255,'], ['rgba(120,220,255,', 'rgba(255,120,200,']][i];
+    grad.addColorStop(0, cols[0] + '0)'); grad.addColorStop(0.5, cols[0] + (0.55 - i * 0.08) + ')'); grad.addColorStop(1, cols[1] + '0)');
+    ctx.strokeStyle = grad; ctx.lineWidth = r * (0.6 - i * 0.1);
+    ctx.beginPath(); ctx.arc(0, 0, r * (1.14 + i * 0.16), a0, a0 + 4.3); ctx.stroke();
   }
+  // doppler-bright crescent (one side hotter)
+  ctx.rotate(h.spin * 0.4);
+  const dop = ctx.createLinearGradient(-r * 1.6, 0, r * 1.6, 0);
+  dop.addColorStop(0, 'rgba(255,255,255,0)'); dop.addColorStop(0.5, 'rgba(255,255,255,.0)'); dop.addColorStop(1, 'rgba(255,250,230,.5)');
+  ctx.strokeStyle = dop; ctx.lineWidth = r * 0.5; ctx.beginPath(); ctx.arc(0, 0, r * 1.3, -1.0, 1.0); ctx.stroke();
   ctx.globalCompositeOperation = 'source-over';
-  // event horizon
-  const rim = ctx.createRadialGradient(0, 0, r * 0.7, 0, 0, r * 1.05);
-  rim.addColorStop(0, '#000'); rim.addColorStop(.82, '#000'); rim.addColorStop(.93, 'rgba(160,110,255,.9)'); rim.addColorStop(1, 'rgba(120,200,255,0)');
-  ctx.fillStyle = rim; ctx.beginPath(); ctx.arc(0, 0, r * 1.05, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(0, 0, r * 0.86, 0, TAU); ctx.fill();
+
+  // event horizon with photon ring + lensing rim
+  const rim = ctx.createRadialGradient(0, 0, r * 0.7, 0, 0, r * 1.12);
+  rim.addColorStop(0, '#000'); rim.addColorStop(0.78, '#000'); rim.addColorStop(0.9, 'rgba(255,230,180,.95)');
+  rim.addColorStop(0.96, 'rgba(170,120,255,.8)'); rim.addColorStop(1, 'rgba(120,200,255,0)');
+  ctx.fillStyle = rim; ctx.beginPath(); ctx.arc(0, 0, r * 1.12, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(0, 0, r * 0.84, 0, TAU); ctx.fill();
   ctx.restore();
 
   // motes
   ctx.globalCompositeOperation = 'lighter';
-  for (const m of G.motes) { const rr = r * m.df, x = X + Math.cos(m.a) * rr, y = Y + Math.sin(m.a) * rr * 0.96;
-    ctx.fillStyle = `hsl(${m.hue},90%,70%)`; ctx.globalAlpha = 0.4 + 0.5 * Math.sin(m.a * 2 + G.time * 0.1);
+  for (const m of G.motes) { const rr = r * m.df, x = X + Math.cos(m.a) * rr, y = Y + Math.sin(m.a) * rr * 0.95;
+    ctx.fillStyle = `hsl(${m.hue},90%,72%)`; ctx.globalAlpha = 0.4 + 0.5 * Math.sin(m.a * 2 + G.time * 0.1);
     ctx.beginPath(); ctx.arc(x, y, m.sz, 0, TAU); ctx.fill(); }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }
-
-function drawLightning(x1, y1, x2, y2, alpha) {
-  const segs = 6; ctx.strokeStyle = `rgba(150,200,255,${alpha})`; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(x1, y1);
-  for (let i = 1; i < segs; i++) { const t = i / segs;
-    ctx.lineTo(lerp(x1, x2, t) + rand(-10, 10), lerp(y1, y2, t) + rand(-10, 10)); }
-  ctx.lineTo(x2, y2); ctx.stroke();
-}
+function drawLightning(x1, y1, x2, y2, alpha) { const segs = 6; ctx.strokeStyle = `rgba(160,210,255,${alpha})`; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(x1, y1); for (let i = 1; i < segs; i++) { const t = i / segs; ctx.lineTo(lerp(x1, x2, t) + rand(-10, 10), lerp(y1, y2, t) + rand(-10, 10)); } ctx.lineTo(x2, y2); ctx.stroke(); }
 
 function render() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  ctx.fillStyle = '#05050d'; ctx.fillRect(0, 0, W, H);
-  drawStarfield();
+  if (bg) ctx.drawImage(bg, 0, 0, W, H); else { ctx.fillStyle = '#05050d'; ctx.fillRect(0, 0, W, H); }
+  // twinkling near stars
+  ctx.globalCompositeOperation = 'lighter';
+  for (const s of G.stars) { ctx.globalAlpha = 0.3 + 0.5 * (0.5 + 0.5 * Math.sin(s.p)); ctx.fillStyle = '#cfe6ff'; ctx.fillRect(s.x, s.y, s.s, s.s); }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 
   const shx = G.shake ? rand(-G.shake, G.shake) : 0, shy = G.shake ? rand(-G.shake, G.shake) : 0;
   ctx.save(); ctx.translate(shx, shy);
 
-  drawHole();
-
-  // bodies
+  drawHoleGlow();
   for (const b of G.bodies) if (!b.dead) drawBody(b);
 
-  // chain arcs
   ctx.globalCompositeOperation = 'lighter';
   for (const ar of G.arcs) drawLightning(ar.x1, ar.y1, ar.x2, ar.y2, ar.life * 0.9);
+  for (const dr of G.drones) if (dr.firing && dr.tx != null) drawLightning(dr.x, dr.y, dr.tx, dr.ty, 0.5);
+  for (const rg of G.rings) { const a = clamp(rg.life, 0, 1); const g = ctx.createRadialGradient(rg.x, rg.y, rg.r * 0.7, rg.x, rg.y, rg.r);
+    g.addColorStop(0, `rgba(255,180,100,0)`); g.addColorStop(0.8, `rgba(255,170,90,${a * 0.5})`); g.addColorStop(1, `rgba(255,140,60,0)`);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(rg.x, rg.y, rg.r, 0, TAU); ctx.fill(); }
+  ctx.globalCompositeOperation = 'source-over';
 
-  // drone beams
-  for (const dr of G.drones) {
-    if (dr.firing && dr.tx != null) drawLightning(dr.x, dr.y, dr.tx, dr.ty, 0.5);
-  }
+  drawHoleCore();
 
-  // shockwave rings
-  for (const rg of G.rings) { ctx.globalAlpha = clamp(rg.life, 0, 1) * 0.7; ctx.strokeStyle = '#ffb066'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(rg.x, rg.y, rg.r, 0, TAU); ctx.stroke(); }
-  ctx.globalAlpha = 1;
-
-  // fragments (streaks)
-  for (const f of G.frags) {
-    ctx.strokeStyle = `hsl(${f.hue},90%,72%)`; ctx.lineWidth = f.r;
+  // fragments (glowing streaks)
+  ctx.globalCompositeOperation = 'lighter';
+  for (const f of G.frags) { ctx.strokeStyle = f.gold ? '#ffe27a' : `hsl(${f.hue},90%,72%)`; ctx.lineWidth = f.r;
     ctx.beginPath(); ctx.moveTo(f.px, f.py); ctx.lineTo(f.x, f.y); ctx.stroke();
-    ctx.fillStyle = '#fff'; ctx.globalAlpha = .8; ctx.beginPath(); ctx.arc(f.x, f.y, f.r * 0.6, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
-  }
-  // particles
-  for (const p of G.parts) { const a = clamp(p.life / p.max, 0, 1); ctx.globalAlpha = a; ctx.fillStyle = p.color;
-    ctx.beginPath(); ctx.arc(p.x, p.y, p.r * a, 0, TAU); ctx.fill(); }
+    ctx.fillStyle = '#fff'; ctx.globalAlpha = 0.85; ctx.beginPath(); ctx.arc(f.x, f.y, f.r * 0.6, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; }
+  for (const p of G.parts) { const a = clamp(p.life / p.max, 0, 1); ctx.globalAlpha = a; ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * a, 0, TAU); ctx.fill(); }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 
-  // drones (draw bodies)
-  for (const dr of G.drones) { ctx.save(); ctx.translate(dr.x, dr.y);
+  // drones
+  for (const dr of G.drones) { ctx.save(); ctx.translate(dr.x, dr.y); ctx.rotate(dr.a + Math.PI / 2);
     ctx.fillStyle = '#cfe6ff'; ctx.strokeStyle = '#5a8fd0'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.arc(0, 0, 6, 0, TAU); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#43e8d8'; ctx.beginPath(); ctx.arc(0, 0, 2.4, 0, TAU); ctx.fill(); ctx.restore(); }
+    ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(5, 5); ctx.lineTo(-5, 5); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#43e8d8'; ctx.beginPath(); ctx.arc(0, 0, 2.2, 0, TAU); ctx.fill(); ctx.restore(); }
+
+  // floating matter numbers
+  ctx.textAlign = 'center'; ctx.font = '900 18px -apple-system, sans-serif';
+  for (const pp of G.pops) { const a = clamp(pp.life / 0.9, 0, 1); ctx.globalAlpha = a;
+    ctx.fillStyle = '#fff'; ctx.shadowColor = 'rgba(138,108,255,.9)'; ctx.shadowBlur = 10;
+    ctx.fillText('+' + fmt(pp.val), pp.x, pp.y); ctx.shadowBlur = 0; ctx.globalAlpha = 1; }
 
   ctx.restore(); // shake
 
-  // cursor (break beam ring)
-  if (G.phase === 'play' && G.mouse.active) {
-    const cr = cursorRadius();
+  // cursor
+  if (G.phase === 'play' && G.mouse.active) { const cr = cursorRadius();
     ctx.globalCompositeOperation = 'lighter';
     const g = ctx.createRadialGradient(G.mouse.x, G.mouse.y, 0, G.mouse.x, G.mouse.y, cr);
-    g.addColorStop(0, 'rgba(122,92,255,.25)'); g.addColorStop(.7, 'rgba(122,92,255,.08)'); g.addColorStop(1, 'rgba(122,92,255,0)');
+    g.addColorStop(0, 'rgba(138,108,255,.28)'); g.addColorStop(0.7, 'rgba(138,108,255,.08)'); g.addColorStop(1, 'rgba(138,108,255,0)');
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(G.mouse.x, G.mouse.y, cr, 0, TAU); ctx.fill();
     ctx.globalCompositeOperation = 'source-over';
-    ctx.strokeStyle = 'rgba(200,180,255,.8)'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.arc(G.mouse.x, G.mouse.y, cr, 0, TAU); ctx.stroke();
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(G.mouse.x, G.mouse.y, 3, 0, TAU); ctx.fill();
-  }
+    ctx.strokeStyle = 'rgba(210,195,255,.85)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(G.mouse.x, G.mouse.y, cr, 0, TAU); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(G.mouse.x, G.mouse.y, 3, 0, TAU); ctx.fill(); }
 
-  if (G.flash > 0.01) { ctx.fillStyle = `rgba(200,170,255,${G.flash})`; ctx.fillRect(0, 0, W, H); }
-  const vg = ctx.createRadialGradient(cx(), cy(), Math.min(W, H) * 0.4, cx(), cy(), Math.max(W, H) * 0.72);
-  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.5)');
+  if (G.flash > 0.01) { ctx.fillStyle = `rgba(210,180,255,${G.flash})`; ctx.fillRect(0, 0, W, H); }
+  const vg = ctx.createRadialGradient(cx(), cy(), Math.min(W, H) * 0.42, cx(), cy(), Math.max(W, H) * 0.72);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.55)');
   ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
 }
 
 // =====================================================================
-//  Main loop
+//  Boot + main loop + autosave
 // =====================================================================
+resize();
+load();
+refreshTitle();
+buildMotes(); buildStars();
+updateHUD();
+setInterval(() => { if (G.phase === 'play') save(); }, 4000);
+window.addEventListener('beforeunload', save);
+
 let last = performance.now();
 function loop(now) {
   let dtSec = (now - last) / 1000; last = now;

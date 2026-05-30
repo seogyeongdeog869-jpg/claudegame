@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000010">
+<title>블랙홀 키우기</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body {
+  width: 100%; height: 100%;
+  background: #000010;
+  overflow: hidden;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+canvas { position: fixed; top: 0; left: 0; }
+
+/* HUD */
+#hud {
+  position: fixed; top: 0; left: 0; right: 0;
+  padding: 12px 16px;
+  display: flex; justify-content: space-between; align-items: flex-start;
+  pointer-events: none;
+  font-family: -apple-system, 'Segoe UI', sans-serif;
+}
+.hud-box {
+  background: rgba(0,0,0,0.55);
+  backdrop-filter: blur(8px);
+  border-radius: 14px;
+  padding: 8px 16px;
+  border: 1px solid rgba(255,255,255,0.08);
+  min-width: 80px;
+  text-align: center;
+}
+.hud-label { font-size: 10px; opacity: 0.55; text-transform: uppercase; letter-spacing: 1px; color: #fff; }
+.hud-value { font-size: clamp(24px, 6vw, 34px); font-weight: 900; line-height: 1.1; color: #fff; }
+#timer-value { color: #ffcc44; }
+#score-value { color: #cc88ff; }
+
+/* Size bar */
+#size-wrap {
+  position: fixed; bottom: 18px; left: 50%;
+  transform: translateX(-50%);
+  width: min(280px, 75vw);
+  pointer-events: none;
+  font-family: -apple-system, sans-serif;
+  text-align: center;
+}
+#size-label { color: rgba(255,255,255,0.45); font-size: 10px; letter-spacing: 1px; margin-bottom: 5px; text-transform: uppercase; }
+#size-track {
+  width: 100%; height: 7px;
+  background: rgba(255,255,255,0.1);
+  border-radius: 4px; overflow: hidden;
+}
+#size-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #5511cc, #ff44aa);
+  border-radius: 4px; width: 3%;
+  transition: width 0.25s ease;
+}
+#size-name { color: rgba(200,160,255,0.85); font-size: 13px; margin-top: 6px; font-weight: 600; }
+
+/* Joystick */
+#joy-base {
+  position: fixed;
+  width: 120px; height: 120px; border-radius: 50%;
+  background: rgba(255,255,255,0.04);
+  border: 2px solid rgba(255,255,255,0.12);
+  pointer-events: none; display: none;
+  transform: translate(-50%, -50%);
+}
+#joy-knob {
+  position: absolute; top: 50%; left: 50%;
+  width: 52px; height: 52px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, rgba(180,100,255,0.9), rgba(80,0,180,0.85));
+  border: 2px solid rgba(200,120,255,0.7);
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 18px rgba(120,40,255,0.6);
+}
+
+/* Screens */
+.screen {
+  position: fixed; inset: 0;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  font-family: -apple-system, 'Segoe UI', sans-serif;
+  z-index: 50; text-align: center; padding: 24px;
+}
+.screen.off { display: none; }
+
+#title-screen { background: radial-gradient(ellipse at 50% 60%, #1a0038 0%, #000010 65%); }
+#title-bh {
+  font-size: clamp(80px, 18vw, 140px);
+  line-height: 1;
+  filter: drop-shadow(0 0 40px #8822ff) drop-shadow(0 0 80px #4400aa);
+  animation: float 3s ease-in-out infinite;
+  margin-bottom: 10px;
+}
+@keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-12px)} }
+#title-screen h1 {
+  font-size: clamp(30px, 7vw, 60px);
+  font-weight: 900; color: #fff;
+  text-shadow: 0 0 30px #8822ff, 0 0 60px #4400aa;
+  margin-bottom: 8px;
+}
+#title-screen .sub {
+  font-size: clamp(14px, 3.5vw, 18px);
+  color: rgba(200,150,255,0.7);
+  margin-bottom: 36px;
+}
+.hint-box {
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 12px;
+  padding: 12px 20px;
+  margin-bottom: 28px;
+  font-size: 13px;
+  color: rgba(255,255,255,0.45);
+  line-height: 1.9;
+}
+
+.btn {
+  padding: 17px 50px;
+  background: linear-gradient(135deg, #7722ee, #4400bb);
+  border: none; border-radius: 50px;
+  color: #fff; font-size: clamp(18px, 4.5vw, 22px);
+  font-weight: 700; cursor: pointer;
+  box-shadow: 0 0 28px rgba(119,34,238,0.55), 0 4px 20px rgba(0,0,0,0.5);
+  -webkit-tap-highlight-color: transparent;
+  font-family: -apple-system, sans-serif;
+  animation: pulse-btn 2.2s ease-in-out infinite;
+  border: 1px solid rgba(200,120,255,0.3);
+}
+@keyframes pulse-btn {
+  0%,100%{ transform:scale(1); box-shadow:0 0 28px rgba(119,34,238,0.55),0 4px 20px rgba(0,0,0,0.5); }
+  50%{ transform:scale(1.04); box-shadow:0 0 45px rgba(140,50,255,0.8),0 6px 25px rgba(0,0,0,0.5); }
+}
+.btn:active { transform: scale(0.96) !important; animation: none; }
+
+#gameover-screen { background: rgba(0,0,0,0.92); }
+#gameover-screen h2 {
+  font-size: clamp(42px, 10vw, 72px);
+  font-weight: 900; color: #fff; margin-bottom: 6px;
+}
+#go-score {
+  font-size: clamp(30px, 7vw, 54px);
+  color: #cc88ff; font-weight: 700; margin-bottom: 4px;
+}
+#go-size { font-size: clamp(15px, 3.5vw, 20px); color: rgba(255,255,255,0.45); margin-bottom: 36px; }
+#go-best { font-size: 14px; color: rgba(255,220,100,0.8); margin-top: 18px; }
+
+/* Combo toast */
+#combo-toast {
+  position: fixed; top: 40%; left: 50%;
+  transform: translate(-50%, -50%);
+  font-family: -apple-system, sans-serif;
+  font-size: clamp(36px, 9vw, 64px);
+  font-weight: 900;
+  color: #ffdd44;
+  text-shadow: 0 0 20px #ff8800, 0 4px 0 rgba(0,0,0,0.6);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s;
+  z-index: 40;
+}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud">
+  <div class="hud-box">
+    <div class="hud-label">점수</div>
+    <div class="hud-value" id="score-value">0</div>
+  </div>
+  <div class="hud-box">
+    <div class="hud-label">시간</div>
+    <div class="hud-value" id="timer-value">90</div>
+  </div>
+</div>
+
+<div id="size-wrap">
+  <div id="size-label">블랙홀 크기</div>
+  <div id="size-track"><div id="size-fill"></div></div>
+  <div id="size-name">우주먼지</div>
+</div>
+
+<div id="joy-base"><div id="joy-knob"></div></div>
+
+<div id="combo-toast"></div>
+
+<!-- Title -->
+<div class="screen" id="title-screen">
+  <div id="title-bh">🌑</div>
+  <h1>블랙홀 키우기</h1>
+  <div class="sub">모든 것을 삼켜 거대한 블랙홀이 되어라!</div>
+  <div class="hint-box">
+    📱 모바일: 화면을 드래그해서 조종<br>
+    🖥️ PC: WASD / 방향키 또는 마우스 클릭<br>
+    작은 것부터 차례로 흡수해 성장하세요
+  </div>
+  <button class="btn" id="start-btn">시작하기 ▶</button>
+</div>
+
+<!-- Game Over -->
+<div class="screen off" id="gameover-screen">
+  <h2>게임 종료</h2>
+  <div id="go-score">0점</div>
+  <div id="go-size">최종 크기: ?</div>
+  <button class="btn" id="restart-btn">다시하기 ↺</button>
+  <div id="go-best"></div>
+</div>
+
+<script>
+'use strict';
+
+// ── Canvas setup ─────────────────────────────────────────
+const cvs = document.getElementById('c');
+const ctx = cvs.getContext('2d');
+let W, H;
+function resize() {
+  W = cvs.width  = window.innerWidth;
+  H = cvs.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ── Audio ─────────────────────────────────────────────────
+let actx = null;
+function initAudio() {
+  if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+}
+function playAbsorb(r) {
+  if (!actx) return;
+  const t = actx.currentTime;
+  const o = actx.createOscillator();
+  const g = actx.createGain();
+  const freq = Math.max(60, 350 - r * 1.5);
+  o.type = 'sine';
+  o.frequency.setValueAtTime(freq * 1.4, t);
+  o.frequency.exponentialRampToValueAtTime(freq * 0.5, t + 0.28);
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.13, t + 0.025);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
+  o.connect(g); g.connect(actx.destination);
+  o.start(t); o.stop(t + 0.35);
+}
+function playLevelUp() {
+  if (!actx) return;
+  const t = actx.currentTime;
+  [0, 0.08, 0.16].forEach((delay, i) => {
+    const o = actx.createOscillator();
+    const g = actx.createGain();
+    const freqs = [440, 554, 659];
+    o.type = 'triangle';
+    o.frequency.value = freqs[i];
+    g.gain.setValueAtTime(0, t + delay);
+    g.gain.linearRampToValueAtTime(0.14, t + delay + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + delay + 0.25);
+    o.connect(g); g.connect(actx.destination);
+    o.start(t + delay); o.stop(t + delay + 0.3);
+  });
+}
+
+// ── Stars ─────────────────────────────────────────────────
+let stars = [];
+function initStars() {
+  stars = [];
+  const n = Math.min(250, Math.floor(W * H / 3500) + 80);
+  for (let i = 0; i < n; i++) {
+    stars.push({
+      x: Math.random() * W,
+      y: Math.random() * H,
+      r: Math.random() * 1.3 + 0.2,
+      alpha: Math.random() * 0.55 + 0.25,
+      phase: Math.random() * Math.PI * 2,
+      spd: Math.random() * 0.018 + 0.006,
+    });
+  }
+}
+
+// ── Object types [name, minR, maxR, color, baseScore, unlockBHr] ─
+const TYPES = [
+  ['먼지',   3,   8,   '#b0a890', 1,   10],
+  ['조약돌', 7,   14,  '#9a7c5a', 3,   14],
+  ['수정',   11,  19,  '#44ddbb', 6,   18],
+  ['위성',   17,  27,  '#6688dd', 12,  28],
+  ['나무',   23,  35,  '#44aa44', 22,  42],
+  ['자동차', 30,  44,  '#dd7733', 38,  56],
+  ['집',     40,  58,  '#dd4444', 65,  74],
+  ['빌딩',   55,  80,  '#8899cc', 120, 105],
+  ['언덕',   76,  112, '#557744', 220, 145],
+  ['산',     108, 160, '#776655', 400, 200],
+  ['섬',     155, 228, '#226699', 720, 265],
+  ['도시',   222, 308, '#cc8833', 1300,348],
+  ['행성',   302, 430, '#cc5522', 2500,465],
+  ['항성',   425, 590, '#ffaa33', 5000,600],
+];
+
+const SIZE_LEVELS = [
+  { r: 0,   name: '우주먼지' },
+  { r: 35,  name: '소행성'   },
+  { r: 65,  name: '위성'     },
+  { r: 110, name: '달'       },
+  { r: 175, name: '행성'     },
+  { r: 270, name: '가스행성' },
+  { r: 400, name: '항성'     },
+  { r: 570, name: '은하'     },
+];
+function getSizeName(r) {
+  for (let i = SIZE_LEVELS.length - 1; i >= 0; i--) {
+    if (r >= SIZE_LEVELS[i].r) return SIZE_LEVELS[i].name;
+  }
+  return '우주먼지';
+}
+function getSizeLevel(r) {
+  for (let i = SIZE_LEVELS.length - 1; i >= 0; i--) {
+    if (r >= SIZE_LEVELS[i].r) return i;
+  }
+  return 0;
+}
+
+// ── Game state ─────────────────────────────────────────────
+let bh, objs, parts, scoreNums, score, bestScore, gameTime, gameRunning;
+let combo, comboTimer, lastLevel;
+bestScore = 0;
+let shake = { x: 0, y: 0, t: 0, mag: 0 };
+let timerAccum = 0;
+let loopStarted = false;
+
+function reset() {
+  const initR = 22;
+  bh = {
+    x: W / 2, y: H / 2,
+    r: initR,
+    area: Math.PI * initR * initR,
+    vx: 0, vy: 0,
+    diskAngle: 0,
+    // movement target (touch / mouse)
+    tx: W / 2, ty: H / 2, hasTarget: false,
+  };
+  objs = [];
+  parts = [];
+  scoreNums = [];
+  score = 0;
+  gameTime = 90;
+  gameRunning = true;
+  combo = 0;
+  comboTimer = 0;
+  lastLevel = 0;
+  shake = { x: 0, y: 0, t: 0, mag: 0 };
+  timerAccum = 0;
+  initStars();
+  for (let i = 0; i < 22; i++) spawnObj();
+}
+
+// ── Spawning ───────────────────────────────────────────────
+function spawnObj() {
+  // Pick from types unlocked for current BH size
+  const avail = TYPES.filter(t => t[5] <= bh.r * 1.5);
+  if (!avail.length) return;
+
+  let t;
+  const rng = Math.random();
+  if (rng < 0.5)      t = avail[Math.floor(Math.random() * Math.min(4, avail.length))];
+  else if (rng < 0.8) t = avail[Math.floor(Math.random() * Math.min(8, avail.length))];
+  else                t = avail[Math.floor(Math.random() * avail.length)];
+
+  const [name, minR, maxR, color, sc] = t;
+  const r = minR + Math.random() * (maxR - minR);
+
+  // Spawn off-screen edge
+  const margin = r + 60;
+  let x, y;
+  const side = Math.floor(Math.random() * 4);
+  if      (side === 0) { x = -margin;    y = Math.random() * H; }
+  else if (side === 1) { x = W + margin; y = Math.random() * H; }
+  else if (side === 2) { x = Math.random() * W; y = -margin; }
+  else                 { x = Math.random() * W; y = H + margin; }
+
+  const ang = Math.random() * Math.PI * 2;
+  const spd = Math.random() * 0.3 + 0.05;
+
+  objs.push({
+    x, y, r, color, name, score: sc,
+    vx: Math.cos(ang) * spd,
+    vy: Math.sin(ang) * spd,
+    angle:    Math.random() * Math.PI * 2,
+    rotSpeed: (Math.random() - 0.5) * 0.06,
+    dead: false,
+    pullScale: 1,
+  });
+}
+
+// ── Particles / score numbers ──────────────────────────────
+function spawnParticles(x, y, color, n, spd) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const s = spd * (0.4 + Math.random() * 0.9);
+    parts.push({
+      x, y,
+      vx: Math.cos(a) * s, vy: Math.sin(a) * s,
+      r: Math.random() * 3.5 + 0.8,
+      life: 40 + Math.random() * 35, maxLife: 75,
+      color, drag: 0.9,
+    });
+  }
+}
+function spawnNum(x, y, val) {
+  scoreNums.push({ x, y, val, vy: -2.8, life: 58, maxLife: 58, scale: Math.min(2.2, 1 + val / 300) });
+}
+
+// ── Input ──────────────────────────────────────────────────
+const keys = {};
+window.addEventListener('keydown', e => {
+  keys[e.key.toLowerCase()] = true;
+  if (e.key === ' ') e.preventDefault();
+});
+window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+// Mouse
+cvs.addEventListener('mousemove', e => {
+  if (!gameRunning) return;
+  bh.tx = e.clientX; bh.ty = e.clientY; bh.hasTarget = true;
+});
+cvs.addEventListener('mousedown', e => {
+  if (!gameRunning) return;
+  bh.tx = e.clientX; bh.ty = e.clientY; bh.hasTarget = true;
+});
+cvs.addEventListener('mouseup', () => { bh.hasTarget = false; });
+
+// Virtual joystick (touch)
+const joyBase  = document.getElementById('joy-base');
+const joyKnob  = document.getElementById('joy-knob');
+const JOY_R    = 60; // max travel
+let joyActive  = false;
+let joyCX = 0, joyCY = 0; // center of joystick on screen
+let joyDX = 0, joyDY = 0; // normalised direction [-1,1]
+let joyTouchId = null;
+
+function showJoy(x, y) {
+  joyCX = x; joyCY = y;
+  joyBase.style.display = 'block';
+  joyBase.style.left = x + 'px';
+  joyBase.style.top  = y + 'px';
+  joyKnob.style.transform = 'translate(-50%,-50%)';
+}
+function hideJoy() {
+  joyBase.style.display = 'none';
+  joyDX = 0; joyDY = 0; joyActive = false; joyTouchId = null;
+}
+function moveJoy(x, y) {
+  let dx = x - joyCX, dy = y - joyCY;
+  const d = Math.hypot(dx, dy);
+  if (d > JOY_R) { dx = dx / d * JOY_R; dy = dy / d * JOY_R; }
+  joyDX = dx / JOY_R;
+  joyDY = dy / JOY_R;
+  joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+}
+
+cvs.addEventListener('touchstart', e => {
+  e.preventDefault();
+  if (!gameRunning) return;
+  initAudio();
+  for (const touch of e.changedTouches) {
+    if (!joyActive) {
+      joyActive  = true;
+      joyTouchId = touch.identifier;
+      showJoy(touch.clientX, touch.clientY);
+    }
+  }
+}, { passive: false });
+
+cvs.addEventListener('touchmove', e => {
+  e.preventDefault();
+  if (!gameRunning) return;
+  for (const touch of e.changedTouches) {
+    if (touch.identifier === joyTouchId) {
+      moveJoy(touch.clientX, touch.clientY);
+    }
+  }
+}, { passive: false });
+
+cvs.addEventListener('touchend', e => {
+  e.preventDefault();
+  for (const touch of e.changedTouches) {
+    if (touch.identifier === joyTouchId) hideJoy();
+  }
+}, { passive: false });
+
+cvs.addEventListener('touchcancel', e => {
+  e.preventDefault();
+  hideJoy();
+}, { passive: false });
+
+// ── Update ─────────────────────────────────────────────────
+function update(dt) {
+  if (!gameRunning) return;
+
+  // Timer countdown
+  timerAccum += dt;
+  if (timerAccum >= 1000) {
+    timerAccum -= 1000;
+    gameTime = Math.max(0, gameTime - 1);
+    if (gameTime === 0) { endGame(); return; }
+    // Flash red at <10s
+    if (gameTime <= 10) {
+      document.getElementById('timer-value').style.color = Math.floor(gameTime) % 2 === 0 ? '#ff3333' : '#ffcc44';
+    }
+  }
+
+  bh.diskAngle += 0.022;
+
+  // BH movement
+  const spd = Math.max(1.8, 5.5 - bh.r * 0.005);
+
+  let moveX = 0, moveY = 0;
+
+  if (joyActive && (Math.abs(joyDX) > 0.06 || Math.abs(joyDY) > 0.06)) {
+    moveX = joyDX; moveY = joyDY;
+  } else {
+    const kmap = [['w','arrowup',-0,1],['s','arrowdown',0,1],['a','arrowleft',-1,0],['d','arrowright',1,0]];
+    let kx = 0, ky = 0;
+    if (keys['w'] || keys['arrowup'])    ky -= 1;
+    if (keys['s'] || keys['arrowdown'])  ky += 1;
+    if (keys['a'] || keys['arrowleft'])  kx -= 1;
+    if (keys['d'] || keys['arrowright']) kx += 1;
+    const kL = Math.hypot(kx, ky);
+    if (kL > 0) { moveX = kx / kL; moveY = ky / kL; }
+    else if (bh.hasTarget) {
+      const tdx = bh.tx - bh.x, tdy = bh.ty - bh.y;
+      const td  = Math.hypot(tdx, tdy);
+      if (td > 8) { moveX = tdx / td; moveY = tdy / td; }
+    }
+  }
+
+  if (moveX !== 0 || moveY !== 0) {
+    bh.vx = bh.vx * 0.65 + moveX * spd * 0.48;
+    bh.vy = bh.vy * 0.65 + moveY * spd * 0.48;
+  } else {
+    bh.vx *= 0.85; bh.vy *= 0.85;
+  }
+
+  bh.x += bh.vx;
+  bh.y += bh.vy;
+
+  // Wrap around screen edges
+  const wrap = bh.r * 0.6;
+  if (bh.x < -wrap) bh.x = W + wrap;
+  if (bh.x > W + wrap) bh.x = -wrap;
+  if (bh.y < -wrap) bh.y = H + wrap;
+  if (bh.y > H + wrap) bh.y = -wrap;
+
+  // Shake decay
+  if (shake.t > 0) {
+    shake.t--;
+    shake.mag *= 0.84;
+    shake.x = (Math.random() - 0.5) * shake.mag * 2;
+    shake.y = (Math.random() - 0.5) * shake.mag * 2;
+  } else { shake.x = shake.y = 0; }
+
+  // Objects
+  const gravR = bh.r * 4.5;
+  for (let i = objs.length - 1; i >= 0; i--) {
+    const o = objs[i];
+    if (o.dead) { objs.splice(i, 1); continue; }
+
+    const dx = bh.x - o.x, dy = bh.y - o.y;
+    const d  = Math.hypot(dx, dy) || 1;
+
+    // Gravity pull (only smaller objects)
+    if (d < gravR && o.r < bh.r * 0.92) {
+      const str   = Math.max(0, (gravR - d) / gravR);
+      const force = str * str * 0.75;
+      o.vx += (dx / d) * force;
+      o.vy += (dy / d) * force;
+    }
+
+    // Absorption
+    if (d < bh.r * 0.88 + o.r * 0.25 && o.r <= bh.r * 0.92) {
+      absorb(o); continue;
+    }
+
+    // Repel if much larger (optional: just ignore them)
+    o.x += o.vx; o.y += o.vy;
+    o.angle   += o.rotSpeed;
+    o.vx      *= 0.985; o.vy *= 0.985;
+
+    // Pull-distortion scale (cosmetic)
+    if (d < gravR * 0.6 && o.r < bh.r * 0.92) {
+      o.pullScale = 1 + (1 - d / (gravR * 0.6)) * 0.35;
+    } else {
+      o.pullScale = 1 + (o.pullScale - 1) * 0.85;
+    }
+
+    // Remove if very far off-screen
+    const off = 400 + o.r;
+    if (o.x < -off || o.x > W + off || o.y < -off || o.y > H + off) {
+      objs.splice(i, 1);
+    }
+  }
+
+  // Particles
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const p = parts[i];
+    p.x += p.vx; p.y += p.vy;
+    p.vx *= p.drag; p.vy *= p.drag;
+    if (--p.life <= 0) parts.splice(i, 1);
+  }
+
+  // Score numbers
+  for (let i = scoreNums.length - 1; i >= 0; i--) {
+    const s = scoreNums[i];
+    s.y += s.vy; s.vy *= 0.95;
+    if (--s.life <= 0) scoreNums.splice(i, 1);
+  }
+
+  // Combo timer
+  if (comboTimer > 0) {
+    comboTimer -= dt / 16.67;
+    if (comboTimer <= 0) { combo = 0; comboTimer = 0; hideCombo(); }
+  }
+
+  // Spawn objects
+  const target = Math.min(50, 18 + getSizeLevel(bh.r) * 4);
+  if (objs.length < target) spawnObj();
+
+  // HUD
+  document.getElementById('score-value').textContent = score.toLocaleString();
+  document.getElementById('timer-value').textContent = gameTime;
+  const pct = Math.min(100, (bh.r / 620) * 100);
+  document.getElementById('size-fill').style.width = Math.max(3, pct) + '%';
+  document.getElementById('size-name').textContent  = getSizeName(bh.r);
+
+  // Level-up sound
+  const curLv = getSizeLevel(bh.r);
+  if (curLv > lastLevel) { lastLevel = curLv; playLevelUp(); }
+}
+
+// ── Absorb ─────────────────────────────────────────────────
+function absorb(o) {
+  // Area-based growth
+  bh.area += Math.PI * o.r * o.r * 0.28;
+  bh.r     = Math.sqrt(bh.area / Math.PI);
+
+  const gained = Math.round(o.score * (1 + combo * 0.15));
+  score += gained;
+
+  combo++;
+  comboTimer = 90;
+  if (combo >= 3) showCombo(combo);
+
+  spawnParticles(o.x, o.y, o.color, 14, 5);
+  spawnParticles(o.x, o.y, '#ffffff', 5, 7);
+  spawnNum(o.x, o.y - o.r, gained);
+  playAbsorb(o.r);
+
+  if (o.r > 35) {
+    const mag = Math.min(16, o.r * 0.28);
+    shake.mag = Math.max(shake.mag, mag);
+    shake.t   = Math.max(shake.t, Math.ceil(mag * 0.85));
+  }
+  o.dead = true;
+}
+
+// ── Combo display ──────────────────────────────────────────
+const comboEl = document.getElementById('combo-toast');
+function showCombo(n) {
+  comboEl.textContent = n + ' COMBO!';
+  comboEl.style.opacity = '1';
+  comboEl.style.fontSize = Math.min(72, 36 + n * 3) + 'px';
+}
+function hideCombo() {
+  comboEl.style.opacity = '0';
+}
+
+// ── End game ───────────────────────────────────────────────
+function endGame() {
+  gameRunning = false;
+  hideJoy();
+  if (score > bestScore) bestScore = score;
+
+  const go = document.getElementById('gameover-screen');
+  document.getElementById('go-score').textContent = score.toLocaleString() + '점';
+  document.getElementById('go-size').textContent  = '최종 크기: ' + getSizeName(bh.r);
+  document.getElementById('go-best').textContent  = score >= bestScore ? '🎉 새 최고 기록!' : '최고 기록: ' + bestScore.toLocaleString() + '점';
+  go.classList.remove('off');
+}
+
+// ── Color helpers ──────────────────────────────────────────
+function parseHex(hex) {
+  return [
+    parseInt(hex.slice(1, 3), 16),
+    parseInt(hex.slice(3, 5), 16),
+    parseInt(hex.slice(5, 7), 16),
+  ];
+}
+function lighter(hex, a) {
+  const [r,g,b] = parseHex(hex);
+  return `rgb(${Math.min(255,r+a)},${Math.min(255,g+a)},${Math.min(255,b+a)})`;
+}
+function darker(hex, a) {
+  const [r,g,b] = parseHex(hex);
+  return `rgb(${Math.max(0,r-a)},${Math.max(0,g-a)},${Math.max(0,b-a)})`;
+}
+
+// ── Render ─────────────────────────────────────────────────
+function drawBH(x, y, r, angle) {
+  // Far glow (lensing aura)
+  const farGlow = ctx.createRadialGradient(x, y, r * 0.8, x, y, r * 4);
+  farGlow.addColorStop(0,   'rgba(90, 10, 180, 0.22)');
+  farGlow.addColorStop(0.45,'rgba(50,  5, 120, 0.10)');
+  farGlow.addColorStop(1,   'rgba(0,   0,   0, 0)');
+  ctx.fillStyle = farGlow;
+  ctx.beginPath(); ctx.arc(x, y, r * 4, 0, Math.PI * 2); ctx.fill();
+
+  // Accretion disk
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+
+  const diskLayers = [
+    { scale: 1.28, thick: 0.14, hue: 260, sat: 100, lit: 68, alpha: 0.80 },
+    { scale: 1.50, thick: 0.10, hue: 280, sat: 100, lit: 72, alpha: 0.60 },
+    { scale: 1.72, thick: 0.08, hue: 300, sat: 100, lit: 75, alpha: 0.40 },
+    { scale: 1.94, thick: 0.05, hue: 320, sat: 100, lit: 78, alpha: 0.25 },
+  ];
+
+  for (const dl of diskLayers) {
+    const dr  = r * dl.scale;
+    const lw  = r * dl.thick * 2;
+    const gr  = ctx.createLinearGradient(-dr, 0, dr, 0);
+    gr.addColorStop(0,   `hsla(${dl.hue}, ${dl.sat}%, ${dl.lit}%, 0)`);
+    gr.addColorStop(0.18,`hsla(${dl.hue}, ${dl.sat}%, ${dl.lit}%, ${dl.alpha})`);
+    gr.addColorStop(0.50,`hsla(${dl.hue+25}, ${dl.sat}%, ${dl.lit+8}%, ${dl.alpha * 0.7})`);
+    gr.addColorStop(0.82,`hsla(${dl.hue}, ${dl.sat}%, ${dl.lit}%, ${dl.alpha})`);
+    gr.addColorStop(1,   `hsla(${dl.hue}, ${dl.sat}%, ${dl.lit}%, 0)`);
+    ctx.strokeStyle = gr;
+    ctx.lineWidth   = lw;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, dr, dr * 0.22, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Hot inner ring
+  ctx.strokeStyle = `rgba(255, 180, 255, 0.55)`;
+  ctx.lineWidth   = r * 0.06;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, r * 1.12, r * 0.12, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.restore();
+
+  // Event horizon (solid black)
+  ctx.fillStyle = '#000000';
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+
+  // Purple rim
+  const rimGr = ctx.createRadialGradient(x, y, r * 0.72, x, y, r * 1.08);
+  rimGr.addColorStop(0, 'rgba(0,0,0,0)');
+  rimGr.addColorStop(1, 'rgba(160, 60, 255, 0.65)');
+  ctx.fillStyle = rimGr;
+  ctx.beginPath(); ctx.arc(x, y, r * 1.1, 0, Math.PI * 2); ctx.fill();
+}
+
+function drawObj(o) {
+  const { x, y, r, color, angle, pullScale } = o;
+
+  // Subtle outer glow
+  ctx.save();
+  ctx.globalCompositeOperation = 'screen';
+  ctx.globalAlpha = 0.4;
+  const gGr = ctx.createRadialGradient(x, y, r * 0.4, x, y, r * 2);
+  gGr.addColorStop(0, color);
+  gGr.addColorStop(1, 'transparent');
+  ctx.fillStyle = gGr;
+  ctx.beginPath(); ctx.arc(x, y, r * 2, 0, Math.PI * 2); ctx.fill();
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+  ctx.restore();
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  // Stretch toward black hole
+  const sx = 1 + (pullScale - 1) * 0.4;
+  const sy = 1 / sx;
+  ctx.scale(sx, sy);
+
+  // Shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.beginPath(); ctx.ellipse(r * 0.1, r * 0.12, r * 0.88, r * 0.88, 0, 0, Math.PI * 2); ctx.fill();
+
+  // Body
+  const bodyGr = ctx.createRadialGradient(-r * 0.3, -r * 0.3, 0, 0, 0, r);
+  bodyGr.addColorStop(0, lighter(color, 48));
+  bodyGr.addColorStop(1, darker(color, 25));
+  ctx.fillStyle = bodyGr;
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+
+  // Specular
+  const specGr = ctx.createRadialGradient(-r * 0.38, -r * 0.38, 0, -r * 0.3, -r * 0.3, r * 0.62);
+  specGr.addColorStop(0, 'rgba(255,255,255,0.38)');
+  specGr.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = specGr;
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+
+  ctx.restore();
+}
+
+function render(now) {
+  ctx.clearRect(0, 0, W, H);
+
+  // Background
+  ctx.fillStyle = '#000010';
+  ctx.fillRect(0, 0, W, H);
+
+  // Nebula gradient (static, atmospheric)
+  const neb = ctx.createRadialGradient(W * 0.3, H * 0.4, 0, W * 0.3, H * 0.4, W * 0.7);
+  neb.addColorStop(0, 'rgba(20,0,50,0.22)');
+  neb.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = neb;
+  ctx.fillRect(0, 0, W, H);
+
+  const neb2 = ctx.createRadialGradient(W * 0.75, H * 0.65, 0, W * 0.75, H * 0.65, W * 0.55);
+  neb2.addColorStop(0, 'rgba(0,10,40,0.18)');
+  neb2.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = neb2;
+  ctx.fillRect(0, 0, W, H);
+
+  // Stars
+  const t = now * 0.001;
+  for (const s of stars) {
+    const a = s.alpha * (0.7 + 0.3 * Math.sin(t * s.spd * 6 + s.phase));
+    ctx.globalAlpha = a;
+    ctx.fillStyle   = '#ffffff';
+    ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // Camera shake
+  ctx.save();
+  ctx.translate(shake.x, shake.y);
+
+  // Objects
+  for (const o of objs) drawObj(o);
+
+  // Particles
+  ctx.globalCompositeOperation = 'lighter';
+  for (const p of parts) {
+    const a = p.life / p.maxLife;
+    ctx.globalAlpha = a;
+    ctx.fillStyle   = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r * a, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+
+  // Black hole
+  if (bh) drawBH(bh.x, bh.y, bh.r, bh.diskAngle);
+
+  // Score numbers
+  for (const sn of scoreNums) {
+    const a = sn.life / sn.maxLife;
+    ctx.save();
+    ctx.globalAlpha   = a;
+    ctx.font          = `900 ${Math.round(18 * sn.scale)}px -apple-system, sans-serif`;
+    ctx.textAlign     = 'center';
+    ctx.strokeStyle   = `rgba(0,0,0,0.7)`;
+    ctx.fillStyle     = `rgba(255,220,60,${a})`;
+    ctx.lineWidth     = 3.5;
+    const txt = '+' + sn.val.toLocaleString();
+    ctx.strokeText(txt, sn.x, sn.y);
+    ctx.fillText(txt,   sn.x, sn.y);
+    ctx.restore();
+  }
+
+  ctx.restore(); // shake
+
+  // Vignette
+  const vig = ctx.createRadialGradient(W/2, H/2, Math.min(W,H)*0.28, W/2, H/2, Math.max(W,H)*0.72);
+  vig.addColorStop(0, 'rgba(0,0,0,0)');
+  vig.addColorStop(1, 'rgba(0,0,0,0.45)');
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, W, H);
+}
+
+// ── Main loop ──────────────────────────────────────────────
+let lastTimestamp = 0;
+function loop(now) {
+  const dt = Math.min(now - lastTimestamp, 100); // cap at 100ms
+  lastTimestamp = now;
+  if (gameRunning) update(dt);
+  render(now);
+  requestAnimationFrame(loop);
+}
+
+// ── Button handlers ────────────────────────────────────────
+document.getElementById('start-btn').addEventListener('click', () => {
+  initAudio();
+  document.getElementById('title-screen').classList.add('off');
+  reset();
+  if (!loopStarted) {
+    loopStarted = true;
+    lastTimestamp = performance.now();
+    requestAnimationFrame(loop);
+  }
+});
+
+document.getElementById('restart-btn').addEventListener('click', () => {
+  initAudio();
+  document.getElementById('gameover-screen').classList.add('off');
+  document.getElementById('timer-value').style.color = '#ffcc44';
+  reset();
+});
+
+document.addEventListener('contextmenu', e => e.preventDefault());
+</script>
+</body>
+</html>

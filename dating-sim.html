@@ -5,187 +5,130 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>벚꽃이 지기 전에 — 봄날의 연애 시뮬레이션</title>
 <style>
-  :root{
-    --pink:#ff6f9c; --pink-soft:#ffd1e0; --ink:#2a2030;
-    --box:rgba(28,18,34,0.78); --box-border:rgba(255,255,255,0.18);
-  }
+  :root{ --pink:#ff6f9c; --box:rgba(24,16,30,0.80); --box-border:rgba(255,255,255,0.18); }
   *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html,body{
-    margin:0; padding:0; height:100%; overflow:hidden;
-    background:#100c16; color:#fff;
-    font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",-apple-system,sans-serif;
-    user-select:none;
-  }
+  html,body{ margin:0; padding:0; height:100%; overflow:hidden; background:#100c16; color:#fff;
+    font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",-apple-system,sans-serif; user-select:none; }
   #stage{ position:fixed; inset:0; overflow:hidden; cursor:pointer; }
 
-  /* ---------- backgrounds ---------- */
+  /* backgrounds */
   #fx{ position:absolute; inset:0; z-index:2; pointer-events:none; }
   #bg{ position:absolute; inset:0; z-index:1; transition:background .9s ease; }
-  .bg-gate    { background:linear-gradient(180deg,#ffd9e8 0%,#ffe9f1 38%,#f8dcc8 72%,#e7b78d 100%); }
-  .bg-class   { background:linear-gradient(180deg,#bfe3ff 0%,#eaf6ff 42%,#f5ecd9 70%,#dcc6a6 100%); }
-  .bg-hall    { background:linear-gradient(180deg,#cdd9e6 0%,#eef4f9 48%,#d2d9e1 100%); }
-  .bg-roof    { background:linear-gradient(180deg,#74c4ff 0%,#bfe6ff 55%,#eafbff 100%); }
-  .bg-sunset  { background:linear-gradient(180deg,#3a2a5a 0%,#b65a7a 38%,#ff9d6e 70%,#ffd9a0 100%); }
-  .bg-festival{ background:linear-gradient(180deg,#080b26 0%,#1a1f48 45%,#3a2350 75%,#5d2a4c 100%); }
-  /* soft ground band */
-  #bg::after{
-    content:""; position:absolute; left:0; right:0; bottom:0; height:26%;
-    background:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0.22) 100%);
-  }
+  .bg-gate    { background:linear-gradient(180deg,#ffd9e8,#ffe9f1 38%,#f8dcc8 72%,#e7b78d); }
+  .bg-class   { background:linear-gradient(180deg,#bfe3ff,#eaf6ff 42%,#f5ecd9 70%,#dcc6a6); }
+  .bg-hall    { background:linear-gradient(180deg,#cdd9e6,#eef4f9 48%,#d2d9e1); }
+  .bg-roof    { background:linear-gradient(180deg,#74c4ff,#bfe6ff 55%,#eafbff); }
+  .bg-sunset  { background:linear-gradient(180deg,#3a2a5a,#b65a7a 38%,#ff9d6e 70%,#ffd9a0); }
+  .bg-festival{ background:linear-gradient(180deg,#080b26,#1a1f48 45%,#3a2350 75%,#5d2a4c); }
+  .bg-cafe    { background:linear-gradient(180deg,#5e4233,#9b6f50 50%,#d3ab80); }
+  .bg-library { background:linear-gradient(180deg,#4d4030,#897053 55%,#cdb78f); }
+  .bg-park    { background:linear-gradient(180deg,#9fd2ff,#cfeeff 38%,#bfe39a 66%,#7fbf63); }
+  .bg-gym     { background:linear-gradient(180deg,#b89a6a,#e6d3a8 52%,#c0a673); }
+  .bg-beach   { background:linear-gradient(180deg,#6fd0ff,#bfeefe 40%,#74c8e2 54%,#f4e3b0 78%,#efd79a); }
+  .bg-street  { background:linear-gradient(180deg,#0b1030,#23264f 45%,#3a2f55 75%,#5a3a55); }
+  .bg-room    { background:linear-gradient(180deg,#54466a,#a98aa0 50%,#e0b48a); }
+  #bg::after{ content:""; position:absolute; left:0; right:0; bottom:0; height:26%;
+    background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,0.22)); }
 
-  /* ---------- character ---------- */
-  #spriteWrap{
-    position:absolute; z-index:3; left:50%; bottom:23%;
-    width:min(46vh,380px); transform:translateX(-50%);
-    transition:opacity .5s ease, transform .5s ease;
-    filter:drop-shadow(0 18px 30px rgba(0,0,0,0.35));
-    animation:breathe 4.2s ease-in-out infinite;
-  }
+  /* character */
+  #spriteWrap{ position:absolute; z-index:3; left:50%; bottom:23%; width:min(46vh,380px);
+    transform:translateX(-50%); transition:opacity .45s ease, transform .45s ease;
+    filter:drop-shadow(0 18px 30px rgba(0,0,0,0.35)); animation:breathe 4.2s ease-in-out infinite; }
   #spriteWrap.hidden{ opacity:0; transform:translateX(-50%) translateY(18px); }
-  #spriteWrap.pop{ animation:breathe 4.2s ease-in-out infinite, pop .32s ease; }
+  #spriteWrap.pop{ animation:breathe 4.2s ease-in-out infinite, pop .3s ease; }
   @keyframes breathe{ 0%,100%{ translate:0 0; } 50%{ translate:0 -8px; } }
   @keyframes pop{ 0%{ scale:1; } 35%{ scale:1.035; } 100%{ scale:1; } }
   #sprite{ width:100%; height:auto; display:block; }
-  #sparkles{ animation:twinkle 1.1s ease-in-out infinite; transform-origin:center; }
+  .sparkleAnim{ animation:twinkle 1.1s ease-in-out infinite; transform-origin:center; }
   @keyframes twinkle{ 0%,100%{ opacity:.35; } 50%{ opacity:1; } }
 
-  /* ---------- HUD ---------- */
-  #hud{
-    position:absolute; z-index:5; top:14px; left:16px; right:16px;
-    display:flex; align-items:flex-start; justify-content:space-between;
-    pointer-events:none;
-  }
-  #affBox{
-    background:var(--box); border:1px solid var(--box-border);
-    padding:8px 14px; border-radius:14px; backdrop-filter:blur(6px);
-    box-shadow:0 6px 18px rgba(0,0,0,.3);
-  }
+  /* HUD */
+  #hud{ position:absolute; z-index:5; top:14px; left:16px; right:16px; display:flex;
+    align-items:flex-start; justify-content:space-between; pointer-events:none; }
+  #affBox{ background:var(--box); border:1px solid var(--box-border); padding:8px 14px; border-radius:14px;
+    backdrop-filter:blur(6px); box-shadow:0 6px 18px rgba(0,0,0,.3); transition:opacity .3s; }
+  #affBox.hide{ opacity:0; }
   #affBox .who{ font-size:13px; opacity:.85; letter-spacing:1px; }
   #hearts{ font-size:20px; letter-spacing:2px; color:var(--pink); text-shadow:0 1px 4px rgba(0,0,0,.4); }
   #tools{ display:flex; gap:8px; pointer-events:auto; }
-  .tbtn{
-    background:var(--box); border:1px solid var(--box-border); color:#fff;
-    width:40px; height:40px; border-radius:12px; font-size:16px; cursor:pointer;
-    backdrop-filter:blur(6px); transition:transform .12s, background .2s;
-  }
+  .tbtn{ background:var(--box); border:1px solid var(--box-border); color:#fff; width:40px; height:40px;
+    border-radius:12px; font-size:16px; cursor:pointer; backdrop-filter:blur(6px); transition:transform .12s,background .2s; }
   .tbtn:hover{ transform:translateY(-2px); background:rgba(60,40,70,.85); }
 
-  /* ---------- dialog ---------- */
-  #dialog{
-    position:absolute; z-index:5; left:50%; bottom:18px; transform:translateX(-50%);
-    width:min(900px,94vw); min-height:150px;
-    background:var(--box); border:1px solid var(--box-border);
-    border-radius:20px; padding:22px 26px 26px;
-    backdrop-filter:blur(8px);
-    box-shadow:0 14px 40px rgba(0,0,0,.45);
-  }
-  #nameTag{
-    position:absolute; top:-18px; left:26px;
-    background:linear-gradient(135deg,var(--pink),#ff9bc0);
-    color:#fff; font-weight:800; font-size:16px;
-    padding:6px 18px; border-radius:12px;
-    box-shadow:0 6px 16px rgba(255,90,140,.45);
-  }
+  /* dialog */
+  #dialog{ position:absolute; z-index:5; left:50%; bottom:18px; transform:translateX(-50%);
+    width:min(900px,94vw); min-height:150px; background:var(--box); border:1px solid var(--box-border);
+    border-radius:20px; padding:22px 26px 26px; backdrop-filter:blur(8px); box-shadow:0 14px 40px rgba(0,0,0,.45); }
+  #nameTag{ position:absolute; top:-18px; left:26px; color:#fff; font-weight:800; font-size:16px;
+    padding:6px 18px; border-radius:12px; background:linear-gradient(135deg,var(--pink),#ff9bc0);
+    box-shadow:0 6px 16px rgba(255,90,140,.45); }
   #nameTag.hidden{ display:none; }
-  #text{
-    font-size:clamp(16px,2.4vw,20px); line-height:1.7; min-height:3.4em;
-    white-space:pre-wrap; word-break:keep-all;
-    text-shadow:0 1px 3px rgba(0,0,0,.4);
-  }
+  #text{ font-size:clamp(16px,2.4vw,20px); line-height:1.7; min-height:3.4em; white-space:pre-wrap; word-break:keep-all;
+    text-shadow:0 1px 3px rgba(0,0,0,.4); }
   #dialog.narration #text{ color:#ffe9f4; font-style:italic; opacity:.95; text-align:center; }
-  #indicator{
-    position:absolute; right:24px; bottom:14px; color:var(--pink);
-    font-size:18px; animation:bob 1s infinite; opacity:0;
-  }
+  #indicator{ position:absolute; right:24px; bottom:14px; color:var(--pink); font-size:18px; animation:bob 1s infinite; opacity:0; }
   @keyframes bob{ 50%{ transform:translateY(4px); opacity:.4; } }
 
-  /* ---------- choices ---------- */
-  #choices{
-    position:absolute; z-index:6; left:50%; bottom:200px; transform:translateX(-50%);
-    width:min(700px,90vw); display:flex; flex-direction:column; gap:12px;
-    opacity:0; pointer-events:none; transition:opacity .25s;
-  }
+  /* choices */
+  #choices{ position:absolute; z-index:6; left:50%; bottom:200px; transform:translateX(-50%);
+    width:min(700px,90vw); display:flex; flex-direction:column; gap:12px; opacity:0; pointer-events:none; transition:opacity .25s; }
   #choices.show{ opacity:1; pointer-events:auto; }
-  .choice{
-    position:relative; text-align:left; color:#fff; cursor:pointer;
-    background:rgba(40,26,48,.86); border:1px solid rgba(255,160,200,.45);
-    border-radius:14px; padding:15px 18px 15px 52px;
-    font-size:clamp(15px,2.2vw,18px); font-family:inherit;
-    box-shadow:0 8px 22px rgba(0,0,0,.35);
-    transition:transform .14s, background .2s, border-color .2s;
-    animation:slideIn .3s ease backwards;
-  }
-  .choice:nth-child(2){ animation-delay:.06s; }
-  .choice:nth-child(3){ animation-delay:.12s; }
+  .choice{ position:relative; text-align:left; color:#fff; cursor:pointer; background:rgba(40,26,48,.86);
+    border:1px solid rgba(255,160,200,.45); border-radius:14px; padding:15px 18px 15px 52px;
+    font-size:clamp(15px,2.2vw,18px); font-family:inherit; box-shadow:0 8px 22px rgba(0,0,0,.35);
+    transition:transform .14s,background .2s,border-color .2s; animation:slideIn .3s ease backwards; }
+  .choice:nth-child(2){ animation-delay:.06s; } .choice:nth-child(3){ animation-delay:.12s; }
   .choice:hover{ transform:translateX(6px); background:rgba(90,40,80,.92); border-color:var(--pink); }
-  .choice .num{
-    position:absolute; left:14px; top:50%; transform:translateY(-50%);
-    width:26px; height:26px; border-radius:8px; background:var(--pink);
-    display:flex; align-items:center; justify-content:center;
-    font-weight:800; font-size:14px;
-  }
+  .choice .num{ position:absolute; left:14px; top:50%; transform:translateY(-50%); width:26px; height:26px;
+    border-radius:8px; background:var(--pink); display:flex; align-items:center; justify-content:center; font-weight:800; font-size:14px; }
   @keyframes slideIn{ from{ opacity:0; transform:translateY(14px);} }
 
-  /* ---------- overlays ---------- */
-  .overlay{
-    position:absolute; inset:0; z-index:10;
-    display:none; flex-direction:column; align-items:center; justify-content:center;
-    text-align:center; padding:24px;
-  }
+  /* overlays */
+  .overlay{ position:absolute; inset:0; z-index:10; display:none; flex-direction:column; align-items:center;
+    justify-content:center; text-align:center; padding:24px; }
   .overlay.show{ display:flex; animation:fade .5s ease; }
   @keyframes fade{ from{ opacity:0; } }
-
   #title{ background:radial-gradient(circle at 50% 35%,rgba(255,120,170,.22),rgba(16,10,22,.78) 70%); }
-  #title h1{
-    font-size:clamp(38px,8vw,76px); margin:0; font-weight:900; letter-spacing:2px;
-    background:linear-gradient(180deg,#fff,#ffb3d1 60%,#ff6f9c);
-    -webkit-background-clip:text; background-clip:text; color:transparent;
-    text-shadow:0 0 50px rgba(255,110,160,.5);
-  }
+  #title h1{ font-size:clamp(38px,8vw,76px); margin:0; font-weight:900; letter-spacing:2px;
+    background:linear-gradient(180deg,#fff,#ffb3d1 60%,#ff6f9c); -webkit-background-clip:text; background-clip:text;
+    color:transparent; text-shadow:0 0 50px rgba(255,110,160,.5); }
   #title .sub{ margin-top:10px; font-size:clamp(14px,2.4vw,18px); opacity:.9; letter-spacing:3px; }
-  .startbtn, .bigbtn{
-    margin-top:34px; cursor:pointer; font-family:inherit; font-weight:800;
-    font-size:18px; color:#fff; padding:15px 40px; border-radius:40px; border:none;
-    background:linear-gradient(135deg,var(--pink),#ff9bc0);
-    box-shadow:0 10px 28px rgba(255,90,140,.5);
-    transition:transform .14s, box-shadow .2s;
-  }
+  .startbtn,.bigbtn{ margin-top:34px; cursor:pointer; font-family:inherit; font-weight:800; font-size:18px; color:#fff;
+    padding:15px 40px; border-radius:40px; border:none; background:linear-gradient(135deg,var(--pink),#ff9bc0);
+    box-shadow:0 10px 28px rgba(255,90,140,.5); transition:transform .14s,box-shadow .2s; }
   .startbtn:hover,.bigbtn:hover{ transform:translateY(-3px) scale(1.03); box-shadow:0 14px 34px rgba(255,90,140,.6); }
   #title .hint{ margin-top:18px; font-size:13px; opacity:.6; }
 
-  /* name entry */
   #nameEntry{ background:rgba(16,10,22,.85); }
-  #nameEntry .card{
-    background:var(--box); border:1px solid var(--box-border);
-    border-radius:22px; padding:34px 30px; width:min(420px,90vw);
-    box-shadow:0 20px 50px rgba(0,0,0,.5);
-  }
-  #nameEntry h2{ margin:0 0 6px; font-size:22px; }
-  #nameEntry p{ margin:0 0 22px; opacity:.75; font-size:14px; }
-  #nameInput{
-    width:100%; text-align:center; font-size:22px; font-family:inherit; font-weight:700;
-    padding:14px; border-radius:14px; border:2px solid rgba(255,160,200,.5);
-    background:rgba(255,255,255,.08); color:#fff; outline:none;
-  }
+  #nameEntry .card{ background:var(--box); border:1px solid var(--box-border); border-radius:22px; padding:34px 30px;
+    width:min(420px,90vw); box-shadow:0 20px 50px rgba(0,0,0,.5); }
+  #nameEntry h2{ margin:0 0 6px; font-size:22px; } #nameEntry p{ margin:0 0 22px; opacity:.75; font-size:14px; }
+  #nameInput{ width:100%; text-align:center; font-size:22px; font-family:inherit; font-weight:700; padding:14px;
+    border-radius:14px; border:2px solid rgba(255,160,200,.5); background:rgba(255,255,255,.08); color:#fff; outline:none; }
   #nameInput:focus{ border-color:var(--pink); }
 
-  /* ending */
+  /* heroine select */
+  #select{ background:rgba(14,9,20,.92); overflow-y:auto; }
+  #select h2{ margin:8px 0 4px; font-size:clamp(22px,4vw,30px); }
+  #select .st{ opacity:.7; font-size:14px; margin-bottom:18px; }
+  #cards{ display:flex; flex-wrap:wrap; gap:14px; justify-content:center; max-width:1000px; }
+  .hcard{ width:160px; background:rgba(255,255,255,.05); border:2px solid rgba(255,255,255,.12); border-radius:18px;
+    padding:12px 10px 14px; cursor:pointer; transition:transform .15s,border-color .2s,background .2s; }
+  .hcard:hover{ transform:translateY(-6px); background:rgba(255,255,255,.1); }
+  .hcard svg{ width:100%; height:auto; border-radius:12px; background:rgba(255,255,255,.06); }
+  .hcard .hn{ font-weight:800; font-size:18px; margin-top:8px; }
+  .hcard .ht{ font-size:12px; opacity:.75; margin-top:2px; word-break:keep-all; }
+
   #ending{ background:radial-gradient(circle at 50% 40%,rgba(255,120,170,.18),rgba(10,6,16,.92) 72%); }
-  #endBadge{
-    font-size:15px; font-weight:900; letter-spacing:4px; color:#ffd36b;
-    border:2px solid #ffd36b; border-radius:30px; padding:6px 22px; margin-bottom:18px;
-    text-shadow:0 0 16px rgba(255,210,100,.6);
-  }
+  #endBadge{ font-size:15px; font-weight:900; letter-spacing:4px; color:#ffd36b; border:2px solid #ffd36b;
+    border-radius:30px; padding:6px 22px; margin-bottom:18px; text-shadow:0 0 16px rgba(255,210,100,.6); }
   #endTitle{ font-size:clamp(30px,6vw,52px); margin:0; font-weight:900;
     background:linear-gradient(180deg,#fff,#ff9bc0); -webkit-background-clip:text; background-clip:text; color:transparent; }
   #endDesc{ margin:18px auto 6px; max-width:520px; line-height:1.7; font-size:16px; opacity:.92; word-break:keep-all; }
   #endAff{ margin-top:10px; font-size:14px; color:var(--pink); letter-spacing:1px; }
 
-  /* floating heart */
-  .heart-pop{
-    position:fixed; z-index:20; font-size:30px; color:var(--pink); pointer-events:none;
-    text-shadow:0 2px 10px rgba(255,90,140,.6); animation:floatUp 1.2s ease-out forwards;
-  }
+  .heart-pop{ position:fixed; z-index:20; font-size:30px; color:var(--pink); pointer-events:none;
+    text-shadow:0 2px 10px rgba(255,90,140,.6); animation:floatUp 1.2s ease-out forwards; }
   @keyframes floatUp{ 0%{ opacity:0; transform:translateY(0) scale(.5);} 20%{opacity:1;} 100%{ opacity:0; transform:translateY(-120px) scale(1.3);} }
 </style>
 </head>
@@ -194,144 +137,13 @@
   <div id="bg" class="bg-gate"></div>
   <canvas id="fx"></canvas>
 
-  <!-- ===================== CHARACTER (서연) ===================== -->
   <div id="spriteWrap" class="hidden">
-    <svg id="sprite" viewBox="0 0 300 400" xmlns="http://www.w3.org/2000/svg">
-      <!-- back hair -->
-      <path d="M150 86 C92 86 64 132 62 192 C60 252 74 312 86 350 L104 332 L118 354 L134 332 L150 352 L166 332 L182 354 L196 332 L214 350 C226 312 240 252 238 192 C236 132 208 86 150 86 Z" fill="#6b4327"/>
-      <path d="M150 86 C92 86 64 132 62 192 C61 232 68 280 78 320 C80 250 86 160 150 150 C214 160 220 250 222 320 C232 280 239 232 238 192 C236 132 208 86 150 86 Z" fill="#7a4d2e"/>
-      <!-- uniform -->
-      <path d="M64 400 L64 360 Q64 326 110 314 L150 332 L190 314 Q236 326 236 360 L236 400 Z" fill="#2b3a6b"/>
-      <!-- sailor collar -->
-      <path d="M118 318 L150 360 L182 318 L200 330 L172 396 L128 396 L100 330 Z" fill="#eef3fb"/>
-      <path d="M126 322 L150 352 L174 322" fill="none" stroke="#2b3a6b" stroke-width="3"/>
-      <path d="M150 358 L139 380 L150 400 L161 380 Z" fill="#e8516a"/>
-      <!-- neck -->
-      <path d="M127 250 L127 296 Q150 312 173 296 L173 250 Z" fill="#f0c4a4"/>
-      <!-- ears (subtle, tucked under hair) -->
-      <ellipse cx="83" cy="198" rx="8" ry="12" fill="#f6caa9"/>
-      <ellipse cx="217" cy="198" rx="8" ry="12" fill="#f6caa9"/>
-      <!-- face -->
-      <ellipse cx="150" cy="186" rx="74" ry="83" fill="#ffe1c6"/>
-      <!-- side locks -->
-      <path d="M72 186 C60 236 64 286 84 322 L101 312 C86 276 84 232 93 192 Z" fill="#7a4d2e"/>
-      <path d="M228 186 C240 236 236 286 216 322 L199 312 C214 276 216 232 207 192 Z" fill="#7a4d2e"/>
-      <!-- bangs -->
-      <path d="M150 92 C96 92 70 134 70 190 C84 168 100 158 116 158 C112 173 110 186 110 198 C127 175 141 167 150 167 C159 167 173 175 190 198 C190 186 188 173 184 158 C200 158 216 168 230 190 C230 134 204 92 150 92 Z" fill="#7a4d2e"/>
-      <path d="M98 150 C122 132 178 132 202 150" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="6" stroke-linecap="round"/>
-      <!-- ribbon -->
-      <g>
-        <path d="M198 96 L176 86 L177 108 Z" fill="#e8516a"/>
-        <path d="M202 96 L224 86 L223 108 Z" fill="#e8516a"/>
-        <circle cx="200" cy="97" r="6" fill="#c83a55"/>
-      </g>
-
-      <!-- blush -->
-      <ellipse id="blushL" cx="105" cy="220" rx="17" ry="10" fill="#ff7a96" opacity="0"/>
-      <ellipse id="blushR" cx="195" cy="220" rx="17" ry="10" fill="#ff7a96" opacity="0"/>
-
-      <!-- ===== EYES ===== -->
-      <g id="eOpen">
-        <ellipse cx="120" cy="197" rx="21" ry="25" fill="#fff8fb"/>
-        <ellipse cx="180" cy="197" rx="21" ry="25" fill="#fff8fb"/>
-        <g id="irisL" transform="translate(0,0)">
-          <circle cx="120" cy="199" r="16" fill="#6f3a20"/>
-          <circle cx="120" cy="200" r="12" fill="#a9602f"/>
-          <circle cx="120" cy="200" r="6.5" fill="#2a1810"/>
-          <circle cx="114" cy="191" r="5" fill="#ffffff"/>
-          <circle cx="126" cy="204" r="2.6" fill="rgba(255,255,255,.7)"/>
-        </g>
-        <g id="irisR" transform="translate(0,0)">
-          <circle cx="180" cy="199" r="16" fill="#6f3a20"/>
-          <circle cx="180" cy="200" r="12" fill="#a9602f"/>
-          <circle cx="180" cy="200" r="6.5" fill="#2a1810"/>
-          <circle cx="174" cy="191" r="5" fill="#ffffff"/>
-          <circle cx="186" cy="204" r="2.6" fill="rgba(255,255,255,.7)"/>
-        </g>
-        <path d="M98 185 Q120 172 143 185" fill="none" stroke="#3a241c" stroke-width="6" stroke-linecap="round"/>
-        <path d="M157 185 Q180 172 202 185" fill="none" stroke="#3a241c" stroke-width="6" stroke-linecap="round"/>
-        <path d="M104 214 Q120 220 136 213" fill="none" stroke="rgba(80,50,40,.45)" stroke-width="2.5" stroke-linecap="round"/>
-        <path d="M164 213 Q180 220 196 214" fill="none" stroke="rgba(80,50,40,.45)" stroke-width="2.5" stroke-linecap="round"/>
-      </g>
-      <g id="eHappy" style="display:none">
-        <path d="M100 200 Q120 180 140 200" fill="none" stroke="#3a241c" stroke-width="6" stroke-linecap="round"/>
-        <path d="M160 200 Q180 180 200 200" fill="none" stroke="#3a241c" stroke-width="6" stroke-linecap="round"/>
-      </g>
-      <g id="eClosed" style="display:none">
-        <path d="M101 194 Q120 207 139 194" fill="none" stroke="#3a241c" stroke-width="5" stroke-linecap="round"/>
-        <path d="M161 194 Q180 207 199 194" fill="none" stroke="#3a241c" stroke-width="5" stroke-linecap="round"/>
-      </g>
-      <g id="eWide" style="display:none">
-        <ellipse cx="120" cy="197" rx="23" ry="28" fill="#fff8fb"/>
-        <ellipse cx="180" cy="197" rx="23" ry="28" fill="#fff8fb"/>
-        <circle cx="120" cy="199" r="11" fill="#8a4b27"/>
-        <circle cx="120" cy="199" r="5.5" fill="#241007"/>
-        <circle cx="115" cy="193" r="4" fill="#fff"/>
-        <circle cx="180" cy="199" r="11" fill="#8a4b27"/>
-        <circle cx="180" cy="199" r="5.5" fill="#241007"/>
-        <circle cx="175" cy="193" r="4" fill="#fff"/>
-        <path d="M98 182 Q120 174 143 182" fill="none" stroke="#3a241c" stroke-width="5" stroke-linecap="round"/>
-        <path d="M157 182 Q180 174 202 182" fill="none" stroke="#3a241c" stroke-width="5" stroke-linecap="round"/>
-      </g>
-
-      <!-- ===== BROWS ===== -->
-      <g id="bNeutral">
-        <path d="M101 164 Q120 157 139 162" fill="none" stroke="#5a3a2c" stroke-width="4.5" stroke-linecap="round"/>
-        <path d="M161 162 Q180 157 199 164" fill="none" stroke="#5a3a2c" stroke-width="4.5" stroke-linecap="round"/>
-      </g>
-      <g id="bRaised" style="display:none">
-        <path d="M100 159 Q120 149 140 157" fill="none" stroke="#5a3a2c" stroke-width="5" stroke-linecap="round"/>
-        <path d="M160 157 Q180 149 200 159" fill="none" stroke="#5a3a2c" stroke-width="5" stroke-linecap="round"/>
-      </g>
-      <g id="bSad" style="display:none">
-        <path d="M100 166 Q119 159 140 155" fill="none" stroke="#5a3a2c" stroke-width="5" stroke-linecap="round"/>
-        <path d="M160 155 Q181 159 200 166" fill="none" stroke="#5a3a2c" stroke-width="5" stroke-linecap="round"/>
-      </g>
-      <g id="bAngry" style="display:none">
-        <path d="M100 157 Q120 162 140 172" fill="none" stroke="#5a3a2c" stroke-width="5" stroke-linecap="round"/>
-        <path d="M160 172 Q180 162 200 157" fill="none" stroke="#5a3a2c" stroke-width="5" stroke-linecap="round"/>
-      </g>
-
-      <!-- nose -->
-      <path d="M150 224 q-4 6 1 9" fill="none" stroke="rgba(150,90,70,.4)" stroke-width="2.4" stroke-linecap="round"/>
-
-      <!-- ===== MOUTHS ===== -->
-      <path id="mNeutral" d="M138 247 Q150 253 162 247" fill="none" stroke="#9c4a4a" stroke-width="3.5" stroke-linecap="round"/>
-      <path id="mSmile" style="display:none" d="M132 245 Q150 265 168 245" fill="none" stroke="#b65a5a" stroke-width="5" stroke-linecap="round"/>
-      <g id="mOpen" style="display:none">
-        <path d="M134 245 Q150 251 166 245 Q160 271 150 271 Q140 271 134 245 Z" fill="#c75a6e"/>
-        <path d="M141 261 Q150 257 159 261 Q155 268 150 268 Q145 268 141 261 Z" fill="#ff9aa8"/>
-      </g>
-      <path id="mSad" style="display:none" d="M134 261 Q150 247 166 261" fill="none" stroke="#b65a5a" stroke-width="5" stroke-linecap="round"/>
-      <g id="mO" style="display:none">
-        <ellipse cx="150" cy="255" rx="7" ry="10" fill="#c75a6e"/>
-        <ellipse cx="150" cy="259" rx="4" ry="4" fill="#ff9aa8"/>
-      </g>
-      <path id="mPout" style="display:none" d="M140 253 Q150 247 160 253" fill="none" stroke="#b65a5a" stroke-width="4" stroke-linecap="round"/>
-
-      <!-- extras -->
-      <g id="tears" style="display:none">
-        <path d="M100 210 q-6 14 0 18 q7 -4 0 -18 Z" fill="#9fd6ff" opacity=".85"/>
-        <path d="M200 210 q6 14 0 18 q-7 -4 0 -18 Z" fill="#9fd6ff" opacity=".85"/>
-      </g>
-      <g id="sweat" style="display:none">
-        <path d="M214 150 q-8 13 0 17 q9 -4 0 -17 Z" fill="#8fd0ff" stroke="#5aa6e0" stroke-width="1.5"/>
-      </g>
-      <g id="sparkles" style="display:none" fill="#fff3a8">
-        <path d="M70 120 l4 10 l10 4 l-10 4 l-4 10 l-4 -10 l-10 -4 l10 -4 Z"/>
-        <path d="M232 110 l3 8 l8 3 l-8 3 l-3 8 l-3 -8 l-8 -3 l8 -3 Z"/>
-        <path d="M214 64 l2.5 6 l6 2.5 l-6 2.5 l-2.5 6 l-2.5 -6 l-6 -2.5 l6 -2.5 Z"/>
-      </g>
-      <g id="puff" style="display:none" stroke="#ff5e7a" stroke-width="3" stroke-linecap="round">
-        <path d="M210 96 l14 0 M217 89 l0 14 M212 84 l10 10 M222 84 l-10 10"/>
-      </g>
-    </svg>
+    <svg id="sprite" viewBox="0 0 300 400" xmlns="http://www.w3.org/2000/svg"></svg>
   </div>
 
-  <!-- ===================== HUD ===================== -->
   <div id="hud">
-    <div id="affBox">
-      <div class="who">♡ 서연 호감도</div>
+    <div id="affBox" class="hide">
+      <div class="who" id="whoLabel">♡ 호감도</div>
       <div id="hearts">♡♡♡♡♡</div>
     </div>
     <div id="tools">
@@ -340,31 +152,34 @@
     </div>
   </div>
 
-  <!-- ===================== DIALOG ===================== -->
   <div id="dialog">
-    <div id="nameTag" class="hidden">서연</div>
+    <div id="nameTag" class="hidden"></div>
     <div id="text"></div>
     <div id="indicator">▼</div>
   </div>
 
-  <!-- ===================== CHOICES ===================== -->
   <div id="choices"></div>
 
-  <!-- ===================== OVERLAYS ===================== -->
   <div id="title" class="overlay show">
     <h1>벚꽃이 지기 전에</h1>
-    <div class="sub">봄날의 연애 시뮬레이션</div>
+    <div class="sub">봄날의 연애 시뮬레이션 · 히로인 5인</div>
     <button class="startbtn" id="startBtn">▶ 시작하기</button>
-    <div class="hint">클릭 / 스페이스로 대사 진행 · 숫자키로 선택</div>
+    <div class="hint">클릭 / 스페이스로 진행 · 숫자키로 선택</div>
   </div>
 
   <div id="nameEntry" class="overlay">
     <div class="card">
       <h2>당신의 이름은?</h2>
-      <p>서연이가 당신을 부를 이름을 알려주세요.</p>
+      <p>그녀들이 당신을 부를 이름을 알려주세요.</p>
       <input id="nameInput" maxlength="8" placeholder="준" autocomplete="off">
       <button class="bigbtn" id="nameOk" style="margin-top:22px;">이 이름으로 시작</button>
     </div>
+  </div>
+
+  <div id="select" class="overlay">
+    <h2>마음이 가는 사람은?</h2>
+    <div class="st">한 명을 골라 그 사람의 이야기를 시작하세요.</div>
+    <div id="cards"></div>
   </div>
 
   <div id="ending" class="overlay">
@@ -379,436 +194,583 @@
 <script>
 "use strict";
 /* ============================================================
-   벚꽃이 지기 전에  —  Visual Novel / Dating Sim Engine
+   벚꽃이 지기 전에 — Dating Sim (5 heroines + extras)
    ============================================================ */
+const $ = id => document.getElementById(id);
+const stage=$('stage'), bgEl=$('bg'), spriteWrap=$('spriteWrap'), spriteSVG=$('sprite'),
+      nameTag=$('nameTag'), textEl=$('text'), indicator=$('indicator'), choicesEl=$('choices'),
+      heartsEl=$('hearts'), dialog=$('dialog'), titleEl=$('title'), nameEl=$('nameEntry'),
+      selectEl=$('select'), endingEl=$('ending'), nameInput=$('nameInput'), affBox=$('affBox'), whoLabel=$('whoLabel');
 
-/* ---------- DOM ---------- */
-const stage = document.getElementById('stage');
-const bgEl = document.getElementById('bg');
-const spriteWrap = document.getElementById('spriteWrap');
-const nameTag = document.getElementById('nameTag');
-const textEl = document.getElementById('text');
-const indicator = document.getElementById('indicator');
-const choicesEl = document.getElementById('choices');
-const heartsEl = document.getElementById('hearts');
-const dialog = document.getElementById('dialog');
-const titleEl = document.getElementById('title');
-const nameEl = document.getElementById('nameEntry');
-const endingEl = document.getElementById('ending');
-const nameInput = document.getElementById('nameInput');
+const state = { name:'준', aff:10, heroine:null, shownChar:null, outfit:'school',
+  node:null, typing:false, fullText:'', afterType:null, emo:'neutral', curEyes:'eOpen', ended:false, built:false };
 
-/* ---------- State ---------- */
-const state = {
-  name: '준', aff: 10, node: null,
-  typing: false, fullText: '', afterType: null,
-  emo: 'neutral', curEyes: 'eOpen', ended: false,
-};
+/* ---------------- Audio ---------------- */
+let AC=null, muted=false;
+function audioInit(){ if(!AC){ try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } }
+function tone(f,dur,type,vol,delay){ if(!AC||muted) return; const t=AC.currentTime+(delay||0);
+  const o=AC.createOscillator(),g=AC.createGain(); o.type=type||'sine'; o.frequency.value=f;
+  g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(vol||0.05,t+0.012); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t+dur+0.03); }
+const SFX={ blip:()=>tone(600+Math.random()*180,0.05,'sine',0.02),
+  select:()=>{tone(523,0.08,'triangle',0.06);tone(784,0.12,'triangle',0.05,0.06);},
+  up:()=>[523,659,784,1047].forEach((f,i)=>tone(f,0.18,'sine',0.06,i*0.07)),
+  down:()=>{tone(330,0.25,'sine',0.06);tone(233,0.3,'sine',0.05,0.09);},
+  end:()=>[523,659,784,1047,1319].forEach((f,i)=>tone(f,0.5,'triangle',0.06,i*0.12)) };
 
-/* ---------- Audio ---------- */
-let AC = null, muted = false;
-function audioInit(){ if(!AC){ try{ AC = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } }
-function tone(f, dur, type, vol, delay){
-  if(!AC || muted) return;
-  const t = AC.currentTime + (delay||0);
-  const o = AC.createOscillator(), g = AC.createGain();
-  o.type = type||'sine'; o.frequency.value = f;
-  g.gain.setValueAtTime(0, t);
-  g.gain.linearRampToValueAtTime(vol||0.05, t+0.012);
-  g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
-  o.connect(g); g.connect(AC.destination);
-  o.start(t); o.stop(t+dur+0.03);
+/* ============================================================
+   SPRITE BUILDER  (parametric anime portrait)
+   ============================================================ */
+const SKIN='#ffe1c6', SKINSH='#f6caa9';
+function exprSVG(eye, eyeSh){ return `
+  <ellipse id="blushL" cx="105" cy="220" rx="17" ry="10" fill="#ff7a96" opacity="0"/>
+  <ellipse id="blushR" cx="195" cy="220" rx="17" ry="10" fill="#ff7a96" opacity="0"/>
+  <g id="eOpen">
+    <ellipse cx="120" cy="197" rx="21" ry="25" fill="#fff8fb"/>
+    <ellipse cx="180" cy="197" rx="21" ry="25" fill="#fff8fb"/>
+    <g id="irisL"><circle cx="120" cy="199" r="16" fill="${eye}"/><circle cx="120" cy="200" r="12" fill="${eyeSh}"/>
+      <circle cx="120" cy="200" r="6.5" fill="#241410"/><circle cx="114" cy="191" r="5" fill="#fff"/><circle cx="126" cy="204" r="2.6" fill="rgba(255,255,255,.7)"/></g>
+    <g id="irisR"><circle cx="180" cy="199" r="16" fill="${eye}"/><circle cx="180" cy="200" r="12" fill="${eyeSh}"/>
+      <circle cx="180" cy="200" r="6.5" fill="#241410"/><circle cx="174" cy="191" r="5" fill="#fff"/><circle cx="186" cy="204" r="2.6" fill="rgba(255,255,255,.7)"/></g>
+    <path d="M98 185 Q120 172 143 185" fill="none" stroke="#3a241c" stroke-width="6" stroke-linecap="round"/>
+    <path d="M157 185 Q180 172 202 185" fill="none" stroke="#3a241c" stroke-width="6" stroke-linecap="round"/>
+    <path d="M104 214 Q120 220 136 213" fill="none" stroke="rgba(80,50,40,.45)" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M164 213 Q180 220 196 214" fill="none" stroke="rgba(80,50,40,.45)" stroke-width="2.5" stroke-linecap="round"/>
+  </g>
+  <g id="eHappy" style="display:none">
+    <path d="M100 200 Q120 180 140 200" fill="none" stroke="#3a241c" stroke-width="6" stroke-linecap="round"/>
+    <path d="M160 200 Q180 180 200 200" fill="none" stroke="#3a241c" stroke-width="6" stroke-linecap="round"/>
+  </g>
+  <g id="eClosed" style="display:none">
+    <path d="M101 194 Q120 207 139 194" fill="none" stroke="#3a241c" stroke-width="5" stroke-linecap="round"/>
+    <path d="M161 194 Q180 207 199 194" fill="none" stroke="#3a241c" stroke-width="5" stroke-linecap="round"/>
+  </g>
+  <g id="eWide" style="display:none">
+    <ellipse cx="120" cy="197" rx="23" ry="28" fill="#fff8fb"/><ellipse cx="180" cy="197" rx="23" ry="28" fill="#fff8fb"/>
+    <circle cx="120" cy="199" r="11" fill="${eye}"/><circle cx="120" cy="199" r="5.5" fill="#241007"/><circle cx="115" cy="193" r="4" fill="#fff"/>
+    <circle cx="180" cy="199" r="11" fill="${eye}"/><circle cx="180" cy="199" r="5.5" fill="#241007"/><circle cx="175" cy="193" r="4" fill="#fff"/>
+    <path d="M98 182 Q120 174 143 182" fill="none" stroke="#3a241c" stroke-width="5" stroke-linecap="round"/>
+    <path d="M157 182 Q180 174 202 182" fill="none" stroke="#3a241c" stroke-width="5" stroke-linecap="round"/>
+  </g>
+  <g id="bNeutral"><path d="M101 164 Q120 157 139 162" fill="none" stroke="#5a3a2c" stroke-width="4.5" stroke-linecap="round"/>
+    <path d="M161 162 Q180 157 199 164" fill="none" stroke="#5a3a2c" stroke-width="4.5" stroke-linecap="round"/></g>
+  <g id="bRaised" style="display:none"><path d="M100 159 Q120 149 140 157" fill="none" stroke="#5a3a2c" stroke-width="5" stroke-linecap="round"/>
+    <path d="M160 157 Q180 149 200 159" fill="none" stroke="#5a3a2c" stroke-width="5" stroke-linecap="round"/></g>
+  <g id="bSad" style="display:none"><path d="M100 166 Q119 159 140 155" fill="none" stroke="#5a3a2c" stroke-width="5" stroke-linecap="round"/>
+    <path d="M160 155 Q181 159 200 166" fill="none" stroke="#5a3a2c" stroke-width="5" stroke-linecap="round"/></g>
+  <g id="bAngry" style="display:none"><path d="M100 157 Q120 162 140 172" fill="none" stroke="#5a3a2c" stroke-width="5" stroke-linecap="round"/>
+    <path d="M160 172 Q180 162 200 157" fill="none" stroke="#5a3a2c" stroke-width="5" stroke-linecap="round"/></g>
+  <path d="M150 224 q-4 6 1 9" fill="none" stroke="rgba(150,90,70,.4)" stroke-width="2.4" stroke-linecap="round"/>
+  <path id="mNeutral" d="M138 247 Q150 253 162 247" fill="none" stroke="#9c4a4a" stroke-width="3.5" stroke-linecap="round"/>
+  <path id="mSmile" style="display:none" d="M132 245 Q150 265 168 245" fill="none" stroke="#b65a5a" stroke-width="5" stroke-linecap="round"/>
+  <g id="mOpen" style="display:none"><path d="M134 245 Q150 251 166 245 Q160 271 150 271 Q140 271 134 245 Z" fill="#c75a6e"/>
+    <path d="M141 261 Q150 257 159 261 Q155 268 150 268 Q145 268 141 261 Z" fill="#ff9aa8"/></g>
+  <path id="mSad" style="display:none" d="M134 261 Q150 247 166 261" fill="none" stroke="#b65a5a" stroke-width="5" stroke-linecap="round"/>
+  <g id="mO" style="display:none"><ellipse cx="150" cy="255" rx="7" ry="10" fill="#c75a6e"/><ellipse cx="150" cy="259" rx="4" ry="4" fill="#ff9aa8"/></g>
+  <path id="mPout" style="display:none" d="M140 253 Q150 247 160 253" fill="none" stroke="#b65a5a" stroke-width="4" stroke-linecap="round"/>
+  <g id="tears" style="display:none"><path d="M100 210 q-6 14 0 18 q7 -4 0 -18 Z" fill="#9fd6ff" opacity=".85"/>
+    <path d="M200 210 q6 14 0 18 q-7 -4 0 -18 Z" fill="#9fd6ff" opacity=".85"/></g>
+  <g id="sweat" style="display:none"><path d="M214 150 q-8 13 0 17 q9 -4 0 -17 Z" fill="#8fd0ff" stroke="#5aa6e0" stroke-width="1.5"/></g>
+  <g id="sparkles" class="sparkleAnim" style="display:none" fill="#fff3a8">
+    <path d="M70 120 l4 10 l10 4 l-10 4 l-4 10 l-4 -10 l-10 -4 l10 -4 Z"/>
+    <path d="M232 110 l3 8 l8 3 l-8 3 l-3 8 l-3 -8 l-8 -3 l8 -3 Z"/>
+    <path d="M214 64 l2.5 6 l6 2.5 l-6 2.5 l-2.5 6 l-2.5 -6 l-6 -2.5 l6 -2.5 Z"/></g>
+  <g id="puff" style="display:none" stroke="#ff5e7a" stroke-width="3" stroke-linecap="round">
+    <path d="M210 96 l14 0 M217 89 l0 14 M212 84 l10 10 M222 84 l-10 10"/></g>`; }
+
+function outfitSVG(outfit, p){
+  if(outfit==='swim'){ const c=p.theme||'#ff6f9c'; return `
+    <path d="M60 400 L60 372 Q92 350 150 350 Q208 350 240 372 L240 400 Z" fill="${SKIN}"/>
+    <path d="M150 350 Q120 352 104 372 L150 372 Z" fill="${SKINSH}" opacity=".5"/>
+    <path d="M112 372 Q150 360 188 372 L184 398 Q150 386 116 398 Z" fill="${c}"/>
+    <path d="M124 372 L134 350 M176 372 L166 350" stroke="${c}" stroke-width="6" stroke-linecap="round"/>
+    <path d="M118 380 Q150 372 182 380" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="2"/>`; }
+  if(outfit==='suit'){ return `
+    <path d="M62 400 L62 362 Q62 332 110 320 L150 336 L190 320 Q238 332 238 362 L238 400 Z" fill="#46435e"/>
+    <path d="M120 326 L150 360 L180 326 L150 318 Z" fill="#f3f1f6"/>
+    <path d="M146 340 L142 400 L158 400 L154 340 Z" fill="#7a5a8a"/>`; }
+  if(outfit==='boy'){ return `
+    <path d="M68 400 L68 360 Q68 330 110 320 L150 332 L190 320 Q232 330 232 360 L232 400 Z" fill="#2a2e3a"/>
+    <path d="M110 320 Q150 338 190 320 L190 332 Q150 350 110 332 Z" fill="#3a3f4f"/>
+    <rect x="146" y="332" width="8" height="68" fill="#1f2330"/>`; }
+  /* school uniform (default) */ const tie=p.theme||'#e8516a'; return `
+    <path d="M64 400 L64 360 Q64 326 110 314 L150 332 L190 314 Q236 326 236 360 L236 400 Z" fill="#2b3a6b"/>
+    <path d="M118 318 L150 360 L182 318 L200 330 L172 396 L128 396 L100 330 Z" fill="#eef3fb"/>
+    <path d="M126 322 L150 352 L174 322" fill="none" stroke="#2b3a6b" stroke-width="3"/>
+    <path d="M150 358 L139 380 L150 400 L161 380 Z" fill="${tie}"/>`; }
+
+function hairSVG(p){
+  const col=p.hairCol, sh=p.hairSh||p.hairCol, bang=p.bangCol||p.hairCol;
+  const sheen = `<path d="M98 150 C122 132 178 132 202 150" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="6" stroke-linecap="round"/>`;
+  const bangsLong = `<path d="M150 92 C96 92 70 134 70 190 C84 168 100 158 116 158 C112 173 110 186 110 198 C127 175 141 167 150 167 C159 167 173 175 190 198 C190 186 188 173 184 158 C200 158 216 168 230 190 C230 134 204 92 150 92 Z" fill="${bang}"/>`;
+  const sideLong = `<path d="M72 186 C60 236 64 286 84 322 L101 312 C86 276 84 232 93 192 Z" fill="${bang}"/>
+    <path d="M228 186 C240 236 236 286 216 322 L199 312 C214 276 216 232 207 192 Z" fill="${bang}"/>`;
+  const backLong = `<path d="M150 86 C92 86 64 132 62 192 C60 252 74 312 86 350 L104 332 L118 354 L134 332 L150 352 L166 332 L182 354 L196 332 L214 350 C226 312 240 252 238 192 C236 132 208 86 150 86 Z" fill="${col}"/>
+    <path d="M150 86 C92 86 64 132 62 192 C61 232 68 280 78 320 C80 250 86 160 150 150 C214 160 220 250 222 320 C232 280 239 232 238 192 C236 132 208 86 150 86 Z" fill="${sh}"/>`;
+  let back='', front='';
+  switch(p.hair){
+    case 'twotone':
+      back = backLong; front = bangsLong + sideLong + sheen
+        + `<path d="M120 158 C116 176 116 188 113 198 L120 196 C122 184 124 172 128 160 Z" fill="${col}" opacity=".5"/>`;
+      break;
+    case 'twin':
+      back = `<path d="M150 90 C100 90 72 130 72 188 C72 232 84 274 96 304 L120 292 C108 264 104 228 110 200 L190 200 C196 228 192 264 180 292 L204 304 C216 274 228 232 228 188 C228 130 200 90 150 90 Z" fill="${col}"/>`
+        + `<path d="M86 166 C46 196 40 286 60 372 C82 350 96 372 102 392 C112 326 112 240 112 198 Z" fill="${col}"/>`
+        + `<path d="M86 166 C56 196 52 280 66 356 C78 332 90 350 96 374 C106 318 108 240 112 200 Z" fill="${sh}"/>`
+        + `<path d="M214 166 C254 196 260 286 240 372 C218 350 204 372 198 392 C188 326 188 240 188 198 Z" fill="${col}"/>`
+        + `<path d="M214 166 C244 196 248 280 234 356 C222 332 210 350 204 374 C194 318 192 240 188 200 Z" fill="${sh}"/>`;
+      front = bangsLong + sideLong + sheen; break;
+    case 'short':
+      back = `<path d="M150 92 C98 92 74 130 74 186 C74 224 84 258 100 286 L114 270 C100 246 98 214 102 192 L198 192 C202 214 200 246 186 270 L200 286 C216 258 226 224 226 186 C226 130 202 92 150 92 Z" fill="${col}"/>
+        <path d="M150 92 C108 92 86 124 84 176 C96 160 120 152 150 150 C180 152 204 160 216 176 C214 124 192 92 150 92 Z" fill="${sh}"/>`;
+      front = bangsLong + `<path d="M74 186 C70 214 74 244 86 264 L100 252 C90 232 90 210 95 192 Z" fill="${bang}"/>
+        <path d="M226 186 C230 214 226 244 214 264 L200 252 C210 232 210 210 205 192 Z" fill="${bang}"/>` + sheen; break;
+    case 'ponytail':
+      back = `<path d="M150 90 C102 90 76 128 76 186 C76 224 86 258 100 288 L118 274 C106 248 104 214 110 196 L190 196 C196 214 196 246 184 274 L202 288 C214 262 220 230 220 196 C248 188 270 150 256 120 C244 96 210 90 150 90 Z" fill="${col}"/>
+        <path d="M206 118 C246 110 270 140 258 170 C250 198 230 224 214 240 C226 210 230 172 214 150 C206 138 210 126 206 118 Z" fill="${sh}"/>`;
+      front = bangsLong + sideLong + sheen
+        + `<path d="M150 90 C150 74 158 64 170 62 C162 70 162 80 168 88 C160 86 154 88 150 96 Z" fill="${col}"/>`; break;
+    case 'bun':
+      back = `<circle cx="150" cy="86" r="28" fill="${col}"/><circle cx="150" cy="86" r="28" fill="none" stroke="${sh}" stroke-width="3"/>
+        <path d="M150 100 C104 100 80 134 80 186 L92 200 C92 162 110 138 150 134 C190 138 208 162 208 200 L220 186 C220 134 196 100 150 100 Z" fill="${col}"/>`;
+      front = `<path d="M150 104 C108 104 84 138 84 188 C96 170 110 162 124 162 C122 174 120 186 120 196 C134 178 142 172 150 172 C158 172 166 178 180 196 C180 186 178 174 176 162 C190 162 204 170 216 188 C216 138 192 104 150 104 Z" fill="${bang}"/>` + sheen; break;
+    case 'boy':
+      back=''; front = `<path d="M150 96 C108 96 80 124 80 170 C92 150 104 144 116 146 C112 138 116 130 124 128 C124 140 132 146 140 146 C140 134 146 126 154 126 C156 138 164 146 174 146 C176 134 184 132 190 138 C198 148 208 150 220 170 C220 124 192 96 150 96 Z" fill="${col}"/>`; break;
+    default: /* long */
+      back = backLong; front = bangsLong + sideLong + sheen;
+  }
+  return { back, front };
 }
-const SFX = {
-  blip:   ()=> tone(600 + Math.random()*180, 0.05, 'sine', 0.02),
-  select: ()=>{ tone(523,0.08,'triangle',0.06); tone(784,0.12,'triangle',0.05,0.06); },
-  up:     ()=> [523,659,784,1047].forEach((f,i)=> tone(f,0.18,'sine',0.06,i*0.07)),
-  down:   ()=>{ tone(330,0.25,'sine',0.06); tone(233,0.3,'sine',0.05,0.09); },
-  end:    ()=> [523,659,784,1047,1319].forEach((f,i)=> tone(f,0.5,'triangle',0.06,i*0.12)),
-};
 
-/* ---------- Expression system ---------- */
+function accBackSVG(p){
+  const c=p.accCol||'#e8516a';
+  switch(p.acc){
+    case 'ribbon': return `<g><path d="M198 96 L176 86 L177 108 Z" fill="${c}"/><path d="M202 96 L224 86 L223 108 Z" fill="${c}"/><circle cx="200" cy="97" r="6" fill="${c}" stroke="rgba(0,0,0,.15)" stroke-width="2"/></g>`;
+    case 'ribbon2': return `<g><path d="M70 168 L54 160 L55 180 Z" fill="${c}"/><path d="M74 168 L90 160 L89 180 Z" fill="${c}"/><circle cx="72" cy="169" r="5" fill="${c}"/>
+      <path d="M230 168 L214 160 L215 180 Z" fill="${c}"/><path d="M226 168 L210 160 L211 180 Z" fill="${c}"/><circle cx="228" cy="169" r="5" fill="${c}"/></g>`;
+    case 'clip': return `<g><rect x="92" y="150" width="24" height="6" rx="3" fill="${c}"/><rect x="92" y="162" width="18" height="6" rx="3" fill="${c}"/></g>`;
+    case 'band': return `<path d="M74 152 Q150 132 226 152 L226 166 Q150 146 74 166 Z" fill="${c}"/>`;
+    case 'flower': return `<g transform="translate(204,96)" fill="${c}"><circle cx="0" cy="-8" r="6"/><circle cx="8" cy="-2" r="6"/><circle cx="5" cy="8" r="6"/><circle cx="-5" cy="8" r="6"/><circle cx="-8" cy="-2" r="6"/><circle cx="0" cy="0" r="4" fill="#ffe27a"/></g>`;
+    default: return '';
+  }
+}
+function accFrontSVG(p){ /* glasses sit over eyes */
+  if(p.acc==='glasses' || p.acc==='glasses2'){ const c=p.accCol||'#5a4a6a'; return `
+    <g fill="none" stroke="${c}" stroke-width="4">
+      <rect x="96" y="182" width="48" height="34" rx="12"/><rect x="156" y="182" width="48" height="34" rx="12"/>
+      <path d="M144 196 Q150 192 156 196"/><path d="M96 196 L78 192" stroke-linecap="round"/><path d="M204 196 L222 192" stroke-linecap="round"/>
+    </g>`; }
+  return '';
+}
+
+function buildSprite(p, outfit){
+  const h = hairSVG(p);
+  const neck = `<path d="M127 250 L127 296 Q150 312 173 296 L173 250 Z" fill="${SKINSH}"/>`;
+  const ears = `<ellipse cx="83" cy="198" rx="8" ry="12" fill="${SKINSH}"/><ellipse cx="217" cy="198" rx="8" ry="12" fill="${SKINSH}"/>`;
+  const face = `<ellipse cx="150" cy="186" rx="74" ry="83" fill="${SKIN}"/>`;
+  return h.back + outfitSVG(outfit||'school', p) + neck + ears + face + h.front
+    + accBackSVG(p) + exprSVG(p.eye||'#8a4b27', p.eyeSh||'#a9602f') + accFrontSVG(p);
+}
+
+/* ---------------- Characters ---------------- */
+const CHARACTERS = {
+  seoyeon:   { name:'서연', tag:'새침한 소꿉친구', theme:'#ff6f9c', start:'r_seoyeon_1',
+    sprite:{ hair:'long', hairCol:'#7a4d2e', hairSh:'#6b4327', eye:'#7a3f1f', eyeSh:'#b06a30', acc:'ribbon', accCol:'#e8516a', theme:'#e8516a' } },
+  harin:     { name:'하린', tag:'차가운 도시 미인', theme:'#6db3ff', start:'r_harin_1',
+    sprite:{ hair:'twotone', hairCol:'#262438', hairSh:'#1b1a2c', bangCol:'#e7e7f2', eye:'#2f7fd0', eyeSh:'#86c8f5', acc:'clip', accCol:'#9fd0ff', theme:'#6db3ff' } },
+  mina:      { name:'미나', tag:'발랄한 에너지', theme:'#ffc83a', start:'r_mina_1',
+    sprite:{ hair:'twin', hairCol:'#f1cb55', hairSh:'#e0b23c', eye:'#2f9e52', eyeSh:'#79cf86', acc:'ribbon2', accCol:'#ff9f43', theme:'#ff9f43' } },
+  jiwoo:     { name:'지우', tag:'수줍은 문학소녀', theme:'#caa6ff', start:'r_jiwoo_1',
+    sprite:{ hair:'short', hairCol:'#e3a6b8', hairSh:'#d18faa', eye:'#7b4fc0', eyeSh:'#bb9ced', acc:'glasses', accCol:'#6a5a7a', theme:'#caa6ff' } },
+  chaeyoung: { name:'채영', tag:'운동부 에이스', theme:'#ff7a4a', start:'r_chaeyoung_1',
+    sprite:{ hair:'ponytail', hairCol:'#e8743a', hairSh:'#cf5f2a', eye:'#c46a22', eyeSh:'#f0a64f', acc:'band', accCol:'#ff5e5e', theme:'#ff7a4a' } },
+  /* extras */
+  teacher:   { name:'한 선생님', outfit:'suit', sprite:{ hair:'bun', hairCol:'#3a2e44', eye:'#6a4f7a', eyeSh:'#a98ac0', acc:'glasses2', accCol:'#4a3a5a', theme:'#7a5a8a' } },
+  minho:     { name:'민호', outfit:'boy', sprite:{ hair:'boy', hairCol:'#33352f', eye:'#4a3a2a', eyeSh:'#7a5f3f', acc:'none', theme:'#3a3f4f' } },
+};
+const HEROINE_IDS = ['seoyeon','harin','mina','jiwoo','chaeyoung'];
+
+/* ---------------- Expression toggling ---------------- */
 const EMO = {
-  neutral:  { eyes:'eOpen',  brows:'bNeutral', mouth:'mNeutral', blush:0 },
-  smile:    { eyes:'eOpen',  brows:'bNeutral', mouth:'mSmile',   blush:0 },
-  happy:    { eyes:'eHappy', brows:'bRaised',  mouth:'mOpen',    blush:0.5, sparkle:1 },
-  blush:    { eyes:'eOpen',  brows:'bSad',     mouth:'mSmile',   blush:0.95, look:[1,2] },
-  shy:      { eyes:'eOpen',  brows:'bSad',     mouth:'mPout',    blush:0.95, look:[-4,2], sweat:1 },
-  sad:      { eyes:'eOpen',  brows:'bSad',     mouth:'mSad',     blush:0, tears:1, look:[0,3] },
-  surprised:{ eyes:'eWide',  brows:'bRaised',  mouth:'mO',       blush:0.2, sweat:1 },
-  angry:    { eyes:'eOpen',  brows:'bAngry',   mouth:'mSad',     blush:0.3, puff:1 },
+  neutral:{eyes:'eOpen',brows:'bNeutral',mouth:'mNeutral',blush:0},
+  smile:{eyes:'eOpen',brows:'bNeutral',mouth:'mSmile',blush:0},
+  happy:{eyes:'eHappy',brows:'bRaised',mouth:'mOpen',blush:0.5,sparkle:1},
+  blush:{eyes:'eOpen',brows:'bSad',mouth:'mSmile',blush:0.95,look:[1,2]},
+  shy:{eyes:'eOpen',brows:'bSad',mouth:'mPout',blush:0.95,look:[-4,2],sweat:1},
+  sad:{eyes:'eOpen',brows:'bSad',mouth:'mSad',blush:0,tears:1,look:[0,3]},
+  surprised:{eyes:'eWide',brows:'bRaised',mouth:'mO',blush:0.2,sweat:1},
+  angry:{eyes:'eOpen',brows:'bAngry',mouth:'mSad',blush:0.3,puff:1},
 };
-let blinking = false;
-function show(id, on){ const el = document.getElementById(id); if(el) el.style.display = on ? '' : 'none'; }
-function setOpacity(id, v){ const el = document.getElementById(id); if(el) el.style.opacity = v; }
+let blinking=false;
+function show(id,on){ const el=$(id); if(el) el.style.display=on?'':'none'; }
 function setEmo(name){
-  const c = EMO[name] || EMO.neutral;
-  state.emo = name; state.curEyes = c.eyes;
-  ['eOpen','eHappy','eWide','eClosed'].forEach(id => show(id, blinking ? id==='eClosed' : id===c.eyes));
-  ['bNeutral','bRaised','bSad','bAngry'].forEach(id => show(id, id===c.brows));
-  ['mNeutral','mSmile','mOpen','mSad','mO','mPout'].forEach(id => show(id, id===c.mouth));
-  setOpacity('blushL', c.blush||0); setOpacity('blushR', c.blush||0);
-  show('tears', !!c.tears); show('sweat', !!c.sweat); show('sparkles', !!c.sparkle); show('puff', !!c.puff);
-  const lk = c.look || [0,0];
-  document.getElementById('irisL').setAttribute('transform', `translate(${lk[0]},${lk[1]})`);
-  document.getElementById('irisR').setAttribute('transform', `translate(${lk[0]},${lk[1]})`);
+  const c=EMO[name]||EMO.neutral; state.emo=name; state.curEyes=c.eyes;
+  ['eOpen','eHappy','eWide','eClosed'].forEach(id=>show(id, blinking?id==='eClosed':id===c.eyes));
+  ['bNeutral','bRaised','bSad','bAngry'].forEach(id=>show(id,id===c.brows));
+  ['mNeutral','mSmile','mOpen','mSad','mO','mPout'].forEach(id=>show(id,id===c.mouth));
+  const bl=c.blush||0; if($('blushL')){ $('blushL').style.opacity=bl; $('blushR').style.opacity=bl; }
+  show('tears',!!c.tears); show('sweat',!!c.sweat); show('sparkles',!!c.sparkle); show('puff',!!c.puff);
+  const lk=c.look||[0,0]; const il=$('irisL'), ir=$('irisR');
+  if(il){ il.setAttribute('transform',`translate(${lk[0]},${lk[1]})`); ir.setAttribute('transform',`translate(${lk[0]},${lk[1]})`); }
 }
-/* blink loop */
-function scheduleBlink(){
-  const wait = 2600 + Math.random()*2600;
-  setTimeout(()=>{
-    if(!spriteWrap.classList.contains('hidden') && (state.curEyes==='eOpen' || state.curEyes==='eWide')){
-      blinking = true; show('eOpen',false); show('eWide',false); show('eClosed',true);
-      setTimeout(()=>{ blinking=false; setEmo(state.emo); }, 120);
-    }
-    scheduleBlink();
-  }, wait);
+function scheduleBlink(){ setTimeout(()=>{
+  if(!spriteWrap.classList.contains('hidden') && (state.curEyes==='eOpen'||state.curEyes==='eWide')){
+    blinking=true; show('eOpen',false); show('eWide',false); show('eClosed',true);
+    setTimeout(()=>{ blinking=false; setEmo(state.emo); },120);
+  } scheduleBlink(); }, 2600+Math.random()*2600); }
+
+function renderSprite(){
+  const ch=CHARACTERS[state.shownChar]; if(!ch){ spriteWrap.classList.add('hidden'); return; }
+  spriteSVG.innerHTML = buildSprite(ch.sprite, state.outfit);
+  state.built=true; setEmo(state.emo);
 }
 
-/* ---------- Background FX (canvas) ---------- */
-const fxc = document.getElementById('fx'), fg = fxc.getContext('2d');
-const BGFX = { gate:'petals', class:'dust', hall:'dust', roof:'petals', sunset:'petals', festival:'night' };
-let FXMODE = 'petals';
-let petals = [], dust = [], stars = [], fws = [], embers = [], fwT = 0;
-function fxResize(){ fxc.width = innerWidth; fxc.height = innerHeight; buildStars(); }
-function buildStars(){ stars = []; for(let i=0;i<90;i++) stars.push({ x:Math.random()*fxc.width, y:Math.random()*fxc.height*0.7, r:Math.random()*1.4+0.4, p:Math.random()*6.28 }); }
-function newPetal(){ return { x:Math.random()*fxc.width, y:-20, vy:0.6+Math.random()*1.1, vx:-0.4+Math.random()*0.8, s:6+Math.random()*8, rot:Math.random()*6.28, vr:-0.04+Math.random()*0.08, sway:Math.random()*6.28, col:Math.random()<0.5?'#ffd1e0':'#ffb8d2' }; }
-function newDust(){ return { x:Math.random()*fxc.width, y:Math.random()*fxc.height, vy:-0.1-Math.random()*0.2, vx:-0.1+Math.random()*0.2, s:1+Math.random()*2.5, a:0.1+Math.random()*0.3, ph:Math.random()*6.28 }; }
-function newEmber(){ return { x:Math.random()*fxc.width, y:fxc.height+10, vy:-0.4-Math.random()*0.7, vx:-0.2+Math.random()*0.4, s:1+Math.random()*2, life:1, col:Math.random()<0.5?'#ffcf8a':'#ff9a6a' }; }
-function firework(){
-  const cx = fxc.width*(0.2+Math.random()*0.6), cy = fxc.height*(0.14+Math.random()*0.28);
-  const hue = Math.floor(Math.random()*360), n = 42 + Math.floor(Math.random()*26), ps = [];
-  for(let i=0;i<n;i++){ const a = Math.PI*2*i/n + Math.random()*0.08, sp = 1.4+Math.random()*3.2; ps.push({ x:cx, y:cy, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp }); }
-  fws.push({ ps, hue, life:1 });
-  tone(840+Math.random()*200, 0.4, 'sine', 0.045);
-}
+/* ---------------- Background FX ---------------- */
+const fxc=$('fx'), fg=fxc.getContext('2d');
+const BGFX={ gate:'petals',class:'dust',hall:'dust',roof:'petals',sunset:'petals',festival:'night',
+  cafe:'dust',library:'dust',park:'leaves',gym:'dust',beach:'sea',street:'night',room:'night' };
+let FXMODE='petals', petals=[], dust=[], stars=[], fws=[], embers=[], fwT=0;
+function fxResize(){ fxc.width=innerWidth; fxc.height=innerHeight; buildStars(); }
+function buildStars(){ stars=[]; for(let i=0;i<90;i++) stars.push({x:Math.random()*fxc.width,y:Math.random()*fxc.height*0.7,r:Math.random()*1.4+0.4,p:Math.random()*6.28}); }
 function fxLoop(){
   fg.clearRect(0,0,fxc.width,fxc.height);
-  if(FXMODE==='petals'){
-    if(petals.length<70 && Math.random()<0.6) petals.push(newPetal());
-    for(const p of petals){ p.sway+=0.03; p.x += p.vx + Math.sin(p.sway)*0.6; p.y += p.vy; p.rot += p.vr;
+  if(FXMODE==='petals'||FXMODE==='leaves'){
+    const col = FXMODE==='leaves' ? ['#9ed46a','#7fbf52'] : ['#ffd1e0','#ffb8d2'];
+    if(petals.length<70 && Math.random()<0.6) petals.push({x:Math.random()*fxc.width,y:-20,vy:0.6+Math.random()*1.1,vx:-0.4+Math.random()*0.8,s:6+Math.random()*8,rot:Math.random()*6.28,vr:-0.04+Math.random()*0.08,sway:Math.random()*6.28,col:col[Math.random()<.5?0:1]});
+    for(const p of petals){ p.sway+=0.03; p.x+=p.vx+Math.sin(p.sway)*0.6; p.y+=p.vy; p.rot+=p.vr;
       fg.save(); fg.translate(p.x,p.y); fg.rotate(p.rot); fg.globalAlpha=0.85; fg.fillStyle=p.col;
       fg.beginPath(); fg.ellipse(0,0,p.s*0.6,p.s,0,0,6.28); fg.fill(); fg.restore(); }
-    petals = petals.filter(p => p.y < fxc.height+30);
+    petals=petals.filter(p=>p.y<fxc.height+30);
   } else if(FXMODE==='dust'){
-    if(dust.length<55) dust.push(newDust());
-    for(const d of dust){ d.ph+=0.02; d.x+=d.vx; d.y+=d.vy; if(d.y<-5) d.y=fxc.height+5;
-      fg.globalAlpha = d.a*(0.6+0.4*Math.sin(d.ph)); fg.fillStyle='#fff7e8';
-      fg.beginPath(); fg.arc(d.x,d.y,d.s,0,6.28); fg.fill(); }
+    if(dust.length<55) dust.push({x:Math.random()*fxc.width,y:Math.random()*fxc.height,vy:-0.1-Math.random()*0.2,vx:-0.1+Math.random()*0.2,s:1+Math.random()*2.5,a:0.1+Math.random()*0.3,ph:Math.random()*6.28});
+    for(const d of dust){ d.ph+=0.02; d.x+=d.vx; d.y+=d.vy; if(d.y<-5)d.y=fxc.height+5;
+      fg.globalAlpha=d.a*(0.6+0.4*Math.sin(d.ph)); fg.fillStyle='#fff7e8'; fg.beginPath(); fg.arc(d.x,d.y,d.s,0,6.28); fg.fill(); }
     fg.globalAlpha=1;
+  } else if(FXMODE==='sea'){
+    if(dust.length<70) dust.push({x:Math.random()*fxc.width,y:fxc.height*0.5+Math.random()*fxc.height*0.4,vx:-0.3+Math.random()*0.6,vy:0,s:1+Math.random()*2,a:0.2+Math.random()*0.5,ph:Math.random()*6.28});
+    for(const d of dust){ d.ph+=0.08; d.x+=d.vx;
+      fg.globalAlpha=d.a*Math.abs(Math.sin(d.ph)); fg.fillStyle='#ffffff'; fg.beginPath(); fg.arc(d.x,d.y,d.s,0,6.28); fg.fill(); }
+    fg.globalAlpha=1;
+    if(petals.length<30 && Math.random()<0.5) petals.push({x:Math.random()*fxc.width,y:-20,vy:0.4+Math.random()*0.6,vx:-0.2+Math.random()*0.4,s:5+Math.random()*5,rot:0,vr:0.02,sway:Math.random()*6.28,col:'#ffffff'});
+    for(const p of petals){ p.sway+=0.02; p.x+=p.vx; p.y+=p.vy; fg.globalAlpha=0.5; fg.fillStyle='#fffef0';
+      fg.beginPath(); fg.arc(p.x,p.y,p.s*0.5,0,6.28); fg.fill(); } fg.globalAlpha=1;
+    petals=petals.filter(p=>p.y<fxc.height*0.55);
   } else if(FXMODE==='night'){
-    for(const s of stars){ s.p+=0.05; fg.globalAlpha=0.4+0.5*Math.abs(Math.sin(s.p)); fg.fillStyle='#fff';
-      fg.beginPath(); fg.arc(s.x,s.y,s.r,0,6.28); fg.fill(); }
+    for(const s of stars){ s.p+=0.05; fg.globalAlpha=0.4+0.5*Math.abs(Math.sin(s.p)); fg.fillStyle='#fff'; fg.beginPath(); fg.arc(s.x,s.y,s.r,0,6.28); fg.fill(); }
     fg.globalAlpha=1;
-    if(embers.length<36 && Math.random()<0.5) embers.push(newEmber());
-    for(const e of embers){ e.x+=e.vx; e.y+=e.vy; e.life-=0.004; fg.globalAlpha=Math.max(0,e.life)*0.8; fg.fillStyle=e.col;
-      fg.beginPath(); fg.arc(e.x,e.y,e.s,0,6.28); fg.fill(); }
-    embers = embers.filter(e => e.life>0 && e.y>-10); fg.globalAlpha=1;
-    fwT--; if(fwT<=0){ firework(); fwT = 70 + Math.floor(Math.random()*90); }
-    for(const f of fws){ f.life-=0.012;
-      for(const p of f.ps){ p.x+=p.vx; p.y+=p.vy; p.vy+=0.03; p.vx*=0.985; p.vy*=0.985; }
-      fg.globalAlpha = Math.max(0,f.life); fg.fillStyle = `hsl(${f.hue},90%,66%)`;
+    if(embers.length<36 && Math.random()<0.5) embers.push({x:Math.random()*fxc.width,y:fxc.height+10,vy:-0.4-Math.random()*0.7,vx:-0.2+Math.random()*0.4,s:1+Math.random()*2,life:1,col:Math.random()<.5?'#ffcf8a':'#ff9a6a'});
+    for(const e of embers){ e.x+=e.vx; e.y+=e.vy; e.life-=0.004; fg.globalAlpha=Math.max(0,e.life)*0.8; fg.fillStyle=e.col; fg.beginPath(); fg.arc(e.x,e.y,e.s,0,6.28); fg.fill(); }
+    embers=embers.filter(e=>e.life>0&&e.y>-10); fg.globalAlpha=1;
+    fwT--; if(fwT<=0){ firework(); fwT=70+Math.floor(Math.random()*90); }
+    for(const f of fws){ f.life-=0.012; for(const p of f.ps){ p.x+=p.vx; p.y+=p.vy; p.vy+=0.03; p.vx*=0.985; p.vy*=0.985; }
+      fg.globalAlpha=Math.max(0,f.life); fg.fillStyle=`hsl(${f.hue},90%,66%)`;
       for(const p of f.ps){ fg.beginPath(); fg.arc(p.x,p.y,2,0,6.28); fg.fill(); } }
-    fws = fws.filter(f => f.life>0); fg.globalAlpha=1;
+    fws=fws.filter(f=>f.life>0); fg.globalAlpha=1;
   }
   requestAnimationFrame(fxLoop);
 }
-function setBG(key){
-  if(!key) return;
-  bgEl.className = 'bg bg-' + key;
-  FXMODE = BGFX[key] || 'petals';
-  if(FXMODE==='night' && !stars.length) buildStars();
-}
+function firework(){ const cx=fxc.width*(0.2+Math.random()*0.6),cy=fxc.height*(0.14+Math.random()*0.28),hue=Math.floor(Math.random()*360),n=42+Math.floor(Math.random()*26),ps=[];
+  for(let i=0;i<n;i++){ const a=Math.PI*2*i/n+Math.random()*0.08,sp=1.4+Math.random()*3.2; ps.push({x:cx,y:cy,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp}); }
+  fws.push({ps,hue,life:1}); tone(840+Math.random()*200,0.4,'sine',0.045); }
+function setBG(key){ if(!key) return; bgEl.className='bg bg-'+key; FXMODE=BGFX[key]||'petals'; petals=[]; if(FXMODE!=='sea')dust=[]; if(FXMODE==='night'&&!stars.length) buildStars(); }
 
 /* ============================================================
-   STORY  (nodes). Each node:
-     bg, emo, name, text, sprite:false?, next, choices, ending
-     next / choice.next may be a string or function(state)=>id
-     route: function(state)=>id  → jump immediately (no render)
+   STORY
    ============================================================ */
 const Story = {
-  n_start:  { bg:'gate', sprite:false, text:"4월. 새 학기가 시작되는 첫날 아침.\n흩날리는 벚꽃잎 사이로, 나는 헐레벌떡 등굣길을 뛰고 있었다.", next:'n_start2' },
-  n_start2: { sprite:false, text:"지각이다. 새 학년 첫날부터 지각이라니...\n모퉁이를 전속력으로 돌던 그 순간—", next:'meet1' },
+  /* ---------- prologue ---------- */
+  p1:{ bg:'gate', sprite:false, text:"4월. 새 학기의 첫날 아침.\n흩날리는 벚꽃잎을 맞으며, 나는 새 교실 문을 열었다.", next:'p2' },
+  p2:{ bg:'class', who:'teacher', emo:'smile', name:'한 선생님', text:"자, 다들 앉으렴. 올 한 해 함께할 친구들을 소개할게.", next:'p3' },
+  p3:{ who:'teacher', emo:'neutral', name:'한 선생님', text:"개성 넘치는 아이들이 많으니까... 잘 어울려 보도록.", next:'p4' },
+  p4:{ who:'seoyeon', emo:'angry', name:'서연', text:"또 너야? 아침에 부딪친 걸로 모자라서 같은 반까지... 하여간 인연도 참.", next:'p5' },
+  p5:{ who:'harin', emo:'neutral', name:'하린', text:"...이하린. (짧게 고개를 숙이고는 다시 책으로 시선을 내린다)", next:'p6' },
+  p6:{ who:'mina', emo:'happy', name:'미나', text:"안녕안녕! 난 미나! 우리 친하게 지내자~ 응?!", next:'p7' },
+  p7:{ who:'jiwoo', emo:'shy', name:'지우', text:"저, 저는... 지우예요. 자, 잘 부탁... 드려요. (꾸벅)", next:'p8' },
+  p8:{ who:'chaeyoung', emo:'smile', name:'채영', text:"채영이야! 운동 좋아하면 언제든 말 걸어. 환영이니까!", next:'p9' },
+  p9:{ who:'minho', emo:'happy', name:'민호', text:"크크, 첫날부터 인기남이네 너? 난 네 짝꿍 민호다. 잘 지내보자고.", next:'p10' },
+  p10:{ sprite:false, name:'', text:"제각기 다른 다섯 명의 그녀들.\n이 봄, 나는 누구의 곁으로 다가가게 될까.", next:'goSelect' },
+  goSelect:{ route:()=>{ openSelect(); return null; } },
 
-  meet1: { emo:'surprised', name:'???', text:"꺄악?!", next:'meet2' },
-  meet2: { name:'', text:"무언가와 정면으로 부딪쳤다.\n흩날리는 벚꽃잎 사이, 한 여학생이 바닥에 주저앉아 나를 노려보고 있었다.", next:'meet3' },
-  meet3: { emo:'angry', name:'소녀', text:"아야야... 야! 앞 좀 보고 다녀!", choices:[
-      { t:"미안해! 괜찮아?", aff:5, next:'meet4a' },
-      { t:"네가 갑자기 튀어나온 거잖아.", aff:-3, next:'meet4b' },
-      { t:"(말없이 손을 내민다)", aff:3, next:'meet4c' },
-  ]},
-  meet4a: { emo:'neutral', name:'소녀', text:"...어? 어어. 괜찮아. 나도 급하게 오느라 정신이 없었어.", next:'meet5' },
-  meet4b: { emo:'angry', name:'소녀', text:"뭐?! 어이가 없네 정말. 사과 한마디가 그렇게 어려워?", next:'meet5' },
-  meet4c: { emo:'surprised', name:'소녀', text:"...! (잠시 망설이다 손을 잡고 일어선다)\n...고마워.", next:'meet5' },
-  meet5: { name:'', text:"그제야 그녀의 얼굴이 눈에 들어왔다.\n벚꽃보다 환한 얼굴. 분명 처음 보는 얼굴인데...", next:'meet6' },
-  meet6: { emo:'neutral', name:'소녀', text:"...뭘 그렇게 봐. 빨리 안 가면 너도 지각이야.", next:'meet7' },
-  meet7: { name:'', text:"그 말에 정신이 번쩍 들었다.\n우리는 누가 먼저랄 것도 없이 교문을 향해 달리기 시작했다.", next:'class1' },
+  /* ================= 서연 route ================= */
+  r_seoyeon_1:{ bg:'hall', who:'seoyeon', emo:'angry', name:'서연', text:"뭘 그렇게 봐. ...심심하면 어디 같이 갈 데라도 있어?", next:'r_seoyeon_2' },
+  r_seoyeon_2:{ name:'', text:"새침하게 말하지만, 은근히 기대하는 눈치다.", choices:[
+    { t:"옥상에서 바람이나 쐬자.", aff:6, next:'r_seoyeon_3a' },
+    { t:"매점 갈래? 내가 살게.", aff:5, next:'r_seoyeon_3b' },
+    { t:"딱히 없는데.", aff:-3, next:'r_seoyeon_3c' } ]},
+  r_seoyeon_3a:{ bg:'roof', emo:'smile', name:'서연', text:"...하늘 맑네. 뭐, 너랑 이러고 있는 것도 나쁘진 않아.", next:'r_seoyeon_4' },
+  r_seoyeon_3b:{ emo:'blush', name:'서연', text:"사주는 거 맞지? 그럼... 제일 비싼 걸로 고른다?", next:'r_seoyeon_4' },
+  r_seoyeon_3c:{ emo:'sad', name:'서연', text:"쳇... 재미없어, 진짜.", next:'r_seoyeon_4' },
+  r_seoyeon_4:{ bg:'cafe', emo:'neutral', name:'서연', text:"공부 가르쳐 준다며. ...고마워, 일단은. 딱 일단은이야.", choices:[
+    { t:"서연이 웃으니까 보기 좋다.", aff:7, next:'r_seoyeon_5a' },
+    { t:"그렇게 츤츤대지 말고 솔직해져 봐.", aff:4, next:'r_seoyeon_5b' } ]},
+  r_seoyeon_5a:{ emo:'blush', name:'서연', text:"무, 뭐야 갑자기. ...바보. 그런 말 하지 마.", next:'r_beach_seoyeon' },
+  r_seoyeon_5b:{ emo:'angry', name:'서연', text:"츤츤 안 댔거든?! ...흥, 됐어. 모르겠다.", next:'r_beach_seoyeon' },
+  r_beach_seoyeon:{ bg:'beach', who:'seoyeon', outfit:'swim', emo:'shy', name:'서연', text:"여름방학. 다 같이 바다라니... 야, 너무 빤히 보지 마! 수영복은 처음이라 그렇지!", next:'r_beach_seoyeon2' },
+  r_beach_seoyeon2:{ emo:'blush', name:'', text:"파도 소리 너머로, 발갛게 물든 서연의 얼굴이 보였다.", choices:[
+    { t:"진심으로 잘 어울려.", aff:7, next:'r_beach_seoyeon3a' },
+    { t:"(말없이 손을 잡는다)", aff:6, next:'r_beach_seoyeon3b' },
+    { t:"넘어지겠다, 조심해.", aff:2, next:'r_beach_seoyeon3c' } ]},
+  r_beach_seoyeon3a:{ emo:'shy', name:'서연', text:"...그런 말 반칙이야. 심장 떨어지는 줄 알았잖아.", next:'r_seoyeon_confess' },
+  r_beach_seoyeon3b:{ emo:'blush', name:'서연', text:"어, 어어... 파, 파도가 세서 그래. 그래서 잡는 거야. 오해하지 마.", next:'r_seoyeon_confess' },
+  r_beach_seoyeon3c:{ emo:'angry', name:'서연', text:"누가 애야! ...그래도, 챙겨줘서 고마워.", next:'r_seoyeon_confess' },
+  r_seoyeon_confess:{ bg:'festival', who:'seoyeon', outfit:'school', emo:'shy', name:'서연', text:"불꽃 터지는 밤. 저기... {name}. 늘 곁에 있어줘서. 사실 난, 너를—", choices:[
+    { t:"나도 좋아해, 서연아.", aff:9, next:'chk_seoyeon' },
+    { t:"넌 좋은 친구야.", aff:0, next:'ending_friend' },
+    { t:"미안, 부담스러워.", aff:-5, next:'ending_bad' } ]},
+  chk_seoyeon:{ route:(s)=> s.aff>=34 ? 'end_seoyeon_g1' : 'ending_normal' },
+  end_seoyeon_g1:{ emo:'happy', name:'서연', text:"...! 바보. 왜 이제야 말해. 한참 기다렸잖아.", next:'end_seoyeon_g2' },
+  end_seoyeon_g2:{ name:'', text:"서연은 처음으로 솔직하게 웃으며, 내 손을 꼭 잡았다.",
+    ending:{ badge:'GOOD END', title:'새침한 그녀와', desc:'서연의 진심에 닿았습니다. 츤데레는 무슨, 이렇게 사랑스러운데.' } },
 
-  class1: { bg:'class', sprite:false, name:'', text:"1교시 시작 직전. 담임 선생님이 누군가를 데리고 교실로 들어왔다.", next:'class2' },
-  class2: { sprite:false, name:'선생님', text:"오늘부터 우리 반에서 함께 공부할 전학생이다. 다들 인사하렴.", next:'class3' },
-  class3: { emo:'shy', name:'서연', text:"...안녕. 이서연이야. 잘 지내보자.", next:'class4' },
-  class4: { name:'', text:"전학생은—아침의 그 벚꽃길 소녀, 서연이었다.\n나와 눈이 마주치자, 그녀는 작게 한숨을 내쉬었다.", next:'class5' },
-  class5: { emo:'neutral', name:'서연', text:"(하필... 옆자리라니.)", next:'class6' },
-  class6: { name:'', text:"운명의 장난인지, 서연의 자리는 바로 내 옆이었다.", choices:[
-      { t:"잘 부탁해, 서연아.", aff:5, next:'class7a' },
-      { t:"...어색하네.", aff:1, next:'class7b' },
-      { t:"(모른 척 창밖을 본다)", aff:-2, next:'class7c' },
-  ]},
-  class7a: { emo:'blush', name:'서연', text:"으, 응... 잘, 잘 부탁해.", next:'lunch1' },
-  class7b: { emo:'neutral', name:'서연', text:"그러게. 뭐... 잘 지내보자.", next:'lunch1' },
-  class7c: { emo:'angry', name:'서연', text:"쳇, 뭐야 저거. 치사하게.", next:'lunch1' },
+  /* ================= 하린 route ================= */
+  r_harin_1:{ bg:'library', who:'harin', emo:'neutral', name:'하린', text:"도서관은 조용해서 좋아. ...너도, 책 읽으러 온 거야?", next:'r_harin_2' },
+  r_harin_2:{ name:'', text:"무표정하지만, 목소리는 의외로 부드러웠다.", choices:[
+    { t:"네가 추천하는 책 읽어보고 싶어.", aff:6, next:'r_harin_3a' },
+    { t:"같이 읽을래?", aff:5, next:'r_harin_3b' },
+    { t:"사실 책은 잘 안 읽어.", aff:-2, next:'r_harin_3c' } ]},
+  r_harin_3a:{ emo:'smile', name:'하린', text:"...좋아. 그럼 내가 제일 아끼는 걸로. 실망시키지 마.", next:'r_harin_4' },
+  r_harin_3b:{ emo:'blush', name:'하린', text:"한 권을... 같이. ...뭐, 가까이 앉아야겠네. 싫진 않아.", next:'r_harin_4' },
+  r_harin_3c:{ emo:'neutral', name:'하린', text:"...그렇구나. (조금 시무룩한 듯 페이지를 넘긴다)", next:'r_harin_4' },
+  r_harin_4:{ bg:'street', emo:'neutral', name:'하린', text:"밤바람 좋네. ...가끔은, 혼자가 아닌 것도. 나쁘지 않은 것 같아.", choices:[
+    { t:"앞으로 자주 같이 걷자.", aff:7, next:'r_harin_5a' },
+    { t:"네 이야기, 더 듣고 싶어.", aff:5, next:'r_harin_5b' } ]},
+  r_harin_5a:{ emo:'blush', name:'하린', text:"...약속. 어기면, 안 봐줄 거야. (작게 새끼손가락을 내민다)", next:'r_beach_harin' },
+  r_harin_5b:{ emo:'smile', name:'하린', text:"내 이야기를 궁금해한 사람은, 네가 처음이야.", next:'r_beach_harin' },
+  r_beach_harin:{ bg:'beach', who:'harin', outfit:'swim', emo:'neutral', name:'하린', text:"바다는... 오랜만이야. (햇빛 아래, 처음으로 옅게 웃는다) ...왜 그렇게 놀란 얼굴이야.", next:'r_beach_harin2' },
+  r_beach_harin2:{ emo:'blush', name:'', text:"늘 차갑던 하린의, 무방비한 미소. 심장이 크게 뛰었다.", choices:[
+    { t:"지금 그 웃음, 반칙이야.", aff:7, next:'r_beach_harin3a' },
+    { t:"네 옆자리, 평생 예약할게.", aff:6, next:'r_beach_harin3b' },
+    { t:"물 차가우니까 조심해.", aff:2, next:'r_beach_harin3c' } ]},
+  r_beach_harin3a:{ emo:'shy', name:'하린', text:"...반칙은 네 쪽이야. 그렇게 똑바로 보지 마.", next:'r_harin_confess' },
+  r_beach_harin3b:{ emo:'blush', name:'하린', text:"...평생이라니. 무거운 말, 함부로 하는 거 아니야. (그래도 웃는다)", next:'r_harin_confess' },
+  r_beach_harin3c:{ emo:'smile', name:'하린', text:"걱정도 많아. ...그런 점, 싫지 않아.", next:'r_harin_confess' },
+  r_harin_confess:{ bg:'festival', who:'harin', outfit:'school', emo:'shy', name:'하린', text:"불꽃이 예쁘네. {name}. ...나, 너 앞에서만 이렇게 약해져. 이건, 좋아한다는 뜻이야.", choices:[
+    { t:"나도 너를 좋아해, 하린아.", aff:9, next:'chk_harin' },
+    { t:"좋은 친구로 남자.", aff:0, next:'ending_friend' },
+    { t:"미안, 받아줄 수 없어.", aff:-5, next:'ending_bad' } ]},
+  chk_harin:{ route:(s)=> s.aff>=34 ? 'end_harin_g1' : 'ending_normal' },
+  end_harin_g1:{ emo:'happy', name:'하린', text:"...다행이다. 정말. (눈가가 살짝 붉어진다)", next:'end_harin_g2' },
+  end_harin_g2:{ name:'', text:"차가운 도시의 미인은, 내 앞에서만 가장 따뜻한 사람이 되었다.",
+    ending:{ badge:'GOOD END', title:'너에게만 따뜻한', desc:'하린의 마음을 녹였습니다. 세상에서 가장 다정한 비밀이 생겼습니다.' } },
 
-  lunch1: { name:'', text:"점심시간. 서연은 혼자 조용히 도시락을 꺼냈다.\n전학 첫날이라, 아직 아는 사람이 없는 모양이었다.", choices:[
-      { t:"같이 먹을래?", aff:6, next:'lunch2a' },
-      { t:"옥상 갈래? 경치 좋아.", aff:4, next:'lunch2b' },
-      { t:"(그냥 내버려 둔다)", aff:-4, next:'lunch2c' },
-  ]},
-  lunch2a: { emo:'surprised', name:'서연', text:"...나랑? 흐응. 뭐, 같이 먹는 것도 나쁘진 않지.", next:'lunch3' },
-  lunch3:  { name:'', text:"우리는 나란히 앉아 도시락을 먹었다.\n서연은 의외로 잘 웃었고, 이야기가 좀처럼 끊이지 않았다.", next:'lunch4' },
-  lunch4:  { emo:'happy', name:'서연', text:"너, 생각보다 재밌는 애구나. 아침엔 진짜 최악이었는데.", next:'lunch5' },
-  lunch5:  { name:'', text:"서연이 장난스럽게 웃으며 나를 바라봤다.", choices:[
-      { t:"아침 일은 미안. 다시 잘 지내보자.", aff:5, next:'afternoon1' },
-      { t:"너도 첫인상은 최악이었거든?", aff:2, next:'lunch6' },
-  ]},
-  lunch6:  { emo:'happy', name:'서연', text:"뭐?! ...풉, 하긴. 우리 둘 다 최악이었네. 하하.", next:'afternoon1' },
-  lunch2b: { emo:'neutral', name:'서연', text:"옥상? ...좋아. 마침 좀 답답했거든.", next:'roof1' },
-  roof1:   { bg:'roof', name:'', text:"옥상엔 봄바람이 가득했다.\n난간 너머로 벚나무가 분홍빛으로 일렁이고 있었다.", next:'roof2' },
-  roof2:   { emo:'smile', name:'서연', text:"...예쁘다. 전학 와서 처음으로, 여기 오길 잘했다는 생각이 들어.", next:'roof3' },
-  roof3:   { name:'', text:"바람에 흩날린 머리카락을 넘기며, 서연이 나를 돌아봤다.", choices:[
-      { t:"내가 학교 구석구석 안내해 줄게.", aff:5, next:'roof4' },
-      { t:"여기 자주 와. 나도 자주 오거든.", aff:6, next:'roof4b' },
-  ]},
-  roof4:   { emo:'blush', name:'서연', text:"정말? ...고마워. 그럼, 좀 의지해도 되는 거지?", next:'afternoon1' },
-  roof4b:  { emo:'blush', name:'서연', text:"흐응... 그럼 여기서, 또 마주치겠네. 우리.", next:'afternoon1' },
-  lunch2c: { emo:'sad', name:'서연', text:"...그래. 알겠어. 신경 꺼줄게.", next:'afternoon1' },
+  /* ================= 미나 route ================= */
+  r_mina_1:{ bg:'park', who:'mina', emo:'happy', name:'미나', text:"야호! 딱 좋은 타이밍! 우리 같이 놀자 놀자~ 뭐 하고 놀까?!", next:'r_mina_2' },
+  r_mina_2:{ name:'', text:"미나는 강아지처럼 눈을 반짝이며 폴짝 뛰었다.", choices:[
+    { t:"네가 가자는 데면 어디든.", aff:7, next:'r_mina_3a' },
+    { t:"같이 자전거 타러 가자!", aff:5, next:'r_mina_3b' },
+    { t:"좀 피곤한데...", aff:-3, next:'r_mina_3c' } ]},
+  r_mina_3a:{ emo:'blush', name:'미나', text:"우왓, 어디든?! 그런 말 들으면 나 진짜 신나버린단 말이야~!", next:'r_mina_4' },
+  r_mina_3b:{ emo:'happy', name:'미나', text:"좋아 좋아! 지는 사람이 아이스크림 사기다, 콜?!", next:'r_mina_4' },
+  r_mina_3c:{ emo:'sad', name:'미나', text:"에엥... 알겠어. 그럼 다음엔 꼭이야, 약속!", next:'r_mina_4' },
+  r_mina_4:{ bg:'cafe', emo:'smile', name:'미나', text:"헤헤, 오늘 진짜 즐거웠다! 너랑 있으면 시간 가는 줄 모르겠어.", choices:[
+    { t:"나도. 매일이 축제 같아.", aff:7, next:'r_mina_5a' },
+    { t:"네 웃음이 제일 좋아.", aff:5, next:'r_mina_5b' } ]},
+  r_mina_5a:{ emo:'happy', name:'미나', text:"그치 그치?! 우리 완전 잘 맞아! 운명인가 봐, 응?!", next:'r_beach_mina' },
+  r_mina_5b:{ emo:'blush', name:'미나', text:"우, 우웅... 그렇게 빤히 보면서 말하면 부끄럽잖아아~", next:'r_beach_mina' },
+  r_beach_mina:{ bg:'beach', who:'mina', outfit:'swim', emo:'happy', name:'미나', text:"우와아 바다다! 빨리 들어가자 빨리!! ...어? 너 왜 얼굴 빨개졌어? 푸하, 귀엽다 너!", next:'r_beach_mina2' },
+  r_beach_mina2:{ emo:'smile', name:'', text:"눈부신 햇살 아래, 미나의 웃음이 파도처럼 반짝였다.", choices:[
+    { t:"그렇게 웃는 너한테 반했어.", aff:7, next:'r_beach_mina3a' },
+    { t:"평생 네 옆에서 웃고 싶어.", aff:6, next:'r_beach_mina3b' },
+    { t:"선크림 발라줄게, 이리 와.", aff:3, next:'r_beach_mina3c' } ]},
+  r_beach_mina3a:{ emo:'shy', name:'미나', text:"바, 반했다고?! 우와아 어떡해, 나 지금 심장 터질 것 같아!", next:'r_mina_confess' },
+  r_beach_mina3b:{ emo:'blush', name:'미나', text:"평생...! 그런 거 약속하면 진짜로 믿어버린다? 책임져야 해!", next:'r_mina_confess' },
+  r_beach_mina3c:{ emo:'blush', name:'미나', text:"우우, 등에 닿는 손 간지러워~ ...근데, 좀 설렌다. 헤헤.", next:'r_mina_confess' },
+  r_mina_confess:{ bg:'festival', who:'mina', outfit:'school', emo:'shy', name:'미나', text:"있잖아 {name}. 나, 너랑 있을 때가 세상에서 제일 좋아. 이거... 좋아하는 거 맞지?", choices:[
+    { t:"응. 나도 미나가 좋아.", aff:9, next:'chk_mina' },
+    { t:"넌 최고의 친구야.", aff:0, next:'ending_friend' },
+    { t:"미안, 그런 감정은 아니야.", aff:-5, next:'ending_bad' } ]},
+  chk_mina:{ route:(s)=> s.aff>=34 ? 'end_mina_g1' : 'ending_normal' },
+  end_mina_g1:{ emo:'happy', name:'미나', text:"우와아아 야호—!! 들었어 여러분?! 나 오늘 세상에서 제일 행복해!!", next:'end_mina_g2' },
+  end_mina_g2:{ name:'', text:"미나는 그대로 내 품에 폭 안겼다. 우리의 여름은, 매일이 축제가 되었다.",
+    ending:{ badge:'GOOD END', title:'매일이 축제', desc:'미나의 햇살 같은 마음을 안았습니다. 두 사람의 나날은 늘 반짝일 거예요.' } },
 
-  afternoon1: { bg:'sunset', name:'', text:"그렇게 며칠이 흘렀다.\n어느새 서연과 나는, 서로에게 가장 익숙한 사이가 되어 있었다.", next:'conflict1' },
+  /* ================= 지우 route ================= */
+  r_jiwoo_1:{ bg:'library', who:'jiwoo', emo:'shy', name:'지우', text:"저, 저기... 이 책, 같이... 아, 아니에요. 미, 미안해요. (책으로 얼굴을 가린다)", next:'r_jiwoo_2' },
+  r_jiwoo_2:{ name:'', text:"용기를 내려다 만 듯, 지우의 손끝이 작게 떨렸다.", choices:[
+    { t:"천천히 말해도 돼. 들어줄게.", aff:7, next:'r_jiwoo_3a' },
+    { t:"그 책 재밌어? 추천해줘.", aff:5, next:'r_jiwoo_3b' },
+    { t:"바쁘니까 다음에.", aff:-3, next:'r_jiwoo_3c' } ]},
+  r_jiwoo_3a:{ emo:'blush', name:'지우', text:"고, 고마워요... 그렇게 말해주는 사람, 처음이라... 조금 울 것 같아요.", next:'r_jiwoo_4' },
+  r_jiwoo_3b:{ emo:'smile', name:'지우', text:"이, 이건요... 첫사랑에 대한 시집이에요. 제, 제일 좋아하는...", next:'r_jiwoo_4' },
+  r_jiwoo_3c:{ emo:'sad', name:'지우', text:"아... 네. 죄, 죄송해요. 제가 괜히...", next:'r_jiwoo_4' },
+  r_jiwoo_4:{ bg:'class', emo:'shy', name:'지우', text:"저... 이거. 직접 쓴 시예요. {name} 씨 생각하면서... 으, 읽지는 말고 그냥 가져요!", choices:[
+    { t:"소중히 간직할게. 고마워.", aff:7, next:'r_jiwoo_5a' },
+    { t:"지금 읽어봐도 될까?", aff:5, next:'r_jiwoo_5b' } ]},
+  r_jiwoo_5a:{ emo:'blush', name:'지우', text:"네... 네! 그렇게 말해주니까, 용기 내길 잘했어요.", next:'r_beach_jiwoo' },
+  r_jiwoo_5b:{ emo:'shy', name:'지우', text:"지, 지금요?! 아 안 돼요 부끄러워요— 어, 얼굴 보지 말아주세요!", next:'r_beach_jiwoo' },
+  r_beach_jiwoo:{ bg:'beach', who:'jiwoo', outfit:'swim', emo:'shy', name:'지우', text:"수, 수영복은... 너무 부끄러워요... 저, 저 같은 건 안 어울리죠...? (몸을 움츠린다)", next:'r_beach_jiwoo2' },
+  r_beach_jiwoo2:{ emo:'blush', name:'', text:"수줍게 고개 숙인 지우의 모습이, 눈부시게 사랑스러웠다.", choices:[
+    { t:"세상에서 제일 예뻐. 정말.", aff:7, next:'r_beach_jiwoo3a' },
+    { t:"내 옆에 있어줘. 지켜줄게.", aff:6, next:'r_beach_jiwoo3b' },
+    { t:"손 잡고 천천히 걷자.", aff:3, next:'r_beach_jiwoo3c' } ]},
+  r_beach_jiwoo3a:{ emo:'shy', name:'지우', text:"제, 제일...?! 그런 말, 시에서만 봤는데... 저한테 해주다니...", next:'r_jiwoo_confess' },
+  r_beach_jiwoo3b:{ emo:'blush', name:'지우', text:"지켜준다니... 그 한마디에, 가슴이 너무 따뜻해져요.", next:'r_jiwoo_confess' },
+  r_beach_jiwoo3c:{ emo:'shy', name:'지우', text:"소, 손... 네. (살며시 손가락을 마주 건다) ...따뜻하네요.", next:'r_jiwoo_confess' },
+  r_jiwoo_confess:{ bg:'festival', who:'jiwoo', outfit:'school', emo:'shy', name:'지우', text:"{name} 씨. 제 시의 첫 줄은요... 늘 당신이었어요. 저, 저... 당신을 좋아해요.", choices:[
+    { t:"나도 지우를 좋아해.", aff:9, next:'chk_jiwoo' },
+    { t:"좋은 친구로 지내자.", aff:0, next:'ending_friend' },
+    { t:"미안, 마음을 받기 어려워.", aff:-5, next:'ending_bad' } ]},
+  chk_jiwoo:{ route:(s)=> s.aff>=34 ? 'end_jiwoo_g1' : 'ending_normal' },
+  end_jiwoo_g1:{ emo:'happy', name:'지우', text:"저... 정말요? (그렁그렁한 눈으로 환하게 웃는다) 꿈, 꿈만 같아요...", next:'end_jiwoo_g2' },
+  end_jiwoo_g2:{ name:'', text:"수줍던 문학소녀의 시는, 이제 둘이 함께 써내려 갈 이야기가 되었다.",
+    ending:{ badge:'GOOD END', title:'시의 첫 줄', desc:'지우의 떨리는 고백을 받았습니다. 가장 다정한 한 편의 시가 시작됩니다.' } },
 
-  conflict1: { bg:'hall', emo:'neutral', sprite:false, name:'', text:"그러던 어느 방과 후. 복도에서, 서연이 모르는 남학생과 웃으며 이야기하는 걸 보았다.", next:'conflict2' },
-  conflict2: { sprite:false, name:'', text:"이상하게 가슴 한구석이 답답해졌다.\n...이게 무슨 감정이지?", next:'conflict3' },
-  conflict3: { emo:'surprised', name:'서연', text:"어? 거기서 뭐 해. ...표정이 왜 그래?", choices:[
-      { t:"아무것도 아니야.", aff:0, next:'conflict4a' },
-      { t:"...방금 그 사람 누구야?", aff:2, next:'conflict4b' },
-      { t:"너랑은 상관없잖아.", aff:-5, next:'conflict4c' },
-  ]},
-  conflict4a: { emo:'smile', name:'서연', text:"거짓말. 너, 그런 표정 진짜 못 숨기더라.", next:'conflict5' },
-  conflict4b: { emo:'blush', name:'서연', text:"어? 아, 같은 중학교 친구야. ...왜, 혹시 질투하는 거야?", next:'conflict5' },
-  conflict4c: { emo:'sad', name:'서연', text:"...뭐야 그게. 기분 나쁘게.", next:'conflict5b' },
-  conflict5: { name:'', text:"서연이 빙긋 웃으며 내 얼굴을 빤히 들여다봤다.", next:'conflict6' },
-  conflict6: { emo:'blush', name:'서연', text:"걱정 마. 나한텐... 네가 제일 편하니까.", next:'confess_setup' },
-  conflict5b:{ name:'', text:"서연은 상처받은 얼굴로 돌아섰다.\n그날 이후, 우리 사이엔 어딘가 어색한 공기가 흘렀다.", next:'confess_setup' },
+  /* ================= 채영 route ================= */
+  r_chaeyoung_1:{ bg:'gym', who:'chaeyoung', emo:'happy', name:'채영', text:"오, 좋은 타이밍! 나랑 한 게임 어때? 농구! 지는 사람이 음료수 쏘기!", next:'r_chaeyoung_2' },
+  r_chaeyoung_2:{ name:'', text:"채영이 농구공을 손끝으로 빙글 돌리며 씩 웃었다.", choices:[
+    { t:"좋아, 진심으로 덤빈다.", aff:7, next:'r_chaeyoung_3a' },
+    { t:"살살 해줘, 초보니까.", aff:5, next:'r_chaeyoung_3b' },
+    { t:"운동은 별로 안 좋아해.", aff:-3, next:'r_chaeyoung_3c' } ]},
+  r_chaeyoung_3a:{ emo:'happy', name:'채영', text:"크, 그렇게 나와야지! 진심인 상대가 제일 멋있는 거 알지?!", next:'r_chaeyoung_4' },
+  r_chaeyoung_3b:{ emo:'smile', name:'채영', text:"풉, 솔직해서 좋네. 그래, 내가 가르쳐줄게. 가까이 와봐.", next:'r_chaeyoung_4' },
+  r_chaeyoung_3c:{ emo:'sad', name:'채영', text:"엥, 진짜? ...뭐, 그럼 그냥 같이 걷기라도 할까.", next:'r_chaeyoung_4' },
+  r_chaeyoung_4:{ bg:'roof', emo:'smile', name:'채영', text:"하아, 땀 시원하다. ...야, 너랑 같이 뛰니까 이상하게 더 힘이 나더라.", choices:[
+    { t:"네 옆이라 나도 더 빨라져.", aff:7, next:'r_chaeyoung_5a' },
+    { t:"넌 뛸 때가 제일 멋있어.", aff:5, next:'r_chaeyoung_5b' } ]},
+  r_chaeyoung_5a:{ emo:'blush', name:'채영', text:"야, 야... 그런 말 하면 진짜 페이스 흐트러진단 말이야. 반칙이야.", next:'r_beach_chaeyoung' },
+  r_chaeyoung_5b:{ emo:'shy', name:'채영', text:"머, 멋있다고? 나 칭찬에 약한데... 큭, 얼굴 뜨거워.", next:'r_beach_chaeyoung' },
+  r_beach_chaeyoung:{ bg:'beach', who:'chaeyoung', outfit:'swim', emo:'smile', name:'채영', text:"수영 시합 어때? ...어라, 왜 대답을 안 해. 설마 수영복 처음 봐? 풉, 귀엽긴.", next:'r_beach_chaeyoung2' },
+  r_beach_chaeyoung2:{ emo:'blush', name:'', text:"햇볕에 그을린 채영의 당당한 미소가, 눈부시게 빛났다.", choices:[
+    { t:"그 당당한 너, 진짜 멋져.", aff:7, next:'r_beach_chaeyoung3a' },
+    { t:"평생 너랑 같이 뛰고 싶어.", aff:6, next:'r_beach_chaeyoung3b' },
+    { t:"파도 세다, 손 잡아.", aff:3, next:'r_beach_chaeyoung3c' } ]},
+  r_beach_chaeyoung3a:{ emo:'shy', name:'채영', text:"머, 멋지다니... 야 진짜, 그렇게 똑바로 칭찬하지 마. 심장에 안 좋아.", next:'r_chaeyoung_confess' },
+  r_beach_chaeyoung3b:{ emo:'blush', name:'채영', text:"평생...? 너, 그거 결승선까지 같이 가자는 말로 들린다? 책임져.", next:'r_chaeyoung_confess' },
+  r_beach_chaeyoung3c:{ emo:'smile', name:'채영', text:"오, 제법인데. (손을 꽉 잡으며) ...이 손, 안 놓는다.", next:'r_chaeyoung_confess' },
+  r_chaeyoung_confess:{ bg:'festival', who:'chaeyoung', outfit:'school', emo:'shy', name:'채영', text:"{name}. 나 직진밖에 모르니까 그냥 말할게. 너랑 결승선, 같이 끊고 싶어. ...좋아한다고.", choices:[
+    { t:"나도 좋아해, 채영아.", aff:9, next:'chk_chaeyoung' },
+    { t:"최고의 친구이자 라이벌이야.", aff:0, next:'ending_friend' },
+    { t:"미안, 그 마음은 못 받아.", aff:-5, next:'ending_bad' } ]},
+  chk_chaeyoung:{ route:(s)=> s.aff>=34 ? 'end_chae_g1' : 'ending_normal' },
+  end_chae_g1:{ emo:'happy', name:'채영', text:"좋았어—!! 역시 너랑은 통한다니까! 자, 그럼 첫 데이트 달리기로 가자!", next:'end_chae_g2' },
+  end_chae_g2:{ name:'', text:"손을 맞잡은 우리는, 같은 결승선을 향해 나란히 달리기 시작했다.",
+    ending:{ badge:'GOOD END', title:'같은 결승선', desc:'채영의 직진하는 마음을 받았습니다. 두 사람의 전력질주가 시작됩니다.' } },
 
-  confess_setup:{ bg:'festival', sprite:false, name:'', text:"그리고, 봄 축제의 밤.\n벚나무 아래 등불이 하나둘 켜지고, 멀리서 첫 불꽃이 터졌다.", next:'confess1' },
-  confess1:{ sprite:false, name:'', text:"인파를 빠져나온 서연이, 나를 조용히 벚나무 아래로 불러냈다.", next:'confess2' },
-  confess2:{ emo:'shy', name:'서연', text:"저기... 너한테, 꼭 할 말이 있어서.", next:'confess3' },
-  confess3:{ emo:'blush', name:'서연', text:"그날 부딪친 게 너라서... {name}, 너라서 다행이라고 생각했어. 나 사실—", next:'confess_final' },
-  confess_final:{ emo:'shy', name:'서연', text:"...너를, 좋아하는 것 같아. 너는... 어때?", choices:[
-      { t:"나도 너를 좋아해, 서연아.", aff:10, next:'end_check_love' },
-      { t:"넌... 정말 좋은 친구야.", aff:0, next:'end_check_friend' },
-      { t:"미안. 난... 잘 모르겠어.", aff:-5, next:'end_check_bad' },
-  ]},
-
-  end_check_love:  { route:(s)=> s.aff>=40 ? 'ending_true' : 'ending_good' },
-  end_check_friend:{ route:()=> 'ending_friend' },
-  end_check_bad:   { route:(s)=> s.aff>=40 ? 'ending_friend' : 'ending_bad' },
-
-  ending_true:  { emo:'happy', name:'', text:"서연의 눈가에 눈물이 맺혔다. 그리고는, 벚꽃보다 환하게 웃었다.", next:'ending_true2' },
-  ending_true2: { emo:'happy', name:'서연', text:"...나도! 나도 좋아해. 바보야, 왜 이제야 말해, {name}.", next:'ending_true3' },
-  ending_true3: { name:'', text:"불꽃이 터지는 밤하늘 아래, 우리는 처음으로 손을 맞잡았다.\n길고 긴 봄이, 이제 막 시작되고 있었다.",
-                  ending:{ badge:'TRUE END', title:'벚꽃엔딩', desc:'서연과 마음이 닿았습니다. 두 사람의 봄은 이제부터 시작입니다.' } },
-
-  ending_good:  { emo:'blush', name:'', text:"서연은 발갛게 물든 얼굴로, 작게 고개를 끄덕였다.", next:'ending_good2' },
-  ending_good2: { emo:'shy', name:'서연', text:"...우리, 천천히. 천천히 알아가 보자. 응?", next:'ending_good3' },
-  ending_good3: { name:'', text:"서툴지만 분명한 마음으로, 우리는 한 걸음 더 가까워졌다.",
-                  ending:{ badge:'GOOD END', title:'시작되는 봄', desc:'서연과 천천히 가까워지기로 했습니다. 분명 좋은 예감이 듭니다.' } },
-
-  ending_friend: { emo:'smile', name:'', text:"서연은 잠시 눈을 깜빡이더니, 이내 부드럽게 웃었다.", next:'ending_friend2' },
-  ending_friend2:{ emo:'smile', name:'서연', text:"친구라... 그래. 너랑이라면, 그것도 나쁘지 않네.", next:'ending_friend3' },
-  ending_friend3:{ name:'', text:"연인은 아니지만, 우리는 서로에게 가장 든든한 친구가 되었다.",
-                  ending:{ badge:'FRIEND END', title:'소중한 친구', desc:'서연과 좋은 친구가 되었습니다. 인연은 계속됩니다.' } },
-
-  ending_bad:  { emo:'sad', name:'', text:"서연의 표정이 천천히 어두워졌다.", next:'ending_bad2' },
-  ending_bad2: { emo:'sad', name:'서연', text:"...그렇구나. 미안. 괜히 불러냈네.", next:'ending_bad3' },
-  ending_bad3: { name:'', text:"그날 이후로 우리는, 다시는 예전처럼 돌아가지 못했다.\n벚꽃은 그렇게, 소리 없이 흩어졌다.",
-                  ending:{ badge:'BAD END', title:'지나간 봄', desc:'서연과 멀어지고 말았습니다. 처음부터 다시 도전해 보세요.' } },
+  /* ---------- shared endings ---------- */
+  ending_normal:{ emo:'smile', name:'', text:"{hero}와(과) 나는, 친구도 연인도 아닌 어딘가 애매한 거리에 머물렀다. 조금만 더 용기를 냈다면.",
+    ending:{ badge:'NORMAL END', title:'애매한 거리', desc:'마음은 닿을 듯 닿지 않았습니다. 다음엔 조금 더 다가가 보세요.' } },
+  ending_friend:{ emo:'smile', name:'', text:"{hero}는 잠시 눈을 깜빡이더니, 부드럽게 웃었다. 우리는 가장 든든한 친구로 남았다.",
+    ending:{ badge:'FRIEND END', title:'소중한 친구', desc:'{hero}와(과) 좋은 친구가 되었습니다. 인연은 계속됩니다.' } },
+  ending_bad:{ emo:'sad', name:'', text:"{hero}의 표정이 어두워졌다. 그날 이후, 우리는 다시 예전으로 돌아가지 못했다.",
+    ending:{ badge:'BAD END', title:'엇갈린 마음', desc:'{hero}와(과) 멀어지고 말았습니다. 처음부터 다시 도전해 보세요.' } },
 };
 
-/* ---------- Engine ---------- */
-function resolve(n){ return (typeof n === 'function') ? n(state) : n; }
+/* ============================================================
+   ENGINE
+   ============================================================ */
+function resolve(n){ return (typeof n==='function') ? n(state) : n; }
+function tok(t){ const hero = state.heroine && CHARACTERS[state.heroine] ? CHARACTERS[state.heroine].name : '그녀';
+  return (t||'').replace(/\{name\}/g, state.name).replace(/\{hero\}/g, hero); }
 
 function goto(id){
-  const n = Story[id];
-  if(!n){ console.warn('missing node:', id); return; }
-  if(n.route){ goto(resolve(n.route)); return; }
-  state.node = n;
-  applyNode();
+  if(id===null) return;            // route handlers that open overlays
+  const n=Story[id]; if(!n){ console.warn('missing node', id); return; }
+  if(n.route){ const r=resolve(n.route); goto(r); return; }
+  state.node=n; applyNode();
 }
-
 function applyNode(){
-  const n = state.node;
+  const n=state.node;
   if(n.bg) setBG(n.bg);
-  if(n.sprite === false){ spriteWrap.classList.add('hidden'); }
+  let rebuild=false;
+  if(n.who && n.who!==state.shownChar){ state.shownChar=n.who;
+    const def=CHARACTERS[n.who].outfit||'school';
+    state.outfit=(n.outfit!==undefined)?n.outfit:def; rebuild=true; }
+  else if(n.outfit!==undefined && n.outfit!==state.outfit){ state.outfit=n.outfit; rebuild=true; }
+  if(n.sprite===false){ spriteWrap.classList.add('hidden'); }
   else {
     spriteWrap.classList.remove('hidden');
+    if(rebuild || !state.built) renderSprite();
     if(n.emo) setEmo(n.emo);
     spriteWrap.classList.remove('pop'); void spriteWrap.offsetWidth; spriteWrap.classList.add('pop');
   }
-  const speaker = n.name || '';
-  if(speaker){ nameTag.textContent = speaker.replace('{name}', state.name); nameTag.classList.remove('hidden'); dialog.classList.remove('narration'); }
+  const sp=n.name||'';
+  if(sp){ nameTag.textContent=tok(sp); nameTag.classList.remove('hidden'); dialog.classList.remove('narration');
+    const ch=CHARACTERS[state.shownChar]; nameTag.style.background = ch&&ch.theme ? `linear-gradient(135deg, ${ch.theme}, #ffffffaa)` : ''; }
   else { nameTag.classList.add('hidden'); dialog.classList.add('narration'); }
-
-  const txt = (n.text || '').replace(/\{name\}/g, state.name);
-  typeText(txt, ()=>{
+  typeText(tok(n.text), ()=>{
     if(n.choices) showChoices(n.choices);
-    else if(n.ending){ indicator.style.opacity = 0; setTimeout(()=> showEnding(n.ending), 700); }
-    else indicator.style.opacity = 1;
+    else if(n.ending){ indicator.style.opacity=0; setTimeout(()=>showEnding(n.ending),700); }
+    else indicator.style.opacity=1;
   });
 }
-
-let typeTimer = null;
+let typeTimer=null;
 function typeText(txt, done){
-  clearInterval(typeTimer);
-  hideChoices(); indicator.style.opacity = 0;
-  state.typing = true; state.fullText = txt; state.afterType = done;
-  textEl.textContent = '';
-  let i = 0;
-  typeTimer = setInterval(()=>{
-    textEl.textContent = txt.slice(0, ++i);
-    if(i % 2 === 0 && txt[i-1] !== ' ' && txt[i-1] !== '\n') SFX.blip();
-    if(i >= txt.length){ clearInterval(typeTimer); state.typing = false; done && done(); }
-  }, 26);
+  clearInterval(typeTimer); hideChoices(); indicator.style.opacity=0;
+  state.typing=true; state.fullText=txt; state.afterType=done; textEl.textContent='';
+  let i=0;
+  typeTimer=setInterval(()=>{ textEl.textContent=txt.slice(0,++i);
+    if(i%2===0 && txt[i-1]!==' ' && txt[i-1]!=='\n') SFX.blip();
+    if(i>=txt.length){ clearInterval(typeTimer); state.typing=false; done&&done(); } }, 24);
 }
-function finishTyping(){
-  clearInterval(typeTimer);
-  textEl.textContent = state.fullText;
-  state.typing = false;
-  if(state.afterType){ const f = state.afterType; state.afterType = null; f(); }
-}
+function finishTyping(){ clearInterval(typeTimer); textEl.textContent=state.fullText; state.typing=false;
+  if(state.afterType){ const f=state.afterType; state.afterType=null; f(); } }
 
-function showChoices(list){
-  choicesEl.innerHTML = '';
-  list.forEach((c, idx)=>{
-    const b = document.createElement('button');
-    b.className = 'choice';
-    b.innerHTML = `<span class="num">${idx+1}</span>${c.t}`;
-    b.addEventListener('click', (e)=>{ e.stopPropagation(); choose(c); });
-    choicesEl.appendChild(b);
-  });
-  choicesEl.classList.add('show');
-  indicator.style.opacity = 0;
+function showChoices(list){ choicesEl.innerHTML='';
+  list.forEach((c,idx)=>{ const b=document.createElement('button'); b.className='choice';
+    b.innerHTML=`<span class="num">${idx+1}</span>${c.t}`;
+    b.addEventListener('click',e=>{ e.stopPropagation(); choose(c); }); choicesEl.appendChild(b); });
+  choicesEl.classList.add('show'); indicator.style.opacity=0;
 }
-function hideChoices(){ choicesEl.classList.remove('show'); choicesEl.innerHTML = ''; }
+function hideChoices(){ choicesEl.classList.remove('show'); choicesEl.innerHTML=''; }
+function choose(c){ hideChoices(); if(c.aff) changeAff(c.aff); else SFX.select(); goto(resolve(c.next)); }
 
-function choose(c){
-  hideChoices();
-  if(c.aff) changeAff(c.aff); else SFX.select();
-  goto(resolve(c.next));
-}
+function changeAff(d){ const old=state.aff; state.aff=Math.max(0,Math.min(100,old+d)); updateHearts();
+  if(state.aff>old){ SFX.up(); heartPop(); } else if(state.aff<old){ SFX.down(); } else SFX.select(); }
+function updateHearts(){ const f=Math.max(0,Math.min(5,Math.round(state.aff/8))); let s='';
+  for(let i=0;i<5;i++) s+=(i<f?'❤':'♡'); heartsEl.textContent=s; }
+function updateHeroLabel(){ const ch=CHARACTERS[state.heroine]; whoLabel.textContent='♡ '+(ch?ch.name:'')+' 호감도'; }
+function heartPop(){ const h=document.createElement('div'); h.className='heart-pop'; h.textContent='❤';
+  const r=spriteWrap.getBoundingClientRect(); h.style.left=(r.left+r.width*0.5+(Math.random()*40-20))+'px';
+  h.style.top=(r.top+r.height*0.26)+'px'; document.body.appendChild(h); setTimeout(()=>h.remove(),1200); }
 
-function changeAff(d){
-  const old = state.aff;
-  state.aff = Math.max(0, Math.min(100, old + d));
-  updateHearts();
-  if(state.aff > old){ SFX.up(); heartPop(); }
-  else if(state.aff < old){ SFX.down(); }
-  else SFX.select();
-}
-function updateHearts(){
-  const filled = Math.max(0, Math.min(5, Math.round(state.aff/9)));
-  let s = '';
-  for(let i=0;i<5;i++) s += (i<filled ? '❤' : '♡');
-  heartsEl.textContent = s;
-}
-function heartPop(){
-  const h = document.createElement('div');
-  h.className = 'heart-pop'; h.textContent = '❤';
-  const r = spriteWrap.getBoundingClientRect();
-  h.style.left = (r.left + r.width*0.5 + (Math.random()*40-20)) + 'px';
-  h.style.top  = (r.top  + r.height*0.26) + 'px';
-  document.body.appendChild(h);
-  setTimeout(()=> h.remove(), 1200);
-}
+function showEnding(e){ SFX.end(); state.ended=true;
+  $('endBadge').textContent=e.badge; $('endTitle').textContent=tok(e.title); $('endDesc').textContent=tok(e.desc);
+  $('endAff').textContent='최종 호감도  '+state.aff; endingEl.classList.add('show'); }
 
-function showEnding(e){
-  SFX.end();
-  state.ended = true;
-  document.getElementById('endBadge').textContent = e.badge;
-  document.getElementById('endTitle').textContent = e.title;
-  document.getElementById('endDesc').textContent = e.desc;
-  document.getElementById('endAff').textContent = '최종 호감도  ' + state.aff;
-  endingEl.classList.add('show');
+/* ---------------- Heroine select ---------------- */
+function openSelect(){
+  const cards=$('cards'); cards.innerHTML='';
+  HEROINE_IDS.forEach(id=>{ const ch=CHARACTERS[id];
+    const card=document.createElement('div'); card.className='hcard';
+    card.innerHTML=`<svg viewBox="0 60 300 300">${buildSprite(ch.sprite,'school')}</svg>
+      <div class="hn" style="color:${ch.theme}">${ch.name}</div><div class="ht">${ch.tag}</div>`;
+    card.addEventListener('click',()=>pickHeroine(id)); cards.appendChild(card); });
+  selectEl.classList.add('show');
 }
+function pickHeroine(id){ selectEl.classList.remove('show'); state.heroine=id; state.shownChar=id; state.outfit='school';
+  state.aff=10; state.built=false; updateHearts(); updateHeroLabel(); affBox.classList.remove('hide');
+  renderSprite(); goto(CHARACTERS[id].start); }
 
-/* ---------- Flow control ---------- */
-function overlayOpen(){ return titleEl.classList.contains('show') || nameEl.classList.contains('show') || endingEl.classList.contains('show'); }
-function advance(){
-  if(state.ended || overlayOpen()) return;
+/* ---------------- Flow control ---------------- */
+function overlayOpen(){ return titleEl.classList.contains('show')||nameEl.classList.contains('show')||selectEl.classList.contains('show')||endingEl.classList.contains('show'); }
+function advance(){ if(state.ended||overlayOpen()) return;
   if(state.typing){ finishTyping(); return; }
   if(choicesEl.classList.contains('show')) return;
   if(state.node && state.node.ending) return;
-  if(state.node && state.node.next != null) goto(resolve(state.node.next));
-}
+  if(state.node && state.node.next!=null) goto(resolve(state.node.next)); }
 
-/* ---------- Input ---------- */
-stage.addEventListener('click', (e)=>{
-  if(e.target.closest('.choice') || e.target.closest('button') || overlayOpen()) return;
-  advance();
-});
-window.addEventListener('keydown', (e)=>{
-  if(overlayOpen()){
-    if((e.key==='Enter') && nameEl.classList.contains('show')){ confirmName(); }
-    return;
-  }
-  if(e.key===' ' || e.key==='Enter'){ e.preventDefault(); advance(); }
-  else if(/^[1-9]$/.test(e.key) && choicesEl.classList.contains('show')){
-    const btn = choicesEl.children[parseInt(e.key,10)-1];
-    if(btn) btn.click();
-  }
+stage.addEventListener('click', e=>{ if(e.target.closest('.choice')||e.target.closest('button')||e.target.closest('.hcard')||overlayOpen()) return; advance(); });
+window.addEventListener('keydown', e=>{
+  if(overlayOpen()){ if(e.key==='Enter'&&nameEl.classList.contains('show')) confirmName(); return; }
+  if(e.key===' '||e.key==='Enter'){ e.preventDefault(); advance(); }
+  else if(/^[1-9]$/.test(e.key)&&choicesEl.classList.contains('show')){ const b=choicesEl.children[+e.key-1]; if(b) b.click(); }
 });
 
-/* ---------- Buttons ---------- */
-document.getElementById('startBtn').addEventListener('click', ()=>{
-  audioInit();
-  titleEl.classList.remove('show');
-  nameEl.classList.add('show');
-  setTimeout(()=> nameInput.focus(), 100);
-});
-document.getElementById('nameOk').addEventListener('click', confirmName);
-function confirmName(){
-  const v = nameInput.value.trim();
-  state.name = v || '준';
-  nameEl.classList.remove('show');
-  state.aff = 10; state.ended = false; updateHearts();
-  goto('n_start');
-}
-document.getElementById('replayBtn').addEventListener('click', ()=>{
-  endingEl.classList.remove('show');
-  state.ended = false; state.aff = 10; updateHearts();
-  spriteWrap.classList.add('hidden');
-  titleEl.classList.add('show');
-});
-document.getElementById('homeBtn').addEventListener('click', ()=>{
-  hideChoices(); endingEl.classList.remove('show'); nameEl.classList.remove('show');
-  state.ended = false; state.aff = 10; updateHearts();
-  spriteWrap.classList.add('hidden');
-  titleEl.classList.add('show');
-});
-const muteBtn = document.getElementById('muteBtn');
-muteBtn.addEventListener('click', ()=>{
-  muted = !muted;
-  muteBtn.textContent = muted ? '🔇' : '♪';
-  if(!muted) audioInit();
-});
+$('startBtn').addEventListener('click',()=>{ audioInit(); titleEl.classList.remove('show'); nameEl.classList.add('show'); setTimeout(()=>nameInput.focus(),100); });
+$('nameOk').addEventListener('click', confirmName);
+function confirmName(){ state.name=(nameInput.value.trim())||'준'; nameEl.classList.remove('show');
+  state.ended=false; affBox.classList.add('hide'); goto('p1'); }
+$('replayBtn').addEventListener('click', resetToTitle);
+$('homeBtn').addEventListener('click', resetToTitle);
+function resetToTitle(){ hideChoices(); endingEl.classList.remove('show'); nameEl.classList.remove('show'); selectEl.classList.remove('show');
+  state.ended=false; state.aff=10; state.heroine=null; state.shownChar=null; state.built=false; updateHearts();
+  affBox.classList.add('hide'); spriteWrap.classList.add('hidden'); titleEl.classList.add('show'); }
+const muteBtn=$('muteBtn');
+muteBtn.addEventListener('click',()=>{ muted=!muted; muteBtn.textContent=muted?'🔇':'♪'; if(!muted) audioInit(); });
 
-/* ---------- Boot ---------- */
-function boot(){
-  fxResize();
-  window.addEventListener('resize', fxResize);
-  setEmo('neutral');
-  updateHearts();
-  scheduleBlink();
-  fxLoop();
-}
-boot();
+/* ---------------- Boot ---------------- */
+fxResize(); window.addEventListener('resize', fxResize);
+setEmo('neutral'); updateHearts(); scheduleBlink(); fxLoop();
 </script>
 </body>
 </html>

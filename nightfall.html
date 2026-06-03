@@ -1,0 +1,1082 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>NIGHTFALL — 어둠 속의 기록</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: #000; color: #cdc7bd; overflow: hidden;
+    font-family: "Courier New", ui-monospace, monospace;
+    user-select: none; cursor: default;
+  }
+  #stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #000; }
+  canvas#view {
+    image-rendering: pixelated; image-rendering: crisp-edges;
+    background: #000;
+  }
+
+  /* ---- post overlays (cover the whole window) ---- */
+  .overlay { position: fixed; inset: 0; pointer-events: none; }
+  #vignette { box-shadow: inset 0 0 220px 60px rgba(0,0,0,0.92), inset 0 0 90px 10px rgba(0,0,0,0.6); }
+  #grain { opacity: 0.06; mix-blend-mode: screen; background-repeat: repeat; background-size: 180px 180px; }
+  #bloodflash { background: radial-gradient(circle at center, rgba(120,0,0,0) 40%, rgba(140,0,0,0.0) 100%); opacity: 0; transition: opacity .12s; }
+  #scanlines {
+    background: repeating-linear-gradient(0deg, rgba(0,0,0,0.0) 0px, rgba(0,0,0,0.0) 2px, rgba(0,0,0,0.18) 3px, rgba(0,0,0,0.0) 4px);
+    opacity: .5;
+  }
+
+  /* ---- crosshair ---- */
+  #cross { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); pointer-events:none; opacity:.35; }
+  #cross::before, #cross::after { content:""; position:absolute; background:#cdc7bd; }
+  #cross::before { width:2px; height:10px; left:-1px; top:-5px; }
+  #cross::after  { width:10px; height:2px; left:-5px; top:-1px; }
+
+  /* ---- HUD ---- */
+  #hud { position: fixed; left: 0; right: 0; bottom: 0; padding: 14px 18px; pointer-events:none;
+         display:flex; justify-content:space-between; align-items:flex-end; gap:18px;
+         text-shadow: 0 1px 3px #000; font-size: 13px; letter-spacing:1px; }
+  .meter { width: 150px; }
+  .meter .lbl { font-size: 11px; opacity:.7; margin-bottom:3px; display:flex; justify-content:space-between; }
+  .bar { height: 9px; background: rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); border-radius:2px; overflow:hidden; }
+  .bar > i { display:block; height:100%; width:100%; transition: width .15s linear; }
+  #fillBat { background: linear-gradient(90deg,#3a8,#7fc); }
+  #fillSta { background: linear-gradient(90deg,#a86,#fd9); }
+  #fillSan { background: linear-gradient(90deg,#637,#a7c); }
+  #pages { font-size: 30px; font-weight:bold; color:#e8e0d2; text-align:center; line-height:1; }
+  #pages small { display:block; font-size:11px; opacity:.6; font-weight:normal; letter-spacing:2px; margin-top:4px; }
+  #flashState { font-size: 11px; opacity:.7; margin-top:6px; text-align:center; }
+
+  /* ---- transient messages ---- */
+  #msg { position: fixed; left:50%; bottom: 96px; transform: translateX(-50%); pointer-events:none;
+         text-align:center; font-size:15px; color:#e8e0d2; text-shadow:0 2px 6px #000; opacity:0; transition: opacity .4s; max-width:80%; }
+
+  /* ---- screens (title / pause / end) ---- */
+  .screen { position: fixed; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center;
+            text-align:center; background: radial-gradient(circle at center, rgba(20,4,4,0.6), #000 75%); cursor:pointer; }
+  .screen h1 { font-size: clamp(40px, 9vw, 86px); margin:0; letter-spacing: 10px; font-weight:900;
+               color:#b9b0a0; text-shadow: 0 0 30px rgba(150,0,0,0.5), 0 4px 0 #000; }
+  .screen .sub { opacity:.75; margin:10px 0 26px; font-size: 15px; letter-spacing:3px; }
+  .screen .blink { animation: blink 1.3s infinite; color:#c98; font-size:17px; margin-top:28px; }
+  @keyframes blink { 50% { opacity:.25; } }
+  .keys { margin-top: 8px; font-size: 12px; opacity:.65; line-height: 2; }
+  .keys b { display:inline-block; min-width:64px; padding:2px 8px; margin:2px; border:1px solid #555; border-radius:4px; color:#ddd; }
+  #endStats { font-size:16px; opacity:.85; margin-top:6px; letter-spacing:2px; }
+  .hidden { display:none !important; }
+  #jump { position:fixed; inset:0; z-index:30; background:#000; display:none; align-items:center; justify-content:center; }
+  #jump img { width: 70vmin; height:70vmin; object-fit:contain; filter: contrast(1.3) brightness(1.1); }
+  .flicker-red { animation: fr .09s steps(2) infinite; }
+  @keyframes fr { 50% { background:#400; } }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="view" width="360" height="200"></canvas></div>
+
+<div id="scanlines" class="overlay"></div>
+<div id="grain" class="overlay"></div>
+<div id="vignette" class="overlay"></div>
+<div id="bloodflash" class="overlay"></div>
+<div id="cross" class="hidden"></div>
+
+<div id="hud" class="hidden">
+  <div>
+    <div class="meter"><div class="lbl"><span>손전등</span><span id="batPct">100%</span></div><div class="bar"><i id="fillBat"></i></div></div>
+    <div class="meter" style="margin-top:8px"><div class="lbl"><span>체력 / 스태미나</span></div><div class="bar"><i id="fillSta"></i></div></div>
+    <div id="flashState">[F] 손전등 ON</div>
+  </div>
+  <div id="pages">0<small>/ 8 기록</small></div>
+  <div>
+    <div class="meter"><div class="lbl"><span>정신력</span><span id="sanPct">100%</span></div><div class="bar"><i id="fillSan"></i></div></div>
+  </div>
+</div>
+
+<div id="msg"></div>
+
+<div id="title" class="screen">
+  <h1>NIGHTFALL</h1>
+  <div class="sub">어둠 속에 흩어진 8개의 기록을 모아 탈출하라</div>
+  <div class="keys">
+    <span><b>W A S D</b> 이동</span> &nbsp; <span><b>마우스</b> 시점</span> &nbsp; <span><b>SHIFT</b> 달리기</span><br>
+    <span><b>F</b> 손전등</span> &nbsp; <span><b>E</b> 줍기</span> &nbsp; <span><b>M</b> 음소거</span> &nbsp; <span><b>ESC</b> 일시정지</span>
+  </div>
+  <div class="blink">▶ 클릭하여 시작 (소리를 켜세요)</div>
+</div>
+
+<div id="pause" class="screen hidden">
+  <h1 style="font-size:54px;letter-spacing:6px">일시정지</h1>
+  <div class="sub">화면을 클릭하면 계속합니다</div>
+  <div class="blink">▶ 클릭하여 재개</div>
+</div>
+
+<div id="end" class="screen hidden">
+  <h1 id="endTitle">GAME OVER</h1>
+  <div id="endStats"></div>
+  <div class="blink">▶ 클릭하여 다시 시작</div>
+</div>
+
+<div id="jump"><img id="jumpImg" alt=""></div>
+
+<script>
+"use strict";
+// =====================================================================
+//  NIGHTFALL — a self-contained first-person survival-horror raycaster
+//  Pure JS + Canvas. No assets, no libraries. Everything is procedural.
+// =====================================================================
+
+// ---------- render resolution (internal buffer; CSS-scaled, letterboxed) ----------
+const RW = 360, RH = 200;
+const HALFH = RH / 2;
+const cvs = document.getElementById('view');
+const ctx = cvs.getContext('2d', { alpha: false });
+const img = ctx.createImageData(RW, RH);
+const buf = img.data;                                   // Uint8ClampedArray RGBA
+const buf32 = new Uint32Array(buf.buffer);              // for fast clears
+const zbuf = new Float32Array(RW);                      // per-column wall depth
+
+// camera FOV: plane length keeps pixels square for the RW:RH ratio
+const PLANE = (RW / RH) * 0.5;
+
+// ---------- DOM ----------
+const D = id => document.getElementById(id);
+const elHud = D('hud'), elTitle = D('title'), elPause = D('pause'), elEnd = D('end');
+const elMsg = D('msg'), elBlood = D('bloodflash'), elGrain = D('grain');
+const elJump = D('jump'), elJumpImg = D('jumpImg');
+
+// =====================================================================
+//  AUDIO  (procedural WebAudio — drone, heartbeat, footsteps, stings)
+// =====================================================================
+const AC = window.AudioContext || window.webkitAudioContext;
+let actx = null, master = null, muted = false;
+let drone = null, droneGain = null;
+function initAudio() {
+  if (actx) return;
+  actx = new AC();
+  master = actx.createGain(); master.gain.value = 0.9; master.connect(actx.destination);
+  // ambient drone: two detuned low oscillators through a slow filter sweep
+  droneGain = actx.createGain(); droneGain.gain.value = 0.0; droneGain.connect(master);
+  const filt = actx.createBiquadFilter(); filt.type = 'lowpass'; filt.frequency.value = 220; filt.Q.value = 4;
+  filt.connect(droneGain);
+  const o1 = actx.createOscillator(); o1.type = 'sawtooth'; o1.frequency.value = 47;
+  const o2 = actx.createOscillator(); o2.type = 'sawtooth'; o2.frequency.value = 47 * 1.5 + 0.4;
+  const o3 = actx.createOscillator(); o3.type = 'sine'; o3.frequency.value = 31;
+  o1.connect(filt); o2.connect(filt); o3.connect(filt);
+  const lfo = actx.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = 0.05;
+  const lfoG = actx.createGain(); lfoG.gain.value = 120; lfo.connect(lfoG); lfoG.connect(filt.frequency);
+  o1.start(); o2.start(); o3.start(); lfo.start();
+  drone = { gain: droneGain };
+}
+function setDrone(v) { if (droneGain) droneGain.gain.setTargetAtTime(muted ? 0 : v, actx.currentTime, 0.4); }
+function tone(o) {
+  if (!actx || muted) return;
+  const t = actx.currentTime;
+  const osc = actx.createOscillator(), g = actx.createGain(), f = actx.createBiquadFilter();
+  osc.type = o.type || 'sine';
+  osc.frequency.setValueAtTime(o.f0 || 200, t);
+  if (o.f1 != null) osc.frequency.exponentialRampToValueAtTime(Math.max(1, o.f1), t + (o.dur || 0.2));
+  f.type = 'lowpass'; f.frequency.value = o.filter || 3000;
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(o.vol || 0.2, t + 0.006);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + (o.dur || 0.2));
+  osc.connect(f); f.connect(g); g.connect(master);
+  osc.start(t); osc.stop(t + (o.dur || 0.2) + 0.03);
+}
+function noise(o) {
+  if (!actx || muted) return;
+  const t = actx.currentTime, dur = o.dur || 0.2;
+  const b = actx.createBuffer(1, Math.ceil(actx.sampleRate * dur), actx.sampleRate);
+  const d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, o.decay || 1);
+  const src = actx.createBufferSource(); src.buffer = b;
+  const f = actx.createBiquadFilter(); f.type = o.hp ? 'highpass' : 'lowpass'; f.frequency.value = o.filter || 1800;
+  const g = actx.createGain(); g.gain.value = o.vol || 0.3;
+  src.connect(f); f.connect(g); g.connect(master);
+  src.start(t);
+}
+const SFX = {
+  step:    () => noise({ dur: 0.09, filter: 700, vol: 0.10, decay: 2 }),
+  page:    () => { tone({ type:'triangle', f0: 700, f1: 1300, dur: 0.12, vol: 0.18 }); tone({ type:'sine', f0: 1500, f1: 2200, dur: 0.18, vol: 0.12 }); noise({ dur: 0.12, hp:true, filter: 3000, vol: 0.12 }); },
+  battery: () => { tone({ type:'square', f0: 300, f1: 600, dur: 0.10, vol: 0.14 }); tone({ type:'sine', f0: 900, dur: 0.10, vol: 0.10 }); },
+  locked:  () => { tone({ type:'square', f0: 120, f1: 60, dur: 0.16, vol: 0.22, filter: 600 }); noise({ dur: 0.10, filter: 500, vol: 0.18 }); },
+  click:   () => tone({ type:'square', f0: 1200, f1: 400, dur: 0.03, vol: 0.06 }),
+  hurt:    () => { tone({ type:'sawtooth', f0: 300, f1: 70, dur: 0.3, vol: 0.28 }); noise({ dur: 0.25, filter: 1200, vol: 0.3 }); },
+  growl:   (v) => { tone({ type:'sawtooth', f0: 90, f1: 55, dur: 0.5, vol: 0.18 * v, filter: 500 }); noise({ dur: 0.5, filter: 380, vol: 0.16 * v, decay: 0.6 }); },
+  heart:   (v) => { tone({ type:'sine', f0: 60, f1: 42, dur: 0.13, vol: 0.30 * v, filter: 200 }); },
+  scream:  () => {
+    tone({ type:'sawtooth', f0: 900, f1: 1700, dur: 0.7, vol: 0.4, filter: 6000 });
+    tone({ type:'square',   f0: 200, f1: 90,   dur: 0.9, vol: 0.3, filter: 1400 });
+    noise({ dur: 0.8, filter: 4000, vol: 0.4, decay: 0.4 });
+  },
+  win:     () => { [523,659,784,1046].forEach((f,i)=>setTimeout(()=>tone({type:'triangle',f0:f,dur:0.3,vol:0.16}),i*140)); },
+};
+
+// =====================================================================
+//  PROCEDURAL TEXTURES & SPRITES  (drawn to offscreen canvases)
+// =====================================================================
+const TEX = 64;
+function mkCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+function makeTex(w, h, draw) {
+  const c = mkCanvas(w, h), g = c.getContext('2d');
+  draw(g, w, h);
+  return { w, h, data: g.getImageData(0, 0, w, h).data, canvas: c };
+}
+function rnd(a, b) { return a + Math.random() * (b - a); }
+
+// --- wall textures ---
+const texStone = makeTex(TEX, TEX, (g, w, h) => {
+  g.fillStyle = '#3a3631'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 1400; i++) { const v = rnd(-18, 18); g.fillStyle = `rgba(${90+v|0},${84+v|0},${74+v|0},0.5)`; g.fillRect(Math.random()*w|0, Math.random()*h|0, 1, 1); }
+  g.strokeStyle = 'rgba(15,13,11,0.9)'; g.lineWidth = 2;
+  const bh = 16;
+  for (let y = 0; y < h; y += bh) {
+    g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke();
+    const off = (y / bh) % 2 ? 16 : 0;
+    for (let x = off; x <= w; x += 32) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + bh); g.stroke(); }
+  }
+  // grime
+  g.fillStyle = 'rgba(20,16,12,0.5)';
+  for (let i = 0; i < 5; i++) { g.beginPath(); g.ellipse(rnd(0,w), rnd(0,h), rnd(6,20), rnd(10,30), 0, 0, 7); g.fill(); }
+});
+const texWood = makeTex(TEX, TEX, (g, w, h) => {
+  g.fillStyle = '#3b2a1c'; g.fillRect(0, 0, w, h);
+  for (let x = 0; x < w; x += 16) {
+    g.fillStyle = `rgb(${52+rnd(-10,10)|0},${36+rnd(-8,8)|0},${22+rnd(-6,6)|0})`;
+    g.fillRect(x, 0, 15, h);
+    for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(20,12,6,${rnd(0.05,0.25)})`; g.fillRect(x + rnd(0,15), rnd(0,h), 14, 1); }
+    g.strokeStyle = 'rgba(10,6,2,0.8)'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke();
+  }
+  // nails
+  g.fillStyle = '#181410'; for (let y = 8; y < h; y += 48) for (let x = 8; x < w; x += 16) { g.beginPath(); g.arc(x, y, 1.5, 0, 7); g.fill(); }
+});
+const texConcrete = makeTex(TEX, TEX, (g, w, h) => {
+  g.fillStyle = '#2c2e30'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 2200; i++) { const v = rnd(-14, 14); g.fillStyle = `rgba(${74+v|0},${78+v|0},${80+v|0},0.4)`; g.fillRect(Math.random()*w|0, Math.random()*h|0, 1, 1); }
+  // cracks
+  g.strokeStyle = 'rgba(10,10,12,0.85)'; g.lineWidth = 1;
+  for (let i = 0; i < 4; i++) { let x = rnd(0,w), y = rnd(0,h); g.beginPath(); g.moveTo(x,y); for (let j=0;j<8;j++){ x+=rnd(-8,8); y+=rnd(2,9); g.lineTo(x,y);} g.stroke(); }
+  // rust streaks
+  for (let i = 0; i < 6; i++) { g.fillStyle = `rgba(${rnd(60,90)|0},${rnd(30,45)|0},20,0.18)`; g.fillRect(rnd(0,w), 0, rnd(2,6), h); }
+});
+const texDoor = makeTex(TEX, TEX, (g, w, h) => {
+  g.fillStyle = '#241a12'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#3a2a1a'; g.fillRect(4, 4, w-8, h-8);
+  g.strokeStyle = '#120c06'; g.lineWidth = 3; g.strokeRect(4, 4, w-8, h-8);
+  // panels
+  g.strokeStyle = 'rgba(10,6,2,0.9)'; g.lineWidth = 2;
+  g.strokeRect(12, 10, w-24, 20); g.strokeRect(12, 34, w-24, 20);
+  // handle
+  g.fillStyle = '#c9a45a'; g.beginPath(); g.arc(w-16, h/2, 3, 0, 7); g.fill();
+  for (let i = 0; i < 300; i++) { g.fillStyle = `rgba(20,12,6,${rnd(0.05,0.2)})`; g.fillRect(Math.random()*w|0, Math.random()*h|0, 1, 1); }
+});
+const WALLTEX = [texStone, texConcrete, texWood];   // chosen per-cell by hash
+const FLOORTEX = makeTex(TEX, TEX, (g, w, h) => {
+  g.fillStyle = '#23211d'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 1600; i++) { const v = rnd(-12, 12); g.fillStyle = `rgba(${48+v|0},${45+v|0},${40+v|0},0.5)`; g.fillRect(Math.random()*w|0, Math.random()*h|0, 1, 1); }
+  g.strokeStyle = 'rgba(8,7,6,0.7)'; g.lineWidth = 2;
+  for (let y = 0; y <= h; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+  for (let x = 0; x <= w; x += 32) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+});
+const CEILTEX = makeTex(TEX, TEX, (g, w, h) => {
+  g.fillStyle = '#1a1916'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 900; i++) { const v = rnd(-8, 8); g.fillStyle = `rgba(${34+v|0},${33+v|0},${30+v|0},0.5)`; g.fillRect(Math.random()*w|0, Math.random()*h|0, 1, 1); }
+  g.fillStyle = 'rgba(8,7,6,0.6)';
+  for (let i = 0; i < 3; i++) { g.beginPath(); g.ellipse(rnd(0,w), rnd(0,h), rnd(8,20), rnd(8,20), 0, 0, 7); g.fill(); }
+});
+
+// --- sprites (with alpha) ---
+const sprPage = makeTex(40, 48, (g, w, h) => {
+  g.translate(w/2, h/2); g.rotate(-0.05);
+  g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(-w/2+5, -h/2+6, w-8, h-8);
+  g.fillStyle = '#d8d2c2'; g.fillRect(-w/2+3, -h/2+3, w-8, h-8);
+  g.strokeStyle = '#8a8270'; g.lineWidth = 1; g.strokeRect(-w/2+3, -h/2+3, w-8, h-8);
+  g.strokeStyle = 'rgba(30,25,20,0.8)'; g.lineWidth = 1;
+  for (let y = -h/2+10; y < h/2-6; y += 5) { g.beginPath(); g.moveTo(-w/2+7, y); g.lineTo(-w/2+ (w-12)*rnd(0.6,1), y); g.stroke(); }
+  // a frantic scrawl
+  g.strokeStyle = 'rgba(80,0,0,0.85)'; g.lineWidth = 2; g.beginPath();
+  g.moveTo(-8, -6); g.lineTo(8, 10); g.moveTo(8, -6); g.lineTo(-8, 10); g.stroke();
+});
+const sprBattery = makeTex(24, 40, (g, w, h) => {
+  g.fillStyle = '#1d6b4f'; g.fillRect(4, 6, w-8, h-8);
+  g.fillStyle = '#2fae7a'; g.fillRect(6, 8, w-14, h-12);
+  g.fillStyle = '#d8d2c2'; g.fillRect(w/2-3, 1, 6, 6);          // terminal
+  g.fillStyle = '#0c2c20'; g.font = 'bold 16px monospace'; g.textAlign='center'; g.fillText('+', w/2, h-9);
+  g.strokeStyle = '#0a3324'; g.lineWidth = 2; g.strokeRect(4, 6, w-8, h-8);
+});
+// the creature — tall, gaunt, pale-faced, glowing eyes (eyes use a color key: r>200,g<70,b<80)
+function drawCreature(g, w, h) {
+  const cx = w/2;
+  // dark elongated body / cloak
+  g.fillStyle = '#0d0d10';
+  g.beginPath();
+  g.moveTo(cx-9, h);                         // legs base
+  g.lineTo(cx-7, h*0.45);
+  g.quadraticCurveTo(cx-16, h*0.42, cx-13, h*0.30);   // shoulder L
+  g.lineTo(cx-5, h*0.22);
+  g.lineTo(cx+5, h*0.22);
+  g.lineTo(cx+13, h*0.30);
+  g.quadraticCurveTo(cx+16, h*0.42, cx+7, h*0.45);
+  g.lineTo(cx+9, h);
+  g.closePath(); g.fill();
+  // long thin arms reaching down
+  g.strokeStyle = '#0d0d10'; g.lineWidth = w*0.06; g.lineCap='round';
+  g.beginPath(); g.moveTo(cx-12, h*0.32); g.quadraticCurveTo(cx-22, h*0.55, cx-16, h*0.82); g.stroke();
+  g.beginPath(); g.moveTo(cx+12, h*0.32); g.quadraticCurveTo(cx+22, h*0.55, cx+16, h*0.82); g.stroke();
+  // pale elongated head
+  const hy = h*0.15;
+  const grd = g.createRadialGradient(cx, hy, 1, cx, hy, w*0.20);
+  grd.addColorStop(0, '#e7e0d2'); grd.addColorStop(1, '#9a9384');
+  g.fillStyle = grd;
+  g.beginPath(); g.ellipse(cx, hy, w*0.15, h*0.115, 0, 0, 7); g.fill();
+  // hollow mouth
+  g.fillStyle = '#1a0606'; g.beginPath(); g.ellipse(cx, hy + h*0.055, w*0.05, h*0.04, 0, 0, 7); g.fill();
+  // glowing eyes (color-key red)
+  g.fillStyle = 'rgb(255,40,46)';
+  g.beginPath(); g.ellipse(cx - w*0.06, hy - h*0.01, w*0.03, h*0.022, 0, 0, 7); g.fill();
+  g.beginPath(); g.ellipse(cx + w*0.06, hy - h*0.01, w*0.03, h*0.022, 0, 0, 7); g.fill();
+}
+const sprMonster = makeTex(72, 150, drawCreature);
+
+// jumpscare face (big, screen-filling)
+const jumpFace = mkCanvas(512, 512);
+(function(){
+  const g = jumpFace.getContext('2d');
+  g.fillStyle = '#050505'; g.fillRect(0,0,512,512);
+  const cx = 256;
+  // face
+  const grd = g.createRadialGradient(cx, 230, 20, cx, 230, 230);
+  grd.addColorStop(0, '#e9e2d4'); grd.addColorStop(0.7,'#b8b1a1'); grd.addColorStop(1,'#3a352c');
+  g.fillStyle = grd; g.beginPath(); g.ellipse(cx, 250, 180, 250, 0, 0, 7); g.fill();
+  // eyes
+  g.fillStyle = '#120000'; g.beginPath(); g.ellipse(cx-72, 210, 46, 60, 0, 0, 7); g.fill();
+  g.beginPath(); g.ellipse(cx+72, 210, 46, 60, 0, 0, 7); g.fill();
+  g.fillStyle = 'rgb(255,40,46)';
+  g.beginPath(); g.arc(cx-72, 214, 16, 0, 7); g.fill();
+  g.beginPath(); g.arc(cx+72, 214, 16, 0, 7); g.fill();
+  g.shadowColor = 'rgba(255,40,46,0.9)'; g.shadowBlur = 40;
+  g.beginPath(); g.arc(cx-72, 214, 10, 0, 7); g.fill();
+  g.beginPath(); g.arc(cx+72, 214, 10, 0, 7); g.fill();
+  g.shadowBlur = 0;
+  // gaping mouth
+  g.fillStyle = '#0a0000'; g.beginPath(); g.ellipse(cx, 380, 70, 110, 0, 0, 7); g.fill();
+  g.strokeStyle = '#4a0000'; g.lineWidth = 6;
+  for (let i=0;i<8;i++){ const x = cx-60 + i*17; g.beginPath(); g.moveTo(x, 300); g.lineTo(x+rnd(-6,6), 460); g.stroke(); }
+})();
+elJumpImg.src = jumpFace.toDataURL();
+
+// film-grain tile -> CSS background
+(function(){
+  const c = mkCanvas(180, 180), g = c.getContext('2d'), d = g.createImageData(180,180);
+  for (let i=0;i<d.data.length;i+=4){ const v = Math.random()*255|0; d.data[i]=d.data[i+1]=d.data[i+2]=v; d.data[i+3]=255; }
+  g.putImageData(d,0,0);
+  elGrain.style.backgroundImage = `url(${c.toDataURL()})`;
+})();
+
+// =====================================================================
+//  MAP  (recursive-backtracker maze + item placement)
+// =====================================================================
+const COLS = 11, ROWS = 11;            // maze cells
+const MW = COLS * 2 + 1, MH = ROWS * 2 + 1;   // map grid (23x23)
+let map = [];                          // 0 empty, 1 wall, 2 exit-door
+let texId = [];                        // per-wall texture index
+
+function genMaze() {
+  map = Array.from({ length: MH }, () => new Array(MW).fill(1));
+  texId = Array.from({ length: MH }, () => new Array(MW).fill(0));
+  const visited = Array.from({ length: ROWS }, () => new Array(COLS).fill(false));
+  const stack = [[0, 0]]; visited[0][0] = true; map[1][1] = 0;
+  const dirs = [[0,-1],[0,1],[-1,0],[1,0]];
+  while (stack.length) {
+    const [cx, cy] = stack[stack.length - 1];
+    const opts = [];
+    for (const [dx, dy] of dirs) {
+      const nx = cx + dx, ny = cy + dy;
+      if (nx >= 0 && nx < COLS && ny >= 0 && ny < ROWS && !visited[ny][nx]) opts.push([nx, ny, dx, dy]);
+    }
+    if (!opts.length) { stack.pop(); continue; }
+    const [nx, ny, dx, dy] = opts[Math.random() * opts.length | 0];
+    visited[ny][nx] = true;
+    map[1 + cy*2 + dy][1 + cx*2 + dx] = 0;     // knock down wall between
+    map[1 + ny*2][1 + nx*2] = 0;
+    stack.push([nx, ny]);
+  }
+  // sprinkle a few extra openings so it's less of a perfect maze (more loops/rooms)
+  for (let i = 0; i < ROWS * 1.4; i++) {
+    const x = 1 + (Math.random() * (MW - 2) | 0), y = 1 + (Math.random() * (MH - 2) | 0);
+    if (map[y][x] === 1 && map[y-1] && map[y+1] && map[y][x-1] !== undefined) map[y][x] = 0;
+  }
+  // assign stable wall textures by hash
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+    texId[y][x] = ((x * 73856093) ^ (y * 19349663)) % WALLTEX.length;
+    if (texId[y][x] < 0) texId[y][x] += WALLTEX.length;
+  }
+}
+
+function cellOpen(x, y) { return map[y] && map[y][x] === 0; }
+function passageCells() { const a = []; for (let y=1;y<MH-1;y++) for (let x=1;x<MW-1;x++) if (map[y][x]===0) a.push([x,y]); return a; }
+function bfsDist(sx, sy) {
+  const dist = Array.from({ length: MH }, () => new Array(MW).fill(-1));
+  const q = [[sx, sy]]; dist[sy][sx] = 0; let head = 0;
+  while (head < q.length) {
+    const [x, y] = q[head++];
+    for (const [dx, dy] of [[0,-1],[0,1],[-1,0],[1,0]]) {
+      const nx = x+dx, ny = y+dy;
+      if (cellOpen(nx, ny) && dist[ny][nx] < 0) { dist[ny][nx] = dist[y][x] + 1; q.push([nx, ny]); }
+    }
+  }
+  return dist;
+}
+// next step from (sx,sy) toward (tx,ty) via BFS; returns [nx,ny] or null
+function bfsStep(sx, sy, tx, ty) {
+  if (sx === tx && sy === ty) return null;
+  const prev = Array.from({ length: MH }, () => new Array(MW).fill(null));
+  const seen = Array.from({ length: MH }, () => new Array(MW).fill(false));
+  const q = [[sx, sy]]; seen[sy][sx] = true; let head = 0;
+  while (head < q.length) {
+    const [x, y] = q[head++];
+    if (x === tx && y === ty) {
+      let cur = [x, y];
+      while (prev[cur[1]][cur[0]] && !(prev[cur[1]][cur[0]][0] === sx && prev[cur[1]][cur[0]][1] === sy)) cur = prev[cur[1]][cur[0]];
+      return cur;
+    }
+    for (const [dx, dy] of [[0,-1],[0,1],[-1,0],[1,0]]) {
+      const nx = x+dx, ny = y+dy;
+      if (cellOpen(nx, ny) && !seen[ny][nx]) { seen[ny][nx] = true; prev[ny][nx] = [x, y]; q.push([nx, ny]); }
+    }
+  }
+  return null;
+}
+
+// =====================================================================
+//  GAME STATE
+// =====================================================================
+const PAGES_TOTAL = 8;
+const player = { x: 1.5, y: 1.5, a: 0, pitch: 0 };
+let sprites = [];      // pickups: {type:'page'|'battery'|'exit', x,y, alive}
+let monsters = [];     // {x,y, state, target, path, repathT, growlT, speed}
+let exitCell = null;
+
+const G = {
+  running: false, paused: false, over: false,
+  pages: 0, battery: 100, stamina: 100, sanity: 100,
+  flashOn: true, flicker: 1, flashFlickerT: 0,
+  walkPhase: 0, stepT: 0, bob: 0,
+  heartT: 0, hurtCd: 0, time: 0,
+  shake: 0, msgT: 0,
+  keys: {}, mouseLocked: false,
+};
+
+function resetGame() {
+  genMaze();
+  player.x = 1.5; player.y = 1.5; player.a = 0.6; player.pitch = 0;
+  const dist = bfsDist(1, 1);
+  const cells = passageCells();
+
+  // exit = farthest reachable cell -> becomes a door
+  let far = [1, 1], fd = -1;
+  for (const [x, y] of cells) if (dist[y][x] > fd) { fd = dist[y][x]; far = [x, y]; }
+  exitCell = far; map[far[1]][far[0]] = 2;
+
+  // dead-ends (1 open neighbour) make the best page hiding spots
+  const deadEnds = cells.filter(([x, y]) => {
+    let n = 0; for (const [dx, dy] of [[0,-1],[0,1],[-1,0],[1,0]]) if (cellOpen(x+dx, y+dy)) n++;
+    return n === 1 && dist[y][x] > 4;
+  });
+  shuffle(deadEnds); shuffle(cells);
+  const used = new Set([key(1,1), key(far[0],far[1])]);
+  sprites = [];
+  let placed = 0;
+  for (const [x, y] of deadEnds) { if (placed >= PAGES_TOTAL) break; if (used.has(key(x,y))) continue; used.add(key(x,y)); sprites.push(mkPickup('page', x, y)); placed++; }
+  for (const [x, y] of cells) { if (placed >= PAGES_TOTAL) break; if (used.has(key(x,y)) || dist[y][x] < 4) continue; used.add(key(x,y)); sprites.push(mkPickup('page', x, y)); placed++; }
+
+  // batteries scattered mid-maze
+  let bcount = 0;
+  for (const [x, y] of cells) { if (bcount >= 6) break; if (used.has(key(x,y)) || dist[y][x] < 3) continue; if (Math.random() < 0.5) continue; used.add(key(x,y)); sprites.push(mkPickup('battery', x, y)); bcount++; }
+
+  // exit beacon sprite (on the door cell — drawn as a glow, win on touching the door)
+  sprites.push({ type: 'exit', x: far[0] + 0.5, y: far[1] + 0.5, alive: true });
+
+  // monster far from player
+  monsters = [];
+  spawnMonster(dist, 14);
+
+  Object.assign(G, {
+    running: true, paused: false, over: false,
+    pages: 0, battery: 100, stamina: 100, sanity: 100,
+    flashOn: true, flicker: 1, flashFlickerT: 0,
+    walkPhase: 0, stepT: 0, bob: 0, heartT: 0, hurtCd: 0, time: 0, shake: 0, msgT: 0,
+  });
+  G.keys = {};
+}
+function key(x, y) { return y * MW + x; }
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } }
+function mkPickup(type, cx, cy) { return { type, x: cx + 0.5, y: cy + 0.5, alive: true }; }
+function spawnMonster(dist, minD) {
+  const cells = passageCells().filter(([x, y]) => dist[y][x] >= minD);
+  const pool = cells.length ? cells : passageCells();
+  const [mx, my] = pool[Math.random() * pool.length | 0];
+  monsters.push({ x: mx + 0.5, y: my + 0.5, state: 'wander', target: null, path: null, repathT: 0, growlT: rnd(2, 5), speed: 1.15 });
+}
+
+// =====================================================================
+//  INPUT
+// =====================================================================
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  G.keys[k] = true;
+  if (k === 'f' && G.running && !G.paused) { toggleFlash(); }
+  if (k === 'e' && G.running && !G.paused) { tryPickup(true); }
+  if (k === 'm') { muted = !muted; setDrone(muted ? 0 : currentDroneLevel()); flash(muted ? '음소거' : '음소거 해제'); }
+  if (k === ' ' || k === 'arrowup' || k === 'arrowdown') e.preventDefault();
+});
+addEventListener('keyup', e => { G.keys[e.key.toLowerCase()] = false; });
+
+cvs.addEventListener('click', requestPlay);
+elTitle.addEventListener('click', requestPlay);
+elPause.addEventListener('click', requestPlay);
+elEnd.addEventListener('click', () => { elEnd.classList.add('hidden'); startGame(); });
+
+function requestPlay() {
+  initAudio(); if (actx.state === 'suspended') actx.resume();
+  if (!G.running && !G.over) { startGame(); return; }
+  if (G.paused) { resumeGame(); return; }
+  cvs.requestPointerLock && cvs.requestPointerLock();
+}
+function startGame() {
+  resetGame();
+  elTitle.classList.add('hidden'); elPause.classList.add('hidden'); elEnd.classList.add('hidden');
+  elHud.classList.remove('hidden'); D('cross').classList.remove('hidden');
+  D('endTitle').style.color = '#b9b0a0';
+  setDrone(currentDroneLevel());
+  cvs.requestPointerLock && cvs.requestPointerLock();
+}
+function resumeGame() { G.paused = false; elPause.classList.add('hidden'); cvs.requestPointerLock && cvs.requestPointerLock(); }
+function pauseGame() {
+  if (!G.running || G.over) return;
+  G.paused = true; elPause.classList.remove('hidden');
+}
+document.addEventListener('pointerlockchange', () => {
+  G.mouseLocked = (document.pointerLockElement === cvs);
+  if (!G.mouseLocked && G.running && !G.over) pauseGame();   // releasing the mouse pauses (fair)
+});
+document.addEventListener('mousemove', e => {
+  if (!G.mouseLocked || G.paused) return;
+  player.a += e.movementX * 0.0022;
+  player.pitch = Math.max(-70, Math.min(70, player.pitch - e.movementY * 0.9));
+});
+
+function toggleFlash() {
+  if (G.battery <= 0 && !G.flashOn) { flash('배터리가 없다'); return; }
+  G.flashOn = !G.flashOn; SFX.click();
+  D('flashState').textContent = G.flashOn ? '[F] 손전등 ON' : '[F] 손전등 OFF';
+}
+function flash(text) { elMsg.textContent = text; elMsg.style.opacity = '1'; G.msgT = 2.4; }
+
+// =====================================================================
+//  UPDATE
+// =====================================================================
+function update(dt) {
+  G.time += dt;
+
+  // ---- message fade ----
+  if (G.msgT > 0) { G.msgT -= dt; if (G.msgT <= 0) elMsg.style.opacity = '0'; }
+
+  // ---- movement ----
+  const k = G.keys;
+  let mf = 0, ms = 0;
+  if (k['w'] || k['arrowup']) mf += 1;
+  if (k['s'] || k['arrowdown']) mf -= 1;
+  if (k['d']) ms += 1;
+  if (k['a']) ms -= 1;
+  // arrow left/right also turn (keyboard fallback)
+  if (k['arrowleft']) player.a -= dt * 2.2;
+  if (k['arrowright']) player.a += dt * 2.2;
+
+  const moving = (mf || ms);
+  const wantSprint = (k['shift'] || k['shiftleft'] || k['shiftright']) && mf > 0 && G.stamina > 1;
+  const speed = wantSprint ? 3.4 : 2.0;
+
+  if (wantSprint) G.stamina = Math.max(0, G.stamina - dt * 26);
+  else G.stamina = Math.min(100, G.stamina + dt * (moving ? 8 : 16));
+
+  if (moving) {
+    const ca = Math.cos(player.a), sa = Math.sin(player.a);
+    let dx = (ca * mf - sa * ms), dy = (sa * mf + ca * ms);
+    const len = Math.hypot(dx, dy) || 1; dx /= len; dy /= len;
+    moveWithCollision(dx * speed * dt, dy * speed * dt);
+    // head bob + footsteps
+    G.walkPhase += dt * (wantSprint ? 13 : 9);
+    G.bob = Math.sin(G.walkPhase) * (wantSprint ? 3.4 : 2.2);
+    G.stepT -= dt;
+    if (G.stepT <= 0) { SFX.step(); G.stepT = wantSprint ? 0.30 : 0.46; }
+  } else {
+    G.bob *= 0.85;
+  }
+
+  // ---- flashlight battery + flicker ----
+  if (G.flashOn && G.battery > 0) {
+    G.battery = Math.max(0, G.battery - dt * 1.7);
+    if (G.battery <= 0) { G.flashOn = false; flash('손전등이 꺼졌다…'); D('flashState').textContent = '[F] 손전등 OFF'; }
+  }
+  // flicker grows as battery/sanity drop and near the monster
+  G.flashFlickerT -= dt;
+  let flickerChance = 0.02 + (G.battery < 30 ? 0.10 : 0) + (G.sanity < 40 ? 0.08 : 0);
+  if (G.flashFlickerT <= 0 && Math.random() < flickerChance) { G.flicker = rnd(0.15, 0.55); G.flashFlickerT = rnd(0.03, 0.12); }
+  else G.flicker += (1 - G.flicker) * Math.min(1, dt * 14);
+
+  // ---- monsters ----
+  let nearest = 1e9;
+  for (const m of monsters) {
+    updateMonster(m, dt);
+    nearest = Math.min(nearest, Math.hypot(m.x - player.x, m.y - player.y));
+  }
+
+  // ---- sanity: drains in the dark / near the creature, recovers a little in light & safe ----
+  const lit = G.flashOn && G.battery > 0;
+  let sanDelta = 0;
+  if (nearest < 4.5) sanDelta -= (4.5 - nearest) * 2.4;
+  if (!lit) sanDelta -= 3.0; else sanDelta += 1.0;
+  G.sanity = Math.max(0, Math.min(100, G.sanity + sanDelta * dt));
+
+  // ---- heartbeat: faster the closer the creature ----
+  const hb = nearest < 7 ? (1 - nearest / 7) : 0;
+  if (hb > 0.02) {
+    G.heartT -= dt;
+    if (G.heartT <= 0) { SFX.heart(0.4 + hb); G.heartT = 0.9 - hb * 0.55; }
+  }
+  setDrone(currentDroneLevel());
+
+  // ---- auto pickup (walk over) ----
+  tryPickup(false);
+
+  // ---- exit check (touching the unlocked door wins) handled in collision ----
+
+  // ---- shake / hurt cooldown ----
+  if (G.shake > 0) G.shake = Math.max(0, G.shake - dt * 60);
+  if (G.hurtCd > 0) G.hurtCd -= dt;
+
+  updateHUD();
+}
+
+function moveWithCollision(dx, dy) {
+  const r = 0.22;
+  // X axis
+  let nx = player.x + dx;
+  const cx = Math.floor(nx + Math.sign(dx) * r);
+  if (blocked(cx, Math.floor(player.y), dx, dy)) { /* blocked */ } else player.x = nx;
+  // Y axis
+  let ny = player.y + dy;
+  const cy = Math.floor(ny + Math.sign(dy) * r);
+  if (blocked(Math.floor(player.x), cy, dx, dy)) { /* blocked */ } else player.y = ny;
+}
+function blocked(cx, cy) {
+  if (!map[cy] || map[cy][cx] === undefined) return true;
+  const v = map[cy][cx];
+  if (v === 2) {                  // exit door
+    if (G.pages >= PAGES_TOTAL) { win(); return true; }
+    if (G.msgT <= 0) { SFX.locked(); flash(`문이 잠겨있다 — 기록 ${G.pages}/${PAGES_TOTAL}`); }
+    return true;
+  }
+  return v === 1;
+}
+
+function tryPickup(manual) {
+  for (const s of sprites) {
+    if (!s.alive || s.type === 'exit') continue;
+    const d = Math.hypot(s.x - player.x, s.y - player.y);
+    const reach = s.type === 'page' ? 0.55 : 0.6;
+    if (d < reach) {
+      if (s.type === 'page') {
+        s.alive = false; G.pages++; SFX.page();
+        flash(`기록을 발견했다… ${G.pages}/${PAGES_TOTAL}` + (G.pages >= PAGES_TOTAL ? ' — 출구로!' : ''));
+        G.sanity = Math.max(0, G.sanity - 6);
+        // each page makes the hunt worse
+        for (const m of monsters) m.speed += 0.12;
+        if (G.pages === 4) { spawnMonster(bfsDist(Math.floor(player.x), Math.floor(player.y)), 10); flash('무언가 더 깨어났다…'); }
+        if (G.pages >= PAGES_TOTAL) { for (const e of sprites) if (e.type === 'exit') e.unlocked = true; }
+      } else if (s.type === 'battery') {
+        s.alive = false; G.battery = Math.min(100, G.battery + 45); SFX.battery();
+        flash('배터리 +45%');
+      }
+    }
+  }
+}
+
+function updateMonster(m, dt) {
+  const pcx = Math.floor(player.x), pcy = Math.floor(player.y);
+  const mcx = Math.floor(m.x), mcy = Math.floor(m.y);
+  const d = Math.hypot(player.x - m.x, player.y - m.y);
+
+  // catch!
+  if (d < 0.5 && G.hurtCd <= 0) { caught(); return; }
+
+  // detection: line of sight + range (bigger if your flashlight is on; hears you when close/sprinting)
+  const lit = G.flashOn && G.battery > 0;
+  const sightRange = 4 + G.pages * 0.55;
+  const effRange = sightRange * (lit ? 1.6 : 1.0);
+  const sees = (d < effRange && lineOfSight(m.x, m.y, player.x, player.y)) || d < 1.8;
+  if (sees) { m.state = 'chase'; m.lastSeen = [pcx, pcy]; m.alert = 1.5; }
+  else if (m.state === 'chase') { m.alert -= dt; if (m.alert <= 0) m.state = 'hunt'; }
+
+  // growl when near
+  m.growlT -= dt;
+  if (m.growlT <= 0 && d < 8) { SFX.growl(Math.max(0.3, 1 - d / 8)); m.growlT = rnd(2.2, 4.5) * (m.state === 'chase' ? 0.6 : 1); }
+
+  // pick a navigation target
+  let tcell;
+  if (m.state === 'chase') tcell = [pcx, pcy];
+  else if (m.state === 'hunt' && m.lastSeen) tcell = m.lastSeen;
+  else {
+    if (!m.target || (mcx === m.target[0] && mcy === m.target[1])) {
+      const cells = passageCells(); m.target = cells[Math.random() * cells.length | 0];
+    }
+    tcell = m.target;
+    if (m.state === 'hunt' && (mcx === tcell[0] && mcy === tcell[1])) m.state = 'wander';
+  }
+
+  // repath periodically
+  m.repathT -= dt;
+  if (m.repathT <= 0 || !m.next) {
+    m.next = bfsStep(mcx, mcy, tcell[0], tcell[1]);
+    m.repathT = m.state === 'chase' ? 0.25 : 0.5;
+  }
+
+  // move toward the centre of the next cell
+  const spd = (m.state === 'chase' ? m.speed + 0.7 : m.speed) ;
+  let tx, ty;
+  if (m.next) { tx = m.next[0] + 0.5; ty = m.next[1] + 0.5; }
+  else { tx = tcell[0] + 0.5; ty = tcell[1] + 0.5; }
+  const ddx = tx - m.x, ddy = ty - m.y, dl = Math.hypot(ddx, ddy) || 1;
+  m.x += (ddx / dl) * spd * dt;
+  m.y += (ddy / dl) * spd * dt;
+  if (dl < 0.12) m.next = bfsStep(Math.floor(m.x), Math.floor(m.y), tcell[0], tcell[1]);
+}
+
+// integer DDA line-of-sight between two world points
+function lineOfSight(x0, y0, x1, y1) {
+  let dx = x1 - x0, dy = y1 - y0;
+  const dist = Math.hypot(dx, dy); if (dist < 0.001) return true;
+  const steps = Math.ceil(dist / 0.12);
+  const sx = dx / steps, sy = dy / steps;
+  let x = x0, y = y0;
+  for (let i = 0; i < steps; i++) {
+    x += sx; y += sy;
+    const v = map[Math.floor(y)] && map[Math.floor(y)][Math.floor(x)];
+    if (v === 1 || v === 2) return false;
+  }
+  return true;
+}
+
+function caught() {
+  if (G.over) return;
+  G.hurtCd = 1;
+  G.over = true; G.running = false;
+  SFX.scream(); setDrone(0);
+  document.exitPointerLock && document.exitPointerLock();
+  // jumpscare
+  elJump.style.display = 'flex'; elJump.classList.add('flicker-red');
+  elBlood.style.opacity = '0.9';
+  setTimeout(() => {
+    elJump.style.display = 'none'; elJump.classList.remove('flicker-red');
+    elBlood.style.opacity = '0';
+    elHud.classList.add('hidden'); D('cross').classList.add('hidden');
+    D('endTitle').style.color = '#b9b0a0';
+    D('endTitle').textContent = '당신은 잡혔다';
+    D('endStats').textContent = `수집한 기록 ${G.pages}/${PAGES_TOTAL} · 생존 ${Math.floor(G.time)}초`;
+    elEnd.classList.remove('hidden');
+  }, 1300);
+}
+function win() {
+  if (G.over) return;
+  G.over = true; G.running = false;
+  SFX.win(); setDrone(0);
+  document.exitPointerLock && document.exitPointerLock();
+  elHud.classList.add('hidden'); D('cross').classList.add('hidden');
+  D('endTitle').textContent = '탈 출 성 공';
+  D('endTitle').style.color = '#9ec9a0';
+  D('endStats').textContent = `모든 기록을 모아 살아남았다 · ${Math.floor(G.time)}초`;
+  elEnd.classList.remove('hidden');
+}
+
+function currentDroneLevel() {
+  if (!G.running) return 0;
+  let nearest = 1e9; for (const m of monsters) nearest = Math.min(nearest, Math.hypot(m.x - player.x, m.y - player.y));
+  return 0.18 + (nearest < 6 ? (1 - nearest / 6) * 0.28 : 0) + (G.sanity < 40 ? 0.1 : 0);
+}
+
+// =====================================================================
+//  RENDER  (software raycaster with per-pixel flashlight lighting)
+// =====================================================================
+// lighting colours
+const AMB_R = 0.34, AMB_G = 0.40, AMB_B = 0.62;     // cold blue ambient
+const FL_R = 1.0,  FL_G = 0.95, FL_B = 0.82;        // warm flashlight
+const RANGE = 8.0;                                   // flashlight reach (cells)
+
+function render() {
+  buf32.fill(0xFF000000);   // opaque black clear
+
+  const dirX = Math.cos(player.a), dirY = Math.sin(player.a);
+  const planeX = -dirY * PLANE, planeY = dirX * PLANE;
+  const horizon = (HALFH + player.pitch + G.bob) | 0;
+
+  // flashlight cone factor per column (cheap, x-only) -------------------
+  const lit = G.flashOn && G.battery > 0;
+  const flPow = lit ? (0.55 + 0.45 * Math.min(1, G.battery / 40)) * G.flicker : 0;
+  const coneHalf = 0.42;
+  const coneByX = new Float32Array(RW);
+  if (lit) {
+    for (let x = 0; x < RW; x++) {
+      const camX = 2 * x / RW - 1;
+      const t = Math.abs(camX) / coneHalf;
+      coneByX[x] = Math.max(0, 1 - t * t) * 0.92 + 0.08 * Math.max(0, 1 - Math.abs(camX)); // core + faint spill
+    }
+  }
+
+  // ---- FLOOR & CEILING (row-based) ----
+  const fd = FLOORTEX.data, cd = CEILTEX.data;
+  // ray dirs for the screen edges (camX -1 .. +1)
+  const rdx0 = dirX - planeX, rdy0 = dirY - planeY;
+  const rdx1 = dirX + planeX, rdy1 = dirY + planeY;
+  for (let y = horizon + 1; y < RH; y++) {
+    const p = y - horizon;
+    const rowDist = HALFH / p;                 // distance of this floor row
+    if (rowDist > RANGE * 1.6) continue;       // beyond fog -> stays black
+    const stepX = rowDist * (rdx1 - rdx0) / RW;
+    const stepY = rowDist * (rdy1 - rdy0) / RW;
+    let fx = player.x + rowDist * rdx0;
+    let fy = player.y + rowDist * rdy0;
+
+    // distance attenuation for this row
+    let atten = 1 - rowDist / RANGE; if (atten < 0) atten = 0; atten *= atten;
+    const nearGlow = rowDist < 1.6 ? (1 - rowDist / 1.6) * 0.22 : 0;
+    const ambF = 0.06 + nearGlow;
+    const flRow = flPow * atten;
+    // precompute ambient/flash channel bases for this row
+    const aR = ambF * AMB_R, aG = ambF * AMB_G, aB = ambF * AMB_B;
+    const fR = flRow * FL_R, fG = flRow * FL_G, fB = flRow * FL_B;
+    const ceilAmbR = ambF * AMB_R * 0.7, ceilAmbG = ambF * AMB_G * 0.7, ceilAmbB = ambF * AMB_B * 0.7;
+    const cy = 2 * horizon - y;                // mirrored ceiling row
+    const ceilOk = cy >= 0 && cy < RH;
+    let fRow = y * RW * 4, cRow = cy * RW * 4;
+
+    for (let x = 0; x < RW; x++, fx += stepX, fy += stepY) {
+      const tx = ((fx * TEX) & (TEX - 1));
+      const ty = ((fy * TEX) & (TEX - 1));
+      const cone = lit ? coneByX[x] : 0;
+      // floor
+      let ti = ((ty * TEX + tx) << 2);
+      const lr = aR + cone * fR, lg = aG + cone * fG, lb = aB + cone * fB;
+      let o = fRow + (x << 2);
+      buf[o]   = fd[ti] * lr;
+      buf[o+1] = fd[ti+1] * lg;
+      buf[o+2] = fd[ti+2] * lb;
+      // ceiling (flashlight barely touches it -> mostly cold ambient)
+      if (ceilOk) {
+        const clr = ceilAmbR + cone * fR * 0.18, clg = ceilAmbG + cone * fG * 0.18, clb = ceilAmbB + cone * fB * 0.18;
+        let o2 = cRow + (x << 2);
+        buf[o2]   = cd[ti] * clr;
+        buf[o2+1] = cd[ti+1] * clg;
+        buf[o2+2] = cd[ti+2] * clb;
+      }
+    }
+  }
+
+  // ---- WALLS (column-based DDA) ----
+  for (let x = 0; x < RW; x++) {
+    const camX = 2 * x / RW - 1;
+    const rdx = dirX + planeX * camX, rdy = dirY + planeY * camX;
+    let mapX = Math.floor(player.x), mapY = Math.floor(player.y);
+    const ddX = Math.abs(1 / rdx), ddY = Math.abs(1 / rdy);
+    let stepX, stepY, sideX, sideY;
+    if (rdx < 0) { stepX = -1; sideX = (player.x - mapX) * ddX; } else { stepX = 1; sideX = (mapX + 1 - player.x) * ddX; }
+    if (rdy < 0) { stepY = -1; sideY = (player.y - mapY) * ddY; } else { stepY = 1; sideY = (mapY + 1 - player.y) * ddY; }
+    let side = 0, hit = 0, cell = 1, guard = 0;
+    while (!hit && guard++ < 64) {
+      if (sideX < sideY) { sideX += ddX; mapX += stepX; side = 0; }
+      else { sideY += ddY; mapY += stepY; side = 1; }
+      if (!map[mapY] || map[mapY][mapX] === undefined) { hit = 1; cell = 1; break; }
+      if (map[mapY][mapX] > 0) { hit = 1; cell = map[mapY][mapX]; }
+    }
+    const perp = side === 0 ? (sideX - ddX) : (sideY - ddY);
+    zbuf[x] = perp;
+    const lineH = (RH / perp) | 0;
+    let dStart = horizon - (lineH >> 1);
+    let dEnd = horizon + (lineH >> 1);
+    const drawS = dStart < 0 ? 0 : dStart;
+    const drawE = dEnd > RH ? RH : dEnd;
+
+    // texture column
+    const tex = cell === 2 ? texDoor : WALLTEX[texId[mapY] ? texId[mapY][mapX] : 0];
+    let wallX = side === 0 ? player.y + perp * rdy : player.x + perp * rdx;
+    wallX -= Math.floor(wallX);
+    let tx = (wallX * tex.w) | 0;
+    if ((side === 0 && rdx > 0) || (side === 1 && rdy < 0)) tx = tex.w - tx - 1;
+    const td = tex.data, tW = tex.w, tH = tex.h;
+
+    // lighting for this column
+    let atten = 1 - perp / RANGE; if (atten < 0) atten = 0; atten *= atten;
+    const cone = lit ? coneByX[x] : 0;
+    const sideShade = side === 1 ? 0.66 : 1.0;
+    const nearGlow = perp < 1.6 ? (1 - perp / 1.6) * 0.22 : 0;
+    const ambF = (0.055 + nearGlow) * sideShade;
+    const flC = flPow * atten * cone * sideShade;
+    let aR = ambF * AMB_R, aG = ambF * AMB_G, aB = ambF * AMB_B;
+    let fR = flC * FL_R, fG = flC * FL_G, fB = flC * FL_B;
+    // exit door glows
+    let eR = 0, eG = 0, eB = 0;
+    if (cell === 2) {
+      const unlocked = G.pages >= PAGES_TOTAL;
+      const pulse = 0.5 + 0.5 * Math.sin(G.time * (unlocked ? 6 : 2));
+      if (unlocked) { eG = 0.55 + 0.45 * pulse; eR = 0.10; }       // green
+      else { eR = 0.30 + 0.25 * pulse; }                            // dim red
+    }
+
+    const texStep = tH / lineH;
+    let texPos = (drawS - horizon + (lineH >> 1)) * texStep;
+    for (let y = drawS; y < drawE; y++) {
+      let ty = texPos & (tH - 1); texPos += texStep;
+      const ti = ((ty * tW + tx) << 2);
+      const o = (y * RW + x) << 2;
+      buf[o]   = td[ti]   * (aR + fR) + 255 * eR;
+      buf[o+1] = td[ti+1] * (aG + fG) + 255 * eG;
+      buf[o+2] = td[ti+2] * (aB + fB) + 255 * eB;
+    }
+  }
+
+  // ---- SPRITES (billboards, depth-sorted, z-tested per column) ----
+  const order = [];
+  for (const s of sprites) if (s.alive) order.push(s);
+  for (const m of monsters) order.push(m);
+  for (const s of order) s._d = (s.x - player.x) ** 2 + (s.y - player.y) ** 2;
+  order.sort((a, b) => b._d - a._d);
+
+  const invDet = 1.0 / (planeX * dirY - dirX * planeY);
+  for (const s of order) {
+    const isMon = s.state !== undefined;
+    const isExit = s.type === 'exit';
+    let tex, hWorld, yOff;
+    if (isMon) { tex = sprMonster; hWorld = 1.9; yOff = 0; }
+    else if (s.type === 'page') { tex = sprPage; hWorld = 0.5; yOff = 0.32 + Math.sin(G.time * 2 + s.x) * 0.04; }
+    else if (s.type === 'battery') { tex = sprBattery; hWorld = 0.42; yOff = 0.12; }
+    else { tex = null; } // exit handled separately as a glow
+
+    const dx = s.x - player.x, dy = s.y - player.y;
+    const tX = invDet * (dirY * dx - dirX * dy);
+    const tY = invDet * (-planeY * dx + planeX * dy);   // depth
+    if (tY <= 0.05) continue;
+
+    const screenX = (RW / 2) * (1 + tX / tY);
+
+    if (isExit) {
+      // draw a soft glowing beacon where the exit door is
+      const unlocked = G.pages >= PAGES_TOTAL;
+      const r = Math.min(140, (RH / tY) * 0.6);
+      drawGlow(screenX | 0, horizon | 0, r, tY, unlocked);
+      continue;
+    }
+
+    const lineUnit = RH / tY;
+    const sprH = lineUnit * hWorld;
+    const sprW = sprH * (tex.w / tex.h);
+    const botY = horizon + lineUnit * (0.5 - yOff);
+    const startY = botY - sprH;
+    const startX = (screenX - sprW / 2) | 0;
+    const endX = (screenX + sprW / 2) | 0;
+
+    // lighting (per sprite distance); monster has a faint min-light so it looms in the dark
+    let atten = 1 - tY / (RANGE * 1.1); if (atten < 0) atten = 0; atten *= atten;
+    const td = tex.data, tW = tex.w, tH = tex.h;
+    const minL = isMon ? 0.16 : 0.0;
+
+    for (let x = Math.max(0, startX); x < Math.min(RW, endX); x++) {
+      if (tY >= zbuf[x]) continue;                 // behind a wall
+      const tcx = (((x - startX) / sprW) * tW) | 0;
+      if (tcx < 0 || tcx >= tW) continue;
+      const camX = 2 * x / RW - 1;
+      const t = Math.abs(camX) / coneHalf;
+      const cone = lit ? Math.max(0, 1 - t * t) : 0;
+      const flC = flPow * atten * cone;
+      const ambF = 0.05 + (tY < 2 ? (1 - tY / 2) * 0.12 : 0) + minL;
+      const lr = ambF * AMB_R + flC * FL_R, lg = ambF * AMB_G + flC * FL_G, lb = ambF * AMB_B + flC * FL_B;
+      const y0 = Math.max(0, startY | 0), y1 = Math.min(RH, botY | 0);
+      for (let y = y0; y < y1; y++) {
+        const tcy = (((y - startY) / sprH) * tH) | 0;
+        if (tcy < 0 || tcy >= tH) continue;
+        const ti = ((tcy * tW + tcx) << 2);
+        const a = td[ti + 3]; if (a < 40) continue;
+        const o = (y * RW + x) << 2;
+        const r = td[ti], gg = td[ti + 1], b = td[ti + 2];
+        // eye color-key -> emissive glow
+        if (r > 200 && gg < 70 && b < 80) {
+          buf[o] = 255; buf[o+1] = 40; buf[o+2] = 46;
+        } else {
+          buf[o]   = r * lr;
+          buf[o+1] = gg * lg;
+          buf[o+2] = b * lb;
+        }
+      }
+    }
+  }
+
+  ctx.putImageData(img, 0, 0);
+}
+
+// additive radial glow for the exit beacon
+function drawGlow(cx, cy, r, depth, unlocked) {
+  const col = unlocked ? [80, 255, 120] : [180, 60, 60];
+  const r2 = r * r;
+  for (let y = Math.max(0, cy - r | 0); y < Math.min(RH, cy + r); y++) {
+    for (let x = Math.max(0, cx - r | 0); x < Math.min(RW, cx + r); x++) {
+      if (depth >= zbuf[x]) continue;
+      const dd = (x - cx) ** 2 + (y - cy) ** 2;
+      if (dd > r2) continue;
+      const f = (1 - Math.sqrt(dd) / r); const fa = f * f * (unlocked ? 0.8 : 0.45);
+      const o = (y * RW + x) << 2;
+      buf[o]   = Math.min(255, buf[o]   + col[0] * fa);
+      buf[o+1] = Math.min(255, buf[o+1] + col[1] * fa);
+      buf[o+2] = Math.min(255, buf[o+2] + col[2] * fa);
+    }
+  }
+}
+
+// =====================================================================
+//  HUD + post overlays
+// =====================================================================
+function updateHUD() {
+  D('fillBat').style.width = G.battery + '%';
+  D('batPct').textContent = Math.ceil(G.battery) + '%';
+  D('fillSta').style.width = G.stamina + '%';
+  D('fillSan').style.width = G.sanity + '%';
+  D('sanPct').textContent = Math.ceil(G.sanity) + '%';
+  D('pages').firstChild.textContent = G.pages;
+  // sanity & proximity drive grain + a faint red wash
+  let nearest = 1e9; for (const m of monsters) nearest = Math.min(nearest, Math.hypot(m.x - player.x, m.y - player.y));
+  const dread = (nearest < 5 ? (1 - nearest / 5) : 0);
+  elGrain.style.opacity = (0.05 + (1 - G.sanity / 100) * 0.14 + dread * 0.10).toFixed(3);
+  elBlood.style.opacity = (dread * 0.35).toFixed(3);
+}
+
+// =====================================================================
+//  MAIN LOOP
+// =====================================================================
+let last = performance.now();
+function loop(now) {
+  let dt = (now - last) / 1000; last = now;
+  if (dt > 0.05) dt = 0.05;     // clamp big stalls
+  if (G.running && !G.paused && !G.over) update(dt);
+  if (G.running || G.over) render();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+// letterbox-fit the canvas to the window, preserving aspect
+function fit() {
+  const ar = RW / RH;
+  let w = window.innerWidth, h = window.innerHeight;
+  if (w / h > ar) w = h * ar; else h = w / ar;
+  cvs.style.width = Math.round(w) + 'px';
+  cvs.style.height = Math.round(h) + 'px';
+}
+addEventListener('resize', fit); fit();
+</script>
+</body>
+</html>

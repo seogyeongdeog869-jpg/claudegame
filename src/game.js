@@ -161,8 +161,9 @@
 
       if (this.state === "diving") this.updateDive(dt);
       else this.updateMenu(dt);
-
-      this.input.endFrame();
+      // NOTE: input.endFrame() is intentionally called by the main loop AFTER
+      // render(), because UI buttons consume clicks during render. Clearing the
+      // click queue here (before render) would swallow every menu click.
     }
 
     updateDive(dt) {
@@ -385,6 +386,7 @@
       if (dt < 0) dt = 0;
       game.update(dt);
       game.render();
+      game.input.endFrame();   // clear edges/clicks only after UI has read them
       requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);

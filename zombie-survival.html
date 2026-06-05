@@ -79,6 +79,35 @@
   .hint { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
           font-size: 12px; opacity:.4; letter-spacing: 2px; z-index: 5; pointer-events:none; }
   .credit { position: fixed; bottom: 12px; right: 16px; font-size: 11px; opacity:.3; letter-spacing:1px; z-index:31; }
+
+  /* ---- shop ---- */
+  #shop { justify-content: flex-start; align-items: center; background: rgba(2,3,6,0.82); padding: 0; }
+  .shopwrap { width: min(1060px, 95vw); height: 100%; display: flex; flex-direction: column; padding: 16px 22px 20px; }
+  .shophead { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
+  .shophead h2 { margin: 0; font-size: 28px; font-weight: 900; letter-spacing: 2px; color: #f3efe6; }
+  .shophead h2 small { font-size: 14px; opacity: .55; font-weight: 600; letter-spacing: 1px; margin-left: 12px; }
+  .cash { font-size: 25px; font-weight: 900; color: #ffd24a; text-shadow: 0 0 16px rgba(255,200,60,.45); white-space: nowrap; }
+  .shoptabs { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+  .tab { padding: 8px 18px; font-size: 14px; font-weight: 800; border: 1px solid #2c2f37; border-radius: 6px; background: #14161c; color: #b8b7b1; cursor: pointer; }
+  .tab.on { background: linear-gradient(180deg,#2c2f38,#191b21); color: #fff; border-color: #5a6472; }
+  .shopgrid { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(236px,1fr)); gap: 12px; align-content: start; padding-right: 6px; }
+  .card { background: linear-gradient(180deg,#16181f,#0f1117); border: 1px solid #282b34; border-radius: 8px; padding: 13px 14px; display: flex; flex-direction: column; gap: 5px; }
+  .card .cn { font-size: 16px; font-weight: 800; color: #eee; }
+  .card .cd { font-size: 12px; opacity: .62; line-height: 1.45; min-height: 34px; }
+  .lvl { margin: 2px 0; }
+  .pip { display: inline-block; width: 12px; height: 6px; margin-right: 3px; border-radius: 2px; background: #2e313a; }
+  .pip.f { background: #ffd24a; box-shadow: 0 0 6px rgba(255,200,60,.5); }
+  .buy { margin-top: 5px; padding: 9px; border: none; border-radius: 6px; font-weight: 800; font-size: 14px; cursor: pointer;
+         background: linear-gradient(180deg,#2f7d3a,#1d5226); color: #fff; }
+  .buy:hover:not(:disabled) { filter: brightness(1.15); }
+  .buy:disabled { background: #1d1f25; color: #5a5d63; cursor: default; }
+  .buy.owned { background: #25406a; color: #cfe0ff; }
+  .buy.max { background: #3a3320; color: #d6b24a; }
+  .price { color: #ffe27a; }
+  .shopfoot { margin-top: 12px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .startwave { font-size: 18px; font-weight: 900; letter-spacing: 2px; padding: 13px 42px; border: 1px solid #ff5566; border-radius: 6px;
+               cursor: pointer; color: #fff; background: linear-gradient(180deg,#c8182f,#7c0c1a); box-shadow: 0 0 24px rgba(200,24,47,.4); }
+  .shophint { font-size: 12px; opacity: .5; }
 </style>
 </head>
 <body>
@@ -96,7 +125,7 @@
     <div class="row"><span class="k">L-CLICK</span>사격</div>
     <div class="row"><span class="k">R-CLICK</span>정조준</div>
     <div class="row"><span class="k">R</span>재장전</div>
-    <div class="row"><span class="k">1 2 3</span>무기 교체</div>
+    <div class="row"><span class="k">1 ~ 7</span>무기 교체</div>
     <div class="row"><span class="k">SHIFT</span>전력질주</div>
     <div class="row"><span class="k">SPACE</span>근접 발차기</div>
   </div>
@@ -115,6 +144,22 @@
   <h1 class="logo">일시정지</h1>
   <div class="sub">ESC 키로 계속</div>
   <button class="startbtn" id="resumeBtn">계속하기</button>
+</div>
+
+<!-- ============ SHOP ============ -->
+<div id="shop" class="overlay hidden">
+  <div class="shopwrap">
+    <div class="shophead">
+      <h2>보급 상점 <small id="shopWaveLbl">다음: WAVE 2</small></h2>
+      <div class="cash">💰 <span id="shopCash">0</span></div>
+    </div>
+    <div class="shoptabs" id="shopTabs"></div>
+    <div class="shopgrid" id="shopGrid"></div>
+    <div class="shopfoot">
+      <div class="shophint">[1~7] 무기 교체 · 좀비 처치로 현금 획득 · 강화는 영구 적용</div>
+      <button class="startwave" id="startWaveBtn">전투 시작 ▶</button>
+    </div>
+  </div>
 </div>
 
 <div class="credit">DEAD NIGHT · canvas/webaudio · no assets</div>
@@ -280,28 +325,63 @@ function angDiff(a,b){ let d=a-b; while(d>Math.PI)d-=TAU; while(d<-Math.PI)d+=TA
 // ====================================================================
 const WEAPONS = {
   pistol: {
-    name:'권총', short:'M9', icon:'pistol',
-    dmg:40, rpm:330, mag:13, reserveMax:160, reserve:130,
+    name:'권총', short:'M9',
+    dmg:40, rpm:330, mag:13, reserveMax:300, reserve:170,
     pellets:1, reloadF:62, auto:false, knock:7, range:920,
     spreadBase:0.012, spreadMove:0.05, spreadShot:0.022, spreadMax:0.13, recover:0.004,
-    recoil:2.2, shake:3, headMult:2.3, tracer:'#ffe6a0', pierce:0, sfx:'pistol', shells:1,
+    recoil:2.2, shake:3, headMult:2.3, tracer:'#ffe6a0', pierce:0, sfx:'pistol',
+    price:0, upBase:240, ammoFull:120,
+  },
+  smg: {
+    name:'기관단총', short:'SMG',
+    dmg:22, rpm:880, mag:30, reserveMax:480, reserve:180,
+    pellets:1, reloadF:56, auto:true, knock:4, range:760,
+    spreadBase:0.03, spreadMove:0.06, spreadShot:0.02, spreadMax:0.2, recover:0.007,
+    recoil:1.4, shake:2, headMult:1.8, tracer:'#fff0b0', pierce:0, sfx:'rifle',
+    price:700, upBase:300, ammoFull:200,
   },
   shotgun: {
-    name:'산탄총', short:'SPAS', icon:'shotgun',
-    dmg:17, rpm:78, mag:6, reserveMax:54, reserve:42,
+    name:'산탄총', short:'SPAS',
+    dmg:17, rpm:80, mag:6, reserveMax:80, reserve:36,
     pellets:9, reloadF:96, auto:false, knock:17, range:540,
     spreadBase:0.16, spreadMove:0.04, spreadShot:0.0, spreadMax:0.2, recover:0.02,
-    recoil:7, shake:8, headMult:1.6, tracer:'#ffd28a', pierce:0, sfx:'shotgun', shells:1,
+    recoil:7, shake:8, headMult:1.6, tracer:'#ffd28a', pierce:0, sfx:'shotgun',
+    price:1400, upBase:420, ammoFull:280,
   },
   rifle: {
-    name:'소총', short:'AR', icon:'rifle',
-    dmg:30, rpm:660, mag:30, reserveMax:300, reserve:210,
+    name:'돌격소총', short:'AR',
+    dmg:30, rpm:660, mag:30, reserveMax:360, reserve:150,
     pellets:1, reloadF:84, auto:true, knock:5, range:1150,
     spreadBase:0.02, spreadMove:0.07, spreadShot:0.02, spreadMax:0.18, recover:0.006,
-    recoil:1.8, shake:2.5, headMult:2.1, tracer:'#bfe9ff', pierce:1, sfx:'rifle', shells:1,
+    recoil:1.8, shake:2.5, headMult:2.1, tracer:'#bfe9ff', pierce:1, sfx:'rifle',
+    price:2600, upBase:520, ammoFull:320,
+  },
+  sniper: {
+    name:'저격소총', short:'SR',
+    dmg:240, rpm:48, mag:5, reserveMax:60, reserve:25,
+    pellets:1, reloadF:110, auto:false, knock:26, range:2400,
+    spreadBase:0.002, spreadMove:0.16, spreadShot:0.0, spreadMax:0.2, recover:0.04,
+    recoil:9, shake:9, headMult:3.0, tracer:'#cfeaff', pierce:4, sfx:'shotgun',
+    price:4200, upBase:680, ammoFull:380,
+  },
+  lmg: {
+    name:'경기관총', short:'LMG',
+    dmg:34, rpm:760, mag:100, reserveMax:600, reserve:200,
+    pellets:1, reloadF:150, auto:true, knock:6, range:1200,
+    spreadBase:0.04, spreadMove:0.09, spreadShot:0.012, spreadMax:0.16, recover:0.004,
+    recoil:1.6, shake:3, headMult:1.9, tracer:'#ffd0a0', pierce:2, sfx:'rifle',
+    price:6000, upBase:800, ammoFull:520,
+  },
+  gl: {
+    name:'유탄발사기', short:'GL',
+    dmg:150, rpm:50, mag:4, reserveMax:48, reserve:16,
+    pellets:1, reloadF:120, auto:false, knock:0, range:1100,
+    spreadBase:0.01, spreadMove:0.05, spreadShot:0.0, spreadMax:0.1, recover:0.02,
+    recoil:8, shake:10, headMult:1, tracer:'#ffcaa0', pierce:0, sfx:'shotgun',
+    price:8200, upBase:900, ammoFull:640, explosive:true, exRadius:155,
   },
 };
-const WORDER = ['pistol','shotgun','rifle'];
+const WORDER = ['pistol','smg','shotgun','rifle','sniper','lmg','gl'];
 
 // ====================================================================
 //  CONFIG: ZOMBIE TYPES
@@ -323,8 +403,9 @@ const ZTYPES = {
 //  GAME STATE
 // ====================================================================
 const G = {
-  mode: 'title',          // title | playing | wavebreak | paused | gameover
+  mode: 'title',          // title | playing | wavebreak | shop | paused | gameover
   player: null,
+  cash: 0, up: {},        // currency + upgrade levels
   zombies: [],
   bullets: [],            // tracers
   particles: [],
@@ -369,12 +450,148 @@ function makePlayer() {
 }
 function wstate() { return G.player ? G.player._w[G.player.weapon] : null; }
 
+// ====================================================================
+//  PROGRESSION — cash, upgrades, shop
+// ====================================================================
+const UPGRADES = {
+  maxHP:   { name:'최대 체력',   desc:'레벨당 최대 체력 +25', max:8, base:300, mult:1.45 },
+  speed:   { name:'이동 속도',   desc:'레벨당 이동 속도 +8%', max:6, base:450, mult:1.5 },
+  armor:   { name:'방탄복',      desc:'레벨당 받는 피해 -7% (최대 -42%)', max:6, base:650, mult:1.55 },
+  regen:   { name:'재생 능력',   desc:'체력 자동 재생 속도 강화', max:5, base:500, mult:1.5 },
+  reload:  { name:'재장전 속도', desc:'레벨당 재장전 시간 -9%', max:5, base:480, mult:1.5 },
+  melee:   { name:'근접 위력',   desc:'레벨당 발차기 피해 +22', max:5, base:300, mult:1.45 },
+  cashMult:{ name:'탐욕',        desc:'레벨당 현금 획득 +18%', max:6, base:700, mult:1.5 },
+  magnet:  { name:'자력 수집',   desc:'아이템 자동 흡수 범위 증가', max:4, base:400, mult:1.6 },
+};
+
+function maxHpFor(){ return 100 + (G.up.maxHP||0)*25; }
+function armorRed(){ return Math.min(0.6, (G.up.armor||0)*0.07); }
+function cashMul(){ return 1 + (G.up.cashMult||0)*0.18; }
+function reloadMul(){ return Math.max(0.4, 1 - (G.up.reload||0)*0.09); }
+function meleeDmgVal(){ return 35 + (G.up.melee||0)*22; }
+function magnetR(){ const l=G.up.magnet||0; return l>0 ? 80 + l*60 : 0; }
+function regenRate(){ return 0.10 + (G.up.regen||0)*0.10; }
+function regenDelay(){ return Math.max(120, 300 - (G.up.regen||0)*40); }
+function wlvl(k){ return (G.player._w[k] && G.player._w[k].lvl) || 0; }
+function weaponDmg(k){ return WEAPONS[k].dmg * (1 + wlvl(k)*0.18); }
+function weaponMag(k){ return WEAPONS[k].mag + Math.round(WEAPONS[k].mag*0.12)*wlvl(k); }
+function playerSpeed(){ return 2.6 * (1 + (G.up.speed||0)*0.08); }
+function addCash(n){ G.cash += Math.round(n*cashMul()); }
+
+// explosive / grenade detonation (used by GL, exposed for reuse)
+function grenadeExplode(x,y,dmg,R){
+  SFX.explode();
+  G.shake = Math.max(G.shake, 11);
+  G.flash = Math.max(G.flash, 0.32);
+  G.explosions.push({ x, y, r:R*1.4, life:18, max:18, warm:true });
+  for (let i=0;i<26;i++){ const a=rand(0,TAU), sp=rand(3,11);
+    G.particles.push({ kind:'spark', x, y, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp,
+      life:rand(12,28), max:28, size:rand(1.5,3.5), color: pick(['#ffd060','#ff8a30','#ffae40']), grav:0.05, drag:0.92, glow:true }); }
+  for (let i=0;i<6;i++) smoke(x+rand(-16,16), y+rand(-16,16));
+  G.decalsQueue.push({ x, y, r:46, color:'rgba(0,0,0,0.5)' });
+  for (const z of G.zombies){ if (z.dead) continue; const d=dist(z.x,z.y,x,y);
+    if (d<R){ const a=Math.atan2(z.y-y, z.x-x); damageZombie(z, dmg*(1-d/R*0.6), a, 24, false, z.x, z.y); } }
+  for (const ob of G.obstacles) if (ob.type==='barrel'&&ob.explosive&&!ob.dead&&dist(ob.x,ob.y,x,y)<R) setTimeout(()=>{ if(G.obstacles.includes(ob)) explodeBarrel(ob); }, 60);
+  const p=G.player, dp=dist(p.x,p.y,x,y); if (dp<R*0.5) hurtPlayer(dmg*0.12*(1-dp/(R*0.5)), x, y);
+}
+
+// boss spawning every 5 waves
+function spawnBoss(n){
+  for (let i=0;i<n;i++){
+    spawnZombie('brute');
+    const z = G.zombies[G.zombies.length-1];
+    z.boss = true; z.r *= 1.7;
+    z.maxHp *= (3.5 + G.wave*0.22); z.hp = z.maxHp;
+    z.dmg = Math.round(z.dmg*1.5); z.score *= 6; z.speed *= 0.92;
+    z.skin = '#7a3330'; z.cloth = '#241516';
+  }
+}
+
+// ---- shop ----
+let shopTab = 'weapons';
+function openShop(){
+  G.mode = 'shop'; G.waveActive = false;
+  SFX.waveClear();
+  const p = G.player;
+  p.hp = clamp(p.hp + Math.round(p.maxHp*0.25), 0, p.maxHp);
+  addCash(70 + G.wave*45);
+  G.score += G.wave*120;
+  for (const k of WORDER) if (p.owned[k]){ const w=p._w[k], def=WEAPONS[k]; w.reserve = clamp(w.reserve + Math.ceil(def.reserveMax*0.22), 0, def.reserveMax); }
+  document.getElementById('shopWaveLbl').textContent = '다음: WAVE ' + (G.wave+1);
+  document.getElementById('shop').classList.remove('hidden');
+  buildShop();
+}
+function startNextWave(){
+  document.getElementById('shop').classList.add('hidden');
+  beginWave();
+}
+function pips(lvl,max){ let s='<div class="lvl">'; for(let i=0;i<max;i++) s+=`<span class="pip${i<lvl?' f':''}"></span>`; return s+'</div>'; }
+function shopCard(grid, name, desc, levelHtml, btnHtml, canBuy, onBuy, state){
+  const c=document.createElement('div'); c.className='card';
+  c.innerHTML = `<div class="cn">${name}</div><div class="cd">${desc}</div>${levelHtml||''}`;
+  const b=document.createElement('button'); b.className='buy'+(state?(' '+state):''); b.innerHTML=btnHtml; b.disabled=!canBuy;
+  b.onclick=()=>{ if(onBuy && onBuy()){ SFX.pickup(); buildShop(); } else SFX.empty(); };
+  c.appendChild(b); grid.appendChild(c);
+}
+function wUpCost(k){ return Math.round(WEAPONS[k].upBase * Math.pow(1.55, wlvl(k))); }
+function statCost(id){ const u=UPGRADES[id]; return Math.round(u.base * Math.pow(u.mult, (G.up[id]||0))); }
+function buyWeapon(k){ const def=WEAPONS[k]; if(G.player.owned[k]||G.cash<def.price) return false; G.cash-=def.price; G.player.owned[k]=true;
+  const w=G.player._w[k]; w.lvl=w.lvl||0; w.mag=weaponMag(k); w.reserve=def.reserve; G.player.weapon=k; G.player.reloading=false; return true; }
+function buyWUp(k){ const cost=wUpCost(k); if(wlvl(k)>=6||G.cash<cost) return false; G.cash-=cost; G.player._w[k].lvl=wlvl(k)+1; return true; }
+function buyStat(id){ const u=UPGRADES[id], lvl=G.up[id]||0; if(lvl>=u.max) return false; const cost=statCost(id); if(G.cash<cost) return false; G.cash-=cost; G.up[id]=lvl+1;
+  if(id==='maxHP'){ const old=G.player.maxHp; G.player.maxHp=maxHpFor(); G.player.hp=Math.min(G.player.maxHp, G.player.hp + (G.player.maxHp-old)); }
+  return true; }
+function buildShop(){
+  document.getElementById('shopCash').textContent = G.cash.toLocaleString();
+  const tabs=[['weapons','무기 구매'],['wup','무기 강화'],['stats','능력치'],['supply','보급']];
+  const tabsEl=document.getElementById('shopTabs'); tabsEl.innerHTML='';
+  for (const [id,label] of tabs){ const t=document.createElement('div'); t.className='tab'+(shopTab===id?' on':''); t.textContent=label; t.onclick=()=>{ shopTab=id; buildShop(); }; tabsEl.appendChild(t); }
+  const grid=document.getElementById('shopGrid'); grid.innerHTML='';
+  const p=G.player;
+  if (shopTab==='weapons'){
+    for (const k of WORDER){ const def=WEAPONS[k];
+      const stat=`피해 ${def.dmg} · 탄창 ${def.mag} · ${def.auto?'연사':'반자동'}${def.pellets>1?' · 산탄':''}${def.explosive?' · 폭발':''} · [${def.short}]`;
+      if (p.owned[k]) shopCard(grid, def.name, stat, '', '보유 중', false, null, 'owned');
+      else shopCard(grid, def.name, stat, '', `구매 <span class="price">💰${def.price.toLocaleString()}</span>`, G.cash>=def.price, ()=>buyWeapon(k));
+    }
+  } else if (shopTab==='wup'){
+    let any=false;
+    for (const k of WORDER){ if(!p.owned[k]) continue; any=true; const def=WEAPONS[k], lvl=wlvl(k);
+      const desc=`현재 피해 ${Math.round(weaponDmg(k))} · 탄창 ${weaponMag(k)}<br>강화당 +18% 피해 · 탄창 증가`;
+      if (lvl>=6) shopCard(grid, def.name+' 강화', desc, pips(lvl,6), '최대 강화', false, null, 'max');
+      else { const cost=wUpCost(k); shopCard(grid, def.name+' 강화', desc, pips(lvl,6), `강화 <span class="price">💰${cost.toLocaleString()}</span>`, G.cash>=cost, ()=>buyWUp(k)); }
+    }
+    if(!any) grid.innerHTML='<div style="opacity:.5;padding:24px;grid-column:1/-1">강화할 무기를 먼저 구매하세요.</div>';
+  } else if (shopTab==='stats'){
+    for (const id in UPGRADES){ const u=UPGRADES[id], lvl=G.up[id]||0;
+      if (lvl>=u.max) shopCard(grid, u.name, u.desc, pips(lvl,u.max), '최대 강화', false, null, 'max');
+      else { const cost=statCost(id); shopCard(grid, u.name, u.desc, pips(lvl,u.max), `강화 <span class="price">💰${cost.toLocaleString()}</span>`, G.cash>=cost, ()=>buyStat(id)); }
+    }
+  } else {
+    const healMiss = p.maxHp - p.hp;
+    const healCost = Math.max(0, Math.round(40 + healMiss*2.2));
+    shopCard(grid, '응급 치료', '체력을 가득 채운다', `<div class="lvl">체력 ${Math.ceil(p.hp)} / ${p.maxHp}</div>`,
+      healMiss>1? `치료 <span class="price">💰${healCost.toLocaleString()}</span>` : '체력 가득', healMiss>1 && G.cash>=healCost,
+      ()=>{ if(healMiss<=1||G.cash<healCost) return false; G.cash-=healCost; p.hp=p.maxHp; return true; }, healMiss>1?'':'owned');
+    for (const k of WORDER){ if(!p.owned[k]) continue; const def=WEAPONS[k], w=p._w[k]; const miss=def.reserveMax-w.reserve;
+      const cost=Math.max(1, Math.ceil(def.ammoFull*miss/def.reserveMax));
+      shopCard(grid, def.name+' 탄약', `예비탄 ${w.reserve} / ${def.reserveMax}`, '',
+        miss>0? `보충 <span class="price">💰${cost.toLocaleString()}</span>` : '가득 참', miss>0 && G.cash>=cost,
+        ()=>{ if(miss<=0||G.cash<cost) return false; G.cash-=cost; w.reserve=def.reserveMax; return true; }, miss>0?'':'owned');
+    }
+  }
+}
+
 function resetRun() {
   const p = makePlayer();
   p._w = {};
   for (const k of WORDER) {
-    p._w[k] = { mag: WEAPONS[k].mag, reserve: WEAPONS[k].reserve };
+    p._w[k] = { mag: WEAPONS[k].mag, reserve: WEAPONS[k].reserve, lvl: 0 };
   }
+  p.owned = { pistol: true };   // start with pistol only — buy the rest in the shop
+  p.weapon = 'pistol';
+  G.cash = 0; G.up = {};
+  p.maxHp = maxHpFor();
   G.player = p;
   G.zombies = []; G.bullets = []; G.particles = []; G.casings = [];
   G.pickups = []; G.texts = []; G.explosions = []; G.decalsQueue = [];
@@ -505,12 +722,13 @@ function beginWave() {
   G.waveActive = true;
   G.mode = 'playing';
   const w = G.wave;
-  G.toSpawn = Math.floor(6 + w*3.4 + w*w*0.25);
-  G.aliveTarget = Math.min(16 + w*4, 58);
+  G.toSpawn = Math.floor(Math.min(170, 7 + w*4.2 + w*w*0.16));
+  G.aliveTarget = Math.min(72, 16 + w*3);
   G.spawnCD = 20;
   SFX.waveStart();
   G.banner = { text:'WAVE ' + w, sub: waveDesc(w), t:150, good:false };
   G.flash = Math.max(G.flash, 0.12);
+  if (w % 5 === 0) spawnBoss(1 + Math.floor(w/20));
 }
 
 function waveDesc(w) {
@@ -545,12 +763,12 @@ function spawnZombie(type) {
     y = clamp(p.y + Math.sin(a)*d, 40, WORLD.h-40);
     tries++;
   } while (tries < 8 && dist(x,y,p.x,p.y) < ringMin*0.8);
-  const hpScale = 1 + 0.06*(G.wave-1);
+  const hpScale = 1 + 0.05*(G.wave-1) + Math.max(0, G.wave-15)*0.03;
   const z = {
     type, x, y, vx:0, vy:0, r:def.r,
     hp: def.hp*hpScale, maxHp: def.hp*hpScale,
-    speed: def.speed * (1 + 0.015*(G.wave-1)) * rand(0.9,1.1),
-    dmg: def.dmg, atkCD:0, atkMax:def.atkCD, score:def.score,
+    speed: def.speed * (1 + 0.012*(G.wave-1)) * rand(0.9,1.1),
+    dmg: Math.round(def.dmg*(1 + 0.015*(G.wave-1))), atkCD:0, atkMax:def.atkCD, score:def.score,
     skin:def.skin, cloth:def.cloth, weight:def.weight, headR:def.headR,
     facing: Math.atan2(p.y-y, p.x-x), walk: rand(0,TAU),
     hitFlash:0, stagger:0, kx:0, ky:0,
@@ -639,11 +857,12 @@ function tryFire() {
   p.recoilKick = def.recoil;
   G.shake = Math.max(G.shake, def.shake);
   const aimErr = (p.aimDown?0.45:1);
+  const dmg = weaponDmg(p.weapon);     // damage incl. weapon upgrades
   let anyHit = false, anyHead = false;
   const curSpread = (p.spread + (p.moving? def.spreadMove*(p.sprinting?1.6:1):0)) * aimErr;
   for (let i=0;i<def.pellets;i++){
     const a = p.aim + rand(-curSpread, curSpread) + (def.pellets>1? rand(-def.spreadBase,def.spreadBase):0);
-    const res = hitscan(mz.x, mz.y, a, def);
+    const res = hitscan(mz.x, mz.y, a, def, dmg);
     if (res.hit) { anyHit = true; if (res.head) anyHead = true; }
   }
   if (anyHit) { G.shotsHit++; G.hitMarker = 9; G.hitHead = anyHead; }
@@ -655,7 +874,8 @@ function muzzlePos() {
   return { x: p.x + Math.cos(p.aim)*gl, y: p.y + Math.sin(p.aim)*gl };
 }
 
-function hitscan(ox, oy, ang, def) {
+function hitscan(ox, oy, ang, def, dmg) {
+  if (dmg == null) dmg = def.dmg;
   const dx = Math.cos(ang), dy = Math.sin(ang);
   const maxT = def.range;
   let pierceLeft = def.pierce;
@@ -675,6 +895,15 @@ function hitscan(ox, oy, ang, def) {
     else t = rayRect(ox,oy,dx,dy, ob);
     if (t != null && t < obT) { obT = t; obHit = ob; }
   }
+  // explosive weapon (grenade launcher): detonate at first zombie/obstacle/max range
+  if (def.explosive) {
+    let detT = Math.min(obT, maxT);
+    for (const z of G.zombies){ if (z.dead) continue; const t=rayCircle(ox,oy,dx,dy, z.x,z.y, z.r); if (t!=null && t<detT) detT=t; }
+    const ex = ox + dx*detT, ey = oy + dy*detT;
+    G.bullets.push({ x1:ox, y1:oy, x2:ex, y2:ey, life:6, max:6, color:def.tracer, w:2.6 });
+    grenadeExplode(ex, ey, dmg, def.exRadius || 150);
+    return { hit: detT < maxT, head:false };
+  }
   let endX = ox + dx*maxT, endY = oy + dy*maxT, terminated=false;
   let result = { hit:false, head:false };
   for (const h of hits) {
@@ -686,14 +915,14 @@ function hitscan(ox, oy, ang, def) {
     const proj = (z.x-ox)*dx + (z.y-oy)*dy;
     const ccx = ox + dx*proj, ccy = oy + dy*proj;
     const head = dist(z.x, z.y, ccx, ccy) < z.r * z.headR;
-    damageZombie(z, def.dmg*(head?def.headMult:1), ang, def.knock, head, hx, hy);
+    damageZombie(z, dmg*(head?def.headMult:1), ang, def.knock, head, hx, hy);
     result.hit = true; if (head) result.head = true;
     if (pierceLeft <= 0) { endX=hx; endY=hy; terminated=true; break; }
     pierceLeft--;
   }
   if (!terminated && obHit) {
     endX = ox + dx*obT; endY = oy + dy*obT;
-    if (obHit.type==='barrel' && obHit.explosive) damageBarrel(obHit, def.dmg);
+    if (obHit.type==='barrel' && obHit.explosive) damageBarrel(obHit, dmg);
     else spark(endX,endY, ang+Math.PI, '#ffcf66');
   }
   // tracer
@@ -751,6 +980,7 @@ function killZombie(z, ang, head) {
   G.kills++;
   if (head) G.headshots++;
   G.score += z.score + (head?15:0);
+  addCash(z.score + (head?15:0));
   SFX.killZ();
   gibs(z.x, z.y, z.boom?'#5b7a18':'#7a1020');
   blood(z.x, z.y, ang, 18, z.boom?'#5b7a18':'#9c1322');
@@ -817,16 +1047,16 @@ function explodeBarrel(ob) {
 // ====================================================================
 function startReload() {
   const p = G.player, w = wstate(), def = WEAPONS[p.weapon];
-  if (p.reloading || w.mag >= def.mag || w.reserve <= 0) return;
+  if (p.reloading || w.mag >= weaponMag(p.weapon) || w.reserve <= 0) return;
   p.reloading = true;
-  p.reloadTotal = def.reloadF;
-  p.reloadT = def.reloadF;
+  p.reloadTotal = def.reloadF * reloadMul();
+  p.reloadT = p.reloadTotal;
   SFX.reloadOut();
   setTimeout(()=>{ if(G.mode==='playing'||G.mode==='wavebreak') SFX.reloadIn(); }, def.reloadF*8);
 }
 function finishReload() {
   const p = G.player, w = wstate(), def = WEAPONS[p.weapon];
-  const need = def.mag - w.mag;
+  const need = weaponMag(p.weapon) - w.mag;
   const take = Math.min(need, w.reserve);
   w.mag += take; w.reserve -= take;
   p.reloading = false;
@@ -834,6 +1064,7 @@ function finishReload() {
 }
 function switchWeapon(k) {
   const p = G.player;
+  if (!k || !p.owned[k]) return;        // can only switch to owned weapons
   if (p.weapon === k || p.reloading) return;
   p.weapon = k;
   p.fireCD = Math.max(p.fireCD, 10);
@@ -855,7 +1086,7 @@ function tryMelee() {
       const kf = 22 / Math.max(0.5, z.weight);
       z.kx += Math.cos(a)*kf; z.ky += Math.sin(a)*kf;
       z.stagger = 20;
-      damageZombie(z, 35, a, 0, false, z.x, z.y);
+      damageZombie(z, meleeDmgVal(), a, 0, false, z.x, z.y);
     }
   }
 }
@@ -867,8 +1098,8 @@ function maybeDrop(x,y,type) {
   const r = Math.random();
   if (type==='brute' || type==='bloater') {
     if (r<0.7) G.pickups.push(makePickup(x,y, r<0.4?'medkit':'ammo'));
-  } else if (r < 0.085) {
-    G.pickups.push(makePickup(x,y, Math.random()<0.5?'ammo':'medkit'));
+  } else if (r < 0.14) {
+    G.pickups.push(makePickup(x,y, Math.random()<0.45?'medkit':'ammo'));
   }
 }
 function makePickup(x,y,kind) {
@@ -895,6 +1126,7 @@ function applyPickup(pk) {
 function hurtPlayer(amount, fromX, fromY) {
   const p = G.player;
   if (p.dead || p.iframes>0) return;
+  amount *= (1 - armorRed());     // armor upgrade reduces damage
   p.hp -= amount;
   p.iframes = 26;
   p.lastDamageT = G.time;
@@ -923,9 +1155,7 @@ window.addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   G.keys[k] = true;
   if (k === 'r') startReload();
-  if (k === '1') switchWeapon('pistol');
-  if (k === '2') switchWeapon('shotgun');
-  if (k === '3') switchWeapon('rifle');
+  if (k >= '1' && k <= '7') switchWeapon(WORDER[+k - 1]);
   if (k === 'q') cycleWeapon(-1);
   if (k === 'e') cycleWeapon(1);
   if (k === ' ') { e.preventDefault(); tryMelee(); }
@@ -934,8 +1164,10 @@ window.addEventListener('keydown', e => {
 });
 window.addEventListener('keyup', e => { G.keys[e.key.toLowerCase()] = false; });
 function cycleWeapon(dir) {
-  const i = WORDER.indexOf(G.player.weapon);
-  switchWeapon(WORDER[(i+dir+WORDER.length)%WORDER.length]);
+  const list = WORDER.filter(k => G.player.owned[k]);
+  if (list.length < 2) return;
+  const i = list.indexOf(G.player.weapon);
+  switchWeapon(list[(i+dir+list.length)%list.length]);
 }
 window.addEventListener('mousemove', e => {
   G.mouse.x = e.clientX; G.mouse.y = e.clientY;
@@ -958,12 +1190,14 @@ window.addEventListener('wheel', e => {
 document.getElementById('startBtn').addEventListener('click', startGame);
 document.getElementById('retryBtn').addEventListener('click', startGame);
 document.getElementById('resumeBtn').addEventListener('click', togglePause);
+document.getElementById('startWaveBtn').addEventListener('click', startNextWave);
 
 function startGame() {
   initAudio();
   document.getElementById('title').classList.add('hidden');
   document.getElementById('gameover').classList.add('hidden');
   document.getElementById('pause').classList.add('hidden');
+  document.getElementById('shop').classList.add('hidden');
   resetRun();
 }
 function togglePause() {
@@ -1002,7 +1236,7 @@ function showGameOver() {
 // ====================================================================
 function update(dtRaw) {
   G.time += dtRaw;
-  if (G.mode === 'paused' || G.mode === 'gameover' || G.mode === 'title') return;
+  if (G.mode === 'paused' || G.mode === 'gameover' || G.mode === 'title' || G.mode === 'shop') return;
 
   // slowmo
   if (G.slowmoT > 0) { G.slowmoT -= dtRaw; if (G.slowmoT<=0) G.slowmo = 1; }
@@ -1086,7 +1320,7 @@ function updatePlayer(dt, dtRaw) {
   }
   if (p.sprintLock>0) p.sprintLock-=dtRaw;
 
-  let spd = p.speed * (p.sprinting?1.7:1) * (p.aimDown?0.55:1);
+  let spd = playerSpeed() * (p.sprinting?1.7:1) * (p.aimDown?0.55:1);
   if (p.reloading) spd *= 0.8;
   p.vx = lerp(p.vx, mx*spd, 1-Math.pow(0.0001,dt));
   p.vy = lerp(p.vy, my*spd, 1-Math.pow(0.0001,dt));
@@ -1120,9 +1354,9 @@ function updatePlayer(dt, dtRaw) {
   }
   p._wasDown = G.mouse.down;
 
-  // health regen (after no damage for a while)
-  if (!p.dead && G.time - p.lastDamageT > 5*60 && p.hp < p.maxHp) {
-    p.hp = Math.min(p.maxHp, p.hp + 0.12*dtRaw);
+  // health regen (after no damage for a while) — scaled by regen upgrade
+  if (!p.dead && G.time - p.lastDamageT > regenDelay() && p.hp < p.maxHp) {
+    p.hp = Math.min(p.maxHp, p.hp + regenRate()*dtRaw);
   }
   // heartbeat when low
   if (p.hp < 30 && p.hp>0) {
@@ -1181,9 +1415,9 @@ function updateWaves(dt) {
       G.spawnCD = Math.max(8, 42 - G.wave*1.5);
     }
   }
-  // wave cleared
+  // wave cleared -> open the shop (game pauses until player starts next wave)
   if (G.toSpawn <= 0 && aliveCount === 0) {
-    startWaveBreak(8.0, false);
+    openShop();
   }
 }
 function updateBreak(dt) {
@@ -1292,8 +1526,10 @@ function updateCasings(dt) {
 }
 function updatePickups(dt) {
   const p = G.player;
+  const mr = magnetR();
   for (const pk of G.pickups) {
     pk.t += dt; pk.bob += 0.08*dt; pk.life -= dt;
+    if (mr>0 && !p.dead){ const d=dist(pk.x,pk.y,p.x,p.y); if (d<mr && d>1){ const s=Math.min(7,(mr-d)/mr*8); pk.x += (p.x-pk.x)/d*s*dt; pk.y += (p.y-pk.y)/d*s*dt; } }
     if (!p.dead && dist(pk.x,pk.y,p.x,p.y) < p.r+16) { applyPickup(pk); pk.dead=true; }
   }
   G.pickups = G.pickups.filter(pk=>!pk.dead && pk.life>0);
@@ -1661,20 +1897,36 @@ function drawPlayer() {
   }
 }
 function drawGun(p) {
-  const def = WEAPONS[p.weapon];
+  const k = p.weapon;
   ctx.fillStyle='#15171c';
-  if (p.weapon==='pistol') {
+  if (k==='pistol') {
     ctx.fillRect(p.r+4,-3.2, 18,6.4);
     ctx.fillRect(p.r+8, 3, 5, 8);
-  } else if (p.weapon==='shotgun') {
+  } else if (k==='smg') {
+    ctx.fillRect(p.r+2,-3, 26,6);
+    ctx.fillStyle='#222'; ctx.fillRect(p.r+8,3, 6,9);
+    ctx.fillStyle='#26282e'; ctx.fillRect(p.r+20,-2, 8,4);
+  } else if (k==='shotgun') {
     ctx.fillRect(p.r+2,-3.6, 34,7);
     ctx.fillStyle='#3a2c1a'; ctx.fillRect(p.r-4, 1, 14, 5);
     ctx.fillStyle='#26282e'; ctx.fillRect(p.r+24,-2.4, 12,4.8);
+  } else if (k==='sniper') {
+    ctx.fillRect(p.r+2,-2.6, 52,5.2);
+    ctx.fillStyle='#0e0f12'; ctx.fillRect(p.r+18,-6, 12,4); // scope
+    ctx.fillStyle='#3a2c1a'; ctx.fillRect(p.r-6,0, 14,5);   // stock
+  } else if (k==='lmg') {
+    ctx.fillRect(p.r+2,-4, 42,8);
+    ctx.fillStyle='#222'; ctx.fillRect(p.r+6,4, 14,12);     // box mag
+    ctx.fillStyle='#33373e'; ctx.fillRect(p.r+34,-2.5, 14,5);
+  } else if (k==='gl') {
+    ctx.fillRect(p.r+2,-4, 28,8);
+    ctx.fillStyle='#3a3320'; ctx.fillRect(p.r+16,-7, 20,14); // fat barrel
+    ctx.fillStyle='#26282e'; ctx.fillRect(p.r-4,0, 12,6);
   } else { // rifle
     ctx.fillRect(p.r+2,-3, 40,6);
-    ctx.fillStyle='#222'; ctx.fillRect(p.r+10,3, 8,9); // mag
-    ctx.fillStyle='#33373e'; ctx.fillRect(p.r+30,-2, 12,4); // suppressor/barrel
-    ctx.fillStyle='#15171c'; ctx.fillRect(p.r-2,-4, 10,3); // stock/sight
+    ctx.fillStyle='#222'; ctx.fillRect(p.r+10,3, 8,9);
+    ctx.fillStyle='#33373e'; ctx.fillRect(p.r+30,-2, 12,4);
+    ctx.fillStyle='#15171c'; ctx.fillRect(p.r-2,-4, 10,3);
   }
 }
 
@@ -1848,6 +2100,10 @@ function drawHUD() {
   ctx.font='900 26px "Segoe UI", sans-serif';
   ctx.fillStyle='#fff';
   ctx.fillText(G.score.toLocaleString(), W/2, 52);
+  // cash
+  ctx.font='900 16px "Segoe UI", sans-serif';
+  ctx.fillStyle='#ffd24a';
+  ctx.fillText('💰 ' + G.cash.toLocaleString(), W/2, 74);
 
   // wave indicator top-left
   ctx.textAlign='left';
@@ -1900,6 +2156,7 @@ function drawHUD() {
   let wy = ay-58;
   for (let i=WORDER.length-1;i>=0;i--){
     const k=WORDER[i];
+    if (!p.owned[k]) continue;            // only show owned weapons
     ctx.fillStyle = k===p.weapon? '#ffd24a':'rgba(255,255,255,0.32)';
     ctx.fillText(`${i+1} ${WEAPONS[k].name}`, ax, wy);
     wy -= 16;
@@ -1980,7 +2237,7 @@ function drawRadar() {
 
 // ----- crosshair -----
 function drawCrosshair() {
-  if (G.mode==='title'||G.mode==='gameover'||G.mode==='paused') return;
+  if (G.mode==='title'||G.mode==='gameover'||G.mode==='paused'||G.mode==='shop') return;
   const p = G.player; if (!p) return;
   const mx=G.mouse.x, my=G.mouse.y;
   const def = WEAPONS[p.weapon];

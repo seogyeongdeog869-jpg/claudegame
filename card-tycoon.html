@@ -38,6 +38,7 @@
     -webkit-background-clip:text; background-clip:text; color:transparent;}
   .wallet{display:flex; gap:18px; margin-left:auto; align-items:center;}
   .coin{font-size:24px; font-weight:900; color:var(--gold); text-shadow:0 2px 14px rgba(255,210,74,.35);}
+  #escrowLine{display:none; font-size:11px; font-weight:700; color:#ff9d5a; text-shadow:none; margin-top:2px;}
   .net{font-size:13px; color:var(--dim);}
   .net b{color:var(--txt); font-size:16px;}
   .tools{display:flex; gap:8px; flex-wrap:wrap;}
@@ -276,7 +277,7 @@
 <header id="topbar">
   <div class="brand">🎴 <b>CARD TYCOON</b><span>카드 개봉 거래소</span></div>
   <div class="wallet">
-    <div class="coin">💰 <span id="money">0</span></div>
+    <div class="coin">💰 <span id="money">0</span><div id="escrowLine">🔒 경매 보증금 0</div></div>
     <div class="net">순자산<br><b id="net">0</b></div>
   </div>
   <div class="tools">
@@ -590,6 +591,15 @@ function netWorth(){
   }
   return w;
 }
+// 경매 입찰로 묶인(보증금) 현금
+function escrowHeld(){ let s=0; for(const l of (state.auctions||[])) if(l.side==='buy'&&l.leader==='you') s+=l.myEscrow||0; return s; }
+// 자금 부족 안내 (보유/필요 금액 + 묶인 보증금 표시)
+function notEnough(need){
+  const held=escrowHeld();
+  let m=`자금 부족! 필요 💰${fmt(need)} · 보유 현금 💰${fmt(state.money)}`;
+  if(held>0) m+=`<br>🔒 경매 보증금으로 💰${fmt(held)} 묶임 (밀리거나 마감되면 환급)`;
+  toast(m,'bad');
+}
 
 /* ---------- 5. 개봉 로직 ---------- */
 function rollRarity(box){ return weightedPick(Object.entries(box.rw).filter(e=>e[1]>0)); }
@@ -681,7 +691,7 @@ function rollOpen(box, free){
   return results;
 }
 function openBox(box, free){
-  if(!free && state.money < box.price){ toast('자금이 부족합니다 💸','bad'); sfx('error'); return; }
+  if(!free && state.money < box.price){ notEnough(box.price); sfx('error'); return; }
   sfx('open');
   const results = rollOpen(box, free);
   save();
@@ -700,7 +710,7 @@ function openBox(box, free){
 // ×10 연속 개봉 (5% 할인 + 화려한 일괄 공개)
 function openMulti(box, times){
   const cost = Math.round(box.price*times*0.95);
-  if(state.money < cost){ toast(`자금이 부족합니다 (💰${fmt(cost)} 필요)`,'bad'); sfx('error'); return; }
+  if(state.money < cost){ notEnough(cost); sfx('error'); return; }
   sfx('open');
   state.money -= cost; state.stats.spent += cost;
   const all=[];
@@ -862,7 +872,7 @@ function appraise(id){
   const it = invMap.get(id); if(!it) return;
   const before = cardValue(it);
   const cost = Math.max(5, Math.round(before*0.3));
-  if(state.money < cost){ toast(`감정 비용 💰${fmt(cost)} 부족`,'bad'); sfx('error'); return; }
+  if(state.money < cost){ notEnough(cost); sfx('error'); return; }
   state.money -= cost;
   const prev = it.cond;
   // 살짝 좋은 쪽으로 약간 가중 (그래도 하락 가능)
@@ -972,6 +982,18 @@ function refreshWallet(){
   }
   el.dataset.v=target;
   $('net').textContent = fmt(netWorth());
+  const held=escrowHeld(), eel=$('escrowLine');
+  if(eel){ if(held>0){ eel.style.display='block'; eel.textContent='🔒 경매 보증금 '+fmt(held); } else eel.style.display='none'; }
+  updateShopAffordability();
+}
+// 현금 변동 시 상점 버튼(개봉/×10) 구매가능 상태를 즉시 동기화
+function updateShopAffordability(){
+  const grid=document.getElementById('shopGrid'); if(!grid) return;
+  grid.querySelectorAll('.box-card').forEach(card=>{
+    const b1=card.querySelector('[data-box]'), b2=card.querySelector('[data-multi]');
+    if(b1){ const box=BOX_BY_KEY[b1.dataset.box]; const can=state.money>=box.price; b1.disabled=!can; b1.textContent=can?'개봉':'자금부족'; }
+    if(b2){ const box=BOX_BY_KEY[b2.dataset.multi]; b2.disabled=state.money<Math.round(box.price*10*0.95); }
+  });
 }
 
 function oddsBar(box){
@@ -1263,7 +1285,7 @@ function playerBid(lotId){
   if(!lot || lot.done || lot.side!=='buy') return;
   if(lot.leader==='you'){ toast('이미 최고 입찰자입니다',''); return; }
   const amt=nextBid(lot);
-  if(state.money<amt){ toast('자금이 부족합니다 💸','bad'); sfx('error'); return; }
+  if(state.money<amt){ notEnough(amt); sfx('error'); return; }
   state.money-=amt; lot.myEscrow=amt; lot.bid=amt; lot.leader='you'; lot.lastBy='나';
   pushLog(lot,'나',amt);
   if(lot.endsAt-Date.now()<5000) lot.endsAt=Date.now()+5000;   // 안티 스나이프

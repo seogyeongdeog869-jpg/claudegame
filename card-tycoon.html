@@ -205,6 +205,69 @@
   @keyframes confettiFall{to{transform:translate(var(--dx),var(--dy)) rotate(var(--r)); opacity:0;}}
   .flash{position:fixed; inset:0; z-index:99; pointer-events:none; background:radial-gradient(circle, var(--fc,#fff), transparent 60%); opacity:0; animation:flashAnim .5s ease-out;}
   @keyframes flashAnim{0%{opacity:.7}100%{opacity:0}}
+
+  /* ---- 신규 기능 ---- */
+  .tools .badge{display:none; align-items:center; justify-content:center; min-width:18px; height:18px; padding:0 5px; margin-left:2px;
+    background:var(--red); color:#fff; border-radius:10px; font-size:11px; font-weight:800; vertical-align:middle;}
+
+  #luckWrap{margin:-2px 0 12px;}
+  .luck-top{display:flex; justify-content:space-between; font-size:11px; color:var(--dim); margin-bottom:4px;}
+  .luck-track{height:7px; background:rgba(0,0,0,.35); border-radius:6px; overflow:hidden;}
+  #luckBar{height:100%; width:0; border-radius:6px; background:linear-gradient(90deg,#4cd483,#ffd24a,#ff5d8f); transition:width .4s;}
+
+  .multi-btn{border:1px solid var(--line); background:rgba(255,255,255,.05); border-radius:9px; padding:9px 9px; font-weight:800; font-size:13px; color:#ffd24a; transition:.15s;}
+  .multi-btn:hover:not(:disabled){background:rgba(255,210,74,.18); transform:translateY(-1px);}
+  .multi-btn:disabled{opacity:.3; cursor:not-allowed;}
+
+  .rc .newbadge{position:absolute; top:7px; left:7px; background:#46a6ff; color:#021; font-size:10px; font-weight:900; padding:2px 6px; border-radius:6px; z-index:4; box-shadow:0 0 10px rgba(70,166,255,.8); animation:pulse 1s infinite;}
+  .rc .rcef{font-size:13px; margin-top:4px; letter-spacing:2px;}
+  .reveal-cards.multi{max-height:58vh; overflow-y:auto; gap:8px;}
+  .reveal-cards.multi .rc{width:82px; height:118px;}
+  .reveal-cards.multi .rc .front .e{font-size:30px;}
+  .reveal-cards.multi .rc .front .n{font-size:10px; margin-top:3px;}
+  .reveal-cards.multi .rc .front .r{font-size:8px; padding:1px 5px; margin-top:4px;}
+  .reveal-cards.multi .rc .front .v{font-size:11px; margin-top:4px;}
+  .reveal-cards.multi .rc .newbadge{font-size:8px; padding:1px 4px;}
+  #revealSummary{margin-top:14px;}
+  .msum{display:inline-block; background:rgba(0,0,0,.35); border:1px solid var(--line); border-radius:12px; padding:12px 18px;}
+  .msum .mrar{font-size:13px; font-weight:800; display:flex; gap:10px; flex-wrap:wrap; justify-content:center;}
+  .msum .mtot{font-size:14px; margin-top:8px;} .msum .mtot b{color:var(--gold);}
+  .msum .up{color:var(--green);} .msum .down{color:var(--red);}
+
+  body.shake{animation:scrShake .42s cubic-bezier(.36,.07,.19,.97);}
+  @keyframes scrShake{10%{transform:translate(-3px,2px)}20%{transform:translate(4px,-3px)}30%{transform:translate(-5px,1px)}40%{transform:translate(5px,2px)}50%{transform:translate(-4px,-2px)}60%{transform:translate(3px,3px)}70%{transform:translate(-2px,-1px)}100%{transform:translate(0,0)}}
+  .floatup{position:fixed; z-index:320; font-weight:900; font-size:21px; pointer-events:none; text-shadow:0 2px 10px #000; animation:floatUp 1.05s ease-out forwards;}
+  @keyframes floatUp{0%{opacity:0; transform:translateY(8px) scale(.7)}18%{opacity:1; transform:translateY(-2px) scale(1.15)}100%{opacity:0; transform:translateY(-50px) scale(1)}}
+
+  /* 경매장 */
+  .auc-house{position:relative; background:linear-gradient(160deg,#16162a,#0c0c16); border:1px solid var(--line); border-radius:18px; padding:22px; max-width:880px; width:100%; max-height:88vh; overflow-y:auto;}
+  .auc-house h3{margin:0 0 4px; font-size:20px; display:flex; align-items:center; gap:12px; flex-wrap:wrap;}
+  .auc-funds{font-size:13px; color:var(--dim); font-weight:600;} .auc-funds b{color:var(--gold); font-size:16px;}
+  .auc-hint{font-size:12px; color:var(--dim); line-height:1.5; margin-bottom:14px;}
+  .auc-cols{display:grid; grid-template-columns:1fr 1fr; gap:14px;}
+  @media(max-width:680px){ .auc-cols{grid-template-columns:1fr;} }
+  .auc-col-h{font-size:12px; font-weight:800; color:var(--dim); text-transform:uppercase; letter-spacing:1px; margin-bottom:8px; padding-bottom:6px; border-bottom:1px solid var(--line);}
+  .auc-col-h span{font-weight:500; text-transform:none; letter-spacing:0; opacity:.7; margin-left:6px;}
+  .auc-empty{font-size:12.5px; color:var(--dim); text-align:center; padding:26px 10px; line-height:1.6;}
+  .auc-lot{display:flex; align-items:center; gap:10px; padding:10px; margin-bottom:9px; border-radius:12px; border:1px solid var(--line);
+    border-left:4px solid var(--rc,#555); background:linear-gradient(120deg, rgba(255,255,255,.04), rgba(0,0,0,.18)); transition:.15s;}
+  .auc-lot.mine{background:linear-gradient(120deg, rgba(76,212,131,.14), rgba(0,0,0,.18));}
+  .auc-lot.urgent{animation:pulse 1s infinite; border-color:var(--red);}
+  .auc-emoji{font-size:32px; filter:drop-shadow(0 3px 5px rgba(0,0,0,.5));}
+  .auc-main{flex:1; min-width:0;}
+  .auc-name{font-size:13.5px; font-weight:800; display:flex; align-items:center; gap:5px; flex-wrap:wrap;}
+  .war{background:var(--red); color:#fff; font-size:9px; font-weight:900; padding:1px 5px; border-radius:5px;}
+  .auc-meta{font-size:11px; color:var(--dim); margin:3px 0;}
+  .auc-bidrow{display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:11.5px;}
+  .auc-curbid{font-weight:900; color:var(--gold); font-size:14px;}
+  .auc-lead{color:var(--dim);} .lead-you{color:var(--green);}
+  .auc-time{margin-left:auto; color:var(--dim);} .auc-time.u{color:var(--red); font-weight:800;}
+  .auc-act{flex-shrink:0;}
+  .auc-bid{border:0; border-radius:10px; padding:9px 12px; font-weight:800; font-size:12px; line-height:1.2; text-align:center;
+    background:linear-gradient(135deg,#7a6cff,#a45bff); color:#fff; box-shadow:0 5px 14px rgba(122,108,255,.35); cursor:pointer;}
+  .auc-bid:hover:not(:disabled){filter:brightness(1.12);}
+  .auc-bid:disabled{background:rgba(76,212,131,.2); color:var(--green); box-shadow:none; cursor:default;}
+  .auc-side-info{font-size:11px; color:var(--dim); text-align:center; line-height:1.3;}
 </style>
 </head>
 <body>
@@ -217,6 +280,7 @@
   </div>
   <div class="tools">
     <button id="fastToggle">⚡ 빠른개봉: 끔</button>
+    <button id="aucBtn">🔨 경매장 <span id="aucBadge" class="badge">0</span></button>
     <button id="muteBtn">🔊</button>
     <button id="statsBtn">📊 통계</button>
     <button id="resetBtn">🗑️ 초기화</button>
@@ -226,7 +290,11 @@
 <main>
   <!-- SHOP -->
   <section id="shop" class="panel">
-    <h2>🛒 상점 <span class="tag">상자를 열어보세요</span></h2>
+    <h2>🛒 상점 <span class="tag">13종 상자 · ×10 연속개봉</span></h2>
+    <div id="luckWrap">
+      <div class="luck-top"><span>🍀 행운 게이지 (가득 차면 에픽 보장)</span><span id="luckTxt">0%</span></div>
+      <div class="luck-track"><div id="luckBar"></div></div>
+    </div>
     <div id="shopGrid"></div>
   </section>
 
@@ -278,6 +346,7 @@
     <h3 id="revealTitle">상자 개봉</h3>
     <div id="revealBoxWrap"><div class="big-box" id="bigBox">📦</div><div class="reveal-hint">클릭해서 개봉!</div></div>
     <div class="reveal-cards" id="revealCards" style="display:none;"></div>
+    <div id="revealSummary"></div>
     <div class="reveal-foot" id="revealFoot" style="display:none;">
       <button class="btn-ghost" id="revealSkip">모두 공개</button>
       <button class="btn-primary" id="revealDone">확인하고 보관 ✓</button>
@@ -292,6 +361,25 @@
     <h3>📊 통계</h3>
     <div class="stat-grid" id="statBody"></div>
     <div style="margin-top:16px; font-size:13px; color:var(--dim);" id="bestPull"></div>
+  </div>
+</div>
+
+<!-- AUCTION MODAL -->
+<div id="aucModal" class="overlay hidden">
+  <div class="auc-house">
+    <button class="close" id="aucClose">×</button>
+    <h3>🔨 경매장 <span class="auc-funds">사용 가능 💰<b id="aucFunds">0</b></span></h3>
+    <div class="auc-hint">매물에 <b>입찰</b>하면 AI 컬렉터들과 실시간 경쟁! 마감 시 최고가가 <b>낙찰</b>됩니다. 내 카드는 컬렉션의 🔨 버튼으로 출품하세요.</div>
+    <div id="aucBody" class="auc-cols">
+      <div class="auc-col">
+        <div class="auc-col-h">🛒 구매 경매 <span>AI가 내놓은 매물</span></div>
+        <div id="aucBuy"></div>
+      </div>
+      <div class="auc-col">
+        <div class="auc-col-h">📤 내 출품 <span>내가 올린 카드</span></div>
+        <div id="aucSell"></div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -371,9 +459,32 @@ const RAW_CARDS = [
   ['사이버','epic','거대로봇','🤖',220],['사이버','epic','네온바이크','🏍️',205],
   ['사이버','legendary','양자컴퓨터','💻',800],['사이버','legendary','우주정거장','🛰️',850],
   ['사이버','mythic','특이점','🌐',3200],['사이버','mythic','디지털신','🔱',3400],
+  // 🍔 음식
+  ['음식','common','사과','🍎',7],['음식','common','바나나','🍌',7],['음식','common','식빵','🍞',8],['음식','common','도넛','🍩',9],['음식','common','쿠키','🍪',8],
+  ['음식','uncommon','햄버거','🍔',24],['음식','uncommon','피자','🍕',26],['음식','uncommon','초밥','🍣',27],['음식','uncommon','케이크','🍰',25],
+  ['음식','rare','황금잉어빵','🐟',70],['음식','rare','트러플','🍄',75],['음식','rare','마카롱탑','🧁',72],
+  ['음식','epic','미슐랭 정찬','🍽️',200],['음식','epic','황금 스테이크','🥩',215],
+  ['음식','legendary','불로장생주','🍶',780],['음식','legendary','신들의 만찬','🍷',820],
+  ['음식','mythic','암브로시아','🍯',3100],['음식','mythic','생명의 과실','🍑',3300],
+  // 💎 보석
+  ['보석','common','석영','🪨',7],['보석','common','자수정','🟣',9],['보석','common','흑요석','⚫',8],['보석','common','산호','🪸',9],
+  ['보석','uncommon','진주','🦪',26],['보석','uncommon','호박','🟠',24],['보석','uncommon','청금석','🔷',27],['보석','uncommon','가넷','🔴',25],
+  ['보석','rare','에메랄드','🟢',74],['보석','rare','사파이어','🔵',78],['보석','rare','루비','🔻',76],
+  ['보석','epic','다이아몬드','💎',210],['보석','epic','블랙오팔','🖤',220],
+  ['보석','legendary','호프 다이아몬드','💠',800],['보석','legendary','별의 눈물','🌟',840],
+  ['보석','mythic','현자의 돌','🔮',3200],['보석','mythic','무한의 보석','♾️',3500],
+  // 🦕 공룡
+  ['공룡','common','콤프소그나투스','🦎',8],['공룡','common','공룡알','🥚',7],['공룡','common','화석','🦴',9],['공룡','common','시조새','🪶',9],
+  ['공룡','uncommon','랍토르','🦖',26],['공룡','uncommon','프테라노돈','🦅',28],['공룡','uncommon','스테고사우루스','🦕',25],
+  ['공룡','rare','트리케라톱스','🦏',76],['공룡','rare','안킬로사우루스','🛡️',72],['공룡','rare','파라사우롤로푸스','🎺',74],
+  ['공룡','epic','티라노사우루스','🦖',220],['공룡','epic','브라키오사우루스','🦕',205],
+  ['공룡','legendary','스피노사우루스','🐊',800],['공룡','legendary','기가노토사우루스','🌋',830],
+  ['공룡','mythic','고대 용왕','🐲',3200],['공룡','mythic','운석 포식자','☄️',3400],
 ];
 const CARDS = RAW_CARDS.map((r,i)=>({key:'c'+i, theme:r[0], rarity:r[1], name:r[2], emoji:r[3], base:r[4]}));
 const CARD_BY_KEY = Object.fromEntries(CARDS.map(c=>[c.key,c]));
+const ALL_THEMES = ['동물','우주','신화','사이버','음식','보석','공룡'];
+const AI_NAMES = ['수집가 K','부자 J','갤러리 R','큰손 P','딜러 M','경매광 H','VIP 손님','익명의 입찰자','전설의 컬렉터','하이롤러 Z'];
 
 // 상자 정의
 const BOXES = [
@@ -387,10 +498,23 @@ const BOXES = [
    rw:{common:35,uncommon:30,rare:22,epic:9,legendary:3.4,mythic:0.6}, eff:0.12, condBoost:1, limBoost:1, second:0},
   {key:'cyber',   name:'사이버 상자', emoji:'🤖', price:1000, count:5, themes:['사이버'], desc:'첨단 미래 기술 카드',
    rw:{common:30,uncommon:28,rare:25,epic:12,legendary:4,mythic:1}, eff:0.14, condBoost:1, limBoost:1, second:.08},
-  {key:'premium', name:'프리미엄 상자', emoji:'✨', price:2000, count:5, themes:['동물','우주','신화','사이버'], desc:'전 테마 + 보존등급/특수효과 대폭 상승',
+  {key:'premium', name:'프리미엄 상자', emoji:'✨', price:2000, count:5, themes:ALL_THEMES, desc:'전 7테마 + 보존등급/특수효과 대폭 상승',
    rw:{common:20,uncommon:26,rare:28,epic:17,legendary:7,mythic:2}, eff:0.22, condBoost:3, limBoost:2, second:.15},
-  {key:'limited', name:'한정판 상자', emoji:'💎', price:5500, count:5, themes:['동물','우주','신화','사이버'], desc:'★한정판★ 출현! 최고급 보존상태 보장',
+  {key:'limited', name:'한정판 상자', emoji:'💎', price:5500, count:5, themes:ALL_THEMES, desc:'★한정판★ 출현! 최고급 보존상태 보장',
    rw:{common:10,uncommon:20,rare:30,epic:24,legendary:12,mythic:4}, eff:0.42, condBoost:5, limBoost:16, second:.32},
+  // --- 신규 상자 ---
+  {key:'mini', name:'미니 뽑기',   emoji:'🎲', price:25,   count:1, randomTheme:true, themes:ALL_THEMES, desc:'단돈 25! 무작위 테마 1장 (연타용)',
+   rw:{common:64,uncommon:24,rare:9,epic:2.4,legendary:0.5,mythic:0.1}, eff:0.07, condBoost:0, limBoost:1, second:0},
+  {key:'food',   name:'음식 상자',  emoji:'🍔', price:300,  count:4, themes:['음식'], desc:'먹음직스러운 음식 카드',
+   rw:{common:45,uncommon:30,rare:18,epic:5.5,legendary:1.3,mythic:0.2}, eff:0.10, condBoost:0, limBoost:1, second:0},
+  {key:'gem',    name:'보석 상자',  emoji:'💎', price:450,  count:4, themes:['보석'], desc:'영롱한 보석과 광물',
+   rw:{common:42,uncommon:30,rare:19,epic:6.5,legendary:2,mythic:0.5}, eff:0.12, condBoost:1, limBoost:1, second:0},
+  {key:'dino',   name:'공룡 상자',  emoji:'🦕', price:480,  count:4, themes:['공룡'], desc:'태초의 공룡들이 부활',
+   rw:{common:40,uncommon:30,rare:20,epic:7.5,legendary:2,mythic:0.5}, eff:0.12, condBoost:1, limBoost:1, second:0},
+  {key:'lucky',  name:'럭키 상자',  emoji:'🍀', price:700,  count:5, randomTheme:true, themes:ALL_THEMES, guarantee:'rare', desc:'무작위 테마 + 레어↑ 1장 보장!',
+   rw:{common:34,uncommon:30,rare:22,epic:10,legendary:3.4,mythic:0.6}, eff:0.16, condBoost:1, limBoost:1, second:.1},
+  {key:'rainbow',name:'무지개 상자', emoji:'🌈', price:2800, count:6, themes:ALL_THEMES, guarantee:'epic', desc:'전 테마 6장 + 에픽↑ 1장 보장!',
+   rw:{common:18,uncommon:25,rare:29,epic:18,legendary:8,mythic:2}, eff:0.26, condBoost:3, limBoost:3, second:.2},
 ];
 const BOX_BY_KEY = Object.fromEntries(BOXES.map(b=>[b.key,b]));
 
@@ -402,8 +526,9 @@ let fastMode=false, filterRarity='all';
 function defaultState(){
   return {
     money:200, nextId:1, inv:[],
-    stats:{opened:0, pulled:0, sold:0, earned:0, spent:0, reliefs:0, best:null},
+    stats:{opened:0, pulled:0, sold:0, earned:0, spent:0, reliefs:0, aucWon:0, aucSold:0, best:null},
     market:{}, freeBoxAt:0, muted:false,
+    auctions:[], aucSeq:1, ownedEver:{}, luck:0,
   };
 }
 function initMarket(){
@@ -419,6 +544,12 @@ function load(){
   }catch(e){ state = defaultState(); }
   if(!state.stats) state.stats = defaultState().stats;
   if(!state.market) state.market = {};
+  if(!Array.isArray(state.auctions)) state.auctions = [];
+  if(!state.ownedEver) state.ownedEver = {};
+  if(typeof state.luck !== 'number') state.luck = 0;
+  if(!state.aucSeq) state.aucSeq = 1;
+  // 보유 카드는 도감에 자동 등록
+  for(const it of state.inv) state.ownedEver[it.key] = true;
   initMarket();
   rebuildInvMap();
 }
@@ -452,20 +583,30 @@ function cardValue(it){
 function netWorth(){
   let w = state.money;
   for(const it of state.inv) w += cardValue(it);
+  for(const lot of (state.auctions||[])){
+    if(lot.side==='buy' && lot.leader==='you') w += lot.myEscrow;
+    else if(lot.side==='sell') w += lot.val0;
+  }
   return w;
 }
 
 /* ---------- 5. 개봉 로직 ---------- */
 function rollRarity(box){ return weightedPick(Object.entries(box.rw).filter(e=>e[1]>0)); }
-function pickCard(box, rarity){
+function effThemes(box, override){
+  if(override) return override;
+  if(box.randomTheme) return [randOf(box.themes||ALL_THEMES)];
+  return box.themes || ALL_THEMES;
+}
+function pickCard(box, rarity, themes){
+  themes = themes || box.themes || ALL_THEMES;
   let r = RARITY[rarity].rank;
   while(r>=0){
     const rk = RARITY_ORDER[r];
-    const pool = CARDS.filter(c=> box.themes.includes(c.theme) && c.rarity===rk);
+    const pool = CARDS.filter(c=> themes.includes(c.theme) && c.rarity===rk);
     if(pool.length) return randOf(pool);
     r--; // 해당 등급 카드 없으면 한 단계 낮춰서
   }
-  return randOf(CARDS.filter(c=> box.themes.includes(c.theme)));
+  return randOf(CARDS.filter(c=> themes.includes(c.theme)));
 }
 function rollCondition(box){
   const entries = CONDITIONS.map(c=>{
@@ -489,30 +630,59 @@ function rollEffects(box){
   }
   return out;
 }
-function makeCard(box){
-  const rarity = rollRarity(box);
-  const def = pickCard(box, rarity);
-  const it = { id: state.nextId++, key: def.key, cond: rollCondition(box), effects: rollEffects(box), fav:false };
-  return it;
+function makeCard(box, themes, forceRarity){
+  themes = themes || effThemes(box);
+  const rarity = forceRarity || rollRarity(box);
+  const def = pickCard(box, rarity, themes);
+  return { id: state.nextId++, key: def.key, cond: rollCondition(box), effects: rollEffects(box), fav:false };
+}
+const PITY_MAX = 45;
+// 한 장 획득 처리: 도감/통계/NEW 갱신 후 results에 push
+function registerPull(it, results){
+  it.isNew = !state.ownedEver[it.key];
+  state.ownedEver[it.key] = true;
+  state.inv.push(it); invMap.set(it.id, it);
+  state.stats.pulled++;
+  const val = cardValue(it), def = CARD_BY_KEY[it.key];
+  if(!state.stats.best || val > state.stats.best.value)
+    state.stats.best = {name:def.name, emoji:def.emoji, rarity:def.rarity, value:val, effects:it.effects.slice(), cond:it.cond};
+  results.push(it);
+}
+// 최소 등급 보장: 결과 중 최고 등급이 minRank 미만이면 한 장 교체
+function ensureGuarantee(box, themes, results, minRank){
+  if(minRank<=0 || !results.length) return;
+  const top = Math.max(...results.map(it=>RARITY[CARD_BY_KEY[it.key].rarity].rank));
+  if(top >= minRank) return;
+  let lowIdx=0, low=99;
+  results.forEach((it,i)=>{ const r=RARITY[CARD_BY_KEY[it.key].rarity].rank; if(r<low){low=r; lowIdx=i;} });
+  const old = results[lowIdx];
+  const oi = state.inv.indexOf(old); if(oi>=0) state.inv.splice(oi,1); invMap.delete(old.id);
+  results.splice(lowIdx,1);
+  const forced = makeCard(box, themes, RARITY_ORDER[Math.min(minRank,5)]);
+  registerPull(forced, results);
+}
+// 행운 게이지: 에픽↑ 뽑으면 리셋, 아니면 충전
+function updateLuck(results){
+  if(results.some(it=>RARITY[CARD_BY_KEY[it.key].rarity].rank>=3)) state.luck=0;
+  else state.luck = Math.min(PITY_MAX, state.luck + results.length*3);
 }
 
+// 한 번 개봉(카드 생성+보장+행운). free=true면 가격 미차감
+function rollOpen(box, free){
+  if(!free){ state.money -= box.price; state.stats.spent += box.price; }
+  state.stats.opened++;
+  const themes = effThemes(box);
+  const results=[];
+  for(let i=0;i<box.count;i++) registerPull(makeCard(box, themes), results);
+  const minRank = Math.max(box.guarantee?RARITY[box.guarantee].rank:0, state.luck>=PITY_MAX?3:0);
+  ensureGuarantee(box, themes, results, minRank);
+  updateLuck(results);
+  return results;
+}
 function openBox(box, free){
   if(!free && state.money < box.price){ toast('자금이 부족합니다 💸','bad'); sfx('error'); return; }
   sfx('open');
-  if(!free){ state.money -= box.price; state.stats.spent += box.price; }
-  state.stats.opened++;
-  const results=[];
-  for(let i=0;i<box.count;i++){
-    const it = makeCard(box);
-    state.inv.push(it); invMap.set(it.id,it);
-    state.stats.pulled++;
-    const val = cardValue(it);
-    const def = CARD_BY_KEY[it.key];
-    if(!state.stats.best || val > state.stats.best.value){
-      state.stats.best = {name:def.name, emoji:def.emoji, rarity:def.rarity, value:val, effects:it.effects.slice(), cond:it.cond};
-    }
-    results.push(it);
-  }
+  const results = rollOpen(box, free);
   save();
   if(fastMode){
     const total = results.reduce((s,it)=>s+cardValue(it),0);
@@ -524,69 +694,123 @@ function openBox(box, free){
   } else {
     showReveal(box, results);
   }
-  refreshWallet();
-  renderShop();
+  refreshWallet(); renderShop(); renderLuck();
+}
+// ×10 연속 개봉 (5% 할인 + 화려한 일괄 공개)
+function openMulti(box, times){
+  const cost = Math.round(box.price*times*0.95);
+  if(state.money < cost){ toast(`자금이 부족합니다 (💰${fmt(cost)} 필요)`,'bad'); sfx('error'); return; }
+  sfx('open');
+  state.money -= cost; state.stats.spent += cost;
+  const all=[];
+  for(let t=0; t<times; t++) all.push(...rollOpen(box, true));
+  save();
+  showRevealMulti(box, all, times, cost);
+  refreshWallet(); renderShop(); renderLuck();
 }
 
 /* ---------- 6. 개봉 연출 ---------- */
-let pendingReveal=null;
+let pendingReveal=null, pendingMulti=false, pendingMultiCost=0;
+function buildRC(it){
+  const def=CARD_BY_KEY[it.key], rar=RARITY[def.rarity];
+  const el=document.createElement('div');
+  el.className='rc'+(it.effects.includes('holo')?' holo':'');
+  el.style.setProperty('--rc', rar.color);
+  el.style.setProperty('--rg', hexA(rar.color,.35));
+  const effs=it.effects.map(e=>EFFECTS[e].icon).join(' ');
+  el.innerHTML=
+    `<div class="face back">🎴</div>
+     <div class="face front">
+       ${it.isNew?'<div class="newbadge">NEW!</div>':''}
+       <div class="e">${def.emoji}</div>
+       <div class="n">${def.name}</div>
+       <div class="r" style="background:${rar.color}">${rar.name}</div>
+       ${effs?`<div class="rcef">${effs}</div>`:''}
+       <div class="v">💰${fmt(cardValue(it))}</div>
+     </div>`;
+  return el;
+}
 function showReveal(box, results){
-  pendingReveal = results;
+  pendingReveal = results; pendingMulti=false;
   $('revealTitle').textContent = box.name + ' 개봉';
   $('bigBox').textContent = box.emoji;
   $('revealBoxWrap').style.display='';
+  $('revealCards').className='reveal-cards';
   $('revealCards').style.display='none';
   $('revealCards').innerHTML='';
+  $('revealSummary').innerHTML='';
   $('revealFoot').style.display='none';
   $('reveal').classList.remove('hidden');
 }
 function doReveal(){
-  const box = $('bigBox');
-  box.classList.add('shaking'); sfx('open');
+  const bx = $('bigBox');
+  bx.classList.add('shaking'); sfx('open');
   setTimeout(()=>{
-    box.classList.remove('shaking');
+    bx.classList.remove('shaking');
     $('revealBoxWrap').style.display='none';
     const wrap = $('revealCards'); wrap.style.display='flex'; wrap.innerHTML='';
-    pendingReveal.forEach((it)=>{
-      const def = CARD_BY_KEY[it.key]; const rar = RARITY[def.rarity];
-      const el = document.createElement('div');
-      el.className = 'rc' + (it.effects.includes('holo')?' holo':'');
-      el.style.setProperty('--rc', rar.color);
-      el.style.setProperty('--rg', hexA(rar.color,.35));
-      el.innerHTML =
-        `<div class="face back">🎴</div>
-         <div class="face front">
-           <div class="e">${def.emoji}</div>
-           <div class="n">${def.name}</div>
-           <div class="r" style="background:${rar.color}">${rar.name}</div>
-           <div class="v">💰${fmt(cardValue(it))}</div>
-         </div>`;
-      wrap.appendChild(el);
-    });
-    // 순차 공개
+    pendingReveal.forEach(it=> wrap.appendChild(buildRC(it)));
     const cards = wrap.children;
     let i=0;
     const flipNext=()=>{
       if(i>=cards.length){ $('revealFoot').style.display='flex'; return; }
-      const it = pendingReveal[i];
-      const rank = RARITY[CARD_BY_KEY[it.key].rarity].rank;
+      const rank = RARITY[CARD_BY_KEY[pendingReveal[i].key].rarity].rank;
       cards[i].classList.add('flip');
       sfx('reveal', rank);
       if(rank>=3) bigRevealFx(rank);
+      if(rank>=4) screenShake();
       i++;
       setTimeout(flipNext, rank>=3? 620 : 360);
     };
     setTimeout(flipNext, 250);
   }, 600);
 }
+// ×N 일괄 공개 (빠른 카스케이드 + 요약)
+function showRevealMulti(box, cards, times, cost){
+  pendingReveal=cards; pendingMulti=true; pendingMultiCost=cost;
+  $('revealTitle').textContent=`${box.emoji} ${box.name} ×${times} 개봉!`;
+  $('revealBoxWrap').style.display='none';
+  $('revealSummary').innerHTML='';
+  const wrap=$('revealCards'); wrap.className='reveal-cards multi'; wrap.style.display='flex'; wrap.innerHTML='';
+  cards.forEach(it=> wrap.appendChild(buildRC(it)));
+  $('revealFoot').style.display='none';
+  $('reveal').classList.remove('hidden');
+  const els=wrap.children; let i=0;
+  const flip=()=>{
+    if(i>=els.length){ showMultiSummary(cards, cost); return; }
+    const rank=RARITY[CARD_BY_KEY[cards[i].key].rarity].rank;
+    els[i].classList.add('flip');
+    if(rank>=4){ sfx('reveal',rank); bigRevealFx(rank); screenShake(); }
+    else if(rank===3) sfx('reveal',3);
+    i++;
+    setTimeout(flip, rank>=4? 300 : 65);
+  };
+  setTimeout(flip, 180);
+}
+function showMultiSummary(cards, cost){
+  const tally={}; let total=0, best=cards[0];
+  cards.forEach(it=>{ const r=CARD_BY_KEY[it.key].rarity; tally[r]=(tally[r]||0)+1; const v=cardValue(it); total+=v; if(v>cardValue(best)) best=it; });
+  const chips=RARITY_ORDER.filter(r=>tally[r]).map(r=>`<span style="color:${RARITY[r].color}">●${RARITY[r].name} ${tally[r]}</span>`).join(' ');
+  const bd=CARD_BY_KEY[best.key]; const profit = total - cost;
+  $('revealSummary').innerHTML=
+    `<div class="msum">
+       <div class="mrar">${chips}</div>
+       <div class="mtot">총 가치 <b>💰${fmt(total)}</b> <span class="${profit>=0?'up':'down'}">(${profit>=0?'+':''}${fmt(profit)})</span> · 최고 ${bd.emoji} <b style="color:${RARITY[bd.rarity].color}">${RARITY[bd.rarity].name}</b></div>
+     </div>`;
+  $('revealFoot').style.display='flex';
+  if(RARITY[bd.rarity].rank>=4){ bigRevealFx(5); screenShake(); }
+}
 function revealSkipAll(){
   const wrap = $('revealCards');
   [...wrap.children].forEach(c=>c.classList.add('flip'));
-  $('revealFoot').style.display='flex';
+  if(pendingMulti && $('revealSummary').innerHTML==='') showMultiSummary(pendingReveal, pendingMultiCost);
+  else $('revealFoot').style.display='flex';
 }
 function closeReveal(){
   $('reveal').classList.add('hidden');
-  pendingReveal=null;
+  $('revealCards').className='reveal-cards';
+  $('revealSummary').innerHTML='';
+  pendingReveal=null; pendingMulti=false;
   renderAll();
 }
 
@@ -606,6 +830,7 @@ function sellOne(id){
   if(it.fav){ toast('⭐ 즐겨찾기 카드는 보호됩니다','bad'); return; }
   const def = CARD_BY_KEY[it.key]; const v = sellCard(id);
   toast(`${def.emoji} ${def.name} 판매 → 💰${fmt(v)}`, 'good');
+  floatMoney('+💰'+fmt(v));
   save(); renderAll();
 }
 function sellAll(){
@@ -672,41 +897,48 @@ function claimRelief(){
 }
 
 /* ---------- 9. 시세 시뮬레이션 ---------- */
+const MKT_MIN=0.3, MKT_MAX=4.2;
 function tickMarket(){
   for(const c of CARDS){
     const m = state.market[c.key];
     let v = m.m;
-    v += (Math.random()-0.5) * 0.045 * v;   // 랜덤워크
-    v += (1 - v) * 0.012;                    // 평균회귀
-    v = Math.max(0.35, Math.min(3.6, v));
+    v += (Math.random()-0.5) * 0.075 * v;    // 변동성 강화
+    v += (1 - v) * 0.008;                     // 약한 평균회귀 → 추세 지속
+    v = Math.max(MKT_MIN, Math.min(MKT_MAX, v));
     m.m = v;
     m.hist.push(v); if(m.hist.length>24) m.hist.shift();
   }
   maybeEvent();
 }
+function bump(key, factor){ const m=state.market[key]; m.m=Math.max(MKT_MIN,Math.min(MKT_MAX, m.m*factor)); return m.m; }
+function owns(key){ return state.inv.some(it=>it.key===key); }
 let eventCooldown=0;
 const NEWS=[];
 function maybeEvent(){
   if(eventCooldown>0){ eventCooldown--; return; }
-  if(Math.random()<0.35){
-    eventCooldown = 2;
-    const roll = Math.random();
-    if(roll<0.45){ // 단일 카드 급등/급락
-      const c = randOf(CARDS); const m = state.market[c.key];
-      const up = Math.random()<0.62;
-      m.m = Math.max(0.35, Math.min(3.6, m.m * (up? 1.18+Math.random()*0.25 : 0.82-Math.random()*0.15)));
-      pushNews(`${up?'📈':'📉'} <b>${c.emoji} ${c.name}</b> 시세 ${up?'급등':'급락'}! 현재 x${m.m.toFixed(2)}`);
-    } else if(roll<0.8){ // 등급 단위 이벤트
-      const rk = randOf(['rare','epic','legendary','mythic']);
-      const up = Math.random()<0.6;
-      for(const c of CARDS) if(c.rarity===rk){ const m=state.market[c.key]; m.m=Math.max(0.35,Math.min(3.6, m.m*(up?1.12:0.9))); }
-      pushNews(`${up?'🔥':'❄️'} <b>${RARITY[rk].name}</b> 카드 전반 ${up?'수요 폭증':'인기 하락'}`);
-    } else { // 테마 이벤트
-      const th = randOf(['동물','우주','신화','사이버']);
-      const up = Math.random()<0.6;
-      for(const c of CARDS) if(c.theme===th){ const m=state.market[c.key]; m.m=Math.max(0.35,Math.min(3.6, m.m*(up?1.12:0.9))); }
-      pushNews(`${up?'🌟':'🌧️'} <b>${th} 테마</b> 컬렉터 ${up?'유입':'이탈'} — 시세 ${up?'상승':'하락'}`);
-    }
+  if(Math.random()>=0.5) return;       // 50% 확률로 이벤트
+  eventCooldown = 1;
+  const roll = Math.random();
+  if(roll<0.12){ // 🚀 메가 급등(떡상)
+    const c=randOf(CARDS); const f=1.6+Math.random()*0.9; const nm=bump(c.key,f); const pct=Math.round((f-1)*100);
+    pushNews(`🚀🚀 <b>${c.emoji} ${c.name}</b> 떡상!! +${pct}% → x${nm.toFixed(2)}`);
+    if(owns(c.key)){ toast(`🚀 보유 카드 <b>${c.name}</b> 떡상! +${pct}%`,'gold'); sfx('reveal',4); bigRevealFx(4); floatMoney('🚀 +'+pct+'%'); }
+  } else if(roll<0.20){ // 💥 폭락
+    const c=randOf(CARDS); const f=0.5-Math.random()*0.15; const nm=bump(c.key,f); const pct=Math.round((f-1)*100);
+    pushNews(`💥 <b>${c.emoji} ${c.name}</b> 폭락… ${pct}% → x${nm.toFixed(2)}`);
+    if(owns(c.key)){ toast(`💥 보유 카드 <b>${c.name}</b> 폭락…`,'bad'); sfx('error'); }
+  } else if(roll<0.52){ // 단일 급등/급락
+    const c=randOf(CARDS); const up=Math.random()<0.6; const f=up?1.2+Math.random()*0.3:0.82-Math.random()*0.14; const nm=bump(c.key,f);
+    pushNews(`${up?'📈':'📉'} <b>${c.emoji} ${c.name}</b> ${up?'급등':'급락'} → x${nm.toFixed(2)}`);
+    if(up && owns(c.key)) toast(`📈 보유 <b>${c.name}</b> +${Math.round((f-1)*100)}%`,'good');
+  } else if(roll<0.78){ // 등급 이벤트
+    const rk=randOf(['rare','epic','legendary','mythic']); const up=Math.random()<0.6;
+    for(const c of CARDS) if(c.rarity===rk) bump(c.key, up?1.15:0.9);
+    pushNews(`${up?'🔥':'❄️'} <b>${RARITY[rk].name}</b> 등급 전반 ${up?'수요 폭증':'인기 하락'}`);
+  } else { // 테마 이벤트
+    const th=randOf(ALL_THEMES); const up=Math.random()<0.6;
+    for(const c of CARDS) if(c.theme===th) bump(c.key, up?1.15:0.9);
+    pushNews(`${up?'🌟':'🌧️'} <b>${th} 테마</b> 컬렉터 ${up?'유입':'이탈'} — 시세 ${up?'상승':'하락'}`);
   }
 }
 function pushNews(html){
@@ -715,7 +947,12 @@ function pushNews(html){
 }
 
 /* ---------- 10. 렌더링 ---------- */
-function renderAll(){ renderShop(); renderInventory(); renderMarket(); refreshWallet(); renderRelief(); }
+function renderAll(){ renderShop(); renderInventory(); renderMarket(); refreshWallet(); renderRelief(); renderLuck(); updateAucBadge(); }
+function renderLuck(){
+  const pct=Math.min(100, Math.round(state.luck/PITY_MAX*100));
+  const bar=$('luckBar'); if(bar) bar.style.width=pct+'%';
+  const t=$('luckTxt'); if(t) t.textContent = state.luck>=PITY_MAX ? '가득! 다음 개봉 에픽 보장 🍀' : pct+'%';
+}
 
 let walletTween=null;
 function refreshWallet(){
@@ -749,6 +986,7 @@ function renderShop(){
   const g=$('shopGrid'); g.innerHTML='';
   for(const box of BOXES){
     const can = state.money>=box.price;
+    const can10 = state.money>=Math.round(box.price*10*0.95);
     const el=document.createElement('div'); el.className='box-card';
     el.innerHTML=
       `<div class="glow" style="background:${RARITY[topRarity(box)].color}"></div>
@@ -759,6 +997,7 @@ function renderShop(){
        <div class="odds">${oddsBar(box)}</div>
        <div class="box-foot">
          <div><div class="box-price">💰 ${fmt(box.price)}</div><div class="cnt">${box.count}장 / 회</div></div>
+         <button class="multi-btn" ${can10?'':'disabled'} data-multi="${box.key}" title="10연속 개봉 (5% 할인)">×10</button>
          <button class="open-btn" ${can?'':'disabled'} data-box="${box.key}">${can?'개봉':'자금부족'}</button>
        </div>`;
     g.appendChild(el);
@@ -821,7 +1060,8 @@ function renderInventory(){
        <div class="c-val">💰<span class="pv">${fmt(val)}</span>${tArrow}</div>
        <div class="c-actions">
          <button class="sell" data-act="sell" data-id="${it.id}">판매</button>
-         <button data-act="appraise" data-id="${it.id}">🔍 감정</button>
+         <button data-act="appraise" data-id="${it.id}" title="재감정">🔍</button>
+         <button data-act="auction" data-id="${it.id}" title="경매 출품">🔨</button>
        </div>`;
     g.appendChild(el);
   }
@@ -910,6 +1150,21 @@ function bigRevealFx(rank){
     document.body.appendChild(c); setTimeout(()=>c.remove(),1000);
   }
 }
+function screenShake(){
+  document.body.classList.remove('shake'); void document.body.offsetWidth;
+  document.body.classList.add('shake'); setTimeout(()=>document.body.classList.remove('shake'),430);
+}
+function floatText(text, color, x, y){
+  const el=document.createElement('div'); el.className='floatup'; el.textContent=text;
+  if(color) el.style.color=color;
+  el.style.left=(x!=null?x:window.innerWidth/2)+'px';
+  el.style.top=(y!=null?y:120)+'px';
+  document.body.appendChild(el); setTimeout(()=>el.remove(),1100);
+}
+function floatMoney(text){
+  const r=$('money').getBoundingClientRect();
+  floatText(text, '#ffd24a', r.left, r.bottom+6);
+}
 let toastQueue=[];
 function toast(msg,type){
   const el=document.createElement('div'); el.className='toast '+(type||'');
@@ -949,7 +1204,8 @@ function showStats(){
   $('statBody').innerHTML=
     [['개봉한 상자',s.opened+'개'],['획득한 카드',s.pulled+'장'],['판매한 카드',s.sold+'장'],
      ['총 수익','💰'+fmt(s.earned)],['총 지출','💰'+fmt(s.spent)],['순자산','💰'+fmt(netWorth())],
-     ['보유 카드',state.inv.length+'장'],['구제 사용',s.reliefs+'회']]
+     ['도감 수집',`${Object.keys(state.ownedEver).length}/${CARDS.length}`],['보유 카드',state.inv.length+'장'],
+     ['경매 낙찰',(s.aucWon||0)+'회'],['경매 판매',(s.aucSold||0)+'회'],['구제 사용',s.reliefs+'회']]
     .map(([k,v])=>`<div class="s"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
   const b=s.best;
   $('bestPull').innerHTML = b
@@ -958,8 +1214,159 @@ function showStats(){
   $('statsModal').classList.remove('hidden');
 }
 
+/* ---------- 13.5 경매장 (입찰 / 낙찰) ---------- */
+const AUC_MAX_BUY = 3;
+let aucOpen = false;
+function cardValueOf(key, cond, effects){
+  let v = CARD_BY_KEY[key].base * COND_BY_KEY[cond].mul * marketMul(key);
+  for(const e of effects) v *= EFFECTS[e].mul;
+  return Math.max(1, Math.round(v));
+}
+// 구매 경매 매물 생성 (AI 출품)
+function spawnBuyLot(){
+  const rk = weightedPick([['uncommon',16],['rare',34],['epic',30],['legendary',16],['mythic',4]]);
+  const themes=[randOf(ALL_THEMES)];
+  const def=pickCard({themes}, rk, themes);
+  const fakeBox={condBoost:2, eff:0.5, limBoost:3, second:0.2};
+  const cond=rollCondition(fakeBox), effects=rollEffects(fakeBox);
+  const val=cardValueOf(def.key, cond, effects);
+  state.auctions.push({
+    id:'L'+(state.aucSeq++), side:'buy', key:def.key, cond, effects, val0:val,
+    bid:Math.max(5, Math.round(val*(0.25+Math.random()*0.2))),
+    leader:null, lastBy:null, minInc:Math.max(2, Math.round(val*0.05)),
+    endsAt:Date.now()+(24000+Math.random()*22000), myEscrow:0,
+    aiMax:Math.round(val*(0.85+Math.random()*0.5)), war:Math.random()<0.3, log:[], done:false
+  });
+}
+// 내 카드 경매 출품
+function listForAuction(id){
+  const it=invMap.get(id); if(!it) return;
+  const val=cardValue(it); const rank=RARITY[CARD_BY_KEY[it.key].rarity].rank;
+  const hype=(it.effects.includes('limited')?1:0)+(it.effects.includes('holo')?0.4:0)+rank*0.18+Math.random()*0.4;
+  const war=Math.random() < Math.min(0.85, 0.2+rank*0.12+(it.effects.length?0.2:0));
+  const aiMax=Math.round(val*(0.8+Math.min(1.9, hype)));   // 최대 ~2.7배까지 경쟁
+  const oi=state.inv.indexOf(it); if(oi>=0) state.inv.splice(oi,1); invMap.delete(id);
+  state.auctions.push({
+    id:'L'+(state.aucSeq++), side:'sell', key:it.key, cond:it.cond, effects:it.effects.slice(), fav:it.fav, val0:val,
+    bid:Math.max(5, Math.round(val*0.6)), reserve:Math.round(val*0.6),
+    leader:null, lastBy:null, minInc:Math.max(2, Math.round(val*0.06)),
+    endsAt:Date.now()+30000, aiMax, war, log:[], done:false
+  });
+  toast(`🔨 <b>${CARD_BY_KEY[it.key].name}</b> 경매 출품! (예상 💰${fmt(val)})`,'gold');
+  sfx('click'); save(); renderInventory(); renderRelief(); updateAucBadge(); if(aucOpen) renderAuction();
+}
+function nextBid(lot){ return lot.bid + (lot.leader===null?0:lot.minInc); }
+function pushLog(lot, by, amt){ (lot.log=lot.log||[]).unshift({by,amt}); if(lot.log.length>4) lot.log.pop(); }
+function playerBid(lotId){
+  const lot=state.auctions.find(l=>l.id===lotId);
+  if(!lot || lot.done || lot.side!=='buy') return;
+  if(lot.leader==='you'){ toast('이미 최고 입찰자입니다',''); return; }
+  const amt=nextBid(lot);
+  if(state.money<amt){ toast('자금이 부족합니다 💸','bad'); sfx('error'); return; }
+  state.money-=amt; lot.myEscrow=amt; lot.bid=amt; lot.leader='you'; lot.lastBy='나';
+  pushLog(lot,'나',amt);
+  if(lot.endsAt-Date.now()<5000) lot.endsAt=Date.now()+5000;   // 안티 스나이프
+  sfx('coin'); refreshWallet(); updateAucBadge(); if(aucOpen) renderAuction(); save();
+}
+function aiMaybeBid(lot, now){
+  const amt=nextBid(lot);
+  if(amt>lot.aiMax) return;                       // AI 한계가 초과
+  const room=(lot.aiMax-lot.bid)/lot.aiMax;
+  let p=0.14 + room*0.5 + (lot.war?0.25:0);
+  if(lot.endsAt-now<6000) p+=0.25;
+  if(lot.side==='buy' && lot.leader==='you') p+=0.22;   // 당신과 경쟁
+  if(Math.random()>=p) return;
+  const wasYou=(lot.leader==='you');
+  if(wasYou){ state.money+=lot.myEscrow; lot.myEscrow=0; }  // 환불
+  let bidAmt=amt;
+  if(lot.war && Math.random()<0.4) bidAmt=Math.min(lot.aiMax, amt+lot.minInc*(1+(Math.random()*3|0)));
+  lot.bid=bidAmt; lot.leader=randOf(AI_NAMES); lot.lastBy=lot.leader; pushLog(lot,lot.leader,bidAmt);
+  if(lot.endsAt-now<5000) lot.endsAt=now+5000;
+  if(wasYou){ toast(`⚠️ <b>${CARD_BY_KEY[lot.key].name}</b> 경매에서 밀렸습니다! (${lot.leader} 💰${fmt(bidAmt)})`,'bad'); sfx('error'); refreshWallet(); }
+}
+function resolveLot(lot){
+  lot.done=true; const def=CARD_BY_KEY[lot.key];
+  if(lot.side==='buy'){
+    if(lot.leader==='you'){
+      const inst={id:state.nextId++, key:lot.key, cond:lot.cond, effects:lot.effects.slice(), fav:false};
+      inst.isNew=!state.ownedEver[lot.key]; state.ownedEver[lot.key]=true;
+      state.inv.push(inst); invMap.set(inst.id,inst);
+      state.stats.pulled++; state.stats.aucWon=(state.stats.aucWon||0)+1;
+      const profit=lot.val0-lot.bid;
+      toast(`🔨 낙찰! <b>${def.name}</b> 💰${fmt(lot.bid)} 획득${profit>0?` — 시세보다 💰${fmt(profit)} 이득!`:''}`,'gold');
+      sfx('reveal',4); bigRevealFx(4); screenShake(); floatMoney('🔨 낙찰!');
+    }
+    // 패찰 시 에스크로는 밀릴 때 이미 환불됨
+  } else {
+    if(lot.leader && lot.bid>=lot.reserve){
+      state.money+=lot.bid; state.stats.earned+=lot.bid; state.stats.sold++; state.stats.aucSold=(state.stats.aucSold||0)+1;
+      const over=lot.bid-lot.val0;
+      toast(`🔨 낙찰 성공! <b>${def.name}</b> → 💰${fmt(lot.bid)}${over>0?` (시세 +💰${fmt(over)}!)`:''} · 낙찰자 ${lot.leader}`,'gold');
+      sfx('coin'); floatMoney('+💰'+fmt(lot.bid)); if(over>0){ bigRevealFx(4); screenShake(); }
+    } else {
+      const inst={id:state.nextId++, key:lot.key, cond:lot.cond, effects:lot.effects.slice(), fav:lot.fav};
+      state.inv.push(inst); invMap.set(inst.id,inst);
+      toast(`🔨 유찰 — <b>${def.name}</b> 카드가 반환되었습니다`,'bad');
+    }
+  }
+  save(); refreshWallet(); renderInventory(); renderRelief();
+}
+function aucTick(){
+  const now=Date.now();
+  const buyCount=state.auctions.filter(l=>l.side==='buy'&&!l.done).length;
+  if(buyCount<AUC_MAX_BUY && Math.random()<0.55) spawnBuyLot();
+  for(const lot of state.auctions){
+    if(lot.done) continue;
+    if(now>=lot.endsAt){ resolveLot(lot); continue; }
+    aiMaybeBid(lot, now);
+  }
+  state.auctions=state.auctions.filter(l=>!l.done);
+  updateAucBadge();
+  if(aucOpen) renderAuction();
+}
+function updateAucBadge(){
+  const n=state.auctions.filter(l=>!l.done).length;
+  const b=$('aucBadge'); if(b){ b.textContent=n; b.style.display=n?'inline-flex':'none'; }
+}
+function fmtTime(ms){ return Math.max(0,Math.ceil(ms/1000))+'s'; }
+function openAuction(){ aucOpen=true; sfx('click'); renderAuction(); $('aucModal').classList.remove('hidden'); }
+function closeAuction(){ aucOpen=false; $('aucModal').classList.add('hidden'); }
+function renderAuction(){
+  const now=Date.now();
+  $('aucFunds').textContent=fmt(state.money);
+  const buy=state.auctions.filter(l=>l.side==='buy'&&!l.done).sort((a,b)=>a.endsAt-b.endsAt);
+  const sell=state.auctions.filter(l=>l.side==='sell'&&!l.done).sort((a,b)=>a.endsAt-b.endsAt);
+  $('aucBuy').innerHTML = buy.length? buy.map(l=>lotHTML(l,now)).join('') : `<div class="auc-empty">진행 중인 매물이 없습니다. 곧 새 카드가 경매에 등장합니다! ⏳</div>`;
+  $('aucSell').innerHTML = sell.length? sell.map(l=>lotHTML(l,now)).join('') : `<div class="auc-empty">출품한 카드가 없습니다.<br>컬렉션의 🔨 버튼으로 카드를 경매에 올려보세요!</div>`;
+}
+function lotHTML(l, now){
+  const def=CARD_BY_KEY[l.key], rar=RARITY[def.rarity];
+  const left=l.endsAt-now, urgent=left<6000;
+  const effs=l.effects.map(e=>EFFECTS[e].icon).join(' ');
+  const leadTxt=l.leader ? (l.leader==='you'?'<b class="lead-you">내가 최고가 ✓</b>':`최고: ${l.leader}`) : '입찰 없음';
+  let act;
+  if(l.side==='buy'){
+    const mine=l.leader==='you';
+    act=`<button class="auc-bid" data-bid="${l.id}" ${mine?'disabled':''}>${mine?'최고가 ✓':`입찰<br>💰${fmt(nextBid(l))}`}</button>`;
+  } else {
+    act=`<div class="auc-side-info">예상<br>💰${fmt(l.val0)}</div>`;
+  }
+  const newTag = (l.side==='buy' && !state.ownedEver[l.key]) ? '<span class="war" style="background:#46a6ff;color:#021">도감NEW</span>' : '';
+  return `<div class="auc-lot ${urgent?'urgent':''} ${l.leader==='you'?'mine':''}" style="--rc:${rar.color}">
+      <div class="auc-emoji">${def.emoji}</div>
+      <div class="auc-main">
+        <div class="auc-name">${def.name} ${effs} ${l.war?'<span class="war">🔥쟁탈전</span>':''} ${newTag}</div>
+        <div class="auc-meta"><span style="color:${rar.color};font-weight:800">${rar.name}</span> · ${COND_BY_KEY[l.cond].name}${l.side==='buy'?` · 추정 💰${fmt(l.val0)}`:''}</div>
+        <div class="auc-bidrow"><span class="auc-curbid">💰${fmt(l.bid)}</span><span class="auc-lead">${leadTxt}</span><span class="auc-time ${urgent?'u':''}">⏱${fmtTime(left)}</span></div>
+      </div>
+      <div class="auc-act">${act}</div>
+    </div>`;
+}
+
 /* ---------- 14. 이벤트 바인딩 ---------- */
 $('shopGrid').addEventListener('click',e=>{
+  const mb=e.target.closest('[data-multi]');
+  if(mb){ sfx('click'); openMulti(BOX_BY_KEY[mb.dataset.multi], 10); return; }
   const btn=e.target.closest('[data-box]'); if(!btn) return;
   sfx('click'); openBox(BOX_BY_KEY[btn.dataset.box], false);
 });
@@ -968,6 +1375,7 @@ $('invGrid').addEventListener('click',e=>{
   const id=+t.dataset.id, act=t.dataset.act;
   if(act==='sell') sellOne(id);
   else if(act==='appraise') appraise(id);
+  else if(act==='auction') listForAuction(id);
   else if(act==='fav') toggleFav(id);
 });
 $('filterChips').addEventListener('click',e=>{
@@ -995,6 +1403,11 @@ $('bigBox').addEventListener('click',doReveal);
 $('revealSkip').addEventListener('click',revealSkipAll);
 $('revealDone').addEventListener('click',closeReveal);
 $('reveal').addEventListener('click',e=>{ if(e.target.id==='reveal' && $('revealFoot').style.display==='flex') closeReveal(); });
+// 경매장
+$('aucBtn').addEventListener('click',openAuction);
+$('aucClose').addEventListener('click',closeAuction);
+$('aucModal').addEventListener('click',e=>{ if(e.target.id==='aucModal') closeAuction(); });
+$('aucBody').addEventListener('click',e=>{ const b=e.target.closest('[data-bid]'); if(b) playerBid(b.dataset.bid); });
 
 // 무료상자 타이머 UI
 function tickFreeBtn(){
@@ -1006,10 +1419,14 @@ function tickFreeBtn(){
 /* ---------- 15. 부팅 ---------- */
 load();
 $('muteBtn').textContent=state.muted?'🔇':'🔊';
+// 경매장 초기 매물 시드
+if(!state.auctions.length){ for(let i=0;i<2;i++) spawnBuyLot(); }
 renderAll(); renderNews(); tickFreeBtn();
 
 // 시세 루프 (1.6초)
 setInterval(()=>{ tickMarket(); liveUpdate(); save(); }, 1600);
+// 경매 루프 (1초) — AI 입찰/마감
+setInterval(aucTick, 1000);
 // UI 루프 (0.5초) — 타이머/순자산
 setInterval(()=>{ tickFreeBtn(); }, 500);
 

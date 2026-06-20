@@ -249,6 +249,7 @@
   .auc-col-h{font-size:12px; font-weight:800; color:var(--dim); text-transform:uppercase; letter-spacing:1px; margin-bottom:8px; padding-bottom:6px; border-bottom:1px solid var(--line);}
   .auc-col-h span{font-weight:500; text-transform:none; letter-spacing:0; opacity:.7; margin-left:6px;}
   .auc-empty{font-size:12.5px; color:var(--dim); text-align:center; padding:26px 10px; line-height:1.6;}
+  #aucBuy, #aucSell{max-height:60vh; overflow-y:auto; padding-right:4px;}
   .auc-lot{display:flex; align-items:center; gap:10px; padding:10px; margin-bottom:9px; border-radius:12px; border:1px solid var(--line);
     border-left:4px solid var(--rc,#555); background:linear-gradient(120deg, rgba(255,255,255,.04), rgba(0,0,0,.18)); transition:.15s;}
   .auc-lot.mine{background:linear-gradient(120deg, rgba(76,212,131,.14), rgba(0,0,0,.18));}
@@ -372,11 +373,11 @@
     <div class="auc-hint">매물에 <b>입찰</b>하면 AI 컬렉터들과 실시간 경쟁! 마감 시 최고가가 <b>낙찰</b>됩니다. 내 카드는 컬렉션의 🔨 버튼으로 출품하세요.</div>
     <div id="aucBody" class="auc-cols">
       <div class="auc-col">
-        <div class="auc-col-h">🛒 구매 경매 <span>AI가 내놓은 매물</span></div>
+        <div class="auc-col-h">🛒 구매 경매 <span id="aucBuyN">0개 매물</span></div>
         <div id="aucBuy"></div>
       </div>
       <div class="auc-col">
-        <div class="auc-col-h">📤 내 출품 <span>내가 올린 카드</span></div>
+        <div class="auc-col-h">📤 내 출품 <span id="aucSellN">0개</span></div>
         <div id="aucSell"></div>
       </div>
     </div>
@@ -1215,7 +1216,7 @@ function showStats(){
 }
 
 /* ---------- 13.5 경매장 (입찰 / 낙찰) ---------- */
-const AUC_MAX_BUY = 3;
+const AUC_MAX_BUY = 16;
 let aucOpen = false;
 function cardValueOf(key, cond, effects){
   let v = CARD_BY_KEY[key].base * COND_BY_KEY[cond].mul * marketMul(key);
@@ -1313,8 +1314,10 @@ function resolveLot(lot){
 }
 function aucTick(){
   const now=Date.now();
-  const buyCount=state.auctions.filter(l=>l.side==='buy'&&!l.done).length;
-  if(buyCount<AUC_MAX_BUY && Math.random()<0.55) spawnBuyLot();
+  let buyCount=state.auctions.filter(l=>l.side==='buy'&&!l.done).length;
+  // 매물을 빠르게(한 틱에 여러 개) 보충해 항상 가득 차게
+  let spawned=0;
+  while(buyCount<AUC_MAX_BUY && spawned<3 && Math.random()<0.85){ spawnBuyLot(); buyCount++; spawned++; }
   for(const lot of state.auctions){
     if(lot.done) continue;
     if(now>=lot.endsAt){ resolveLot(lot); continue; }
@@ -1336,6 +1339,8 @@ function renderAuction(){
   $('aucFunds').textContent=fmt(state.money);
   const buy=state.auctions.filter(l=>l.side==='buy'&&!l.done).sort((a,b)=>a.endsAt-b.endsAt);
   const sell=state.auctions.filter(l=>l.side==='sell'&&!l.done).sort((a,b)=>a.endsAt-b.endsAt);
+  const bn=$('aucBuyN'); if(bn) bn.textContent=buy.length+'개 매물';
+  const sn=$('aucSellN'); if(sn) sn.textContent=sell.length+'개';
   $('aucBuy').innerHTML = buy.length? buy.map(l=>lotHTML(l,now)).join('') : `<div class="auc-empty">진행 중인 매물이 없습니다. 곧 새 카드가 경매에 등장합니다! ⏳</div>`;
   $('aucSell').innerHTML = sell.length? sell.map(l=>lotHTML(l,now)).join('') : `<div class="auc-empty">출품한 카드가 없습니다.<br>컬렉션의 🔨 버튼으로 카드를 경매에 올려보세요!</div>`;
 }
@@ -1419,8 +1424,8 @@ function tickFreeBtn(){
 /* ---------- 15. 부팅 ---------- */
 load();
 $('muteBtn').textContent=state.muted?'🔇':'🔊';
-// 경매장 초기 매물 시드
-if(!state.auctions.length){ for(let i=0;i<2;i++) spawnBuyLot(); }
+// 경매장 초기 매물 시드 (넉넉하게 8개부터 시작)
+{ let bc=state.auctions.filter(l=>l.side==='buy'&&!l.done).length; for(; bc<8; bc++) spawnBuyLot(); }
 renderAll(); renderNews(); tickFreeBtn();
 
 // 시세 루프 (1.6초)

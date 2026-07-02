@@ -251,6 +251,24 @@
   #selkeys { font-size: 11.5px; opacity: .55; margin-top: 10px; }
   #selkeys span { border: 1px solid #555; border-radius: 4px; padding: 1px 6px; margin: 0 2px; }
 
+  #optrow {
+    margin-top: 14px; display: flex; gap: 7px; align-items: center;
+    font-size: 12px; flex-wrap: wrap; justify-content: center;
+  }
+  .optlab { opacity: .55; margin: 0 2px 0 12px; font-weight: 700; }
+  .optlab:first-child { margin-left: 0; }
+  .chip {
+    font-family: inherit; font-size: 12.5px; font-weight: 700;
+    padding: 8px 16px; border-radius: 999px;
+    border: 1px solid #ffffff22; background: #ffffff0a; color: #ccd;
+    cursor: pointer; transition: all .12s;
+  }
+  .chip:hover { border-color: #ffffff55; }
+  .chip.on {
+    border-color: var(--gold); color: var(--gold);
+    background: #3a2f1466; box-shadow: 0 0 14px #ffcc5522;
+  }
+
   /* ---------- Game over ---------- */
   #over { display: none; }
   #over h1 { font-size: 54px; margin: 0 0 6px; color: #ff5566; text-shadow: 0 0 30px #ff335588; letter-spacing: 4px; }
@@ -315,7 +333,7 @@
 <!-- Title -->
 <div id="title" class="overlay">
   <h1>LEGENDS ARENA</h1>
-  <div class="sub">20인의 전설 · 80가지 고유 스킬 · 끝없는 전장</div>
+  <div class="sub">20인의 전설 · 80가지 고유 스킬 · AI 듀얼 & 웨이브 생존</div>
   <div class="blink">▶ 클릭하여 시작</div>
 </div>
 
@@ -325,6 +343,15 @@
   <div id="selbody">
     <div id="grid"></div>
     <div id="detail"></div>
+  </div>
+  <div id="optrow">
+    <span class="optlab">모드</span>
+    <button class="chip" data-mode="duel">⚔️ AI 듀얼 1v1</button>
+    <button class="chip" data-mode="wave">🌊 웨이브 생존</button>
+    <span class="optlab">속도</span>
+    <button class="chip" data-pace="0.65">🐢 느긋</button>
+    <button class="chip" data-pace="0.8">표준</button>
+    <button class="chip" data-pace="1">⚡ 쾌속</button>
   </div>
   <div id="selfoot">
     <button class="btn ghost" id="randBtn">🎲 무작위</button>
@@ -465,6 +492,7 @@ function resetState() {
     time: 0, frame: 0, running: false,
     rewind: [],
     zid: 0,
+    mode: 'wave', duel: null, duelPause: 0,
   });
 }
 resetState();
@@ -568,6 +596,10 @@ function pickup(x, y, type, amt) {
 function status(e, k, o = {}) {
   if (e.dead) return;
   const st = e.status;
+  // the AI duelist shakes off hard CC twice as fast
+  const ccMul = e.type === 'duelist' ? 0.5 : 1;
+  if (k === 'freeze' || k === 'stun' || k === 'knockup') o = Object.assign({}, o, { t: Math.round((o.t || 60) * ccMul) });
+  if (k === 'chill') o = Object.assign({}, o, { freezeT: Math.round((o.freezeT || 100) * ccMul) });
   switch (k) {
     case 'burn':
       st.burn = { t: Math.max(st.burn ? st.burn.t : 0, o.t || 180), dps: Math.max(st.burn ? st.burn.dps : 0, o.dps || 6) };
@@ -671,6 +703,7 @@ function aimAng() { return Math.atan2(M.y - p.y, M.x - p.x); }
 
 function damageEnemy(e, dmg, o = {}) {
   if (!e || e.dead) return 0;
+  if (e.type === 'duelist' && S.duelPause > 0) return 0;
   const st = playerStats();
   let crit = false;
   if (!o.noCrit) {
@@ -762,10 +795,11 @@ function killEnemy(e, ang) {
     parts(e.x, e.y, { count: 10, color: '#ff7a1f', speed: 5, life: 26, size: 3 });
   }
   if (CH.onKill) CH.onKill(e);
+  if (e.type === 'duelist') duelRoundEnd(true);
 }
 
 function damagePlayer(amount, from) {
-  if (p.hp <= 0 || p.iframes > 0 || p.invulnT > 0 || p.phase) return;
+  if (p.hp <= 0 || p.iframes > 0 || p.invulnT > 0 || p.phase || S.duelPause > 0) return;
   if (CH.id === 'zephyr' && Math.random() < 0.15) {
     S.notices.push({ text: '회피!', color: '#a6ffe3', t: 40, max: 40, big: false, small: true });
     parts(p.x, p.y, { count: 8, color: '#a6ffe3', speed: 4, life: 18, size: 2 });
@@ -794,7 +828,25 @@ function damagePlayer(amount, from) {
     p.vx += Math.cos(ang2) * 7; p.vy += Math.sin(ang2) * 7;
   }
   parts(p.x, p.y, { count: 14, color: '#ff3355', speed: 6, life: 28, size: 4 });
-  if (p.hp <= 0) { p.hp = 0; gameOver(); }
+  if (p.hp <= 0) { p.hp = 0; playerDown(); }
+}
+
+// DoT / zone drain on the player: no knockback, no iframes granted
+function drainPlayer(amt, color) {
+  if (p.hp <= 0 || p.invulnT > 0 || p.phase || S.duelPause > 0) return;
+  if (p.shield > 0) {
+    const a = Math.min(p.shield, amt);
+    p.shield -= a; amt -= a;
+    if (amt <= 0) return;
+  }
+  p.hp -= amt;
+  dmgNum(p.x + rand(-8, 8), p.y - 6, amt, { small: true, color: color || '#ff5577' });
+  if (p.hp <= 0) { p.hp = 0; playerDown(); }
+}
+
+function playerDown() {
+  if (S.mode === 'duel') duelRoundEnd(false);
+  else gameOver();
 }
 
 function damageSummon(s, amount) {
@@ -933,6 +985,8 @@ function gameOver() {
   view = 'over';
   hideHUD();
   UI.over.style.display = 'flex';
+  UI.over.querySelector('h1').textContent = '전사';
+  UI.over.querySelector('h1').style.color = '#ff5566';
   UI.ostats.innerHTML =
     `<b style="color:${CH.color}">${CH.glyph} ${CH.name}</b> · ${CH.title}<br>` +
     `점수 <b style="color:#ffcc55">${S.score.toLocaleString()}</b> · ` +
@@ -2085,6 +2139,363 @@ function voltHit(e) {
 }
 
 // ================================================================
+//  AI DUELIST (1v1 mode) — the AI plays one of the 20 heroes
+// ================================================================
+// -- AI-side attack primitives (all target the player) --
+function aiShot(e, o = {}) {
+  const n = o.n || 1;
+  const base = Math.atan2(p.y - e.y, p.x - e.x);
+  for (let i = 0; i < n; i++) {
+    const aa = base + (n > 1 ? (i - (n - 1) / 2) * (o.spread || .2) : 0) + rand(-.03, .03);
+    eproj({ x: e.x, y: e.y, vx: Math.cos(aa) * (o.spd || 4), vy: Math.sin(aa) * (o.spd || 4),
+      r: o.r || 6, dmg: o.dmg || 9, color: o.color || e.color, life: o.life || 240,
+      home: o.home || 0, pullP: o.pullP || 0, onHitP: o.onHitP });
+  }
+  SFX.shoot();
+}
+function aiMelee(e, range, dmg, o = {}) {
+  const d = Math.hypot(p.x - e.x, p.y - e.y);
+  const aa = Math.atan2(p.y - e.y, p.x - e.x);
+  slashFx(e.x + Math.cos(aa) * range * .5, e.y + Math.sin(aa) * range * .5, aa, range, o.color || e.color);
+  SFX.swing();
+  if (d < range + p.r) {
+    damagePlayer(dmg, e);
+    if (o.knock) { p.vx += Math.cos(aa) * o.knock; p.vy += Math.sin(aa) * o.knock; }
+    if (o.stun) p.stunT = Math.max(p.stunT, o.stun);
+    if (o.heal) aiHeal(e, o.heal);
+  }
+}
+function aiTele(x, y, r, delay, dmg, color, o = {}) {
+  zone({ x, y, r, life: delay, every: 9999, type: 'target', color, hostile: true,
+    onEnd(z) {
+      if (S.duelPause > 0) return;
+      SFX.boom(); shake(5, 6);
+      shockFx(z.x, z.y, color, r * 1.1);
+      parts(z.x, z.y, { count: 14, color, speed: 5, life: 26, size: 3 });
+      if (o.bolt) { beamFx(z.x + rand(-6, 6), -20, z.x, z.y, 5, '#fffbe0', 10); }
+      if (Math.hypot(p.x - z.x, p.y - z.y) < r + p.r) {
+        damagePlayer(dmg, z);
+        if (o.slow) p.slowT = Math.max(p.slowT, o.slow);
+        if (o.stun) p.stunT = Math.max(p.stunT, o.stun);
+        if (o.poison) p.poison = { t: 240, dps: o.poison };
+      }
+      if (o.onEnd) o.onEnd(z);
+    } });
+}
+function aiBeam(e, delay, len, w2, dmg, color, o = {}) {
+  const aa = Math.atan2(p.y - e.y, p.x - e.x) + (o.off || 0);
+  const sx = e.x, sy = e.y;
+  zone({ x: sx, y: sy, r: 6, life: delay, every: 9999, type: 'beamwarn', color, hostile: true, ang: aa, len,
+    onEnd(z) {
+      if (S.duelPause > 0) return;
+      SFX.beam(); shake(6, 7);
+      const x2 = sx + Math.cos(aa) * len, y2 = sy + Math.sin(aa) * len;
+      beamFx(sx, sy, x2, y2, w2, color, 14);
+      beamFx(sx, sy, x2, y2, w2 * 2.4, color + '44', 14);
+      if (segDist(p.x, p.y, sx, sy, x2, y2) < w2 / 2 + p.r) damagePlayer(dmg, { x: sx, y: sy });
+      if (o.onFire) o.onFire(sx, sy, aa);
+    } });
+}
+function aiRing(e, r, dmg, color, o = {}) {
+  SFX.boom();
+  shockFx(e.x, e.y, color, r * 1.05);
+  parts(e.x, e.y, { count: 16, color, speed: 5, life: 26, size: 3 });
+  const d = Math.hypot(p.x - e.x, p.y - e.y);
+  const inHit = o.band ? Math.abs(d - r) < (o.bandW || 42) : d < r + p.r;
+  if (inHit) {
+    damagePlayer(dmg, e);
+    if (o.knock) { const aa = Math.atan2(p.y - e.y, p.x - e.x); p.vx += Math.cos(aa) * o.knock; p.vy += Math.sin(aa) * o.knock; }
+    if (o.slow) p.slowT = Math.max(p.slowT, o.slow);
+    if (o.stun) p.stunT = Math.max(p.stunT, o.stun);
+  }
+}
+function aiLunge(e, mult) {
+  const aa = Math.atan2(p.y - e.y, p.x - e.x);
+  e.knockx += Math.cos(aa) * (mult || 14);
+  e.knocky += Math.sin(aa) * (mult || 14);
+  SFX.dash();
+  parts(e.x, e.y, { count: 8, color: e.color, speed: 3, life: 16, size: 3, angle: aa + Math.PI, spread: .7 });
+}
+function aiBlink(e, tx, ty) {
+  parts(e.x, e.y, { count: 12, color: e.color, speed: 4, life: 18, size: 3 });
+  e.x = clamp(tx, 30, W - 30); e.y = clamp(ty, 30, H - 30);
+  ringFx(e.x, e.y, e.color, 50);
+  SFX.dash();
+}
+function aiHeal(e, amt) {
+  e.hp = Math.min(e.maxHp, e.hp + amt);
+  parts(e.x, e.y, { count: 5, color: '#7dff9a', speed: 1.5, life: 26, size: 2.5, gravity: -.06 });
+}
+function aiHZone(o) {
+  return zone({
+    x: o.x, y: o.y, r: o.r, life: o.life || 240, every: o.every || 20,
+    type: o.type || 'fire', color: o.color, hostile: true, followE: o.followE,
+    vx: o.wander ? rand(-1, 1) : 0, vy: o.wander ? rand(-1, 1) : 0,
+    tick(z) {
+      if (o.wander) {
+        z.vx = clamp(z.vx + rand(-.12, .12), -1.4, 1.4);
+        z.vy = clamp(z.vy + rand(-.12, .12), -1.4, 1.4);
+        z.x = clamp(z.x + z.vx * z.every, 50, W - 50);
+        z.y = clamp(z.y + z.vy * z.every, 50, H - 50);
+      }
+      const d = Math.hypot(p.x - z.x, p.y - z.y);
+      if (o.pull && d > 30 && d < z.r + 60) {
+        p.x += (z.x - p.x) / d * o.pull * z.every * .4;
+        p.y += (z.y - p.y) / d * o.pull * z.every * .4;
+      }
+      const inHit = o.band ? (d > o.band[0] && d < o.band[1]) : d < z.r;
+      if (inHit) {
+        if (o.dps) drainPlayer(o.dps, o.color);
+        if (o.slow) p.slowT = Math.max(p.slowT, 24);
+        if (o.poison) p.poison = { t: 200, dps: o.poison };
+      }
+    } });
+}
+
+// -- per-hero AI kits: 4 moves each, flavored after the hero's real skills --
+const AI_KITS = {
+  kael: { pref: 46, sk: [
+    { cd: 46, when: d => d < 90, cast: e => aiMelee(e, 82, 10, { color: '#ff8095' }) },
+    { cd: 170, when: d => d < 420, cast: e => aiShot(e, { spd: 5, r: 12, dmg: 12, color: '#ff8095' }) },
+    { cd: 250, when: d => d > 110 && d < 320, cast: e => { aiLunge(e, 17); after(10, () => { if (!e.dead) aiMelee(e, 90, 12, { color: '#ffd0d8' }); }); } },
+    { cd: 950, when: () => true, cast: e => aiHZone({ x: e.x, y: e.y, r: 110, life: 280, every: 8, type: 'generic', color: '#ff4d6a', followE: e, dps: 3 }) },
+  ] },
+  ignis: { pref: 210, sk: [
+    { cd: 52, when: d => d < 460, cast: e => aiShot(e, { spd: 4.2, r: 8, dmg: 9, color: '#ff7a1f' }) },
+    { cd: 160, when: d => d < 170, cast: e => aiShot(e, { n: 5, spread: .28, spd: 3.4, r: 7, dmg: 4, life: 40, color: '#ffb31f' }) },
+    { cd: 300, when: d => d < 130, cast: e => { const ox = e.x, oy = e.y; aiBlink(e, e.x + rand(-1, 1) * 200, e.y + rand(-1, 1) * 200); aiHZone({ x: ox, y: oy, r: 80, life: 200, every: 22, type: 'fire', color: '#ff7a1f', dps: 4 }); } },
+    { cd: 1050, when: () => true, cast: e => aiBeam(e, 55, 950, 46, 26, '#ff9944', { onFire(sx, sy, aa) { for (let i = 1; i <= 4; i++) aiHZone({ x: sx + Math.cos(aa) * i * 150, y: sy + Math.sin(aa) * i * 150, r: 60, life: 200, every: 25, type: 'fire', color: '#ff7a1f', dps: 3 }); } }) },
+  ] },
+  frost: { pref: 190, sk: [
+    { cd: 58, when: d => d < 420, cast: e => aiShot(e, { n: 4, spread: .2, spd: 4.4, dmg: 5, color: '#9fdfff', onHitP: () => { p.slowT = Math.max(p.slowT, 55); } }) },
+    { cd: 260, when: d => d < 150, cast: e => aiRing(e, 140, 13, '#9fdfff', { knock: 8, slow: 90 }) },
+    { cd: 280, when: d => d < 120, cast: e => { const ox = e.x, oy = e.y; aiBlink(e, e.x + rand(-220, 220), e.y + rand(-220, 220)); aiHZone({ x: ox, y: oy, r: 85, life: 240, every: 15, type: 'ice', color: '#9fdfff', slow: true, dps: 1 }); } },
+    { cd: 1050, when: () => true, cast: e => aiHZone({ x: p.x, y: p.y, r: 145, life: 260, every: 20, type: 'blizzard', color: '#9fdfff', dps: 4, slow: true }) },
+  ] },
+  volt: { pref: 220, sk: [
+    { cd: 62, when: () => true, cast: e => aiTele(p.x + p.vx * 14, p.y + p.vy * 14, 52, 34, 12, '#ffe94d', { bolt: true }) },
+    { cd: 220, when: d => d < 300, cast: e => aiBeam(e, 22, 340, 10, 13, '#fffbb0') },
+    { cd: 290, when: d => d < 150 || d > 340, cast: e => { aiBlink(e, p.x + rand(-160, 160), p.y + rand(-160, 160)); aiRing(e, 95, 9, '#ffe94d', { stun: 22 }) } },
+    { cd: 1000, when: () => true, cast: e => { for (let i = 0; i < 6; i++) after(i * 22, () => { if (!e.dead) aiTele(p.x + rand(-60, 60), p.y + rand(-60, 60), 48, 26, 11, '#ffe94d', { bolt: true }); }); } },
+  ] },
+  nox: { pref: 60, sk: [
+    { cd: 56, when: d => d < 340, cast: e => aiShot(e, { n: 3, spread: .16, spd: 5.2, r: 5, dmg: 7, color: '#c9b3ff' }) },
+    { cd: 280, when: () => true, cast: e => { e.stealthT = 130; parts(e.x, e.y, { count: 14, color: '#8a4dff', speed: 3, life: 24, size: 3 }); } },
+    { cd: 250, when: d => d > 90, cast: e => { const aa = Math.atan2(p.y - e.y, p.x - e.x); aiBlink(e, p.x + Math.cos(aa) * 40, p.y + Math.sin(aa) * 40); after(6, () => { if (!e.dead) aiMelee(e, 74, 13, { color: '#c9b3ff' }); }); } },
+    { cd: 980, when: d => d < 420, cast: e => { for (let i = 0; i < 3; i++) after(i * 26, () => { if (e.dead) return; aiBlink(e, p.x + rand(-50, 50), p.y + rand(-50, 50)); aiMelee(e, 80, 10, { color: '#c9b3ff' }); }); } },
+  ] },
+  atlas: { pref: 52, sk: [
+    { cd: 62, when: d => d < 95, cast: e => aiMelee(e, 90, 14, { color: '#e0b380', knock: 13 }) },
+    { cd: 240, when: d => d > 110, cast: e => aiTele(p.x + p.vx * 20, p.y + p.vy * 20, 92, 42, 17, '#c98f4e', { slow: 70 }) },
+    { cd: 320, when: d => d < 170, cast: e => aiRing(e, 155, 12, '#e0b380', { knock: 12, stun: 30 }) },
+    { cd: 1050, when: () => true, cast: e => { [95, 170, 245].forEach((rr, i) => after(i * 26, () => { if (!e.dead) aiRing(e, rr, 15, '#c98f4e', { band: true, bandW: 45, knock: 10 }); })); } },
+  ] },
+  mors: { pref: 56, sk: [
+    { cd: 56, when: d => d < 95, cast: e => aiMelee(e, 88, 12, { color: '#52ffa8', heal: 9 }) },
+    { cd: 250, when: d => d < 260, cast: e => { beamFx(e.x, e.y, p.x, p.y, 4, '#52ffa8', 14); drainPlayer(9, '#52ffa8'); aiHeal(e, 12); SFX.beam(); } },
+    { cd: 270, when: d => d > 100, cast: e => { e.ghostT = 40; aiLunge(e, 20); } },
+    { cd: 1050, when: () => true, cast: e => aiHZone({ x: e.x, y: e.y, r: 120, life: 260, every: 15, type: 'blood', color: '#52ffa8', followE: e, dps: 3 }) },
+  ] },
+  chronos: { pref: 200, sk: [
+    { cd: 60, when: d => d < 420, cast: e => { aiShot(e, { spd: 4.6, r: 8, dmg: 9, color: '#ffd27f' }); after(16, () => { if (!e.dead) aiShot(e, { spd: 4.6, r: 8, dmg: 7, color: '#ffd27f' }); }); } },
+    { cd: 280, when: () => true, cast: e => aiHZone({ x: p.x, y: p.y, r: 120, life: 240, every: 12, type: 'slowfield', color: '#ffd27f', slow: true, dps: 1 }) },
+    { cd: 320, when: (d, e) => e.hp < e.maxHp * .8, cast: e => { aiBlink(e, e.x + rand(-240, 240), e.y + rand(-240, 240)); aiHeal(e, 70); } },
+    { cd: 1050, when: () => true, cast: e => { p.slowT = Math.max(p.slowT, 150); flash(.3, '255,210,127'); for (let i = 0; i < 4; i++) after(12 + i * 18, () => { if (!e.dead) aiShot(e, { spd: 5, r: 8, dmg: 9, color: '#ffd27f' }); }); } },
+  ] },
+  gravis: { pref: 200, sk: [
+    { cd: 58, when: d => d < 420, cast: e => aiShot(e, { spd: 3.4, r: 9, dmg: 10, color: '#9c8cff', pullP: 60 }) },
+    { cd: 300, when: () => true, cast: e => aiHZone({ x: p.x + rand(-40, 40), y: p.y + rand(-40, 40), r: 130, life: 170, every: 3, type: 'blackhole', color: '#6f5bff', pull: 1.6, dps: .6 }) },
+    { cd: 300, when: d => d < 130, cast: e => { aiBlink(e, e.x + rand(-230, 230), e.y + rand(-230, 230)); const aa = Math.atan2(p.y - e.y, p.x - e.x); p.vx -= Math.cos(aa) * 8; p.vy -= Math.sin(aa) * 8; } },
+    { cd: 1100, when: () => true, cast: e => { const tx = clamp(e.x + rand(-100, 100), 120, W - 120), ty = clamp(e.y + rand(-100, 100), 120, H - 120); aiHZone({ x: tx, y: ty, r: 240, life: 66, every: 2, type: 'collapse', color: '#6f5bff', pull: 2.2 }); after(70, () => { if (!e.dead) aiTele(tx, ty, 150, 6, 24, '#9c8cff', { stun: 28 }); }); } },
+  ] },
+  venoma: { pref: 240, sk: [
+    { cd: 46, when: d => d < 460, cast: e => aiShot(e, { spd: 5, r: 5, dmg: 5, color: '#9dff3d', onHitP: () => { p.poison = { t: 260, dps: 5 }; } }) },
+    { cd: 260, when: () => true, cast: e => aiHZone({ x: p.x + rand(-30, 30), y: p.y + rand(-30, 30), r: 105, life: 320, every: 25, type: 'poison', color: '#9dff3d', dps: 2, poison: 4 }) },
+    { cd: 210, when: d => d < 300, cast: e => aiShot(e, { n: 5, spread: .3, spd: 4.4, r: 5, dmg: 4, color: '#9dff3d', onHitP: () => { p.poison = { t: 200, dps: 4 }; } }) },
+    { cd: 1050, when: () => true, cast: e => { flash(.3, '150,255,60'); shockFx(e.x, e.y, '#9dff3d', 500); p.poison = { t: 320, dps: 8 }; SFX.poison(); } },
+  ] },
+  hawk: { pref: 300, sk: [
+    { cd: 74, when: () => true, cast: e => aiBeam(e, 36, 900, 7, 15, '#f0f6ff') },
+    { cd: 290, when: () => true, cast: e => aiBeam(e, 48, 900, 16, 22, '#9fdcff') },
+    { cd: 280, when: d => d < 150, cast: e => { aiLunge(e, -18); flash(.35, '255,255,255'); p.stunT = Math.max(p.stunT, 20); } },
+    { cd: 1050, when: () => true, cast: e => { for (let i = 0; i < 3; i++) after(i * 34, () => { if (!e.dead) aiBeam(e, 26, 900, 8, 16, '#ffd7d7'); }); } },
+  ] },
+  ragna: { pref: 48, sk: [
+    { cd: 42, when: d => d < 90, cast: e => aiMelee(e, 84, 11, { color: '#ff6b6b' }) },
+    { cd: 340, when: (d, e) => e.hp < e.maxHp * .7, cast: e => { e.enrageT = 260; parts(e.x, e.y, { count: 18, color: '#d92b2b', speed: 5, life: 28, size: 4 }); } },
+    { cd: 250, when: d => d > 110 && d < 360, cast: e => { aiLunge(e, 22); after(12, () => { if (!e.dead) aiMelee(e, 86, 13, { color: '#ff6b6b', knock: 14 }); }); } },
+    { cd: 980, when: () => true, cast: e => aiHZone({ x: e.x, y: e.y, r: 96, life: 250, every: 9, type: 'generic', color: '#d92b2b', followE: e, dps: 3.4 }) },
+  ] },
+  lumen: { pref: 58, sk: [
+    { cd: 62, when: d => d < 95, cast: e => { aiMelee(e, 88, 12, { color: '#ffe9a8' }); aiTele(p.x, p.y, 52, 28, 9, '#fff2c0', { bolt: true }); } },
+    { cd: 340, when: (d, e) => e.hp < e.maxHp * .85, cast: e => aiHeal(e, 140) },
+    { cd: 300, when: d => d > 100 && d < 320, cast: e => { aiLunge(e, 19); after(11, () => { if (!e.dead) aiMelee(e, 84, 11, { color: '#ffe9a8', stun: 26 }); }); } },
+    { cd: 1100, when: () => true, cast: e => { aiHeal(e, 110); for (let i = 0; i < 5; i++) after(i * 20, () => { if (!e.dead) aiTele(p.x + rand(-70, 70), p.y + rand(-70, 70), 55, 26, 11, '#fff2c0', { bolt: true }); }); } },
+  ] },
+  anima: { pref: 250, sk: [
+    { cd: 52, when: d => d < 440, cast: e => aiShot(e, { spd: 4, r: 6, dmg: 8, color: '#4de1c9', home: .04 }) },
+    { cd: 480, when: () => S.enemies.length < 4, cast: e => { for (let i = 0; i < 2; i++) { const m = makeEnemy('fast', 1); m.x = e.x + rand(-40, 40); m.y = e.y + rand(-40, 40); m.hp = m.maxHp = 22; S.enemies.push(m); } shockFx(e.x, e.y, '#4de1c9', 80); } },
+    { cd: 240, when: d => d < 340, cast: e => aiShot(e, { n: 3, spread: .35, spd: 4, r: 5, dmg: 6, color: '#9ff0e2', home: .05 }) },
+    { cd: 1150, when: () => S.enemies.length < 4, cast: e => { const m = makeEnemy('tank', 2); m.x = e.x; m.y = e.y; S.enemies.push(m); shockFx(e.x, e.y, '#4de1c9', 130); shake(7, 9); } },
+  ] },
+  echo: { pref: 150, sk: [
+    { cd: 56, when: d => d < 145, cast: e => aiRing(e, 130, 10, '#ff66d4', { knock: 10 }) },
+    { cd: 260, when: () => true, cast: e => aiTele(p.x, p.y, 95, 42, 15, '#ff66d4') },
+    { cd: 270, when: d => d < 120 || d > 300, cast: e => { aiBlink(e, p.x + rand(-190, 190), p.y + rand(-190, 190)); aiRing(e, 75, 8, '#ff66d4'); } },
+    { cd: 1050, when: () => true, cast: e => { const cx = e.x, cy = e.y; for (let i = 0; i < 6; i++) after(i * 24, () => { shockFx(cx, cy, i % 2 ? '#ff66d4' : '#fff', 130 + i * 34); const d = Math.hypot(p.x - cx, p.y - cy); if (Math.abs(d - (130 + i * 30)) < 46) drainPlayer(8, '#ff66d4'); shake(7, 8); }); } },
+  ] },
+  mira: { pref: 210, sk: [
+    { cd: 60, when: () => true, cast: e => aiBeam(e, 26, 620, 8, 12, '#e8f7ff', { onFire(sx, sy, aa) { for (const off of [-.5, .5]) { const x2 = p.x + Math.cos(aa + off) * 150, y2 = p.y + Math.sin(aa + off) * 150; beamFx(p.x, p.y, x2, y2, 5, '#b3e6ffcc', 10); } } }) },
+    { cd: 300, when: () => true, cast: e => aiHZone({ x: p.x, y: p.y, r: 100, life: 260, every: 22, type: 'cage', color: '#b3e6ff', dps: 3 }) },
+    { cd: 280, when: d => d < 140, cast: e => aiBlink(e, 2 * p.x - e.x, 2 * p.y - e.y) },
+    { cd: 1100, when: () => true, cast: e => { const zx = e.x, zy = e.y; zone({ x: zx, y: zy, r: 30, life: 260, every: 9, type: 'prism', color: '#b3e6ff', rot: 0, hostile: true, tick(z) { for (let k = 0; k < 3; k++) { const aa = z.rot + k / 3 * TAU; const x2 = z.x + Math.cos(aa) * 240, y2 = z.y + Math.sin(aa) * 240; beamFx(z.x, z.y, x2, y2, 7, k % 2 ? '#b3e6ffbb' : '#ffffff99', 8); if (segDist(p.x, p.y, z.x, z.y, x2, y2) < 12 + p.r) drainPlayer(6, '#b3e6ff'); } } }); } },
+  ] },
+  boom: { pref: 230, sk: [
+    { cd: 58, when: () => true, cast: e => aiTele(p.x + p.vx * 16, p.y + p.vy * 16, 85, 40, 15, '#ff9d00') },
+    { cd: 220, when: () => true, cast: e => { const mx = p.x + rand(-120, 120), my = p.y + rand(-120, 120); zone({ x: clamp(mx, 40, W - 40), y: clamp(my, 40, H - 40), r: 46, life: 900, every: 3, type: 'mine', color: '#ff9d00', hostile: true, tick(z) { if (z.done) return; if (Math.hypot(p.x - z.x, p.y - z.y) < 44) { z.done = true; z.life = 0; SFX.boom(); shockFx(z.x, z.y, '#ff9d00', 95); if (Math.hypot(p.x - z.x, p.y - z.y) < 92) damagePlayer(18, z); } } }); } },
+    { cd: 300, when: d => d < 140, cast: e => { aiRing(e, 90, 12, '#ff9d00', { knock: 12 }); aiBlink(e, e.x + rand(-240, 240), e.y + rand(-240, 240)); } },
+    { cd: 1100, when: () => true, cast: e => { const aa = Math.atan2(p.y - e.y, p.x - e.x); for (let i = 0; i < 8; i++) { const bx = e.x + Math.cos(aa) * (90 + i * 95), by = e.y + Math.sin(aa) * (90 + i * 95); if (bx > -40 && bx < W + 40 && by > -40 && by < H + 40) aiTele(bx, by, 82, 16 + i * 7, 17, '#ff9d00'); } } },
+  ] },
+  nosfera: { pref: 180, sk: [
+    { cd: 52, when: d => d < 400, cast: e => aiShot(e, { spd: 5.2, r: 6, dmg: 10, color: '#e0356b', onHitP: () => aiHeal(e, 8) }) },
+    { cd: 280, when: () => true, cast: e => { for (let i = 0; i < 5; i++) after(i * 5, () => { if (!e.dead) aiShot(e, { spd: 3.6, r: 6, dmg: 5, color: '#e0356b', home: .07, onHitP: () => aiHeal(e, 6) }); }); } },
+    { cd: 300, when: d => d < 120, cast: e => { e.ghostT = 50; aiLunge(e, -16); } },
+    { cd: 1100, when: () => true, cast: e => aiHZone({ x: e.x, y: e.y, r: 150, life: 300, every: 12, type: 'blood', color: '#e0356b', followE: e, dps: 3 }) },
+  ] },
+  zephyr: { pref: 160, sk: [
+    { cd: 46, when: d => d < 380, cast: e => aiShot(e, { n: 2, spread: .5, spd: 4.6, r: 8, dmg: 8, color: '#a6ffe3' }) },
+    { cd: 300, when: () => true, cast: e => aiHZone({ x: p.x + rand(-60, 60), y: p.y + rand(-60, 60), r: 105, life: 240, every: 4, type: 'tornado', color: '#a6ffe3', pull: 1.1, dps: .5, wander: true }) },
+    { cd: 210, when: () => true, cast: e => { for (let i = 0; i < 3; i++) after(i * 14, () => { if (!e.dead) { const aa = rand(0, TAU); e.knockx += Math.cos(aa) * 13; e.knocky += Math.sin(aa) * 13; } }); } },
+    { cd: 1100, when: () => true, cast: e => aiHZone({ x: e.x, y: e.y, r: 215, life: 260, every: 4, type: 'hurricane', color: '#a6ffe3', followE: e, band: [105, 195], dps: 1.4, pull: .8 }) },
+  ] },
+  stella: { pref: 240, sk: [
+    { cd: 52, when: d => d < 440, cast: e => aiShot(e, { spd: 4.4, r: 6, dmg: 9, color: '#d4c2ff', home: .04 }) },
+    { cd: 220, when: () => true, cast: e => { for (let i = 0; i < 2; i++) aiTele(p.x + rand(-80, 80), p.y + rand(-80, 80), 58, 34 + i * 10, 12, '#d4c2ff', { bolt: true }); } },
+    { cd: 290, when: d => d < 140 || d > 360, cast: e => aiBlink(e, p.x + rand(-200, 200), p.y + rand(-200, 200)) },
+    { cd: 1150, when: () => true, cast: e => aiTele(p.x, p.y, 210, 110, 40, '#d4c2ff', { stun: 30 }) },
+  ] },
+};
+
+function makeDuelist(ci) {
+  const c = CHARS[ci];
+  const kit = AI_KITS[c.id];
+  return {
+    x: W * .75, y: H / 2, vx: 0, vy: 0, r: 15,
+    hp: 2200, maxHp: 2200, dmg: 0, speed: Math.min(2.7, c.speed * .72),
+    color: c.color, type: 'duelist', boss: true,
+    hitFlash: 0, aiFreeze: 0, knockx: 0, knocky: 0,
+    attackCD: 0, shootCD: 0, status: {}, storedDmg: 0,
+    chargeT: 0, chargeCD: 1e9, tele: 0,
+    duelChar: c, stealthT: 0, ghostT: 0, enrageT: 0,
+    ai: { kit, cds: [irand(30, 60), irand(120, 200), irand(160, 260), irand(500, 700)], think: 30, strafe: 1, strafeT: 60, pref: kit.pref },
+  };
+}
+
+function duelistAI(e, ms) {
+  const A = e.ai;
+  if (e.stealthT > 0) e.stealthT--;
+  if (e.ghostT > 0) e.ghostT--;
+  if (e.enrageT > 0) { e.enrageT--; ms *= 1.45; }
+  for (let i = 0; i < 4; i++) A.cds[i]--;
+  if (S.duelPause > 0) { e.vx = e.vy = 0; return; }
+
+  const d = Math.hypot(p.x - e.x, p.y - e.y) || 1;
+  const ux = (p.x - e.x) / d, uy = (p.y - e.y) / d;
+  // movement: hold preferred range, strafe, occasional juke
+  A.strafeT--;
+  if (A.strafeT <= 0) { A.strafeT = irand(45, 100); A.strafe *= -1; }
+  let mvx = 0, mvy = 0;
+  if (d > A.pref + 35) { mvx += ux; mvy += uy; }
+  else if (d < A.pref - 35) { mvx -= ux; mvy -= uy; }
+  mvx += -uy * A.strafe * .75;
+  mvy += ux * A.strafe * .75;
+  const L = Math.hypot(mvx, mvy) || 1;
+  e.vx = mvx / L * ms;
+  e.vy = mvy / L * ms;
+  e.x = clamp(e.x, 26, W - 26);
+  e.y = clamp(e.y, 26, H - 26);
+
+  // skill decisions
+  A.think--;
+  if (A.think > 0 || p.hp <= 0) return;
+  A.think = irand(16, 30);
+  const K2 = A.kit;
+  // ult first when meaningful
+  if (A.cds[3] <= 0 && K2.sk[3].when(d, e) && (e.hp < e.maxHp * .75 || p.hp < p.maxHp * .6 || Math.random() < .25)) {
+    K2.sk[3].cast(e);
+    A.cds[3] = K2.sk[3].cd;
+    announce(e.duelChar.skills[3].name, e.duelChar.color, false);
+    SFX.ult();
+    return;
+  }
+  const order = [2, 1, 0];
+  for (const i of order) {
+    if (A.cds[i] <= 0 && K2.sk[i].when(d, e)) {
+      K2.sk[i].cast(e);
+      A.cds[i] = K2.sk[i].cd;
+      return;
+    }
+  }
+}
+
+// -- duel flow --
+function startDuel() {
+  S.mode = 'duel';
+  S.duel = { round: 1, pw: 0, aw: 0, oppIdx: irand(0, CHARS.length - 1) };
+  p.x = W * .25; p.y = H / 2;
+  S.enemies.push(makeDuelist(S.duel.oppIdx));
+  const opp = CHARS[S.duel.oppIdx];
+  announce('VS  ' + opp.glyph + ' ' + opp.name, opp.color, true);
+  announce('3판 2선승 — ROUND 1', '#fff', false);
+}
+function duelRoundEnd(playerWon) {
+  if (!S.duel || S.duelPause > 0) return;
+  const D = S.duel;
+  if (playerWon) D.pw++; else D.aw++;
+  S.duelPause = 160;
+  p.invulnT = 999;
+  S.eprojs = [];
+  S.zones = S.zones.filter(z => !z.hostile);
+  const over = D.pw >= 2 || D.aw >= 2;
+  announce(playerWon ? '🏆 ROUND WIN!' : '💥 ROUND LOST', playerWon ? '#7dff9a' : '#ff6b6b', true);
+  announce(D.pw + ' : ' + D.aw, '#ffcc55', false);
+  SFX.ult();
+  slowmo(.35, 20);
+  after(150, () => {
+    if (over) duelMatchEnd(D.pw >= 2);
+    else duelNextRound();
+  });
+}
+function duelNextRound() {
+  const D = S.duel;
+  D.round++;
+  S.projs = []; S.eprojs = []; S.zones = []; S.summons = []; S.stars = [];
+  S.exec = null; S.timeStop = 0; S.rewind = [];
+  S.enemies = [];
+  p.hp = p.maxHp; p.shield = 0; p.buffs = [];
+  p.cd = [0, 0, 0, 0];
+  p.slowT = p.stunT = 0; p.poison = null;
+  p.stealthAmp = false; p.mirrorImg = null; p.leap = null; p.dashT = 0;
+  p.echoCharges = 3; p.zephCharges = 3;
+  p.x = W * .25; p.y = H / 2;
+  p.invulnT = 70;
+  S.enemies.push(makeDuelist(D.oppIdx));
+  announce('ROUND ' + D.round, '#fff', true);
+}
+function duelMatchEnd(won) {
+  S.running = false;
+  view = 'over';
+  hideHUD();
+  const D = S.duel, opp = CHARS[D.oppIdx];
+  UI.over.style.display = 'flex';
+  UI.over.querySelector('h1').textContent = won ? '🏆 승리!' : '패배…';
+  UI.over.querySelector('h1').style.color = won ? '#ffcc55' : '#ff5566';
+  UI.ostats.innerHTML =
+    `<b style="color:${CH.color}">${CH.glyph} ${CH.name}</b>  vs  <b style="color:${opp.color}">${opp.glyph} ${opp.name}</b><br>` +
+    `라운드 <b style="color:#ffcc55">${D.pw} : ${D.aw}</b> · 점수 <b>${S.score.toLocaleString()}</b>`;
+}
+
+// ================================================================
 //  PLAYER / SKILL DISPATCH
 // ================================================================
 function makePlayer() {
@@ -2098,12 +2509,13 @@ function makePlayer() {
     noHitT: 999, stillT: 0, voltHits: 0, frenzy: 0, frenzyT: 0, axeSide: false,
     chargeHits: null, echoCharges: 3, zephCharges: 3, mirrorImg: null,
     starTimer: 0, cdOverride: null,
+    slowT: 0, stunT: 0, poison: null,
   };
 }
 
 function trySkill(i, force) {
   if (view !== 'game' || !S.running || !p || p.hp <= 0 || paused) return false;
-  if (S.exec || p.leap) return false;
+  if (S.exec || p.leap || p.stunT > 0) return false;
   if (p.cd[i] > 0 && !force) return false;
   const sk = CH.skills[i];
   p.cdOverride = null;
@@ -2163,6 +2575,18 @@ function update() {
     }
   }
 
+  // ---- duel round transition ----
+  if (S.duelPause > 0) S.duelPause--;
+
+  // ---- player debuffs (from the AI duelist) ----
+  if (p.slowT > 0) p.slowT--;
+  if (p.stunT > 0) p.stunT--;
+  if (p.poison) {
+    p.poison.t--;
+    if (p.poison.t <= 0) p.poison = null;
+    else if (S.frame % 30 === 0) drainPlayer(p.poison.dps / 2, '#9dff3d');
+  }
+
   // ---- player buffs ----
   for (const b of [...p.buffs]) {
     b.t--;
@@ -2192,6 +2616,7 @@ function update() {
   const st = playerStats();
   let spd = p.speed * st.spd;
   if (CH.id === 'anima' && S.summons.some(s => !s.dead && s.type !== 'mirror')) spd *= 1.1;
+  if (p.slowT > 0) spd *= 0.55;
   if (p.leap) {
     const L = p.leap; L.t++;
     const tt = clamp(L.t / L.T, 0, 1);
@@ -2201,10 +2626,12 @@ function update() {
     if (L.t >= L.T) { p.leap = null; p.hoff = 0; if (L.onLand) L.onLand(); }
   } else {
     let dx = 0, dy = 0;
-    if (K['KeyW'] || K['ArrowUp']) dy -= 1;
-    if (K['KeyS'] || K['ArrowDown']) dy += 1;
-    if (K['KeyA'] || K['ArrowLeft']) dx -= 1;
-    if (K['KeyD'] || K['ArrowRight']) dx += 1;
+    if (p.stunT <= 0) {
+      if (K['KeyW'] || K['ArrowUp']) dy -= 1;
+      if (K['KeyS'] || K['ArrowDown']) dy += 1;
+      if (K['KeyA'] || K['ArrowLeft']) dx -= 1;
+      if (K['KeyD'] || K['ArrowRight']) dx += 1;
+    }
     const L2 = Math.hypot(dx, dy);
     if (L2 > 0) { dx /= L2; dy /= L2; }
     if (p.dashT > 0) {
@@ -2297,7 +2724,9 @@ function update() {
         if (est.slow) ms *= est.slow.mul;
         if (CH.id === 'gravis' && Math.hypot(e.x - p.x, e.y - p.y) < 140) ms *= 0.8;
 
-        if (e.boss) {
+        if (e.type === 'duelist') {
+          duelistAI(e, ms);
+        } else if (e.boss) {
           e.chargeCD--;
           if (e.tele > 0) {
             e.tele--; e.vx = e.vy = 0;
@@ -2341,8 +2770,8 @@ function update() {
       if (e.hitFlash > 0) e.hitFlash--;
       if (e.attackCD > 0) e.attackCD--;
 
-      // contact attack
-      if (control && e.attackCD <= 0) {
+      // contact attack (duelist attacks only via its skills)
+      if (control && e.attackCD <= 0 && e.type !== 'duelist') {
         const tgt = targetOf(e);
         if (tgt) {
           const d = Math.hypot(tgt.x - e.x, tgt.y - e.y);
@@ -2360,9 +2789,24 @@ function update() {
   // ---- enemy projectiles ----
   if (!stopped) {
     for (const ep of S.eprojs) {
+      if (ep.home) {
+        const d = Math.hypot(p.x - ep.x, p.y - ep.y) || 1;
+        const sp = Math.hypot(ep.vx, ep.vy) || 1;
+        ep.vx += (p.x - ep.x) / d * sp * ep.home;
+        ep.vy += (p.y - ep.y) / d * sp * ep.home;
+        const ns = Math.hypot(ep.vx, ep.vy) || 1;
+        ep.vx = ep.vx / ns * sp; ep.vy = ep.vy / ns * sp;
+      }
+      if (ep.pullP) {
+        const d = Math.hypot(p.x - ep.x, p.y - ep.y);
+        if (d < ep.pullP && d > 10 && !p.phase) { p.x += (ep.x - p.x) / d * .9; p.y += (ep.y - p.y) / d * .9; }
+      }
       ep.x += ep.vx; ep.y += ep.vy; ep.life--;
       if (Math.hypot(ep.x - p.x, ep.y - p.y) < ep.r + p.r) {
-        damagePlayer(ep.dmg, ep);
+        if (p.iframes <= 0 && p.invulnT <= 0 && !p.phase && S.duelPause <= 0) {
+          damagePlayer(ep.dmg, ep);
+          if (ep.onHitP) ep.onHitP();
+        }
         ep.life = 0;
       }
     }
@@ -2450,6 +2894,10 @@ function update() {
   for (const z of S.zones) {
     z.t++;
     if (z.follow) { z.x = p.x + (z.fx || 0); z.y = p.y + (z.fy || 0); }
+    if (z.followE) {
+      if (z.followE.dead) z.life = Math.min(z.life, 1);
+      else { z.x = z.followE.x; z.y = z.followE.y; }
+    }
     if (z.type === 'tornado') {
       z.vx += rand(-.14, .14); z.vy += rand(-.14, .14);
       z.vx = clamp(z.vx, -1.5, 1.5); z.vy = clamp(z.vy, -1.5, 1.5);
@@ -2551,8 +2999,8 @@ function update() {
   for (const dn of S.dmgNums) { dn.x += dn.vx; dn.y += dn.vy; dn.vy *= .92; dn.life--; }
   S.dmgNums = S.dmgNums.filter(dn => dn.life > 0);
 
-  // ---- spawn / waves ----
-  if (!stopped && p.hp > 0) {
+  // ---- spawn / waves (wave mode only) ----
+  if (!stopped && p.hp > 0 && S.mode === 'wave') {
     if (S.spawnCD > 0) S.spawnCD--;
     const alive = S.enemies.length;
     const remaining = S.killsNeeded - S.killsWave;
@@ -2610,7 +3058,10 @@ function updateHUD() {
   UI.shieldbar.style.width = clamp(p.shield / p.maxHp * 100, 0, 100) + '%';
   UI.hptext.textContent = Math.ceil(p.hp) + ' / ' + p.maxHp + (p.shield > 0 ? '  🛡' + Math.ceil(p.shield) : '');
   UI.score.textContent = S.score.toLocaleString();
-  UI.wave.textContent = 'WAVE ' + S.wave + ' · 처치 ' + S.killsWave + '/' + S.killsNeeded;
+  if (S.mode === 'duel' && S.duel)
+    UI.wave.textContent = '⚔️ AI 듀얼 · ROUND ' + S.duel.round + ' — ' + S.duel.pw + ' : ' + S.duel.aw;
+  else
+    UI.wave.textContent = 'WAVE ' + S.wave + ' · 처치 ' + S.killsWave + '/' + S.killsNeeded;
   for (let i = 0; i < 4; i++) {
     const cdFrac = p.cd[i] / p.cdMax[i];
     skEls[i].mask.style.height = clamp(cdFrac * 100, 0, 100) + '%';
@@ -2632,7 +3083,16 @@ function updateHUD() {
   if (boss) {
     UI.bosswrap.style.display = 'block';
     UI.bossbar.style.width = clamp(boss.hp / boss.maxHp * 100, 0, 100) + '%';
-    UI.bossname.textContent = '⚔ 심연의 파괴자 — WAVE ' + S.wave + ' BOSS ⚔';
+    if (boss.type === 'duelist') {
+      const c = boss.duelChar;
+      UI.bossname.textContent = c.glyph + ' ' + c.name + ' · ' + c.title + ' (AI)';
+      UI.bossname.style.color = c.color;
+      UI.bossbar.style.background = `linear-gradient(90deg, ${c.color}, #ffffff)`;
+    } else {
+      UI.bossname.textContent = '⚔ 심연의 파괴자 — WAVE ' + S.wave + ' BOSS ⚔';
+      UI.bossname.style.color = '#ffaa55';
+      UI.bossbar.style.background = 'linear-gradient(90deg, #ff6622, #ffcc44)';
+    }
   } else UI.bosswrap.style.display = 'none';
 }
 
@@ -3027,6 +3487,20 @@ function drawZone(z) {
       }
       break;
     }
+    case 'beamwarn': {
+      const blink = .35 + ((Math.sin(z.t * .55) + 1) / 2) * .5;
+      const x2 = z.x + Math.cos(z.ang) * z.len, y2 = z.y + Math.sin(z.ang) * z.len;
+      ctx.strokeStyle = z.color;
+      ctx.globalAlpha = alpha * blink;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([10, 8]);
+      ctx.beginPath(); ctx.moveTo(z.x, z.y); ctx.lineTo(x2, y2); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = alpha * blink * .3;
+      ctx.lineWidth = 12;
+      ctx.beginPath(); ctx.moveTo(z.x, z.y); ctx.lineTo(x2, y2); ctx.stroke();
+      break;
+    }
     case 'target': {
       const blink = (Math.sin(z.t * .5) + 1) / 2;
       ctx.strokeStyle = z.color;
@@ -3173,8 +3647,78 @@ function drawSummon(s) {
   ctx.restore();
 }
 
+// ---------------- duelist drawing ----------------
+function drawDuelist(e) {
+  const c = e.duelChar;
+  const st = e.status;
+  ctx.save();
+  // shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.4)';
+  ctx.beginPath(); ctx.ellipse(e.x, e.y + e.r * .9, e.r * .9, e.r * .3, 0, 0, TAU); ctx.fill();
+  ctx.translate(e.x, e.y);
+
+  // enrage / ghost / stealth auras
+  if (e.enrageT > 0) {
+    ctx.strokeStyle = `rgba(217,43,43,${.5 + Math.sin(S.frame * .3) * .3})`;
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(0, 0, e.r + 7, 0, TAU); ctx.stroke();
+  }
+  let alpha = 1;
+  if (e.stealthT > 0) alpha = .25;
+  if (e.ghostT > 0) alpha = .45;
+  ctx.globalAlpha = alpha;
+
+  // body
+  if (e.hitFlash > 0) ctx.fillStyle = '#ffffff';
+  else if (st.freeze) ctx.fillStyle = '#a8dcf5';
+  else ctx.fillStyle = c.color;
+  ctx.beginPath(); ctx.arc(0, 0, e.r, 0, TAU); ctx.fill();
+  ctx.strokeStyle = '#000'; ctx.lineWidth = 2; ctx.stroke();
+  // hostile red rim so it reads as the enemy
+  ctx.strokeStyle = 'rgba(255,70,70,0.85)';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(0, 0, e.r + 3.5, 0, TAU); ctx.stroke();
+  // glyph
+  ctx.font = '14px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(c.glyph, 0, 1);
+  ctx.textBaseline = 'alphabetic';
+  // aim pointer toward player
+  if (p) {
+    ctx.rotate(Math.atan2(p.y - e.y, p.x - e.x));
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.moveTo(e.r - 2, -4); ctx.lineTo(e.r + 8, 0); ctx.lineTo(e.r - 2, 4);
+    ctx.closePath(); ctx.fill();
+    ctx.rotate(-Math.atan2(p.y - e.y, p.x - e.x));
+  }
+  // CC indicators
+  if (st.freeze) {
+    ctx.strokeStyle = 'rgba(220,245,255,0.9)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, e.r + 6, 0, TAU); ctx.stroke();
+  }
+  if (st.stun) {
+    for (let i = 0; i < 3; i++) {
+      const aa = S.frame * .15 + i / 3 * TAU;
+      drawStar(Math.cos(aa) * (e.r + 9), -e.r - 9 + Math.sin(aa) * 4, 3.5, '#ffee66');
+    }
+  }
+  ctx.restore();
+  // name tag
+  ctx.font = '800 11px -apple-system, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(0,0,0,.8)';
+  ctx.strokeText(c.name + ' (AI)', e.x, e.y - e.r - 12);
+  ctx.fillStyle = c.color;
+  ctx.fillText(c.name + ' (AI)', e.x, e.y - e.r - 12);
+}
+
 // ---------------- enemy drawing ----------------
 function drawEnemy(e) {
+  if (e.type === 'duelist') { drawDuelist(e); return; }
   const st = e.status;
   let yoff = 0;
   if (st.knockup) yoff = -Math.sin((1 - st.knockup.t / st.knockup.max) * Math.PI) * 26 - Math.sin(st.knockup.t * .5) * 2;
@@ -3555,6 +4099,23 @@ function drawPlayer() {
     ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(0, 0, p.r + 5, 0, TAU); ctx.stroke();
   }
+  // debuff indicators
+  if (p.stunT > 0) {
+    for (let i = 0; i < 3; i++) {
+      const aa = S.frame * .18 + i / 3 * TAU;
+      drawStar(Math.cos(aa) * (p.r + 8), -p.r - 8 + Math.sin(aa) * 4, 3.5, '#ffee66');
+    }
+  }
+  if (p.slowT > 0) {
+    ctx.strokeStyle = `rgba(159,223,255,${.4 + Math.sin(S.frame * .25) * .2})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, p.r + 8, 0, TAU); ctx.stroke();
+  }
+  if (p.poison) {
+    ctx.fillStyle = '#9dff3d';
+    ctx.font = '900 10px sans-serif';
+    ctx.fillText('☠', 0, -p.r - 16);
+  }
   // aim pointer
   ctx.globalAlpha = alpha;
   ctx.rotate(aimAng());
@@ -3641,6 +4202,7 @@ function gotoSelect() {
   hideHUD();
   if (!cardEls.length) buildSelect();
   selectChar(selIdx);
+  refreshChips();
 }
 function startGame() {
   CH = CHARS[selIdx];
@@ -3655,8 +4217,13 @@ function startGame() {
   UI.title.style.display = 'none';
   buildSkillbar();
   showHUD();
-  announce('WAVE 1', '#ffffff', true);
-  announce(CH.name + ' — ' + CH.title, CH.color, false);
+  if (gameMode === 'duel') {
+    startDuel();
+  } else {
+    S.mode = 'wave';
+    announce('WAVE 1', '#ffffff', true);
+    announce(CH.name + ' — ' + CH.title, CH.color, false);
+  }
 }
 function togglePause() {
   if (view !== 'game') return;
@@ -3696,20 +4263,48 @@ $('randBtn').addEventListener('click', () => selectChar(irand(0, CHARS.length - 
 $('againBtn').addEventListener('click', () => startGame());
 $('changeBtn').addEventListener('click', () => gotoSelect());
 
+// mode / pace chips
+function refreshChips() {
+  document.querySelectorAll('.chip[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === gameMode));
+  document.querySelectorAll('.chip[data-pace]').forEach(b => b.classList.toggle('on', Math.abs(parseFloat(b.dataset.pace) - PACE) < 0.01));
+  $('startBtn').textContent = gameMode === 'duel' ? '⚔️ 듀얼 시작' : '🌊 전투 시작';
+}
+document.querySelectorAll('.chip[data-mode]').forEach(b => b.addEventListener('click', () => {
+  gameMode = b.dataset.mode;
+  try { localStorage.setItem('la_mode', gameMode); } catch (e) {}
+  refreshChips();
+}));
+document.querySelectorAll('.chip[data-pace]').forEach(b => b.addEventListener('click', () => {
+  PACE = parseFloat(b.dataset.pace);
+  try { localStorage.setItem('la_pace', String(PACE)); } catch (e) {}
+  refreshChips();
+}));
+
 // ================================================================
 //  MAIN LOOP
 // ================================================================
-let slowAcc = 0;
+// global pace: <1 slows the whole simulation down uniformly (느긋/표준/쾌속)
+let gameMode = 'duel';
+let PACE = 0.8;
+try {
+  gameMode = localStorage.getItem('la_mode') || 'duel';
+  PACE = parseFloat(localStorage.getItem('la_pace')) || 0.8;
+} catch (e) {}
+let slowAcc = 0, paceAcc = 0;
 function loop() {
   if (view === 'game' && S.running && !paused) {
-    if (S.freeze > 0) {
-      S.freeze--;
-    } else if (S.slowmoT > 0) {
-      slowAcc += S.slowmo;
-      if (slowAcc >= 1) { slowAcc -= 1; update(); }
-      else { S.slowmoT--; if (S.slowmoT <= 0) S.slowmo = 1; }
-    } else {
-      update();
+    paceAcc += PACE;
+    if (paceAcc >= 1) {
+      paceAcc -= 1;
+      if (S.freeze > 0) {
+        S.freeze--;
+      } else if (S.slowmoT > 0) {
+        slowAcc += S.slowmo;
+        if (slowAcc >= 1) { slowAcc -= 1; update(); }
+        else { S.slowmoT--; if (S.slowmoT <= 0) S.slowmo = 1; }
+      } else {
+        update();
+      }
     }
   }
   render();
@@ -3737,6 +4332,10 @@ window.__game = {
   get view() { return view; },
   M, K,
   selectChar, startGame, gotoSelect, trySkill,
+  setMode(m) { gameMode = m; },
+  setPace(v) { PACE = v; },
+  get mode() { return gameMode; },
+  AI_KITS, makeDuelist,
 };
 
 requestAnimationFrame(loop);

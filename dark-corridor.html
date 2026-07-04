@@ -53946,7 +53946,8 @@ const Player = {
     let ix = clamp(Input.moveX + kx, -1, 1), iz = clamp(Input.moveY + kz, -1, 1);
     const mag = Math.hypot(ix, iz);
     let fwdX = Math.sin(Cam.yaw), fwdZ = Math.cos(Cam.yaw);
-    let rgtX = Math.cos(Cam.yaw), rgtZ = -Math.sin(Cam.yaw);
+    // camera-right vector (screen-right): rotating forward -90° about world up
+    let rgtX = -Math.cos(Cam.yaw), rgtZ = Math.sin(Cam.yaw);
     let wx = 0, wz = 0;
     if (mag > 0.05) { wx = fwdX * (-iz) + rgtX * ix; wz = fwdZ * (-iz) + rgtZ * ix; const l = Math.hypot(wx, wz); wx /= l; wz /= l; }
     Input.moveWorldX = wx; Input.moveWorldZ = wz;

@@ -1,0 +1,2269 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>그랜드 체이스 — GRAND CHASE 3D</title>
+<style>
+  :root{
+    --neon:#ff2e78; --cyan:#22e0ff; --gold:#ffd23f; --lime:#9dff4d;
+    --ink:#05060d;
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{
+    margin:0; padding:0; height:100%; width:100%;
+    background:var(--ink); color:#fff; overflow:hidden;
+    font-family:-apple-system,"Segoe UI",Roboto,"Malgun Gothic",sans-serif;
+    user-select:none; -webkit-user-select:none; touch-action:none;
+  }
+  #game{ position:fixed; inset:0; display:block; }
+
+  /* ---------- HUD ---------- */
+  #hud{ position:fixed; inset:0; pointer-events:none; z-index:5; }
+  .panel{
+    position:absolute; background:rgba(8,10,22,.55);
+    border:1px solid rgba(255,255,255,.10); border-radius:14px;
+    backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+    box-shadow:0 8px 32px rgba(0,0,0,.45);
+  }
+  /* health / armor */
+  #vitals{ left:16px; bottom:16px; width:240px; padding:12px 14px; }
+  .barwrap{ margin:6px 0; }
+  .barlabel{ font-size:11px; letter-spacing:2px; opacity:.7; margin-bottom:3px; display:flex; justify-content:space-between; }
+  .bar{ height:10px; border-radius:6px; background:rgba(255,255,255,.10); overflow:hidden; }
+  .bar > i{ display:block; height:100%; width:100%; border-radius:6px; transition:width .18s ease; }
+  #hpFill{ background:linear-gradient(90deg,#ff4d5e,#ff9d5e); }
+  #arFill{ background:linear-gradient(90deg,#22e0ff,#6a9dff); }
+  #stFill{ background:linear-gradient(90deg,#9dff4d,#e5ff4d); }
+
+  /* wanted stars */
+  #wanted{ right:16px; top:16px; padding:10px 14px; text-align:right; min-width:150px; }
+  #stars{ font-size:26px; letter-spacing:3px; line-height:1; }
+  #stars .on{ color:var(--gold); text-shadow:0 0 12px rgba(255,210,63,.9); }
+  #stars .off{ color:rgba(255,255,255,.14); }
+  #wantedLabel{ font-size:10px; letter-spacing:3px; opacity:.6; margin-top:4px; }
+
+  /* weapon / cash */
+  #topleft{ left:16px; top:16px; padding:10px 14px; min-width:150px; }
+  #cash{ font-size:22px; font-weight:800; color:var(--lime); text-shadow:0 0 12px rgba(157,255,77,.6); }
+  #cashLbl{ font-size:10px; letter-spacing:3px; opacity:.6; }
+  #weapon{ margin-top:8px; font-size:13px; font-weight:700; letter-spacing:1px; }
+  #weapon small{ opacity:.6; font-weight:400; }
+
+  /* minimap */
+  #mapPanel{ right:16px; top:96px; width:190px; height:190px; padding:6px; }
+  #minimap{ width:100%; height:100%; border-radius:10px; display:block; }
+
+  /* mission banner */
+  #mission{ left:50%; top:14px; transform:translateX(-50%); padding:10px 22px; text-align:center; max-width:70vw; }
+  #missionTitle{ font-size:13px; font-weight:800; letter-spacing:1px; color:var(--cyan); }
+  #missionObj{ font-size:12px; opacity:.85; margin-top:3px; }
+  #missionTimer{ font-size:20px; font-weight:800; margin-top:2px; letter-spacing:1px; }
+  #mission.hidden{ display:none; }
+
+  /* interaction prompt */
+  #prompt{
+    position:fixed; left:50%; bottom:22%; transform:translateX(-50%);
+    background:rgba(8,10,22,.7); border:1px solid rgba(255,255,255,.18);
+    border-radius:30px; padding:9px 20px; font-size:14px; font-weight:700;
+    letter-spacing:.5px; z-index:6; pointer-events:none; display:none;
+    box-shadow:0 6px 24px rgba(0,0,0,.5);
+  }
+  #prompt b{ color:var(--gold); }
+
+  /* toast / feed */
+  #feed{ position:fixed; left:16px; bottom:150px; z-index:6; pointer-events:none; width:340px; max-width:60vw; }
+  .toast{
+    background:rgba(8,10,22,.7); border-left:3px solid var(--cyan);
+    padding:7px 12px; margin-top:6px; border-radius:8px; font-size:13px;
+    animation:slideIn .25s ease, fadeOut .5s ease 3.2s forwards;
+    box-shadow:0 4px 16px rgba(0,0,0,.4);
+  }
+  .toast.good{ border-color:var(--lime); }
+  .toast.bad{ border-color:var(--neon); }
+  .toast.gold{ border-color:var(--gold); }
+  @keyframes slideIn{ from{ transform:translateX(-30px); opacity:0 } to{ transform:none; opacity:1 } }
+  @keyframes fadeOut{ to{ opacity:0; transform:translateX(-16px) } }
+
+  /* big centered event text */
+  #bigText{
+    position:fixed; left:50%; top:42%; transform:translate(-50%,-50%);
+    font-size:min(11vw,90px); font-weight:900; text-align:center; z-index:7;
+    pointer-events:none; opacity:0; letter-spacing:2px;
+    text-shadow:0 6px 0 rgba(0,0,0,.4), 0 0 40px rgba(255,60,120,.5);
+  }
+
+  /* ---------- Title ---------- */
+  #title{
+    position:fixed; inset:0; z-index:20; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; text-align:center;
+    background:radial-gradient(circle at 50% 30%, rgba(255,46,120,.18), rgba(5,6,13,.96) 60%), var(--ink);
+    cursor:pointer; padding:20px;
+  }
+  #title h1{
+    font-size:min(15vw,120px); margin:0; font-weight:900; letter-spacing:2px;
+    background:linear-gradient(180deg,#fff 30%,var(--neon));
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    text-shadow:0 0 60px rgba(255,46,120,.4); line-height:.95;
+  }
+  #title .sub{ font-size:min(4.5vw,20px); letter-spacing:8px; margin-top:6px; color:var(--cyan); font-weight:700; }
+  #title .tag{ margin-top:18px; opacity:.7; font-size:14px; max-width:520px; line-height:1.6; }
+  #startBtn{
+    margin-top:34px; padding:15px 46px; font-size:20px; font-weight:800; letter-spacing:2px;
+    border:none; border-radius:40px; cursor:pointer; color:#0a0713;
+    background:linear-gradient(135deg,var(--gold),#ff9d3f);
+    box-shadow:0 8px 30px rgba(255,180,60,.4); animation:pulse 1.6s ease-in-out infinite;
+  }
+  @keyframes pulse{ 0%,100%{ transform:scale(1) } 50%{ transform:scale(1.05) } }
+  #controlsHint{ margin-top:26px; font-size:12px; opacity:.55; line-height:1.9; max-width:560px; }
+  #controlsHint b{ color:var(--gold); }
+  #loadState{ margin-top:16px; font-size:13px; color:var(--cyan); min-height:18px; }
+  #title.hidden{ display:none; }
+
+  /* pause / death overlays */
+  .overlay{
+    position:fixed; inset:0; z-index:18; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; text-align:center;
+    background:rgba(5,6,13,.82); backdrop-filter:blur(4px);
+  }
+  .overlay.hidden{ display:none; }
+  .overlay h2{ font-size:min(12vw,68px); margin:0 0 10px; font-weight:900; }
+  .overlay p{ opacity:.75; margin:4px 0; }
+  .overlay button{
+    margin-top:22px; padding:12px 34px; font-size:16px; font-weight:800; letter-spacing:1px;
+    border:none; border-radius:32px; cursor:pointer; color:#0a0713;
+    background:linear-gradient(135deg,var(--gold),#ff9d3f);
+  }
+
+  /* ---------- Mobile controls ---------- */
+  #mobile{ position:fixed; inset:0; z-index:8; pointer-events:none; display:none; }
+  #joy{
+    position:absolute; left:26px; bottom:26px; width:130px; height:130px;
+    border-radius:50%; background:rgba(255,255,255,.06);
+    border:2px solid rgba(255,255,255,.16); pointer-events:auto;
+  }
+  #joyKnob{
+    position:absolute; left:35px; top:35px; width:60px; height:60px; border-radius:50%;
+    background:rgba(255,255,255,.28); border:2px solid rgba(255,255,255,.4);
+  }
+  .abtn{
+    position:absolute; pointer-events:auto; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    font-size:13px; font-weight:800; color:#fff; letter-spacing:.5px;
+    border:2px solid rgba(255,255,255,.25); background:rgba(255,255,255,.10);
+  }
+  .abtn:active{ background:rgba(255,255,255,.28); }
+  #btnA{ right:30px; bottom:120px; width:86px; height:86px; background:rgba(255,46,120,.28); border-color:rgba(255,46,120,.5); }
+  #btnE{ right:130px; bottom:60px; width:70px; height:70px; background:rgba(34,224,255,.22); border-color:rgba(34,224,255,.5); }
+  #btnB{ right:30px; bottom:220px; width:64px; height:64px; background:rgba(255,210,63,.22); border-color:rgba(255,210,63,.5); }
+  #btnSprint{ right:130px; bottom:150px; width:60px; height:60px; }
+
+  .flash{ animation:flashk .3s ease; }
+  @keyframes flashk{ 0%{ filter:brightness(2.2) } 100%{ filter:none } }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<!-- HUD -->
+<div id="hud">
+  <div id="topleft" class="panel">
+    <div id="cashLbl">CASH</div>
+    <div id="cash">$0</div>
+    <div id="weapon">주먹 <small>—</small></div>
+  </div>
+
+  <div id="wanted" class="panel">
+    <div id="stars"></div>
+    <div id="wantedLabel">WANTED</div>
+  </div>
+
+  <div id="mapPanel" class="panel"><canvas id="minimap" width="360" height="360"></canvas></div>
+
+  <div id="vitals" class="panel">
+    <div class="barwrap"><div class="barlabel"><span>HEALTH</span><span id="hpNum">100</span></div><div class="bar"><i id="hpFill"></i></div></div>
+    <div class="barwrap"><div class="barlabel"><span>ARMOR</span><span id="arNum">0</span></div><div class="bar"><i id="arFill" style="width:0"></i></div></div>
+    <div class="barwrap"><div class="barlabel"><span>STAMINA</span><span></span></div><div class="bar"><i id="stFill"></i></div></div>
+  </div>
+
+  <div id="mission" class="panel hidden">
+    <div id="missionTitle"></div>
+    <div id="missionObj"></div>
+    <div id="missionTimer"></div>
+  </div>
+
+  <div id="feed"></div>
+  <div id="bigText"></div>
+</div>
+
+<div id="prompt"></div>
+
+<!-- Mobile -->
+<div id="mobile">
+  <div id="joy"><div id="joyKnob"></div></div>
+  <div id="btnA" class="abtn">공격</div>
+  <div id="btnE" class="abtn">E</div>
+  <div id="btnB" class="abtn">브레이크</div>
+  <div id="btnSprint" class="abtn">달리기</div>
+</div>
+
+<!-- Title -->
+<div id="title">
+  <h1>GRAND<br>CHASE</h1>
+  <div class="sub">그 랜 드 체 이 스</div>
+  <div class="tag">3D 쿼터뷰 오픈월드 크라임 액션. 도심과 외곽을 도보·차량으로 누비고, 임무를 수행하고, 별 5개의 지명수배를 피해 탈출하라.</div>
+  <button id="startBtn">게임 시작</button>
+  <div id="loadState">엔진 준비 중…</div>
+  <div id="controlsHint">
+    <b>이동</b> WASD &nbsp;·&nbsp; <b>달리기</b> Shift &nbsp;·&nbsp; <b>공격/발사</b> 마우스 좌클릭 &nbsp;·&nbsp; <b>탑승/상호작용</b> E<br>
+    <b>핸드브레이크</b> Space &nbsp;·&nbsp; <b>무기교체</b> Q &nbsp;·&nbsp; <b>일시정지</b> ESC &nbsp;·&nbsp; <b>미션시작</b> 마커 진입 후 E
+  </div>
+</div>
+
+<!-- Pause -->
+<div id="pause" class="overlay hidden">
+  <h2>일시정지</h2>
+  <p>ESC 로 계속하기</p>
+  <button id="resumeBtn">계속하기</button>
+</div>
+
+<!-- Death -->
+<div id="death" class="overlay hidden">
+  <h2 style="color:var(--neon)">체 포 됨</h2>
+  <p id="deathReason">병원에서 눈을 떴다…</p>
+  <p style="opacity:.5">지명수배는 초기화되고 현금 일부를 잃었습니다.</p>
+  <button id="respawnBtn">다시 시작</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// Fallback CDN if primary failed to define THREE (runs during parse).
+if(!window.THREE){
+  document.write('<scr'+'ipt src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/scr'+'ipt>');
+}
+</script>
+<script>
+"use strict";
+/* =====================================================================
+   그랜드 체이스 — GRAND CHASE 3D
+   Single-file Three.js open-world crime action (quarter-view).
+   ===================================================================== */
+(function(){
+
+if(!window.THREE){
+  document.getElementById('loadState').innerHTML =
+    '<span style="color:#ff5e6e">3D 엔진 로드 실패 — 네트워크를 확인하고 새로고침 해주세요.</span>';
+  document.getElementById('startBtn').disabled = true;
+  return;
+}
+const T = window.THREE;
+const clamp = (v,a,b)=> v<a?a:(v>b?b:v);
+const lerp = (a,b,t)=> a+(b-a)*t;
+const rand = (a,b)=> a+Math.random()*(b-a);
+const randi = (a,b)=> Math.floor(rand(a,b+1));
+const TAU = Math.PI*2;
+const angLerp = (a,b,t)=>{ let d=((b-a+Math.PI)%TAU)-Math.PI; if(d<-Math.PI)d+=TAU; return a+d*t; };
+const dist2 = (ax,az,bx,bz)=>{ const dx=ax-bx,dz=az-bz; return dx*dx+dz*dz; };
+
+/* ---------------------------------------------------------------------
+   Global game state
+--------------------------------------------------------------------- */
+const G = {
+  state:'title',            // title | playing | paused | dead
+  time:0, dt:0,
+  scene:null, camera:null, renderer:null, canvas:null,
+  colliders:[],             // {minX,maxX,minZ,maxZ} building AABBs
+  minimapRoads:[],          // {x1,z1,x2,z2,w}
+  minimapBlocks:[],         // {x,z,w,d,c}
+  vehicles:[], peds:[], police:[], bullets:[], pickups:[], hideouts:[],
+  missionMarkers:[],
+  particles:null,
+  camShake:0, camShakeMag:0,
+  wanted:0, wantedHeat:0,   // heat accumulates, decays
+  cash: 0,
+  activeMission:null,
+  bigTextTimer:0,
+  policeSpawnTimer:0,
+  save:null,
+};
+
+/* saved data */
+function loadSave(){
+  let s=null;
+  try{ s = JSON.parse(localStorage.getItem('grandchase_save')||'null'); }catch(e){}
+  if(!s) s = { cash:0, missionsDone:{}, raceBest:null, unlocks:{} };
+  s.cash = s.cash||0; s.missionsDone=s.missionsDone||{}; s.unlocks=s.unlocks||{};
+  return s;
+}
+function writeSave(){
+  try{
+    G.save.cash = G.cash;
+    localStorage.setItem('grandchase_save', JSON.stringify(G.save));
+  }catch(e){}
+}
+
+/* ---------------------------------------------------------------------
+   Toon gradient + shared materials / geometry
+--------------------------------------------------------------------- */
+let GRAD;
+function makeToonGradient(){
+  const steps=[0.30,0.55,0.74,0.9,1.0];
+  const data=new Uint8Array(steps.length*4);
+  for(let i=0;i<steps.length;i++){ const v=Math.round(steps[i]*255); data[i*4]=v;data[i*4+1]=v;data[i*4+2]=v;data[i*4+3]=255; }
+  const tex=new T.DataTexture(data,steps.length,1,T.RGBAFormat);
+  tex.minFilter=T.NearestFilter; tex.magFilter=T.NearestFilter; tex.generateMipmaps=false;
+  tex.needsUpdate=true; return tex;
+}
+const matCache={};
+function toon(color, opts){
+  const key = color+'|'+JSON.stringify(opts||{});
+  if(matCache[key]) return matCache[key];
+  const m=new T.MeshToonMaterial(Object.assign({color:color, gradientMap:GRAD}, opts||{}));
+  matCache[key]=m; return m;
+}
+function basic(color,opts){ return new T.MeshBasicMaterial(Object.assign({color:color},opts||{})); }
+
+// shared geometries
+const GEO={};
+function initGeo(){
+  GEO.box = new T.BoxGeometry(1,1,1);
+  GEO.cyl = new T.CylinderGeometry(1,1,1,16);
+  GEO.wheel = new T.CylinderGeometry(1,1,1,14);
+  GEO.sph = new T.SphereGeometry(1,12,10);
+  GEO.circle = new T.CircleGeometry(1,20);
+  GEO.cone = new T.ConeGeometry(1,1,14);
+}
+function box(w,h,d,mat){ const m=new T.Mesh(GEO.box,mat); m.scale.set(w,h,d); return m; }
+
+/* ---------------------------------------------------------------------
+   Canvas textures (windows, road) — generated, no external files
+--------------------------------------------------------------------- */
+function makeWindowTexture(baseHex, litHex, litChance){
+  const c=document.createElement('canvas'); c.width=64; c.height=64;
+  const x=c.getContext('2d');
+  x.fillStyle=baseHex; x.fillRect(0,0,64,64);
+  const pad=6, cols=3, rows=3, gw=(64-pad*2)/cols, gh=(64-pad*2)/rows;
+  for(let i=0;i<cols;i++) for(let j=0;j<rows;j++){
+    const lit=Math.random()<litChance;
+    x.fillStyle= lit? litHex : 'rgba(0,0,0,.35)';
+    x.fillRect(pad+i*gw+2, pad+j*gh+2, gw-4, gh-5);
+  }
+  const tex=new T.CanvasTexture(c);
+  tex.wrapS=tex.wrapT=T.RepeatWrapping; tex.encoding=T.sRGBEncoding;
+  return tex;
+}
+let FACADES, FACADES_EM;
+function makeFacades(){
+  FACADES=[]; FACADES_EM=[];
+  const sets=[
+    ['#2a2f52','#ffe37a',.35],
+    ['#26304d','#7be3ff',.30],
+    ['#3a2a42','#ff9de0',.28],
+    ['#232a3a','#b7ff8a',.24],
+    ['#2d2436','#ffd23f',.32],
+  ];
+  for(const s of sets){
+    FACADES.push(makeWindowTexture(s[0], s[1], s[2]));
+    FACADES_EM.push(makeWindowTexture('#000000', s[1], s[2]));
+  }
+}
+function makeRoadTexture(){
+  const c=document.createElement('canvas'); c.width=64; c.height=128;
+  const x=c.getContext('2d');
+  x.fillStyle='#20222c'; x.fillRect(0,0,64,128);
+  x.fillStyle='#282b36'; x.fillRect(0,0,64,4); x.fillRect(0,124,64,4);
+  // dashed center line
+  x.fillStyle='#e9c94a';
+  for(let y=8;y<128;y+=32){ x.fillRect(30,y,4,18); }
+  const tex=new T.CanvasTexture(c);
+  tex.wrapS=tex.wrapT=T.RepeatWrapping; tex.encoding=T.sRGBEncoding;
+  return tex;
+}
+
+/* =====================================================================
+   WORLD BUILD
+   ===================================================================== */
+const WORLD = {
+  DOWN: { x0:-300, x1:-20, z0:-170, z1:170 },   // downtown bounds
+  OUT:  { x0:120,  x1:430, z0:-210, z1:210 },   // outskirts bounds
+  bridgeZ0:-16, bridgeZ1:16,
+};
+let ROAD_TEX;
+
+function addCollider(cx,cz,w,d){
+  G.colliders.push({minX:cx-w/2,maxX:cx+w/2,minZ:cz-d/2,maxZ:cz+d/2});
+}
+
+function buildWorld(){
+  const scene=G.scene;
+
+  // sky gradient background
+  scene.background = new T.Color(0x10121f);
+  scene.fog = new T.Fog(0x141726, 120, 620);
+
+  // big ground
+  const groundMat = toon(0x171a26);
+  const ground = new T.Mesh(new T.PlaneGeometry(1600,1200), groundMat);
+  ground.rotation.x=-Math.PI/2; ground.position.y=-0.05; scene.add(ground);
+
+  // zone tint patches
+  const downGround = new T.Mesh(new T.PlaneGeometry(340,400), toon(0x1c2030));
+  downGround.rotation.x=-Math.PI/2; downGround.position.set(-160,0.0,0); scene.add(downGround);
+  const outGround = new T.Mesh(new T.PlaneGeometry(360,470), toon(0x2a2617));
+  outGround.rotation.x=-Math.PI/2; outGround.position.set(275,0.0,0); scene.add(outGround);
+
+  ROAD_TEX = makeRoadTexture();
+  buildDowntown(scene);
+  buildBridge(scene);
+  buildOutskirts(scene);
+  buildHideouts(scene);
+  buildBoundaryWalls();
+}
+
+function addRoad(cx,cz,w,d, along){
+  // along: 'x' road runs along x (length=w), else along z
+  const tex=ROAD_TEX.clone(); tex.needsUpdate=true;
+  tex.wrapS=tex.wrapT=T.RepeatWrapping;
+  const mat=new T.MeshToonMaterial({map:tex, gradientMap:GRAD});
+  const g=new T.PlaneGeometry(w,d);
+  const m=new T.Mesh(g,mat); m.rotation.x=-Math.PI/2; m.position.set(cx,0.02,cz);
+  if(along==='x'){ m.rotation.z=Math.PI/2; tex.repeat.set(d/14, w/14); }
+  else { tex.repeat.set(w/14, d/14); }
+  G.scene.add(m);
+  G.minimapRoads.push({x1:cx-w/2,z1:cz-d/2,x2:cx+w/2,z2:cz+d/2});
+}
+
+function buildDowntown(scene){
+  const S=48, R=15, foot=30;
+  const cols=6, rows=8;
+  const baseX=-280, baseZ=-168;
+  // roads (grid) — vertical (along z) and horizontal (along x)
+  for(let i=0;i<=cols;i++){
+    const x=baseX + i*S - S/2;
+    addRoad(x, 0, R, rows*S, 'z');
+  }
+  for(let j=0;j<=rows;j++){
+    const z=baseZ + j*S - S/2;
+    addRoad(-160, z, cols*S, R, 'x');
+  }
+  // buildings on blocks
+  const palette=[0x394a6b,0x4a3b63,0x2f4a5a,0x5a3b4a,0x3a5a4a,0x51466b,0x2e3550];
+  for(let i=0;i<cols;i++) for(let j=0;j<rows;j++){
+    const cx=baseX + i*S, cz=baseZ + j*S;
+    // maybe split block into 1-2 towers
+    const towers = Math.random()<.35 ? 2 : 1;
+    for(let t=0;t<towers;t++){
+      const w=towers===1? rand(foot-8,foot) : rand(11,15);
+      const d=rand(foot-10,foot);
+      const h=rand(22,74);
+      const ox = towers===1?0: (t===0?-8:8);
+      const oz = rand(-4,4);
+      makeBuilding(scene, cx+ox, cz+oz, w, d, h, palette[randi(0,palette.length-1)]);
+    }
+    // occasional streetlight / prop at corner
+    if(Math.random()<.4) makeStreetLight(scene, cx+rand(-16,16), cz+rand(-16,16));
+    if(Math.random()<.25) makeProp(scene, cx+rand(-14,14), cz+rand(-14,14));
+  }
+  // a downtown plaza (open) — clear center block for missions
+}
+
+function makeBuilding(scene, cx, cz, w, d, h, color){
+  const fi = randi(0,FACADES.length-1);
+  const tex=FACADES[fi].clone(); tex.needsUpdate=true; tex.wrapS=tex.wrapT=T.RepeatWrapping;
+  const em=FACADES_EM[fi].clone(); em.needsUpdate=true; em.wrapS=em.wrapT=T.RepeatWrapping;
+  const floors=Math.max(2,Math.round(h/6));
+  tex.repeat.set(Math.max(1,Math.round(w/6)), floors);
+  em.repeat.set(Math.max(1,Math.round(w/6)), floors);
+  const mat=new T.MeshToonMaterial({ map:tex, emissive:0xffffff, emissiveMap:em, emissiveIntensity:.55, gradientMap:GRAD });
+  const roofMat=toon(color);
+  const g=new T.Group();
+  const body=new T.Mesh(GEO.box, mat); body.scale.set(w,h,d); body.position.y=h/2; g.add(body);
+  const roof=new T.Mesh(GEO.box, roofMat); roof.scale.set(w+.6,1.4,d+.6); roof.position.y=h+0.7; g.add(roof);
+  // rooftop detail
+  if(Math.random()<.5){ const ac=box(rand(2,5),rand(2,5),rand(2,5),roofMat); ac.position.set(rand(-w/3,w/3),h+rand(2,4),rand(-d/3,d/3)); g.add(ac); }
+  g.position.set(cx,0,cz); scene.add(g);
+  addCollider(cx,cz,w,d);
+  G.minimapBlocks.push({x:cx,z:cz,w:w,d:d,c:'#3a3f5c'});
+}
+
+function makeStreetLight(scene,x,z){
+  const g=new T.Group();
+  const pole=new T.Mesh(GEO.cyl, toon(0x3a3f4a)); pole.scale.set(.35,7,.35); pole.position.y=3.5; g.add(pole);
+  const arm=box(2.4,.3,.3, toon(0x3a3f4a)); arm.position.set(1,7,0); g.add(arm);
+  const bulb=new T.Mesh(GEO.sph, basic(0xffe9a8)); bulb.scale.setScalar(.5); bulb.position.set(2,6.9,0); g.add(bulb);
+  const pl=new T.PointLight(0xffdd99, .5, 26, 2); pl.position.set(2,6.6,0); g.add(pl);
+  g.position.set(x,0,z); scene.add(g);
+}
+function makeProp(scene,x,z){
+  const r=Math.random();
+  if(r<.4){ // dumpster
+    const m=box(3,2,2, toon(0x2f6b4a)); m.position.set(x,1,z); scene.add(m); addCollider(x,z,3,2);
+  } else if(r<.7){ // planter
+    const m=new T.Mesh(GEO.cyl, toon(0x5a4632)); m.scale.set(1.4,1.4,1.4); m.position.set(x,.7,z); scene.add(m);
+    const b=new T.Mesh(GEO.sph, toon(0x2f7a3a)); b.scale.setScalar(1.8); b.position.set(x,2.6,z); scene.add(b);
+  } else { // barrier
+    const m=box(4,1.1,1, toon(0xd25a2a)); m.position.set(x,.55,z); scene.add(m);
+  }
+}
+
+function buildBridge(scene){
+  // elevated highway connecting downtown edge (x=-20) to outskirts (x=120), z centered 0
+  const bx0=-20, bx1=120, len=bx1-bx0, cx=(bx0+bx1)/2, w=30;
+  // deck
+  const deck=box(len,1.4,w, toon(0x3a3d4a)); deck.position.set(cx,2.0,0); scene.add(deck);
+  // road surface
+  addRoad(cx, 0, len, 26, 'x'); // ground level connector under? keep simple
+  const rt=ROAD_TEX.clone(); rt.needsUpdate=true; rt.wrapS=rt.wrapT=T.RepeatWrapping; rt.repeat.set(2, len/14);
+  const rmat=new T.MeshToonMaterial({map:rt, gradientMap:GRAD});
+  const rsurf=new T.Mesh(new T.PlaneGeometry(w-4,len), rmat); rsurf.rotation.x=-Math.PI/2; rsurf.rotation.z=Math.PI/2; rsurf.position.set(cx,2.75,0); scene.add(rsurf);
+  // railings
+  for(const s of [-1,1]){
+    const rail=box(len,1.6,.6, toon(0xcf3b5a)); rail.position.set(cx,3.6,s*(w/2-.5)); scene.add(rail);
+  }
+  // pillars
+  for(let px=bx0+16; px<bx1; px+=28){
+    const p=box(4,4,6, toon(0x30333f)); p.position.set(px,2,0); scene.add(p);
+  }
+  // water gap glimmer under bridge
+  const water=new T.Mesh(new T.PlaneGeometry(len+20,60), toon(0x14304a));
+  water.rotation.x=-Math.PI/2; water.position.set(cx,-1.5,0); scene.add(water);
+  G.minimapRoads.push({x1:bx0,z1:-13,x2:bx1,z2:13});
+}
+
+function buildOutskirts(scene){
+  const O=WORLD.OUT;
+  // main straight roads (wide)
+  addRoad(275, 0, 300, 22, 'x');
+  addRoad(275, -120, 300, 20, 'x');
+  addRoad(275, 120, 300, 20, 'x');
+  for(let x=160; x<=400; x+=60) addRoad(x, 0, 20, 320, 'z');
+  // warehouses (large, low)
+  const wcols=['#4a4636','#3a4636','#4a3a36','#40434a'];
+  for(let i=0;i<26;i++){
+    const x=rand(O.x0+30,O.x1-30), z=rand(O.z0+30,O.z1-30);
+    // avoid main horizontal road band and z-roads roughly
+    if(Math.abs(z)<16) continue;
+    const w=rand(20,44), d=rand(16,34), h=rand(9,17);
+    makeWarehouse(scene,x,z,w,d,h, wcols[randi(0,3)]);
+  }
+  // scattered rocks / silos / fuel tanks
+  for(let i=0;i<18;i++){
+    const x=rand(O.x0+20,O.x1-20), z=rand(O.z0+20,O.z1-20);
+    if(Math.abs(z)<14) continue;
+    const r=Math.random();
+    if(r<.5){ const s=new T.Mesh(GEO.cyl, toon(0x6a6250)); const sc=rand(3,6); s.scale.set(sc,rand(8,16),sc); s.position.set(x,s.scale.y/2,z); scene.add(s); addCollider(x,z,sc*2,sc*2); }
+    else { const b=new T.Mesh(GEO.sph, toon(0x555142)); const sc=rand(3,7); b.scale.setScalar(sc); b.position.set(x,sc*.6,z); scene.add(b); addCollider(x,z,sc*1.6,sc*1.6); }
+  }
+  // race track ring markers built in mission setup (outer loop area)
+}
+function makeWarehouse(scene,x,z,w,d,h,color){
+  const g=new T.Group();
+  const body=box(w,h,d, toon(parseInt(color.slice(1),16))); body.position.y=h/2; g.add(body);
+  // roof stripes
+  const roof=box(w+.4,1,d+.4, toon(0x2a2c33)); roof.position.y=h+.4; g.add(roof);
+  // big door
+  const door=box(.4,h*.55,d*.4, basic(0x1b1d24)); door.position.set(w/2+.1,h*.27,0); g.add(door);
+  g.position.set(x,0,z); scene.add(g);
+  addCollider(x,z,w,d);
+  G.minimapBlocks.push({x:x,z:z,w:w,d:d,c:'#5a5540'});
+}
+
+function buildHideouts(scene){
+  // spray hideouts: 3 downtown, 1 outskirts
+  const spots=[
+    {x:-120,z:-140}, {x:-250,z:120}, {x:-60,z:20}, {x:360,z:-150},
+  ];
+  for(const s of spots){
+    const g=new T.Group();
+    const pad=new T.Mesh(GEO.circle, basic(0x22e0ff,{transparent:true,opacity:.28}));
+    pad.rotation.x=-Math.PI/2; pad.scale.setScalar(6); pad.position.y=.05; g.add(pad);
+    const ring=new T.Mesh(new T.TorusGeometry(5,.35,8,28), basic(0x22e0ff));
+    ring.rotation.x=-Math.PI/2; ring.position.y=.1; g.add(ring);
+    // spray can icon post
+    const post=box(.6,4,.6, toon(0x333)); post.position.y=2; g.add(post);
+    const can=box(1.6,2.2,1.2, toon(0x22e0ff)); can.position.y=5; g.add(can);
+    g.position.set(s.x,0,s.z); scene.add(g);
+    G.hideouts.push({x:s.x,z:s.z,r:6,mesh:ring});
+  }
+}
+
+function buildBoundaryWalls(){
+  // invisible boundary colliders around the whole playable area
+  const B={x0:-330,x1:460,z0:-250,z1:250};
+  addCollider((B.x0+B.x1)/2, B.z0-2, (B.x1-B.x0)+40, 4);
+  addCollider((B.x0+B.x1)/2, B.z1+2, (B.x1-B.x0)+40, 4);
+  addCollider(B.x0-2, 0, 4, (B.z1-B.z0)+40);
+  addCollider(B.x1+2, 0, 4, (B.z1-B.z0)+40);
+}
+
+/* =====================================================================
+   CHARACTER / VEHICLE FACTORIES
+   ===================================================================== */
+function makePerson(colorBody, colorHead){
+  const g=new T.Group();
+  const skin=colorHead||0xf0c090;
+  // legs
+  const legMat=toon(0x2a2d3a);
+  const lL=box(.7,1.9,.7, legMat); lL.position.set(-.45,.95,0); g.add(lL);
+  const lR=box(.7,1.9,.7, legMat); lR.position.set(.45,.95,0); g.add(lR);
+  // torso
+  const torso=box(1.7,2.0,1.0, toon(colorBody)); torso.position.y=2.9; g.add(torso);
+  // arms
+  const armMat=toon(colorBody);
+  const aL=box(.55,1.8,.55, armMat); aL.position.set(-1.15,2.9,0); g.add(aL);
+  const aR=box(.55,1.8,.55, armMat); aR.position.set(1.15,2.9,0); g.add(aR);
+  // head
+  const head=box(1.2,1.2,1.2, toon(skin)); head.position.y=4.5; g.add(head);
+  const hair=box(1.3,.5,1.3, toon(0x241d18)); hair.position.y=5.15; g.add(hair);
+  g.userData={ legL:lL, legR:lR, armL:aL, armR:aR, head:head };
+  g.scale.setScalar(0.62);
+  return g;
+}
+
+const VEH_TYPES={
+  sedan:   {w:4.4,h:2.2,l:8.6, color:0x2f7ad6, top:0x1f5aa6, maxSpeed:46, accel:34, grip:5.2, mass:1, name:'세단'},
+  sports:  {w:4.4,h:1.8,l:8.8, color:0xe23b5a, top:0xb02540, maxSpeed:62, accel:46, grip:6.2, mass:.85, name:'스포츠카'},
+  truck:   {w:5.0,h:3.0,l:11.0,color:0x8a6a3a, top:0x6a4e28, maxSpeed:38, accel:24, grip:4.2, mass:1.5, name:'트럭'},
+  police:  {w:4.4,h:2.3,l:9.0, color:0x1b2740, top:0xf2f4ff, maxSpeed:52, accel:40, grip:5.8, mass:1, name:'순찰차'},
+  taxi:    {w:4.4,h:2.2,l:8.6, color:0xf2c12e, top:0x111111, maxSpeed:44, accel:32, grip:5.0, mass:1, name:'택시'},
+};
+function makeVehicleMesh(type){
+  const t=VEH_TYPES[type];
+  const g=new T.Group();
+  const bodyMat=toon(t.color);
+  const chassis=box(t.w, t.h*.55, t.l, bodyMat); chassis.position.y=t.h*.5; g.add(chassis);
+  const cabin=box(t.w*.86, t.h*.5, t.l*.5, toon(t.top)); cabin.position.set(0,t.h*.9, -t.l*.05); g.add(cabin);
+  // windshield tint
+  const glass=box(t.w*.8, t.h*.42, t.l*.46, basic(0x0d1220,{transparent:true,opacity:.75})); glass.position.set(0,t.h*.92,-t.l*.05); g.add(glass);
+  // wheels
+  const wheelMat=toon(0x15161c);
+  const wheels=[];
+  const wy=t.h*.28, wx=t.w*.52, wl=t.l*.32, wr=t.h*.32;
+  for(const sx of [-1,1]) for(const sz of [-1,1]){
+    const wgroup=new T.Group();
+    const wmesh=new T.Mesh(GEO.wheel, wheelMat); wmesh.rotation.z=Math.PI/2; wmesh.scale.set(wr, t.w*.14, wr);
+    const hub=new T.Mesh(GEO.wheel, toon(0x777)); hub.rotation.z=Math.PI/2; hub.scale.set(wr*.4, t.w*.15, wr*.4);
+    wgroup.add(wmesh); wgroup.add(hub);
+    wgroup.position.set(sx*wx, wy, sz*wl);
+    g.add(wgroup); wheels.push(wgroup);
+  }
+  // headlights
+  for(const sx of [-1,1]){
+    const hl=new T.Mesh(GEO.sph, basic(0xffffdd)); hl.scale.setScalar(.35); hl.position.set(sx*t.w*.35, t.h*.55, -t.l*.5); g.add(hl);
+  }
+  // taillights
+  for(const sx of [-1,1]){
+    const tl=new T.Mesh(GEO.sph, basic(0xff2a2a)); tl.scale.setScalar(.3); tl.position.set(sx*t.w*.35, t.h*.55, t.l*.5); g.add(tl);
+  }
+  let lightbar=null;
+  if(type==='police'){
+    lightbar=new T.Group();
+    const lb=box(t.w*.7,.5,1.2, toon(0x111)); lb.position.y=t.h*1.18; lightbar.add(lb);
+    const bl=new T.Mesh(GEO.sph, basic(0x2255ff)); bl.scale.set(.7,.5,.5); bl.position.set(-t.w*.2,t.h*1.25,0); lightbar.add(bl);
+    const rl=new T.Mesh(GEO.sph, basic(0xff2244)); rl.scale.set(.7,.5,.5); rl.position.set(t.w*.2,t.h*1.25,0); lightbar.add(rl);
+    lightbar.userData={bl,rl};
+    g.add(lightbar);
+  }
+  g.userData={wheels, frontWheels:[wheels[1],wheels[3]], lightbar};
+  return g;
+}
+
+/* =====================================================================
+   BLOB SHADOWS
+   ===================================================================== */
+const blobMat = new T.MeshBasicMaterial({color:0x000000, transparent:true, opacity:.32, depthWrite:false});
+function makeBlob(r){
+  const m=new T.Mesh(GEO.circle, blobMat); m.rotation.x=-Math.PI/2; m.scale.setScalar(r); m.position.y=.06; m.renderOrder=1;
+  return m;
+}
+
+/* =====================================================================
+   PLAYER
+   ===================================================================== */
+const player = {
+  mesh:null, blob:null,
+  pos:new T.Vector3(-160,0,0),
+  vel:new T.Vector3(),
+  heading:0, moveSpeed:0,
+  health:100, maxHealth:100, armor:0, maxArmor:100, stamina:100,
+  weapon:'fist', ammo:{pistol:0,shotgun:0},
+  inVehicle:null, walkPhase:0, alive:true,
+  attackCd:0, hurtFlash:0, sprintLock:0,
+  radius:1.1,
+};
+function initPlayer(){
+  player.mesh=makePerson(0x2f8fd6, 0xf0c090);
+  G.scene.add(player.mesh);
+  player.blob=makeBlob(1.1); G.scene.add(player.blob);
+  player.pos.set(-160,0,20);
+}
+
+/* weapon defs */
+const WEAPONS={
+  fist:   {name:'주먹', melee:true, range:3.2, dmg:16, cd:.35, auto:false},
+  pistol: {name:'권총', range:60, dmg:24, cd:.28, spread:.02, pellets:1, ammoKey:'pistol', auto:false, sfx:'shot'},
+  shotgun:{name:'샷건', range:34, dmg:14, cd:.7, spread:.14, pellets:6, ammoKey:'shotgun', auto:false, sfx:'shot2'},
+};
+
+/* =====================================================================
+   NPC / VEHICLE SPAWNING
+   ===================================================================== */
+const PED_COLORS=[0xd45a5a,0x5ad48a,0x5a7ad4,0xd4c25a,0xb45ad4,0x5ad4c2,0xd48a5a];
+function spawnPed(x,z, opts){
+  opts=opts||{};
+  const g=makePerson(PED_COLORS[randi(0,PED_COLORS.length-1)], 0xf0c090);
+  G.scene.add(g);
+  const blob=makeBlob(.9); G.scene.add(blob);
+  const p={ mesh:g, blob:blob, pos:new T.Vector3(x,0,z), heading:rand(0,TAU),
+    state:'wander', speed:rand(2.4,4.2), target:new T.Vector3(x+rand(-30,30),0,z+rand(-30,30)),
+    alive:true, health:opts.health||40, walkPhase:rand(0,TAU),
+    isTarget:!!opts.isTarget, isEnemy:!!opts.isEnemy, shootCd:rand(.5,1.5), panic:0,
+    fleeing:false, radius:.9, mission:opts.mission||null };
+  if(opts.isEnemy){ // give red/dark outfit look
+    g.children[2].material=toon(0x8a2b3b);
+  }
+  if(opts.isTarget){
+    g.children[2].material=toon(0xffa726);
+  }
+  G.peds.push(p);
+  return p;
+}
+function spawnVehicle(x,z,type,opts){
+  opts=opts||{};
+  const t=VEH_TYPES[type];
+  const mesh=makeVehicleMesh(type); G.scene.add(mesh);
+  const blob=makeBlob(t.l*.45); G.scene.add(blob);
+  const v={ mesh, blob, type, def:t, pos:new T.Vector3(x,0,z), heading:opts.heading||0,
+    vel:new T.Vector3(), speed:0, steer:0, driver:null, isPolice:type==='police',
+    health:opts.health||120, maxHealth:opts.health||120, radius:Math.max(t.w,t.l)*.42,
+    wheelSpin:0, siren:0, mission:opts.mission||null, ai:opts.ai||null, exploded:false,
+    fleeWaypoints:opts.fleeWaypoints||null, wp:0 };
+  G.vehicles.push(v);
+  if(v.isPolice) G.police.push(v);
+  return v;
+}
+
+/* populate world with traffic + peds + parked cars */
+function populate(){
+  // parked / usable vehicles around downtown
+  const downSpots=[
+    [-160,30,'sedan'],[-208,-30,'sports'],[-112,60,'taxi'],[-160,-90,'sedan'],
+    [-256,60,'truck'],[-64,-30,'sedan'],[-160,140,'sports'],[-208,150,'taxi'],
+  ];
+  for(const s of downSpots) spawnVehicle(s[0],s[1],s[2],{heading:rand(0,TAU)});
+  // outskirts special vehicles
+  spawnVehicle(200,60,'sports',{heading:0});
+  spawnVehicle(300,-60,'truck',{heading:Math.PI});
+  spawnVehicle(360,40,'sports',{heading:0});
+  // pedestrians downtown
+  for(let i=0;i<28;i++){
+    const x=rand(WORLD.DOWN.x0+20,WORLD.DOWN.x1-20), z=rand(WORLD.DOWN.z0+20,WORLD.DOWN.z1-20);
+    spawnPed(x,z);
+  }
+  for(let i=0;i<8;i++){
+    const x=rand(WORLD.OUT.x0+20,WORLD.OUT.x1-20), z=rand(WORLD.OUT.z0+20,WORLD.OUT.z1-20);
+    spawnPed(x,z);
+  }
+  // ambient patrol police (not chasing) — a couple
+  const pc=spawnVehicle(-160,-160,'police',{ai:'patrol'});
+  pc.patrolTarget=new T.Vector3(-160,160,0);
+}
+
+/* weapon pickups scattered */
+function spawnPickup(x,z,type){
+  const g=new T.Group();
+  const color = type==='pistol'?0x22e0ff : type==='shotgun'?0xff2e78 : type==='armor'?0x6a9dff : 0x9dff4d;
+  const glow=new T.Mesh(GEO.circle, basic(color,{transparent:true,opacity:.3})); glow.rotation.x=-Math.PI/2; glow.scale.setScalar(2.4); glow.position.y=.05; g.add(glow);
+  let icon;
+  if(type==='pistol'||type==='shotgun'){ icon=box(type==='shotgun'?2.4:1.6,.5,.6, toon(color)); icon.position.y=1.6; }
+  else if(type==='armor'){ icon=box(1.6,2,.5, toon(color)); icon.position.y=1.7; }
+  else { icon=new T.Mesh(GEO.box, toon(color)); icon.scale.set(1.2,1.2,1.2); icon.position.y=1.6; } // health cross
+  g.add(icon);
+  g.position.set(x,0,z); G.scene.add(g);
+  G.pickups.push({mesh:g, icon, pos:new T.Vector3(x,0,z), type, r:2.6, spin:0});
+}
+function spawnPickups(){
+  spawnPickup(-160,10,'pistol');
+  spawnPickup(-112,-60,'pistol');
+  spawnPickup(-256,-30,'shotgun');
+  spawnPickup(-60,90,'armor');
+  spawnPickup(-208,90,'health');
+  spawnPickup(200,-40,'shotgun');
+  spawnPickup(340,120,'armor');
+  spawnPickup(-160,90,'health');
+}
+
+/* =====================================================================
+   PARTICLES
+   ===================================================================== */
+function initParticles(){
+  const MAX=280;
+  const geo=new T.SphereGeometry(1,6,5);
+  const pool=[];
+  for(let i=0;i<MAX;i++){
+    const m=new T.Mesh(geo, new T.MeshBasicMaterial({color:0xffffff, transparent:true}));
+    m.visible=false; G.scene.add(m);
+    pool.push({mesh:m, life:0, maxLife:1, vel:new T.Vector3(), grav:0, drag:.9, spin:0});
+  }
+  G.particles={pool, idx:0,
+    spawn(x,y,z, color, opt){
+      opt=opt||{};
+      const p=pool[this.idx]; this.idx=(this.idx+1)%MAX;
+      p.mesh.visible=true; p.mesh.position.set(x,y,z);
+      const s=opt.size||.5; p.mesh.scale.setScalar(s);
+      p.mesh.material.color.setHex(color);
+      p.mesh.material.opacity=1;
+      p.life=p.maxLife=opt.life||.6;
+      p.vel.set(opt.vx||rand(-4,4), opt.vy!==undefined?opt.vy:rand(2,7), opt.vz||rand(-4,4));
+      p.grav=opt.grav!==undefined?opt.grav:-14;
+      p.drag=opt.drag||.92; p.startS=s; p.endS=opt.endS!==undefined?opt.endS:0;
+    },
+    update(dt){
+      for(const p of pool){ if(p.life<=0) continue;
+        p.life-=dt;
+        if(p.life<=0){ p.mesh.visible=false; continue; }
+        p.vel.y+=p.grav*dt; p.vel.multiplyScalar(Math.pow(p.drag,dt*60));
+        p.mesh.position.x+=p.vel.x*dt; p.mesh.position.y+=p.vel.y*dt; p.mesh.position.z+=p.vel.z*dt;
+        if(p.mesh.position.y<0.05){ p.mesh.position.y=0.05; p.vel.y*=-.3; p.vel.x*=.6; p.vel.z*=.6; }
+        const k=p.life/p.maxLife;
+        p.mesh.material.opacity=k;
+        p.mesh.scale.setScalar(lerp(p.endS,p.startS,k));
+      }
+    }
+  };
+}
+function burst(x,y,z, n, color, opt){
+  opt=opt||{};
+  for(let i=0;i<n;i++) G.particles.spawn(x,y,z,color,opt);
+}
+function explosionFX(x,y,z, big){
+  const n= big?46:26;
+  for(let i=0;i<n;i++){
+    const c=[0xffd23f,0xff7a2a,0xff3b2a,0x552222][randi(0,3)];
+    G.particles.spawn(x,y,z,c,{life:rand(.5,1.1),size:rand(.6,1.8)*(big?1.4:1),vx:rand(-14,14),vy:rand(4,16),vz:rand(-14,14),grav:-16,endS:0});
+  }
+  for(let i=0;i<14;i++) G.particles.spawn(x,y,z,0x222222,{life:rand(.8,1.5),size:rand(1,2.4),vx:rand(-6,6),vy:rand(3,8),vz:rand(-6,6),grav:-3,drag:.9});
+  // shockwave ring
+  const ring=new T.Mesh(new T.TorusGeometry(1,.4,6,20), basic(0xffd88a,{transparent:true,opacity:.9}));
+  ring.rotation.x=-Math.PI/2; ring.position.set(x,.5,z); G.scene.add(ring);
+  const rObj={mesh:ring, t:0, max:.5, big};
+  shockwaves.push(rObj);
+  addShake(big?1.0:.5, big?.9:.5);
+}
+const shockwaves=[];
+function updateShockwaves(dt){
+  for(let i=shockwaves.length-1;i>=0;i--){
+    const s=shockwaves[i]; s.t+=dt; const k=s.t/s.max;
+    const sc=lerp(1,s.big?26:16,k); s.mesh.scale.set(sc,sc,1); s.mesh.material.opacity=(1-k)*.9;
+    if(s.t>=s.max){ G.scene.remove(s.mesh); shockwaves.splice(i,1); }
+  }
+}
+
+/* =====================================================================
+   AUDIO (Web Audio API synthesis)
+   ===================================================================== */
+const Audio={
+  ctx:null, master:null, noiseBuf:null, engine:null, siren:null, ambient:null, ready:false,
+  init(){
+    if(this.ready) return;
+    try{
+      const AC=window.AudioContext||window.webkitAudioContext;
+      this.ctx=new AC();
+      this.master=this.ctx.createGain(); this.master.gain.value=.6; this.master.connect(this.ctx.destination);
+      // noise buffer
+      const len=this.ctx.sampleRate*1.2; const buf=this.ctx.createBuffer(1,len,this.ctx.sampleRate);
+      const d=buf.getChannelData(0); for(let i=0;i<len;i++) d[i]=Math.random()*2-1;
+      this.noiseBuf=buf;
+      this.ready=true;
+    }catch(e){ this.ready=false; }
+  },
+  resume(){ if(this.ctx && this.ctx.state==='suspended') this.ctx.resume(); },
+  now(){ return this.ctx.currentTime; },
+  noise(dur,vol,filterType,freq,q){
+    if(!this.ready) return;
+    const n=this.ctx.createBufferSource(); n.buffer=this.noiseBuf;
+    const g=this.ctx.createGain(); const f=this.ctx.createBiquadFilter();
+    f.type=filterType||'lowpass'; f.frequency.value=freq||1000; f.Q.value=q||1;
+    n.connect(f); f.connect(g); g.connect(this.master);
+    const t=this.now(); g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.001,t+dur);
+    n.start(t); n.stop(t+dur);
+  },
+  blip(freq,dur,vol,type){
+    if(!this.ready) return;
+    const o=this.ctx.createOscillator(); const g=this.ctx.createGain();
+    o.type=type||'square'; o.frequency.value=freq; o.connect(g); g.connect(this.master);
+    const t=this.now(); g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.001,t+dur);
+    o.start(t); o.stop(t+dur);
+  },
+  shot(){ this.noise(.14,.5,'lowpass',1400,1); this.blip(180,.08,.25,'square'); },
+  shot2(){ this.noise(.28,.7,'lowpass',900,1); this.blip(90,.16,.35,'square'); },
+  punch(){ this.noise(.09,.4,'lowpass',600,1); },
+  hit(){ this.blip(320,.05,.25,'triangle'); this.noise(.06,.2,'lowpass',2000,1); },
+  crash(){ this.noise(.32,.7,'lowpass',700,2); this.blip(70,.2,.3,'sawtooth'); },
+  explode(){ this.noise(.9,.9,'lowpass',500,1); this.blip(55,.6,.4,'sawtooth');
+    const o=this.ctx.createOscillator(); const g=this.ctx.createGain(); o.type='sawtooth'; o.frequency.setValueAtTime(160,this.now()); o.frequency.exponentialRampToValueAtTime(30,this.now()+.7); o.connect(g); g.connect(this.master); g.gain.setValueAtTime(.4,this.now()); g.gain.exponentialRampToValueAtTime(.001,this.now()+.7); o.start(); o.stop(this.now()+.7); },
+  pickup(){ this.blip(660,.08,.3,'square'); setTimeout(()=>this.blip(990,.1,.3,'square'),70); },
+  money(){ this.blip(880,.07,.25,'square'); setTimeout(()=>this.blip(1320,.09,.25,'square'),60); },
+  fail(){ this.blip(300,.2,.3,'sawtooth'); setTimeout(()=>this.blip(180,.3,.3,'sawtooth'),120); },
+  win(){ [523,659,784,1046].forEach((f,i)=>setTimeout(()=>this.blip(f,.14,.28,'square'),i*90)); },
+  // continuous engine
+  startEngine(){
+    if(!this.ready||this.engine) return;
+    const o=this.ctx.createOscillator(); const o2=this.ctx.createOscillator();
+    const g=this.ctx.createGain(); const f=this.ctx.createBiquadFilter();
+    o.type='sawtooth'; o2.type='square'; o2.detune.value=-8;
+    f.type='lowpass'; f.frequency.value=600;
+    o.connect(f); o2.connect(f); f.connect(g); g.connect(this.master);
+    g.gain.value=0; o.start(); o2.start();
+    this.engine={o,o2,g,f};
+  },
+  updateEngine(rpm, on){
+    if(!this.engine) return;
+    const base=48+rpm*150;
+    this.engine.o.frequency.setTargetAtTime(base, this.now(), .05);
+    this.engine.o2.frequency.setTargetAtTime(base*1.5, this.now(), .05);
+    this.engine.f.frequency.setTargetAtTime(500+rpm*2200, this.now(), .05);
+    this.engine.g.gain.setTargetAtTime(on?.10+rpm*.09:0, this.now(), .1);
+  },
+  stopEngine(){ if(this.engine){ this.engine.g.gain.setTargetAtTime(0,this.now(),.1); } },
+  // siren loop
+  updateSiren(active){
+    if(!this.ready) return;
+    if(active && !this.siren){
+      const o=this.ctx.createOscillator(); const g=this.ctx.createGain();
+      o.type='sawtooth'; o.connect(g); g.connect(this.master); g.gain.value=.0; o.start();
+      this.siren={o,g,phase:0};
+    } else if(!active && this.siren){
+      this.siren.g.gain.setTargetAtTime(0,this.now(),.2);
+      const s=this.siren; setTimeout(()=>{try{s.o.stop()}catch(e){}}, 400); this.siren=null;
+    }
+  },
+  tickSiren(dt, dist){
+    if(!this.siren) return;
+    this.siren.phase+=dt;
+    const f = (Math.sin(this.siren.phase*7)>0)?760:560;
+    this.siren.o.frequency.setTargetAtTime(f,this.now(),.02);
+    const vol=clamp(.12 - dist/900, 0, .12);
+    this.siren.g.gain.setTargetAtTime(vol,this.now(),.1);
+  }
+};
+
+/* =====================================================================
+   INPUT
+   ===================================================================== */
+const input={ keys:{}, mouseDown:false, joy:{x:0,y:0,active:false}, touchAttack:false, touchE:false, touchBrake:false, touchSprint:false, ePressed:false, qPressed:false };
+function initInput(){
+  window.addEventListener('keydown',e=>{
+    if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault();
+    const k=e.key.toLowerCase();
+    input.keys[k]=true;
+    if(k==='e' && !e.repeat) input.ePressed=true;
+    if(k==='q' && !e.repeat) input.qPressed=true;
+    if(k==='escape' && !e.repeat) togglePause();
+  });
+  window.addEventListener('keyup',e=>{ input.keys[e.key.toLowerCase()]=false; });
+  const cv=G.canvas;
+  cv.addEventListener('mousedown',e=>{ if(e.button===0){ input.mouseDown=true; Audio.resume(); }});
+  window.addEventListener('mouseup',e=>{ if(e.button===0) input.mouseDown=false; });
+  window.addEventListener('blur',()=>{ input.keys={}; input.mouseDown=false; });
+
+  // mobile
+  const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints>0;
+  if(isTouch){
+    document.getElementById('mobile').style.display='block';
+    setupJoystick();
+    bindTouchBtn('btnA', v=>input.touchAttack=v);
+    bindTouchBtn('btnE', v=>{ if(v) input.ePressed=true; input.touchE=v; });
+    bindTouchBtn('btnB', v=>input.touchBrake=v);
+    bindTouchBtn('btnSprint', v=>input.touchSprint=v);
+  }
+}
+function bindTouchBtn(id,fn){
+  const el=document.getElementById(id);
+  el.addEventListener('touchstart',e=>{ e.preventDefault(); fn(true); el.classList.add('flash'); Audio.resume(); },{passive:false});
+  el.addEventListener('touchend',e=>{ e.preventDefault(); fn(false); el.classList.remove('flash'); },{passive:false});
+}
+function setupJoystick(){
+  const joy=document.getElementById('joy'), knob=document.getElementById('joyKnob');
+  let id=null, cx=0, cy=0;
+  const R=48;
+  joy.addEventListener('touchstart',e=>{
+    e.preventDefault(); const t=e.changedTouches[0]; id=t.identifier;
+    const r=joy.getBoundingClientRect(); cx=r.left+r.width/2; cy=r.top+r.height/2;
+    input.joy.active=true; Audio.resume();
+  },{passive:false});
+  window.addEventListener('touchmove',e=>{
+    if(id===null) return;
+    for(const t of e.changedTouches){ if(t.identifier===id){
+      let dx=t.clientX-cx, dy=t.clientY-cy; const d=Math.hypot(dx,dy);
+      if(d>R){ dx=dx/d*R; dy=dy/d*R; }
+      knob.style.transform=`translate(${dx}px,${dy}px)`;
+      input.joy.x=dx/R; input.joy.y=dy/R;
+    }}
+  },{passive:false});
+  const end=e=>{ for(const t of e.changedTouches){ if(t.identifier===id){ id=null; input.joy.active=false; input.joy.x=input.joy.y=0; knob.style.transform=''; }}};
+  window.addEventListener('touchend',end); window.addEventListener('touchcancel',end);
+}
+
+/* movement input vector (camera-relative; camera looks toward -Z) */
+function moveVector(){
+  let mx=0, mz=0;
+  if(input.keys['w']||input.keys['arrowup']) mz-=1;
+  if(input.keys['s']||input.keys['arrowdown']) mz+=1;
+  if(input.keys['a']||input.keys['arrowleft']) mx-=1;
+  if(input.keys['d']||input.keys['arrowright']) mx+=1;
+  if(input.joy.active){ mx+=input.joy.x; mz+=input.joy.y; }
+  const len=Math.hypot(mx,mz);
+  if(len>1){ mx/=len; mz/=len; }
+  return {x:mx, z:mz, mag:Math.min(1,len)};
+}
+
+/* =====================================================================
+   CAMERA
+   ===================================================================== */
+const camState={ pos:new T.Vector3(), look:new T.Vector3() };
+function updateCamera(dt){
+  const target = player.inVehicle || player;
+  const tp = target.pos;
+  // quarter-view offset; pull back a bit more when driving
+  const back = player.inVehicle ? 30 : 22;
+  const high = player.inVehicle ? 34 : 26;
+  let desired = new T.Vector3(tp.x, high, tp.z + back);
+  camState.pos.lerp(desired, 1-Math.pow(0.001,dt));
+  camState.look.lerp(new T.Vector3(tp.x, 2, tp.z-2), 1-Math.pow(0.0015,dt));
+  // shake
+  let sx=0, sy=0;
+  if(G.camShake>0){
+    G.camShake-=dt;
+    const m=G.camShakeMag*Math.max(0,G.camShake);
+    sx=rand(-m,m); sy=rand(-m,m);
+  }
+  G.camera.position.set(camState.pos.x+sx, camState.pos.y+sy, camState.pos.z);
+  G.camera.lookAt(camState.look);
+}
+function addShake(mag,time){ G.camShakeMag=Math.max(G.camShakeMag,mag*4); G.camShake=Math.max(G.camShake,time); }
+
+/* =====================================================================
+   COLLISION
+--------------------------------------------------------------------- */
+function resolveColliders(pos, radius){
+  let hit=false;
+  for(const b of G.colliders){
+    const cx=clamp(pos.x,b.minX,b.maxX), cz=clamp(pos.z,b.minZ,b.maxZ);
+    const dx=pos.x-cx, dz=pos.z-cz; const d2=dx*dx+dz*dz;
+    if(d2<radius*radius){
+      if(d2>1e-5){ const d=Math.sqrt(d2); const push=(radius-d)/d; pos.x+=dx*push; pos.z+=dz*push; }
+      else{
+        const tl=pos.x-b.minX,tr=b.maxX-pos.x,tb=pos.z-b.minZ,tf=b.maxZ-pos.z;
+        const m=Math.min(tl,tr,tb,tf);
+        if(m===tl)pos.x=b.minX-radius; else if(m===tr)pos.x=b.maxX+radius; else if(m===tb)pos.z=b.minZ-radius; else pos.z=b.maxZ+radius;
+      }
+      hit=true;
+    }
+  }
+  return hit;
+}
+// returns collider normal-ish push and whether hit (for vehicles, to know impact)
+function resolveCollidersVeh(pos, radius){
+  let hit=false, impactX=0, impactZ=0;
+  for(const b of G.colliders){
+    const cx=clamp(pos.x,b.minX,b.maxX), cz=clamp(pos.z,b.minZ,b.maxZ);
+    const dx=pos.x-cx, dz=pos.z-cz; const d2=dx*dx+dz*dz;
+    if(d2<radius*radius){
+      let nx,nz;
+      if(d2>1e-5){ const d=Math.sqrt(d2); const push=(radius-d)/d; pos.x+=dx*push; pos.z+=dz*push; nx=dx/d; nz=dz/d; }
+      else{
+        const tl=pos.x-b.minX,tr=b.maxX-pos.x,tb=pos.z-b.minZ,tf=b.maxZ-pos.z;
+        const m=Math.min(tl,tr,tb,tf);
+        if(m===tl){pos.x=b.minX-radius; nx=-1;nz=0;} else if(m===tr){pos.x=b.maxX+radius; nx=1;nz=0;} else if(m===tb){pos.z=b.minZ-radius;nx=0;nz=-1;} else {pos.z=b.maxZ+radius;nx=0;nz=1;}
+      }
+      impactX=nx; impactZ=nz; hit=true;
+    }
+  }
+  return {hit,impactX,impactZ};
+}
+
+/* =====================================================================
+   UPDATE: PLAYER ON FOOT
+--------------------------------------------------------------------- */
+function updatePlayerFoot(dt){
+  const mv=moveVector();
+  const wantSprint = (input.keys['shift']||input.touchSprint) && mv.mag>.1 && player.stamina>1;
+  let speed = wantSprint ? 15 : 8.4;
+  if(wantSprint){ player.stamina=Math.max(0,player.stamina-34*dt); if(player.stamina<=0) player.sprintLock=1; }
+  else { player.stamina=Math.min(100, player.stamina + (player.sprintLock>0? 12:22)*dt); if(player.stamina>25) player.sprintLock=0; }
+  if(player.sprintLock>0){ speed=8.4; }
+
+  player.vel.x=mv.x*speed; player.vel.z=mv.z*speed;
+  player.pos.x+=player.vel.x*dt; player.pos.z+=player.vel.z*dt;
+  resolveColliders(player.pos, player.radius);
+  keepInBounds(player.pos);
+
+  player.moveSpeed=Math.hypot(player.vel.x,player.vel.z);
+  if(mv.mag>.05){ player.heading=angLerp(player.heading, Math.atan2(mv.x,mv.z), 1-Math.pow(.0001,dt)); }
+
+  // walk animation
+  const step = player.moveSpeed*0.9;
+  player.walkPhase+=step*dt;
+  const sw=Math.sin(player.walkPhase)*Math.min(1,player.moveSpeed/8)*0.6;
+  const ud=player.mesh.userData;
+  ud.legL.rotation.x=sw; ud.legR.rotation.x=-sw;
+  ud.armL.rotation.x=-sw*.8; ud.armR.rotation.x=sw*.8;
+  player.mesh.position.set(player.pos.x, Math.abs(Math.sin(player.walkPhase))*.12, player.pos.z);
+  player.mesh.rotation.y=player.heading;
+  player.blob.position.set(player.pos.x,.06,player.pos.z);
+
+  // attack / shoot
+  if(player.attackCd>0) player.attackCd-=dt;
+  const fire = input.mouseDown || input.touchAttack;
+  if(fire && player.attackCd<=0) doAttack();
+
+  // hurt flash decay
+  if(player.hurtFlash>0) player.hurtFlash-=dt;
+}
+
+function keepInBounds(pos){
+  pos.x=clamp(pos.x,-326,456); pos.z=clamp(pos.z,-246,246);
+}
+
+function doAttack(){
+  const w=WEAPONS[player.weapon];
+  player.attackCd=w.cd;
+  // aim toward nearest enemy in front, else heading
+  const aim=aimDirection();
+  player.heading=Math.atan2(aim.x,aim.z);
+  player.mesh.rotation.y=player.heading;
+  // punch animation snap
+  player.mesh.userData.armR.rotation.x=-1.4;
+
+  if(w.melee){
+    Audio.punch();
+    // hit peds/vehicles in range & arc
+    let anyHit=false;
+    for(const p of G.peds){ if(!p.alive) continue;
+      const d2=dist2(player.pos.x,player.pos.z,p.pos.x,p.pos.z);
+      if(d2<w.range*w.range){
+        const ang=Math.atan2(p.pos.x-player.pos.x, p.pos.z-player.pos.z);
+        if(Math.abs(((ang-player.heading+Math.PI)%TAU)-Math.PI)<1.0){
+          damagePed(p, w.dmg, aim); anyHit=true;
+        }
+      }
+    }
+    // punch vehicles lightly (annoy) — skip
+    if(anyHit){ Audio.hit(); addShake(.25,.15); }
+    // punching a ped is a crime
+    if(anyHit) addWanted(0.4, 'assault');
+    return;
+  }
+  // ranged
+  if(player.ammo[w.ammoKey]<=0){ Audio.blip(200,.05,.15,'square'); toast('탄약 없음','bad'); return; }
+  player.ammo[w.ammoKey]--;
+  Audio[w.sfx]();
+  addShake(.35,.12);
+  // muzzle flash
+  const mx=player.pos.x+aim.x*1.4, mz=player.pos.z+aim.z*1.4;
+  burst(mx,2.6,mz,4,0xffe08a,{life:.12,size:.5,vx:aim.x*8,vz:aim.z*8,vy:rand(0,2),grav:0});
+  for(let i=0;i<w.pellets;i++){
+    const spread=(Math.random()-.5)*w.spread*2;
+    const a=Math.atan2(aim.x,aim.z)+spread;
+    fireBullet(player.pos.x, 2.5, player.pos.z, Math.sin(a),0,Math.cos(a), w.range, w.dmg, true);
+  }
+  updateHUD();
+}
+
+function aimDirection(){
+  // aim toward nearest enemy/target within 70 in front-ish, else current heading
+  let best=null, bestD=70*70;
+  const cand=[...G.peds.filter(p=>p.alive && (p.isEnemy||p.isTarget||true)), ...G.police.filter(v=>!v.exploded)];
+  for(const p of cand){
+    if(p===player) continue;
+    const px=p.pos.x, pz=p.pos.z;
+    const d2=dist2(player.pos.x,player.pos.z,px,pz);
+    if(d2<bestD){ best={x:px,z:pz}; bestD=d2; }
+  }
+  if(best){ const dx=best.x-player.pos.x, dz=best.z-player.pos.z; const d=Math.hypot(dx,dz)||1; return {x:dx/d,z:dz/d}; }
+  return {x:Math.sin(player.heading), z:Math.cos(player.heading)};
+}
+
+/* =====================================================================
+   BULLETS
+--------------------------------------------------------------------- */
+function fireBullet(x,y,z, dx,dy,dz, range, dmg, isPlayer){
+  const mesh=new T.Mesh(GEO.box, basic(isPlayer?0xffe066:0xff5a5a));
+  mesh.scale.set(.18,.18,1.2); G.scene.add(mesh);
+  const b={mesh, pos:new T.Vector3(x,y,z), dir:new T.Vector3(dx,dy,dz).normalize(), speed:150, dist:0, range, dmg, isPlayer, life:2};
+  b.mesh.position.copy(b.pos);
+  b.mesh.lookAt(b.pos.x+dx, b.pos.y+dy, b.pos.z+dz);
+  G.bullets.push(b);
+}
+function updateBullets(dt){
+  for(let i=G.bullets.length-1;i>=0;i--){
+    const b=G.bullets[i];
+    const step=b.speed*dt;
+    for(let s=0;s<2;s++){ // substep for hit precision
+      b.pos.addScaledVector(b.dir, step/2); b.dist+=step/2;
+      let removed=false;
+      // building hit
+      for(const c of G.colliders){ if(b.pos.x>c.minX&&b.pos.x<c.maxX&&b.pos.z>c.minZ&&b.pos.z<c.maxZ){ burst(b.pos.x,b.pos.y,b.pos.z,4,0xffd27a,{life:.2,size:.25,vy:rand(0,3)}); removed=true; break; } }
+      if(!removed){
+        if(b.isPlayer){
+          // hit peds
+          for(const p of G.peds){ if(!p.alive) continue;
+            if(dist2(b.pos.x,b.pos.z,p.pos.x,p.pos.z)<1.6){ damagePed(p,b.dmg,{x:b.dir.x,z:b.dir.z}); removed=true; break; }
+          }
+          // hit police vehicles
+          if(!removed) for(const v of G.vehicles){ if(v.exploded) continue;
+            if(dist2(b.pos.x,b.pos.z,v.pos.x,v.pos.z)<(v.radius*1.1)*(v.radius*1.1)){ damageVehicle(v,b.dmg*.8,true); burst(b.pos.x,2,b.pos.z,4,0xffaa55,{life:.2,size:.3}); removed=true; break; }
+          }
+        } else {
+          // enemy bullet -> player
+          if(!player.inVehicle){
+            if(dist2(b.pos.x,b.pos.z,player.pos.x,player.pos.z)<1.7){ hurtPlayer(b.dmg,'shot'); removed=true; }
+          } else {
+            if(dist2(b.pos.x,b.pos.z,player.inVehicle.pos.x,player.inVehicle.pos.z)<(player.inVehicle.radius)*(player.inVehicle.radius)){ damageVehicle(player.inVehicle,b.dmg,false); if(Math.random()<.35) hurtPlayer(b.dmg*.4,'shot'); removed=true; }
+          }
+        }
+      }
+      if(removed){ G.scene.remove(b.mesh); G.bullets.splice(i,1); break; }
+    }
+    if(G.bullets[i]===b){
+      b.mesh.position.copy(b.pos);
+      b.life-=dt;
+      if(b.dist>b.range || b.life<=0){ G.scene.remove(b.mesh); G.bullets.splice(i,1); }
+    }
+  }
+}
+
+/* =====================================================================
+   DAMAGE
+--------------------------------------------------------------------- */
+function damagePed(p, dmg, dir){
+  p.health-=dmg;
+  p.panic=6; p.fleeing=true;
+  burst(p.pos.x,2.4,p.pos.z, 6, 0xff4d5e,{life:.35,size:.35,vx:(dir?dir.x:0)*6,vz:(dir?dir.z:0)*6});
+  Audio.hit();
+  if(p.health<=0){ killPed(p); }
+}
+function killPed(p){
+  p.alive=false;
+  burst(p.pos.x,2,p.pos.z, 10, 0xff2e78,{life:.5,size:.4});
+  p.mesh.rotation.z=Math.PI/2; p.mesh.position.y=.6;
+  G.scene.remove(p.blob);
+  // crime severity
+  if(p.isEnemy){ /* enemies are targets, less wanted */ addWanted(0.3,'kill-enemy'); }
+  else { addWanted(1.6,'homicide'); addCash(25); }
+  // mission hooks
+  if(G.activeMission) G.activeMission.onPedKilled && G.activeMission.onPedKilled(p);
+  // remove mesh after delay
+  setTimeout(()=>{ G.scene.remove(p.mesh); },4000);
+}
+function damageVehicle(v, dmg, byPlayer){
+  if(v.exploded) return;
+  v.health-=dmg;
+  if(byPlayer && v.isPolice) addWanted(0.02,'cop-shoot');
+  if(v.health<=0) explodeVehicle(v, byPlayer);
+  else if(v.health<v.maxHealth*.35 && Math.random()<.05) burst(v.pos.x,2,v.pos.z,2,0x333333,{life:.6,size:.6,grav:-2});
+}
+function explodeVehicle(v, byPlayer){
+  if(v.exploded) return;
+  v.exploded=true;
+  explosionFX(v.pos.x, 2, v.pos.z, true);
+  Audio.explode();
+  // radius damage
+  const R=12;
+  if(!player.inVehicle && dist2(v.pos.x,v.pos.z,player.pos.x,player.pos.z)<R*R) hurtPlayer(40,'explosion');
+  if(player.inVehicle && player.inVehicle!==v && dist2(v.pos.x,v.pos.z,player.inVehicle.pos.x,player.inVehicle.pos.z)<R*R) damageVehicle(player.inVehicle,35,false);
+  for(const p of G.peds){ if(p.alive && dist2(v.pos.x,v.pos.z,p.pos.x,p.pos.z)<R*R) damagePed(p,60,null); }
+  for(const o of G.vehicles){ if(o!==v && !o.exploded && dist2(v.pos.x,v.pos.z,o.pos.x,o.pos.z)<R*R*.6) setTimeout(()=>damageVehicle(o,80,false),rand(100,400)); }
+  // wanted for destruction
+  if(byPlayer){ addWanted(v.isPolice?2.2:1.2,'vehicle-destroy'); }
+  if(v.isPolice && byPlayer) addCash(60);
+  // burnt husk
+  v.mesh.traverse(o=>{ if(o.isMesh && o.material && o.material.color) { o.material=toon(0x1a1a1e); } });
+  if(v.mesh.userData.lightbar) v.mesh.userData.lightbar.visible=false;
+  // eject driver if player
+  if(v.driver==='player'){ exitVehicle(true); hurtPlayer(20,'explosion'); }
+  v.driver=null;
+  if(G.activeMission) G.activeMission.onVehicleDestroyed && G.activeMission.onVehicleDestroyed(v);
+  // smoke plume
+  const smokeT={v, t:3};
+  smokePlumes.push(smokeT);
+}
+const smokePlumes=[];
+function updateSmoke(dt){
+  for(let i=smokePlumes.length-1;i>=0;i--){
+    const s=smokePlumes[i]; s.t-=dt;
+    if(Math.random()<.5) burst(s.v.pos.x+rand(-1,1),2,s.v.pos.z+rand(-1,1),1,0x222222,{life:1.2,size:1.2,vy:4,grav:-1,drag:.95});
+    if(s.t<=0) smokePlumes.splice(i,1);
+  }
+}
+
+function hurtPlayer(dmg, cause){
+  if(!player.alive) return;
+  if(player.armor>0){ const ab=Math.min(player.armor,dmg*.7); player.armor-=ab; dmg-=ab; }
+  player.health-=dmg;
+  player.hurtFlash=.4;
+  addShake(.4,.2);
+  Audio.hit();
+  document.body.style.background='rgba(120,10,20,1)';
+  setTimeout(()=>document.body.style.background='',60);
+  updateHUD();
+  if(player.health<=0) die(cause);
+}
+function addCash(n){ G.cash+=n; if(n>0) Audio.money(); updateHUD(); }
+
+/* =====================================================================
+   WANTED SYSTEM
+--------------------------------------------------------------------- */
+function addWanted(amount, reason){
+  G.wantedHeat=Math.min(6, G.wantedHeat+amount);
+  const newLevel=Math.min(5, Math.ceil(G.wantedHeat));
+  if(newLevel>G.wanted){
+    G.wanted=newLevel;
+    onWantedIncrease(newLevel);
+  }
+  updateHUD();
+}
+function onWantedIncrease(level){
+  Audio.blip(440,.1,.2,'sawtooth');
+  if(level>=1) Audio.updateSiren(true);
+  const msgs={1:'★ 수배 시작 — 순찰차가 접근한다',2:'★★ 추격 시작',3:'★★★ 도로 봉쇄 + 지원 병력',4:'★★★★ 특수기동대 투입',5:'★★★★★ 전 구역 검문! 탈출하라'};
+  toast(msgs[level]||('수배 '+level),'bad');
+  bigText('WANTED '+ '★'.repeat(level));
+}
+function updateWanted(dt){
+  // decay heat when not committing crimes & not near police line of sight
+  const nearCop = G.police.some(v=>!v.exploded && v.ai==='chase' && dist2(v.pos.x,v.pos.z,player.pos.x,player.pos.z)<80*80);
+  if(!nearCop){
+    G.wantedHeat=Math.max(0, G.wantedHeat - dt*0.18);
+  } else {
+    G.wantedHeat=Math.max(0, G.wantedHeat - dt*0.03);
+  }
+  const lvl=Math.min(5,Math.ceil(G.wantedHeat-0.001));
+  if(lvl<G.wanted){ G.wanted=lvl; updateHUD(); if(lvl===0){ clearPoliceChase(); Audio.updateSiren(false); } }
+  // police spawning
+  if(G.wanted>0){
+    G.policeSpawnTimer-=dt;
+    const wantCount=[0,1,2,3,4,5][G.wanted];
+    const chasing=G.police.filter(v=>!v.exploded && v.ai==='chase').length;
+    if(chasing<wantCount && G.policeSpawnTimer<=0){
+      spawnChasePolice();
+      G.policeSpawnTimer=rand(3,6)-G.wanted*.3;
+    }
+  }
+}
+function spawnChasePolice(){
+  // spawn just off-screen behind/around player
+  const a=rand(0,TAU); const dstp=rand(70,95);
+  let x=player.pos.x+Math.cos(a)*dstp, z=player.pos.z+Math.sin(a)*dstp;
+  x=clamp(x,-320,450); z=clamp(z,-240,240);
+  const v=spawnVehicle(x,z,'police',{ai:'chase',health:150});
+  v.heading=Math.atan2(player.pos.x-x, player.pos.z-z);
+  // put a cop inside conceptually; at wanted>=3 they shoot from windows
+}
+function clearPoliceChase(){
+  for(const v of G.police){ if(v.ai==='chase' && !v.exploded){ v.ai='leave'; v.leaveTimer=4; } }
+}
+function clearWanted(){
+  G.wanted=0; G.wantedHeat=0; clearPoliceChase(); Audio.updateSiren(false); updateHUD();
+}
+
+/* =====================================================================
+   VEHICLE ENTER / EXIT & PHYSICS
+--------------------------------------------------------------------- */
+function tryEnterExit(){
+  if(player.inVehicle){ exitVehicle(false); return; }
+  // find nearest vehicle within range not exploded
+  let best=null,bd=6*6;
+  for(const v of G.vehicles){ if(v.exploded||v.driver) continue;
+    const d2=dist2(player.pos.x,player.pos.z,v.pos.x,v.pos.z);
+    const rng=(v.radius+3)*(v.radius+3);
+    if(d2<rng && d2<bd){ best=v; bd=d2; }
+  }
+  if(best) enterVehicle(best);
+}
+function enterVehicle(v){
+  player.inVehicle=v; v.driver='player';
+  player.mesh.visible=false; player.blob.visible=false;
+  if(v.isPolice){ /* stealing cop car */ }
+  // remove from police-chase set behavior when player drives it? keep it; but it's driver now, so patrol AI off
+  if(v.ai==='patrol') v.ai=null;
+  Audio.startEngine();
+  toast(v.def.name+' 탑승','good');
+  updateHUD();
+}
+function exitVehicle(forced){
+  const v=player.inVehicle;
+  if(!v) return;
+  player.inVehicle=null; v.driver=null;
+  // place player beside car
+  const side=v.heading+Math.PI/2;
+  player.pos.set(v.pos.x+Math.sin(side)*(v.def.w*.6+1.5), 0, v.pos.z+Math.cos(side)*(v.def.w*.6+1.5));
+  resolveColliders(player.pos, player.radius);
+  keepInBounds(player.pos);
+  player.mesh.visible=true; player.blob.visible=true;
+  Audio.stopEngine();
+  if(!forced) toast('하차','');
+  updateHUD();
+}
+
+function updatePlayerVehicle(dt){
+  const v=player.inVehicle;
+  const mv=moveVector();
+  const throttle = -mv.z;            // W (mz-1) -> forward
+  let steerInput = mv.x;             // A/D
+  const brake = input.keys[' ']||input.touchBrake;
+
+  driveVehicle(v, dt, throttle, steerInput, brake, true);
+
+  // shooting from vehicle (drive-by) with pistol
+  if(player.attackCd>0) player.attackCd-=dt;
+  const fire=input.mouseDown||input.touchAttack;
+  if(fire && player.attackCd<=0 && player.weapon!=='fist' && player.weapon!=='shotgun'){
+    const w=WEAPONS[player.weapon];
+    if(player.ammo[w.ammoKey]>0){
+      player.attackCd=w.cd*1.2; player.ammo[w.ammoKey]--; Audio.shot();
+      const aim=aimDirection();
+      fireBullet(v.pos.x,2.4,v.pos.z, aim.x,0,aim.z, w.range, w.dmg, true);
+      addShake(.2,.1); updateHUD();
+    }
+  } else if(player.attackCd<=0){ player.attackCd=0; }
+
+  // engine sound
+  const rpm=Math.min(1, Math.abs(v.speed)/v.def.maxSpeed);
+  Audio.updateEngine(rpm, true);
+}
+
+function driveVehicle(v, dt, throttle, steerInput, brake, isPlayer){
+  const def=v.def;
+  // acceleration
+  const accel=def.accel;
+  if(throttle>0.05) v.speed+=accel*throttle*dt;
+  else if(throttle<-0.05) v.speed+=accel*throttle*1.1*dt; // reverse/brake
+  else v.speed*=Math.pow(0.6,dt); // engine drag
+  // friction
+  v.speed*=Math.pow(0.86,dt);
+  v.speed=clamp(v.speed, -def.maxSpeed*.4, def.maxSpeed);
+
+  // steering (scaled by speed, reduced at very high speed)
+  const speedFactor=clamp(Math.abs(v.speed)/12,0,1);
+  const dir=Math.sign(v.speed)||1;
+  v.steer=lerp(v.steer, steerInput, 1-Math.pow(.0001,dt));
+  const turnRate=2.0*speedFactor*(brake?1.5:1);
+  v.heading -= v.steer*turnRate*dt*dir;
+
+  // handbrake drift: reduce grip
+  const grip = brake ? def.grip*0.35 : def.grip;
+
+  // velocity toward heading with grip
+  const fx=Math.sin(v.heading), fz=Math.cos(v.heading);
+  const targetVX=fx*v.speed, targetVZ=fz*v.speed;
+  const gripT=1-Math.pow(1-clamp(grip*dt,0,.99),1);
+  v.vel.x=lerp(v.vel.x, targetVX, clamp(grip*dt,0,1));
+  v.vel.z=lerp(v.vel.z, targetVZ, clamp(grip*dt,0,1));
+
+  const prevSpeed=Math.hypot(v.vel.x,v.vel.z);
+  v.pos.x+=v.vel.x*dt; v.pos.z+=v.vel.z*dt;
+
+  // collide with buildings
+  const res=resolveCollidersVeh(v.pos, v.radius);
+  if(res.hit){
+    const impactSpeed=prevSpeed;
+    // reflect velocity
+    const dot=v.vel.x*res.impactX+v.vel.z*res.impactZ;
+    v.vel.x-=1.4*dot*res.impactX; v.vel.z-=1.4*dot*res.impactZ;
+    v.speed*=0.4;
+    if(impactSpeed>18){
+      Audio.crash(); addShake(.5,.2);
+      burst(v.pos.x,1.5,v.pos.z,6,0xffcc55,{life:.3,size:.4});
+      damageVehicle(v, impactSpeed*0.6, false);
+      if(isPlayer && impactSpeed>30){ hurtPlayer(impactSpeed*.15,'crash'); addWanted(0.15,'reckless'); }
+    }
+  }
+  keepInBounds(v.pos);
+
+  // vehicle-vehicle collisions
+  for(const o of G.vehicles){ if(o===v||o.exploded) continue;
+    const rr=v.radius+o.radius;
+    const d2=dist2(v.pos.x,v.pos.z,o.pos.x,o.pos.z);
+    if(d2<rr*rr){
+      const d=Math.sqrt(d2)||.01; const nx=(v.pos.x-o.pos.x)/d, nz=(v.pos.z-o.pos.z)/d;
+      const overlap=(rr-d);
+      v.pos.x+=nx*overlap*.6; v.pos.z+=nz*overlap*.6;
+      o.pos.x-=nx*overlap*.4; o.pos.z-=nz*overlap*.4;
+      const rel=Math.abs(prevSpeed);
+      if(rel>16){
+        Audio.crash(); addShake(.4,.15);
+        burst((v.pos.x+o.pos.x)/2,1.5,(v.pos.z+o.pos.z)/2,6,0xffcc55,{life:.3,size:.4});
+        damageVehicle(o, rel*0.5, isPlayer);
+        damageVehicle(v, rel*0.25, false);
+        v.speed*=.6;
+        // ramming a cop / mission car
+        if(isPlayer && o.isPolice) addWanted(0.5,'ram-cop');
+        if(o.mission && G.activeMission) G.activeMission.onVehicleRammed && G.activeMission.onVehicleRammed(o, rel);
+      }
+    }
+  }
+
+  // hit pedestrians (run over)
+  if(Math.abs(prevSpeed)>6){
+    for(const p of G.peds){ if(!p.alive) continue;
+      if(dist2(v.pos.x,v.pos.z,p.pos.x,p.pos.z)<(v.radius+1)*(v.radius+1)){
+        damagePed(p, Math.abs(prevSpeed)*1.2, {x:v.vel.x,z:v.vel.z});
+        if(isPlayer){ addShake(.3,.12); }
+      }
+    }
+  }
+
+  // apply transform
+  v.mesh.position.set(v.pos.x, 0, v.pos.z);
+  v.mesh.rotation.y=v.heading;
+  // slight body roll/pitch
+  v.mesh.rotation.z=lerp(v.mesh.rotation.z, -v.steer*.06*speedFactor, 1-Math.pow(.01,dt));
+  v.blob.position.set(v.pos.x,.06,v.pos.z);
+  // wheels
+  v.wheelSpin+=v.speed*dt*0.7;
+  for(const w of v.mesh.userData.wheels){ w.rotation.x=v.wheelSpin; }
+  for(const fw of v.mesh.userData.frontWheels){ fw.rotation.y=v.steer*.5; }
+  // police lightbar flash
+  if(v.isPolice && v.mesh.userData.lightbar && !v.exploded){
+    v.siren+=dt*8;
+    const b=v.mesh.userData.lightbar.userData;
+    const on=Math.sin(v.siren)>0;
+    b.bl.material.color.setHex(on?0x2255ff:0x0a0a33);
+    b.rl.material.color.setHex(on?0x0a0a11:0xff2244);
+  }
+}
+
+/* =====================================================================
+   AI: PEDS, POLICE, MISSION VEHICLES
+--------------------------------------------------------------------- */
+function updatePeds(dt){
+  for(let i=G.peds.length-1;i>=0;i--){
+    const p=G.peds[i];
+    if(!p.alive){ continue; }
+    // flee if panicked or player nearby with weapon/car
+    let tx=p.target.x, tz=p.target.z, sp=p.speed;
+    const dpx=player.pos.x-p.pos.x, dpz=player.pos.z-p.pos.z;
+    const dp2=dpx*dpx+dpz*dpz;
+    const threat = player.inVehicle || player.weapon!=='fist' || G.wanted>0;
+
+    if(p.isEnemy){
+      // enemy attacks player
+      updateEnemyPed(p,dt,dpx,dpz,dp2);
+      finalizePed(p,dt); continue;
+    }
+    if(p.panic>0){ p.panic-=dt; p.fleeing=true; }
+    if(p.fleeing && p.panic<=0 && dp2>40*40){ p.fleeing=false; }
+
+    if(p.fleeing || (threat && dp2<18*18)){
+      // run away from player
+      const d=Math.sqrt(dp2)||1; tx=p.pos.x-dpx/d*20; tz=p.pos.z-dpz/d*20; sp=p.speed*2.1;
+    } else {
+      if(dist2(p.pos.x,p.pos.z,p.target.x,p.target.z)<9){
+        p.target.set(p.pos.x+rand(-30,30),0,p.pos.z+rand(-30,30));
+        keepInBounds(p.target);
+      }
+    }
+    const dx=tx-p.pos.x, dz=tz-p.pos.z; const d=Math.hypot(dx,dz)||1;
+    p.pos.x+=dx/d*sp*dt; p.pos.z+=dz/d*sp*dt;
+    resolveColliders(p.pos, p.radius); keepInBounds(p.pos);
+    p.heading=angLerp(p.heading, Math.atan2(dx,dz), 1-Math.pow(.001,dt));
+    finalizePed(p,dt, sp);
+  }
+}
+function finalizePed(p,dt, sp){
+  p.walkPhase+=(sp||p.speed)*dt*0.9;
+  const sw=Math.sin(p.walkPhase)*.5;
+  const ud=p.mesh.userData;
+  if(ud.legL){ ud.legL.rotation.x=sw; ud.legR.rotation.x=-sw; ud.armL.rotation.x=-sw*.7; ud.armR.rotation.x=sw*.7; }
+  p.mesh.position.set(p.pos.x, p.alive?Math.abs(Math.sin(p.walkPhase))*.1:.6, p.pos.z);
+  if(p.alive) p.mesh.rotation.y=p.heading;
+  p.blob.position.set(p.pos.x,.06,p.pos.z);
+}
+function updateEnemyPed(p,dt,dpx,dpz,dp2){
+  const d=Math.sqrt(dp2)||1;
+  const targetIsPlayer = !player.inVehicle;
+  if(d>16){ // approach
+    p.pos.x+=dpx/d*4.5*dt; p.pos.z+=dpz/d*4.5*dt;
+    resolveColliders(p.pos,p.radius); keepInBounds(p.pos);
+    p.heading=angLerp(p.heading, Math.atan2(dpx,dpz),1-Math.pow(.001,dt));
+  } else {
+    p.heading=angLerp(p.heading, Math.atan2(dpx,dpz),1-Math.pow(.0001,dt));
+    p.shootCd-=dt;
+    if(p.shootCd<=0){
+      p.shootCd=rand(.9,1.7);
+      const a=Math.atan2(dpx,dpz)+rand(-.08,.08);
+      fireBullet(p.pos.x,2.4,p.pos.z, Math.sin(a),0,Math.cos(a), 40, 8, false);
+      burst(p.pos.x+Math.sin(a)*1.2,2.4,p.pos.z+Math.cos(a)*1.2,3,0xffcc66,{life:.1,size:.3});
+      Audio.shot();
+    }
+  }
+}
+
+function updateAIVehicles(dt){
+  for(const v of G.vehicles){
+    if(v.driver==='player'||v.exploded) continue;
+    if(v.ai==='patrol'){ aiPatrol(v,dt); }
+    else if(v.ai==='chase'){ aiChase(v,dt); }
+    else if(v.ai==='flee'){ aiFlee(v,dt); }
+    else if(v.ai==='leave'){ aiLeave(v,dt); }
+    else {
+      // idle parked car — decay velocity
+      v.speed*=Math.pow(.5,dt);
+      v.mesh.position.set(v.pos.x,0,v.pos.z); v.mesh.rotation.y=v.heading; v.blob.position.set(v.pos.x,.06,v.pos.z);
+      if(v.isPolice && v.mesh.userData.lightbar){ /* off */ }
+    }
+  }
+}
+function steerToward(v, tx, tz, dt, throttleScale){
+  const desired=Math.atan2(tx-v.pos.x, tz-v.pos.z);
+  let diff=((desired-v.heading+Math.PI)%TAU)-Math.PI; if(diff<-Math.PI)diff+=TAU;
+  const steer=clamp(diff*1.4,-1,1);
+  const d=Math.hypot(tx-v.pos.x, tz-v.pos.z);
+  const throttle= d>6 ? (throttleScale||1) : 0.1;
+  driveVehicle(v,dt, throttle*(Math.abs(diff)>2?.4:1), -steer, false, false);
+}
+function aiPatrol(v,dt){
+  if(!v.patrolTarget || dist2(v.pos.x,v.pos.z,v.patrolTarget.x,v.patrolTarget.z)<60){
+    v.patrolTarget=new T.Vector3(rand(WORLD.DOWN.x0+20,WORLD.DOWN.x1-20),0,rand(WORLD.DOWN.z0+20,WORLD.DOWN.z1-20));
+  }
+  steerToward(v, v.patrolTarget.x, v.patrolTarget.z, dt, .5);
+  // if player commits crime nearby, become chase (handled via wanted spawns)
+}
+function aiChase(v,dt){
+  const tgt = player.inVehicle||player;
+  steerToward(v, tgt.pos.x, tgt.pos.z, dt, 1);
+  const d2=dist2(v.pos.x,v.pos.z,tgt.pos.x,tgt.pos.z);
+  // shooting cops at wanted>=3
+  if(G.wanted>=3 && d2<45*45){
+    v.shootCd=(v.shootCd||0)-dt;
+    if(v.shootCd<=0){ v.shootCd=rand(1.2,2.2);
+      const a=Math.atan2(tgt.pos.x-v.pos.x, tgt.pos.z-v.pos.z)+rand(-.06,.06);
+      fireBullet(v.pos.x,2.2,v.pos.z, Math.sin(a),0,Math.cos(a), 55, 7, false);
+      Audio.shot();
+    }
+  }
+  // ram player when close
+  if(d2<8*8 && !player.inVehicle){ hurtPlayer(6*dt*10,'ram'); }
+}
+function aiFlee(v,dt){
+  // mission target vehicle following waypoints away from player
+  if(v.fleeWaypoints){
+    const wp=v.fleeWaypoints[v.wp%v.fleeWaypoints.length];
+    if(dist2(v.pos.x,v.pos.z,wp.x,wp.z)<80) v.wp++;
+    steerToward(v, wp.x, wp.z, dt, 1);
+  } else {
+    const dx=v.pos.x-player.pos.x, dz=v.pos.z-player.pos.z; const d=Math.hypot(dx,dz)||1;
+    steerToward(v, v.pos.x+dx/d*40, v.pos.z+dz/d*40, dt, 1);
+  }
+}
+function aiLeave(v,dt){
+  v.leaveTimer-=dt;
+  // drive off toward map edge
+  steerToward(v, v.pos.x>0?460:-320, v.pos.z, dt, .7);
+  if(v.mesh.userData.lightbar){ v.mesh.userData.lightbar.visible=true; }
+  if(v.leaveTimer<=0 || dist2(v.pos.x,v.pos.z,player.pos.x,player.pos.z)>250*250){
+    removeVehicle(v);
+  }
+}
+function removeVehicle(v){
+  G.scene.remove(v.mesh); G.scene.remove(v.blob);
+  let i=G.vehicles.indexOf(v); if(i>=0) G.vehicles.splice(i,1);
+  i=G.police.indexOf(v); if(i>=0) G.police.splice(i,1);
+}
+
+/* =====================================================================
+   PICKUPS & HIDEOUTS
+--------------------------------------------------------------------- */
+function updatePickups(dt){
+  for(let i=G.pickups.length-1;i>=0;i--){
+    const pk=G.pickups[i];
+    pk.spin+=dt; pk.icon.rotation.y=pk.spin*2; pk.icon.position.y=1.6+Math.sin(pk.spin*3)*.2;
+    const tgt = player.inVehicle||player;
+    if(dist2(tgt.pos.x,tgt.pos.z,pk.pos.x,pk.pos.z)<pk.r*pk.r){
+      collectPickup(pk); G.scene.remove(pk.mesh); G.pickups.splice(i,1);
+    }
+  }
+}
+function collectPickup(pk){
+  Audio.pickup();
+  if(pk.type==='pistol'){ player.ammo.pistol+=60; if(player.weapon==='fist') player.weapon='pistol'; toast('권총 + 탄약 60','good'); G.save.unlocks.pistol=1; }
+  else if(pk.type==='shotgun'){ player.ammo.shotgun+=24; player.weapon='shotgun'; toast('샷건 + 탄약 24','good'); G.save.unlocks.shotgun=1; }
+  else if(pk.type==='armor'){ player.armor=player.maxArmor; toast('방탄복 획득','good'); }
+  else if(pk.type==='health'){ player.health=player.maxHealth; toast('체력 회복','good'); }
+  // respawn pickup later
+  const p=pk;
+  setTimeout(()=>{ if(G.state!=='title') spawnPickup(p.pos.x,p.pos.z,p.type); }, 25000);
+  writeSave(); updateHUD();
+}
+function updateHideouts(dt){
+  const tgt=player.inVehicle||player;
+  for(const h of G.hideouts){
+    h.mesh.rotation.z+=dt;
+    if(G.wanted>0 && dist2(tgt.pos.x,tgt.pos.z,h.x,h.z)<h.r*h.r){
+      clearWanted();
+      toast('은신처 — 수배 해제','good');
+      bigText('수배 해제');
+      burst(h.x,2,h.z,16,0x22e0ff,{life:.6,size:.5});
+      Audio.win();
+    }
+  }
+}
+
+/* =====================================================================
+   MISSIONS
+--------------------------------------------------------------------- */
+function makeMarker(x,z,color,label,type){
+  const g=new T.Group();
+  const cyl=new T.Mesh(GEO.cyl, basic(color,{transparent:true,opacity:.28})); cyl.scale.set(4.5,12,4.5); cyl.position.y=6; g.add(cyl);
+  const pad=new T.Mesh(GEO.circle, basic(color,{transparent:true,opacity:.4})); pad.rotation.x=-Math.PI/2; pad.scale.setScalar(4.5); pad.position.y=.06; g.add(pad);
+  // floating icon
+  const ico=new T.Mesh(GEO.cone, basic(color)); ico.scale.set(1.6,2.2,1.6); ico.rotation.x=Math.PI; ico.position.y=9; g.add(ico);
+  g.position.set(x,0,z); G.scene.add(g);
+  return {mesh:g, ico, pos:new T.Vector3(x,0,z), color, label, type, r:5, spin:0};
+}
+function buildMissionMarkers(){
+  const defs=[
+    {x:-160,z:-40,type:'delivery',color:0x9dff4d,label:'배달'},
+    {x:-100,z:100,type:'chase',color:0xff2e78,label:'추격'},
+    {x:-230,z:-100,type:'shootout',color:0xffd23f,label:'총격 방어'},
+    {x:250,z:-80,type:'stealth',color:0x22e0ff,label:'잠입'},
+    {x:300,z:80,type:'race',color:0xff9d3f,label:'레이스'},
+  ];
+  for(const d of defs){
+    const m=makeMarker(d.x,d.z,d.color,d.label,d.type);
+    m.done=!!(G.save.missionsDone[d.type]);
+    G.missionMarkers.push(m);
+  }
+}
+function updateMissionMarkers(dt){
+  for(const m of G.missionMarkers){
+    m.spin+=dt; m.ico.rotation.y=m.spin*2; m.ico.position.y=9+Math.sin(m.spin*3)*.4;
+    if(m.done){ m.mesh.children[0].material.opacity=.08; m.mesh.children[2].material.color.setHex(0x555555); }
+  }
+  if(G.activeMission) return;
+  // near a marker → prompt
+  const tgt=player.inVehicle||player;
+  let near=null;
+  for(const m of G.missionMarkers){
+    if(dist2(tgt.pos.x,tgt.pos.z,m.pos.x,m.pos.z)<m.r*m.r){ near=m; break; }
+  }
+  if(near){
+    showPrompt(`[${near.label}] 임무 시작 — <b>${isTouchDevice()?'E 버튼':'E'}</b>` + (near.done?' (클리어됨)':''));
+    if(input.ePressed){ input.ePressed=false; startMission(near.type); }
+  } else hidePrompt();
+}
+
+function startMission(type){
+  if(G.activeMission) return;
+  hidePrompt();
+  Audio.blip(660,.12,.25,'square');
+  if(type==='delivery') missionDelivery();
+  else if(type==='chase') missionChase();
+  else if(type==='shootout') missionShootout();
+  else if(type==='stealth') missionStealth();
+  else if(type==='race') missionRace();
+}
+
+function setMissionUI(title,obj,showTimer){
+  const el=document.getElementById('mission'); el.classList.remove('hidden');
+  document.getElementById('missionTitle').textContent=title;
+  document.getElementById('missionObj').textContent=obj;
+  document.getElementById('missionTimer').style.display=showTimer?'block':'none';
+}
+function updateMissionObj(txt){ document.getElementById('missionObj').textContent=txt; }
+function updateMissionTimer(t){ const e=document.getElementById('missionTimer'); e.textContent=t<0?'':(t.toFixed(1)+'s'); }
+function endMissionUI(){ document.getElementById('mission').classList.add('hidden'); }
+
+function completeMission(type, reward){
+  G.activeMission=null; endMissionUI();
+  addCash(reward);
+  G.save.missionsDone[type]=1;
+  for(const m of G.missionMarkers){ if(m.type===type) m.done=true; }
+  writeSave();
+  bigText('MISSION\nCOMPLETE'); Audio.win();
+  toast(`임무 완료! +$${reward}`,'gold');
+  cleanupMissionEntities();
+}
+function failMission(type, reason){
+  G.activeMission=null; endMissionUI();
+  bigText('MISSION\nFAILED'); Audio.fail();
+  toast('임무 실패 — '+(reason||''),'bad');
+  cleanupMissionEntities();
+}
+function cleanupMissionEntities(){
+  // remove mission-tagged peds/vehicles/markers
+  for(let i=G.peds.length-1;i>=0;i--){ const p=G.peds[i]; if(p.mission){ G.scene.remove(p.mesh); G.scene.remove(p.blob); G.peds.splice(i,1); } }
+  for(let i=G.vehicles.length-1;i>=0;i--){ const v=G.vehicles[i]; if(v.mission){ removeVehicle(v); } }
+  removeMissionProps();
+}
+let missionProps=[];
+function addMissionProp(mesh){ G.scene.add(mesh); missionProps.push(mesh); }
+function removeMissionProps(){ for(const m of missionProps) G.scene.remove(m); missionProps=[]; }
+
+/* ---- Delivery: reach destination in a vehicle within time ---- */
+function missionDelivery(){
+  // provide/require a vehicle; destination in outskirts
+  const dest=new T.Vector3(340, 0, -120);
+  const marker=makeMarker(dest.x,dest.z,0x9dff4d,'배달','goal'); marker.mesh.userData.mp=1; addMissionProp(marker.mesh);
+  // spawn delivery vehicle nearby if on foot
+  let dv=null;
+  if(!player.inVehicle){
+    dv=spawnVehicle(player.pos.x+8,player.pos.z,'truck',{mission:true,heading:0});
+  }
+  const m={ type:'delivery', timeLeft:75, dest, marker, dv, integrity:100 };
+  m.update=(dt)=>{
+    m.timeLeft-=dt; updateMissionTimer(m.timeLeft);
+    marker.spin+=dt; marker.ico.rotation.y=marker.spin*2;
+    const tgt=player.inVehicle||player;
+    const dv2=dist2(tgt.pos.x,tgt.pos.z,dest.x,dest.z);
+    updateMissionObj(`화물을 목적지로 운송 — ${Math.sqrt(dv2).toFixed(0)}m`);
+    if(dv2<marker.r*marker.r && player.inVehicle){
+      const reward=Math.round(400 + m.timeLeft*6);
+      completeMission('delivery', reward);
+    }
+    if(m.timeLeft<=0) failMission('delivery','시간 초과');
+  };
+  m.onVehicleDestroyed=(v)=>{ if(player.inVehicle===v) failMission('delivery','차량 파괴'); };
+  G.activeMission=m;
+  setMissionUI('배달 미션','화물을 목적지로 운송',true);
+  toast('차량으로 화물을 외곽 목적지까지!','');
+}
+
+/* ---- Chase: ram the fleeing vehicle until destroyed ---- */
+function missionChase(){
+  const sp=[[-120,120],[-260,120],[-260,-120],[100,0],[300,60],[380,-80]];
+  const wps=sp.map(s=>new T.Vector3(s[0],0,s[1]));
+  const tv=spawnVehicle(player.pos.x-4,player.pos.z-30,'sports',{mission:true,ai:'flee',health:180,fleeWaypoints:wps});
+  tv.def={...tv.def}; tv.mesh.children[0].material=toon(0x9d3bff);
+  // ensure player has a car
+  let pv=null;
+  if(!player.inVehicle){ pv=spawnVehicle(player.pos.x+8,player.pos.z,'sports',{mission:true}); }
+  const m={ type:'chase', timeLeft:90, tv };
+  m.update=(dt)=>{
+    m.timeLeft-=dt; updateMissionTimer(m.timeLeft);
+    if(tv.exploded){ completeMission('chase', 550); return; }
+    const d=Math.sqrt(dist2(player.pos.x,player.pos.z,tv.pos.x,tv.pos.z));
+    updateMissionObj(`도주 차량 정지 — HP ${Math.max(0,tv.health|0)} · ${d.toFixed(0)}m`);
+    if(m.timeLeft<=0) failMission('chase','놓침');
+    if(d>320) failMission('chase','대상이 도주함');
+  };
+  m.onVehicleDestroyed=(v)=>{ if(v===tv){ setTimeout(()=>{ if(G.activeMission===m) completeMission('chase',550); },50); } };
+  G.activeMission=m;
+  setMissionUI('추격 미션','도주 차량을 들이받아 파괴하라',true);
+  toast('보라색 스포츠카를 들이받아 정지시켜라!','');
+}
+
+/* ---- Shootout: survive waves of enemies ---- */
+function missionShootout(){
+  if(player.inVehicle) exitVehicle(false);
+  const center=new T.Vector3(player.pos.x,0,player.pos.z);
+  const m={ type:'shootout', wave:0, totalWaves:3, enemiesLeft:0, waveDelay:0.5, center };
+  m.spawnWave=()=>{
+    m.wave++;
+    const n=2+m.wave;
+    m.enemiesLeft=n;
+    for(let i=0;i<n;i++){
+      const a=rand(0,TAU), r=rand(30,42);
+      spawnPed(center.x+Math.cos(a)*r, center.z+Math.sin(a)*r, {isEnemy:true, mission:true, health:50});
+    }
+    toast(`웨이브 ${m.wave}/${m.totalWaves}`,'bad');
+  };
+  m.onPedKilled=(p)=>{ if(p.mission){ m.enemiesLeft--; } };
+  m.update=(dt)=>{
+    updateMissionTimer(-1);
+    const alive=G.peds.filter(p=>p.alive && p.mission && p.isEnemy).length;
+    updateMissionObj(`구역 방어 — 웨이브 ${m.wave}/${m.totalWaves} · 적 ${alive}`);
+    if(alive===0){
+      if(m.wave>=m.totalWaves){ completeMission('shootout', 650); return; }
+      m.waveDelay-=dt;
+      if(m.waveDelay<=0){ m.waveDelay=2.5; m.spawnWave(); }
+    }
+  };
+  G.activeMission=m;
+  setMissionUI('총격 미션','밀려오는 적을 모두 처치하라',false);
+  if(player.weapon==='fist'){ player.weapon='pistol'; player.ammo.pistol+=90; toast('권총 지급 +90','good'); }
+  else { player.ammo.pistol+=60; player.ammo.shotgun+=18; }
+  m.spawnWave();
+}
+
+/* ---- Stealth: reach goal without being detected (no wanted, avoid cones) ---- */
+function missionStealth(){
+  if(player.inVehicle) exitVehicle(false);
+  const startWanted=G.wanted;
+  const goal=new T.Vector3(player.pos.x+80, 0, player.pos.z-60);
+  keepInBounds(goal);
+  const gm=makeMarker(goal.x,goal.z,0x22e0ff,'목표','goal'); addMissionProp(gm.mesh);
+  // guards with vision cones
+  const guards=[];
+  for(let i=0;i<4;i++){
+    const gx=lerp(player.pos.x,goal.x, (i+1)/5)+rand(-14,14);
+    const gz=lerp(player.pos.z,goal.z, (i+1)/5)+rand(-14,14);
+    const g=spawnPed(gx,gz,{mission:true});
+    g.mesh.children[2].material=toon(0x555a66);
+    // vision cone mesh
+    const cone=new T.Mesh(GEO.cone, basic(0xff2e78,{transparent:true,opacity:.14}));
+    cone.scale.set(9,26,9); cone.rotation.x=Math.PI/2; G.scene.add(cone); missionProps.push(cone);
+    guards.push({ped:g, cone, dir:rand(0,TAU), swing:rand(0,TAU), range:22, halfAngle:0.5});
+    g.isEnemy=false; g.fleeing=false; g.state='guard';
+  }
+  const m={ type:'stealth', goal, gm, guards, detect:0 };
+  m.update=(dt)=>{
+    updateMissionTimer(-1);
+    // guards look around
+    let seen=false;
+    for(const gd of guards){
+      gd.swing+=dt*0.7; gd.dir=gd.swing;
+      gd.ped.mesh.rotation.y=gd.dir;
+      gd.ped.mesh.position.set(gd.ped.pos.x,0,gd.ped.pos.z);
+      // position cone in front of guard
+      const fx=Math.sin(gd.dir), fz=Math.cos(gd.dir);
+      gd.cone.position.set(gd.ped.pos.x+fx*13,2,gd.ped.pos.z+fz*13);
+      gd.cone.rotation.z=-gd.dir; // orient roughly
+      gd.cone.rotation.x=Math.PI/2;
+      gd.cone.lookAt(gd.ped.pos.x, 2, gd.ped.pos.z);
+      // detection: within range and within cone angle
+      const dx=player.pos.x-gd.ped.pos.x, dz=player.pos.z-gd.ped.pos.z; const d=Math.hypot(dx,dz);
+      if(d<gd.range){
+        const ang=Math.atan2(dx,dz);
+        let diff=Math.abs(((ang-gd.dir+Math.PI)%TAU)-Math.PI);
+        if(diff<gd.halfAngle && d>2){ seen=true; }
+      }
+    }
+    if(seen){ m.detect+=dt*1.6; } else { m.detect=Math.max(0,m.detect-dt*.8); }
+    if(G.wanted>startWanted){ failMission('stealth','발각 — 수배 발생'); return; }
+    if(m.detect>=1){ failMission('stealth','발각됨'); return; }
+    const d2=dist2(player.pos.x,player.pos.z,goal.x,goal.z);
+    updateMissionObj(`은밀히 목표 지점 도달 — 경계 ${Math.round(m.detect*100)}% · ${Math.sqrt(d2).toFixed(0)}m`);
+    if(d2<gm.r*gm.r){ completeMission('stealth', 600); }
+  };
+  G.activeMission=m;
+  setMissionUI('잠입 미션','감시 시야를 피해 목표까지 이동',false);
+  toast('붉은 시야 범위를 피하라. 발각/수배 시 실패','');
+}
+
+/* ---- Race: checkpoint circuit against the clock ---- */
+function missionRace(){
+  if(!player.inVehicle){
+    const v=spawnVehicle(player.pos.x+8,player.pos.z,'sports',{mission:true});
+  }
+  const cps=[[200,80],[380,80],[400,-80],[220,-120],[160,0],[280,0]].map(c=>new T.Vector3(c[0],0,c[1]));
+  const rings=[];
+  cps.forEach((c,i)=>{
+    const ring=new T.Mesh(new T.TorusGeometry(6,.6,8,24), basic(i===0?0x9dff4d:0xff9d3f));
+    ring.rotation.x=-Math.PI/2; ring.position.set(c.x,4,c.z); ring.visible=(i===0);
+    G.scene.add(ring); missionProps.push(ring); rings.push(ring);
+    const beam=new T.Mesh(GEO.cyl, basic(0xff9d3f,{transparent:true,opacity:.16})); beam.scale.set(6,16,6); beam.position.set(c.x,8,c.z); beam.visible=(i===0); G.scene.add(beam); missionProps.push(beam); ring.beam=beam;
+  });
+  const m={ type:'race', cps, rings, idx:0, time:0, best:G.save.raceBest };
+  m.update=(dt)=>{
+    m.time+=dt; updateMissionTimer(m.time);
+    if(!player.inVehicle){ /* allow on foot but slow */ }
+    const tgt=player.inVehicle||player;
+    const cur=cps[m.idx];
+    const bestTxt=m.best?` · 최고 ${m.best.toFixed(1)}s`:'';
+    updateMissionObj(`체크포인트 ${m.idx+1}/${cps.length}${bestTxt}`);
+    if(dist2(tgt.pos.x,tgt.pos.z,cur.x,cur.z)<8*8){
+      m.rings[m.idx].visible=false; if(m.rings[m.idx].beam) m.rings[m.idx].beam.visible=false;
+      Audio.blip(880,.08,.25,'square');
+      m.idx++;
+      if(m.idx>=cps.length){
+        // finished
+        if(!m.best || m.time<m.best){ G.save.raceBest=m.time; writeSave(); toast('신기록! '+m.time.toFixed(1)+'s','gold'); }
+        completeMission('race', Math.max(300, Math.round(900 - m.time*8)));
+        return;
+      }
+      m.rings[m.idx].visible=true; if(m.rings[m.idx].beam) m.rings[m.idx].beam.visible=true;
+      burst(cur.x,4,cur.z,10,0x9dff4d,{life:.5,size:.5});
+    }
+  };
+  G.activeMission=m;
+  setMissionUI('레이스 미션','모든 체크포인트를 순서대로 통과',true);
+  toast('초록 체크포인트부터 순서대로 통과!','');
+}
+
+function updateMission(dt){ if(G.activeMission && G.activeMission.update) G.activeMission.update(dt); }
+
+/* =====================================================================
+   HUD / TEXT
+--------------------------------------------------------------------- */
+function updateHUD(){
+  document.getElementById('hpFill').style.width=clamp(player.health/player.maxHealth*100,0,100)+'%';
+  document.getElementById('arFill').style.width=clamp(player.armor/player.maxArmor*100,0,100)+'%';
+  document.getElementById('stFill').style.width=clamp(player.stamina,0,100)+'%';
+  document.getElementById('hpNum').textContent=Math.max(0,Math.round(player.health));
+  document.getElementById('arNum').textContent=Math.round(player.armor);
+  document.getElementById('cash').textContent='$'+G.cash.toLocaleString();
+  // stars
+  let s='';
+  for(let i=1;i<=5;i++) s+=`<span class="${i<=G.wanted?'on':'off'}">★</span>`;
+  document.getElementById('stars').innerHTML=s;
+  // weapon
+  const w=WEAPONS[player.weapon];
+  let ammoTxt = w.melee?'∞':(player.ammo[w.ammoKey]||0);
+  document.getElementById('weapon').innerHTML=`${w.name} <small>${ammoTxt}</small>`;
+}
+let toastCount=0;
+function toast(msg,cls){
+  const feed=document.getElementById('feed');
+  const el=document.createElement('div'); el.className='toast '+(cls||''); el.textContent=msg;
+  feed.appendChild(el);
+  setTimeout(()=>{ el.remove(); },4000);
+  if(feed.children.length>5) feed.removeChild(feed.firstChild);
+}
+function bigText(txt){
+  const el=document.getElementById('bigText');
+  el.textContent=txt; el.style.opacity='1'; el.style.transform='translate(-50%,-50%) scale(1.1)';
+  G.bigTextTimer=1.6;
+}
+function updateBigText(dt){
+  if(G.bigTextTimer>0){
+    G.bigTextTimer-=dt;
+    const el=document.getElementById('bigText');
+    if(G.bigTextTimer<=0) el.style.opacity='0';
+    else el.style.transform='translate(-50%,-50%) scale(1)';
+  }
+}
+let promptShown=false;
+function showPrompt(html){ const p=document.getElementById('prompt'); p.innerHTML=html; p.style.display='block'; promptShown=true; }
+function hidePrompt(){ if(promptShown){ document.getElementById('prompt').style.display='none'; promptShown=false; } }
+function isTouchDevice(){ return ('ontouchstart' in window)||navigator.maxTouchPoints>0; }
+
+/* =====================================================================
+   MINIMAP
+--------------------------------------------------------------------- */
+let mmCtx, mmCanvas;
+function initMinimap(){ mmCanvas=document.getElementById('minimap'); mmCtx=mmCanvas.getContext('2d'); }
+function drawMinimap(){
+  const ctx=mmCtx, W=mmCanvas.width, H=mmCanvas.height;
+  const tgt=player.inVehicle||player;
+  const cx=tgt.pos.x, cz=tgt.pos.z;
+  const scale=0.5; // world units per pixel factor (zoom)
+  const range=180; // world radius shown
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='#0d1020'; ctx.fillRect(0,0,W,H);
+  function toMap(x,z){ return [ (x-cx)/range*(W/2)+W/2, (z-cz)/range*(H/2)+H/2 ]; }
+  // zone tints
+  ctx.save();
+  // roads
+  ctx.strokeStyle='#2a2f45'; ctx.lineWidth=6;
+  for(const r of G.minimapRoads){
+    const [x1,y1]=toMap(r.x1,r.z1), [x2,y2]=toMap(r.x2,r.z2);
+    ctx.strokeRect(Math.min(x1,x2),Math.min(y1,y2),Math.abs(x2-x1),Math.abs(y2-y1));
+  }
+  // buildings
+  for(const b of G.minimapBlocks){
+    const [mx,my]=toMap(b.x,b.z);
+    const w=b.w/range*W, d=b.d/range*H;
+    if(mx<-20||mx>W+20||my<-20||my>H+20) continue;
+    ctx.fillStyle=b.c; ctx.fillRect(mx-w/2,my-d/2,w,d);
+  }
+  // hideouts
+  for(const h of G.hideouts){ const [mx,my]=toMap(h.x,h.z); dot(ctx,mx,my,4,'#22e0ff'); }
+  // mission markers
+  for(const m of G.missionMarkers){ if(m.done) continue; const [mx,my]=toMap(m.pos.x,m.pos.z);
+    ctx.fillStyle='#'+m.color.toString(16).padStart(6,'0'); ctx.beginPath(); ctx.moveTo(mx,my-6); ctx.lineTo(mx-5,my+4); ctx.lineTo(mx+5,my+4); ctx.closePath(); ctx.fill(); }
+  // mission goal (active)
+  if(G.activeMission){
+    if(G.activeMission.dest){ const [mx,my]=toMap(G.activeMission.dest.x,G.activeMission.dest.z); dot(ctx,mx,my,5,'#9dff4d'); }
+    if(G.activeMission.goal){ const [mx,my]=toMap(G.activeMission.goal.x,G.activeMission.goal.z); dot(ctx,mx,my,5,'#22e0ff'); }
+    if(G.activeMission.tv && !G.activeMission.tv.exploded){ const [mx,my]=toMap(G.activeMission.tv.pos.x,G.activeMission.tv.pos.z); dot(ctx,mx,my,4,'#9d3bff'); }
+  }
+  // vehicles
+  for(const v of G.vehicles){ if(v.exploded) continue; if(v.driver==='player') continue;
+    const [mx,my]=toMap(v.pos.x,v.pos.z);
+    if(mx<0||mx>W||my<0||my>H) continue;
+    dot(ctx,mx,my, v.isPolice?3.5:2.5, v.isPolice?(v.ai==='chase'?'#ff3b5a':'#5a7aff'):'#888');
+  }
+  // peds (only nearby, subtle)
+  for(const p of G.peds){ if(!p.alive) continue; const [mx,my]=toMap(p.pos.x,p.pos.z); if(mx<0||mx>W||my<0||my>H) continue; dot(ctx,mx,my, p.isEnemy?3:1.6, p.isEnemy?'#ff2e78':'#556'); }
+  // player arrow
+  const [px,py]=toMap(tgt.pos.x,tgt.pos.z);
+  const hd = player.inVehicle? player.inVehicle.heading : player.heading;
+  ctx.save(); ctx.translate(px,py); ctx.rotate(-hd);
+  ctx.fillStyle='#ffd23f'; ctx.beginPath(); ctx.moveTo(0,-8); ctx.lineTo(-5,6); ctx.lineTo(5,6); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  ctx.restore();
+  // border ring
+  ctx.strokeStyle='rgba(255,255,255,.12)'; ctx.lineWidth=2; ctx.strokeRect(1,1,W-2,H-2);
+}
+function dot(ctx,x,y,r,c){ ctx.fillStyle=c; ctx.beginPath(); ctx.arc(x,y,r,0,TAU); ctx.fill(); }
+
+/* =====================================================================
+   DEATH / RESPAWN / PAUSE
+--------------------------------------------------------------------- */
+function die(cause){
+  if(!player.alive) return;
+  player.alive=false; player.health=0;
+  G.state='dead';
+  if(player.inVehicle) exitVehicle(true);
+  Audio.stopEngine(); Audio.updateSiren(false);
+  explosionFX(player.pos.x,1.5,player.pos.z,false);
+  const el=document.getElementById('death'); el.classList.remove('hidden');
+  const reasons={shot:'총격으로 쓰러졌다',explosion:'폭발에 휘말렸다',crash:'차량 충돌',ram:'경찰에 제압당했다'};
+  document.getElementById('deathReason').textContent=(reasons[cause]||'쓰러졌다')+'… 병원에서 눈을 떴다.';
+  // penalty
+  const lost=Math.round(G.cash*0.15);
+  G.cash=Math.max(0,G.cash-lost); writeSave();
+  if(G.activeMission){ failMission(G.activeMission.type,'사망'); }
+}
+function respawn(){
+  document.getElementById('death').classList.add('hidden');
+  player.alive=true; player.health=player.maxHealth; player.armor=0; player.stamina=100;
+  player.mesh.rotation.z=0; player.mesh.visible=true; player.blob.visible=true;
+  clearWanted();
+  // hospital point (nearest zone)
+  player.pos.set(player.pos.x>60? 200:-160, 0, player.pos.x>60? 60:20);
+  keepInBounds(player.pos); resolveColliders(player.pos,player.radius);
+  G.state='playing';
+  updateHUD();
+}
+function togglePause(){
+  if(G.state==='playing'){ G.state='paused'; document.getElementById('pause').classList.remove('hidden'); Audio.stopEngine(); }
+  else if(G.state==='paused'){ G.state='playing'; document.getElementById('pause').classList.add('hidden'); if(player.inVehicle) Audio.startEngine(); }
+}
+
+/* =====================================================================
+   MAIN LOOP
+--------------------------------------------------------------------- */
+let lastT=performance.now();
+function loop(now){
+  requestAnimationFrame(loop);
+  let dt=(now-lastT)/1000; lastT=now;
+  if(dt>0.05) dt=0.05; // clamp
+  G.dt=dt; G.time+=dt;
+
+  if(G.state==='playing'){
+    // weapon switch
+    if(input.qPressed){ input.qPressed=false; cycleWeapon(); }
+
+    if(player.inVehicle) updatePlayerVehicle(dt);
+    else { updatePlayerFoot(dt); Audio.updateEngine(0,false); }
+
+    // interact key
+    if(input.ePressed && !G.activeMission){ /* mission markers handle E first */ }
+    // enter/exit handled: if near vehicle & pressed E and not consumed by mission
+    handleInteract();
+
+    updateBullets(dt);
+    updatePeds(dt);
+    updateAIVehicles(dt);
+    updatePickups(dt);
+    updateHideouts(dt);
+    updateMissionMarkers(dt);
+    updateMission(dt);
+    updateWanted(dt);
+    G.particles.update(dt);
+    updateShockwaves(dt);
+    updateSmoke(dt);
+
+    // siren audio distance
+    if(G.wanted>0){
+      let nd=1e9;
+      for(const v of G.police){ if(v.ai==='chase'&&!v.exploded){ const d=Math.sqrt(dist2(v.pos.x,v.pos.z,player.pos.x,player.pos.z)); if(d<nd)nd=d; } }
+      Audio.tickSiren(dt, nd);
+    }
+
+    updateCamera(dt);
+    drawMinimap();
+    hurtFlashOverlay();
+    // periodic HUD refresh for stamina/ammo
+    hudTick+=dt; if(hudTick>0.15){ hudTick=0; updateHUD(); }
+  }
+
+  updateBigText(dt);
+  G.renderer.render(G.scene, G.camera);
+}
+let hudTick=0;
+function cycleWeapon(){
+  const owned=['fist'];
+  if(G.save.unlocks.pistol||player.ammo.pistol>0) owned.push('pistol');
+  if(G.save.unlocks.shotgun||player.ammo.shotgun>0) owned.push('shotgun');
+  let idx=owned.indexOf(player.weapon); idx=(idx+1)%owned.length;
+  player.weapon=owned[idx]; Audio.blip(500,.05,.15,'square'); updateHUD();
+}
+function handleInteract(){
+  if(input.ePressed){
+    input.ePressed=false;
+    // if near mission marker, updateMissionMarkers already consumed; here handle vehicle
+    tryEnterExit();
+  }
+}
+function hurtFlashOverlay(){
+  // subtle vignette when low HP handled by CSS body bg flash on hit; low HP pulse:
+}
+
+/* =====================================================================
+   BOOT
+--------------------------------------------------------------------- */
+function initRenderer(){
+  G.canvas=document.getElementById('game');
+  G.renderer=new T.WebGLRenderer({canvas:G.canvas, antialias:true, powerPreference:'high-performance'});
+  const isMobile=isTouchDevice();
+  G.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, isMobile?1.4:2));
+  G.renderer.setSize(window.innerWidth, window.innerHeight);
+  G.renderer.outputEncoding=T.sRGBEncoding;
+  G.renderer.setClearColor(0x10121f);
+  G.scene=new T.Scene();
+  G.camera=new T.PerspectiveCamera(48, window.innerWidth/window.innerHeight, 0.5, 900);
+  // lights
+  const sun=new T.DirectionalLight(0xfff0d8, 1.1); sun.position.set(-60,120,40); G.scene.add(sun);
+  const sun2=new T.DirectionalLight(0x88aaff, .35); sun2.position.set(80,60,-60); G.scene.add(sun2);
+  const hemi=new T.HemisphereLight(0x9fb8ff, 0x30260f, .7); G.scene.add(hemi);
+  const amb=new T.AmbientLight(0x404860, .5); G.scene.add(amb);
+
+  window.addEventListener('resize', ()=>{
+    G.camera.aspect=window.innerWidth/window.innerHeight; G.camera.updateProjectionMatrix();
+    G.renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+}
+
+function buildAll(){
+  document.getElementById('loadState').textContent='월드 생성 중…';
+  GRAD=makeToonGradient();
+  initGeo();
+  makeFacades();
+  buildWorld();
+  initPlayer();
+  initParticles();
+  populate();
+  spawnPickups();
+  buildMissionMarkers();
+  initMinimap();
+  // init camera pos
+  camState.pos.set(player.pos.x, 26, player.pos.z+22);
+  camState.look.set(player.pos.x,2,player.pos.z);
+  document.getElementById('loadState').textContent='준비 완료! 클릭하여 시작';
+}
+
+function startGame(){
+  Audio.init(); Audio.resume();
+  document.getElementById('title').classList.add('hidden');
+  G.state='playing';
+  updateHUD();
+  toast('도심에 오신 것을 환영합니다. 마커를 찾아 임무를 시작하세요.','');
+}
+
+function boot(){
+  G.save=loadSave();
+  G.cash=G.save.cash||0;
+  initRenderer();
+  buildAll();
+  initInput();
+  updateHUD();
+  requestAnimationFrame(loop);
+  // wire UI
+  document.getElementById('title').addEventListener('click',(e)=>{ if(G.state==='title') startGame(); });
+  document.getElementById('startBtn').addEventListener('click',(e)=>{ e.stopPropagation(); if(G.state==='title') startGame(); });
+  document.getElementById('resumeBtn').addEventListener('click',togglePause);
+  document.getElementById('respawnBtn').addEventListener('click',respawn);
+}
+
+// kick off
+boot();
+
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1118 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>AURA GACHA - 아우라 뽑기</title>
+<style>
+  :root {
+    --bg: #06060d;
+    --panel: rgba(18, 18, 34, 0.72);
+    --panel-line: rgba(120, 120, 200, 0.18);
+    --gold: #ffcc55;
+    --accent: #8b7bff;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: var(--bg);
+    color: #eef;
+    font-family: -apple-system, "Segoe UI", "Malgun Gothic", sans-serif;
+    overflow: hidden;
+    user-select: none; -webkit-user-select: none;
+  }
+  #fx { position: fixed; inset: 0; z-index: 0; display: block; }
+
+  #app {
+    position: fixed; inset: 0; z-index: 2;
+    display: flex; flex-direction: column;
+    pointer-events: none;
+  }
+  #app > * { pointer-events: auto; }
+
+  /* ---------- Top bar ---------- */
+  #topbar {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 10px 14px;
+    background: linear-gradient(180deg, rgba(6,6,15,0.85), rgba(6,6,15,0));
+  }
+  .stat-chip {
+    display: flex; align-items: center; gap: 6px;
+    background: var(--panel);
+    border: 1px solid var(--panel-line);
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 15px; font-weight: 700;
+    backdrop-filter: blur(6px);
+  }
+  .stat-chip .ic { font-size: 17px; }
+  #coins { color: var(--gold); }
+  #luckChip { color: #7effc0; }
+  .spacer { flex: 1; }
+  #miniStats { font-size: 12px; opacity: .7; text-align: right; line-height: 1.4; }
+  #potionTimers { display: flex; gap: 6px; flex-wrap: wrap; width: 100%; }
+  .ptimer {
+    font-size: 12px; font-weight: 700;
+    padding: 3px 9px; border-radius: 999px;
+    border: 1px solid var(--panel-line);
+    background: rgba(60,50,120,0.35);
+    display: flex; gap: 5px; align-items: center;
+  }
+  .ptimer .bar {
+    width: 40px; height: 4px; border-radius: 2px; overflow: hidden;
+    background: rgba(255,255,255,0.15);
+  }
+  .ptimer .bar > i { display: block; height: 100%; background: var(--accent); }
+
+  /* ---------- Stage ---------- */
+  #stage {
+    flex: 1; position: relative;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+    padding-bottom: 6px; min-height: 0;
+  }
+  #equipLabel {
+    font-size: 13px; font-weight: 700; opacity: .9;
+    margin-bottom: 6px; text-shadow: 0 2px 8px #000;
+    min-height: 18px; text-align: center;
+  }
+  #rollResult {
+    position: absolute; left: 50%; top: 42%;
+    transform: translate(-50%, -50%) scale(.6); transform-origin: center;
+    opacity: 0; pointer-events: none; text-align: center;
+    transition: opacity .18s ease;
+  }
+  #rollResult.show { opacity: 1; animation: pop .5s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes pop { 0%{ transform: translate(-50%,-50%) scale(.4);} 60%{ transform: translate(-50%,-50%) scale(1.15);} 100%{ transform: translate(-50%,-50%) scale(1);} }
+  #rollResult .rr-name { font-size: 40px; font-weight: 900; letter-spacing: 1px; text-shadow: 0 0 24px currentColor, 0 3px 0 #000; }
+  #rollResult .rr-rar { font-size: 16px; font-weight: 800; opacity: .95; margin-top: 2px; letter-spacing: 1px; }
+
+  #rollBtn {
+    pointer-events: auto;
+    position: relative;
+    font-size: 26px; font-weight: 900; letter-spacing: 3px;
+    color: #fff;
+    padding: 16px 54px;
+    border: none; border-radius: 18px;
+    background: linear-gradient(160deg, #7a5bff, #b23bff 55%, #ff3b8e);
+    box-shadow: 0 8px 30px rgba(150,60,255,0.5), inset 0 1px 0 rgba(255,255,255,.35);
+    cursor: pointer;
+    transition: transform .08s ease, filter .15s;
+    overflow: hidden;
+  }
+  #rollBtn:active { transform: scale(.95); }
+  #rollBtn.cool { filter: grayscale(.4) brightness(.7); cursor: default; }
+  #rollBtn .cd {
+    position: absolute; left: 0; bottom: 0; height: 4px; width: 0%;
+    background: rgba(255,255,255,0.7);
+  }
+  #rollBtn::after {
+    content:""; position:absolute; inset:0;
+    background: linear-gradient(120deg, transparent 30%, rgba(255,255,255,.35) 50%, transparent 70%);
+    transform: translateX(-120%);
+  }
+  #rollBtn:not(.cool):hover::after { animation: sheen 1.2s ease; }
+  @keyframes sheen { to { transform: translateX(120%); } }
+
+  /* ---------- Panel / tabs ---------- */
+  #panel {
+    background: linear-gradient(0deg, rgba(6,6,15,0.92), rgba(6,6,15,0.7));
+    border-top: 1px solid var(--panel-line);
+    backdrop-filter: blur(8px);
+    display: flex; flex-direction: column;
+    max-height: 46vh;
+  }
+  #tabs { display: flex; gap: 4px; padding: 8px 10px 0; }
+  .tab {
+    flex: 1; text-align: center; padding: 10px 6px;
+    font-size: 15px; font-weight: 800; letter-spacing: .5px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid transparent; border-bottom: none;
+    border-radius: 12px 12px 0 0;
+    color: #99a; cursor: pointer;
+  }
+  .tab.active { color: #fff; background: var(--panel); border-color: var(--panel-line); }
+  .tab .badge { font-size: 11px; opacity: .7; margin-left: 4px; }
+  #tabBody {
+    padding: 12px; overflow-y: auto; overflow-x: hidden;
+    border-top: 1px solid var(--panel-line);
+  }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px,1fr)); gap: 10px; }
+
+  .card {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--panel-line);
+    border-left-width: 4px;
+    border-radius: 12px;
+    padding: 10px 11px;
+    display: flex; flex-direction: column; gap: 7px;
+  }
+  .card .row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .card .nm { font-size: 16px; font-weight: 800; }
+  .card .rar { font-size: 11px; font-weight: 700; opacity: .8; }
+  .card .sub { font-size: 12px; opacity: .8; }
+  .swatch { width: 16px; height: 16px; border-radius: 5px; flex: none; box-shadow: 0 0 10px currentColor; }
+  .count-pill { font-size: 12px; font-weight: 800; background: rgba(0,0,0,0.35); border-radius: 999px; padding: 2px 9px; }
+  .btns { display: flex; gap: 6px; }
+  button.mini {
+    flex: 1; font-size: 12px; font-weight: 800; letter-spacing: .3px;
+    padding: 7px 4px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--panel-line);
+    background: rgba(255,255,255,0.06); color: #dde;
+    transition: filter .1s, transform .06s;
+  }
+  button.mini:active { transform: scale(.94); }
+  button.mini.equip { background: linear-gradient(160deg,#4b6bff,#7b3bff); color:#fff; border:none; }
+  button.mini.sell  { background: linear-gradient(160deg,#c79020,#a56010); color:#fff; border:none; }
+  button.mini.buy   { background: linear-gradient(160deg,#2fae7a,#128052); color:#fff; border:none; }
+  button.mini.cut   { background: linear-gradient(160deg,#ff3b8e,#b23bff); color:#fff; border:none; }
+  button.mini.warn  { background: linear-gradient(160deg,#c0392b,#801f14); color:#fff; border:none; }
+  button.mini:disabled { opacity: .4; cursor: default; filter: grayscale(1); }
+  .equipped-tag { font-size: 11px; font-weight: 800; color: #7effc0; }
+
+  .admin-note { font-size: 12px; opacity: .6; margin: -2px 0 8px; }
+  .admin-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .admin-actions button { font-size:13px; font-weight:800; padding:9px 14px; border-radius:10px; cursor:pointer; border:1px solid var(--panel-line); background: rgba(255,255,255,0.06); color:#dde; }
+  .admin-actions button:active { transform: scale(.96); }
+
+  .empty { opacity: .5; font-size: 13px; padding: 14px; text-align:center; }
+
+  /* ---------- Cutscene ---------- */
+  #cutscene {
+    position: fixed; inset: 0; z-index: 50; display: none;
+    background: #000;
+  }
+  #cutscene.on { display: block; }
+  #csCanvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #csSkip {
+    position: absolute; right: 16px; bottom: 16px; z-index: 51;
+    font-size: 13px; opacity: .6; color: #fff; letter-spacing: 1px;
+    animation: blink 1.4s infinite;
+  }
+  @keyframes blink { 50% { opacity: .2; } }
+
+  #flash { position: fixed; inset: 0; z-index: 40; background: #fff; opacity: 0; pointer-events: none; }
+
+  #toast {
+    position: fixed; left: 50%; bottom: 52vh; transform: translateX(-50%);
+    z-index: 60; background: rgba(10,10,20,0.9); border: 1px solid var(--panel-line);
+    padding: 8px 16px; border-radius: 999px; font-size: 13px; font-weight: 700;
+    opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(-6px); }
+</style>
+</head>
+<body>
+<canvas id="fx"></canvas>
+
+<div id="app">
+  <div id="topbar">
+    <div class="stat-chip" id="coins"><span class="ic">🪙</span><span id="coinVal">0</span></div>
+    <div class="stat-chip" id="luckChip"><span class="ic">🍀</span><span id="luckVal">x1</span></div>
+    <div class="spacer"></div>
+    <div id="miniStats">
+      <div>뽑기 <b id="rollCount">0</b>회</div>
+      <div>최고 <b id="bestAura">-</b></div>
+    </div>
+    <div id="potionTimers"></div>
+  </div>
+
+  <div id="stage">
+    <div id="rollResult"></div>
+    <div id="equipLabel"></div>
+    <button id="rollBtn">뽑기<span class="cd"></span></button>
+  </div>
+
+  <div id="panel">
+    <div id="tabs">
+      <div class="tab active" data-tab="inv">인벤토리<span class="badge" id="invBadge"></span></div>
+      <div class="tab" data-tab="shop">상점 · 포션</div>
+      <div class="tab" data-tab="admin">관리자</div>
+    </div>
+    <div id="tabBody"></div>
+  </div>
+</div>
+
+<div id="cutscene">
+  <canvas id="csCanvas"></canvas>
+  <div id="csSkip">클릭하여 건너뛰기</div>
+</div>
+<div id="flash"></div>
+<div id="toast"></div>
+
+<script>
+"use strict";
+// ============================================================
+//  AURA GACHA
+//  뽑기 → 아우라(등급별) → 판매→코인 → 포션 구매 → 행운 부스트
+//  희귀할수록 화려한 컷신 + 장착 이펙트 / 관리자 탭 제공
+// ============================================================
+
+// ---------- 아우라 데이터 (확률 높음=흔함/초라, 확률 낮음=희귀/화려) ----------
+const AURAS = [
+  { id:'common',  name:'흔함', rarity:2,       tier:0, colors:['#8b9096'],
+    fx:{type:'dust',  rate:0.10, size:1.6, speed:0.3, life:60,  glow:0.10} },
+  { id:'nature',  name:'자연', rarity:4,       tier:1, colors:['#54d074','#a8e6a0'],
+    fx:{type:'rise',  rate:0.35, size:3,   speed:0.5, life:95,  glow:0.35} },
+  { id:'wind',    name:'바람', rarity:10,      tier:1, colors:['#bfeee9','#ffffff','#9fd8ff'],
+    fx:{type:'orbit', rate:0.5,  size:2.2, speed:1.4, life:80,  glow:0.35, radius:72} },
+  { id:'flame',   name:'불꽃', rarity:25,      tier:2, colors:['#ff8a2a','#ffd23f','#ff3b1f'],
+    fx:{type:'rise',  rate:1.0,  size:3.5, speed:1.2, life:52,  glow:0.65, flicker:true} },
+  { id:'frost',   name:'서리', rarity:50,      tier:2, colors:['#9fdcff','#e6f6ff','#5fb8ff'],
+    fx:{type:'fall',  rate:0.85, size:3,   speed:0.7, life:120, glow:0.55} },
+  { id:'earth',   name:'대지', rarity:100,     tier:3, colors:['#c79a5b','#e6cf94','#8a5a2b'],
+    fx:{type:'orbit', rate:0.7,  size:4,   speed:0.8, life:130, glow:0.45, radius:60, ring:'#e6cf94'} },
+  { id:'thunder', name:'번개', rarity:250,     tier:3, colors:['#ffe14d','#fff7b0','#9a7bff'],
+    fx:{type:'spark', rate:1.2,  size:2.6, speed:2.4, life:38,  glow:0.85, bolt:true} },
+  { id:'abyss',   name:'심연', rarity:1000,    tier:4, colors:['#8a4bff','#3a0a6a','#c78bff'],
+    fx:{type:'vortex',rate:1.5,  size:3,   speed:1.6, life:95,  glow:0.75, radius:92,  ring:'#8a4bff', tint:'rgba(30,5,60,0.20)'} },
+  { id:'solar',   name:'태양', rarity:5000,    tier:5, colors:['#ffb020','#ff5010','#fff0a0'],
+    fx:{type:'rise',  rate:2.0,  size:4,   speed:1.8, life:60,  glow:1, flicker:true, rays:'#ffc54d', tint:'rgba(60,25,0,0.18)'} },
+  { id:'galaxy',  name:'은하', rarity:20000,   tier:6, colors:['#7b5bff','#ff5bd6','#5bd6ff','#ffffff'],
+    fx:{type:'orbit', rate:2.3,  size:2.6, speed:1.2, life:160, glow:1, radius:104, ring:'#9b7bff', spiral:true, tint:'rgba(20,10,50,0.24)'} },
+  { id:'void',    name:'공허', rarity:100000,  tier:7, colors:['#c04bff','#5a10a0','#1a0030','#ffffff'],
+    fx:{type:'vortex',rate:2.8,  size:3.3, speed:2.2, life:120, glow:1, radius:124, ring:'#c04bff', rays:'#7b2bd6', tint:'rgba(15,0,30,0.38)'} },
+  { id:'genesis', name:'창세', rarity:1000000, tier:8, colors:['#ffffff','#ffd23f','#ff5bd6','#5bd6ff','#7bff9b'],
+    fx:{type:'orbit', rate:3.2,  size:3,   speed:1.5, life:190, glow:1, radius:112, ring:'#ffffff', spiral:true, rays:'#ffe08a', rainbow:true, tint:'rgba(30,20,60,0.26)'} },
+];
+const AURA_BY_ID = Object.fromEntries(AURAS.map(a => [a.id, a]));
+const CUTSCENE_MIN = 1000; // 이 확률(1 in X) 이상 희귀하면 컷신 재생
+
+function sellValue(a){ return Math.max(1, Math.round(a.rarity * 0.4)); }
+function rarityText(a){ return '1 / ' + a.rarity.toLocaleString('en-US'); }
+function fmt(n){ return Math.floor(n).toLocaleString('en-US'); }
+
+// ---------- 포션 데이터 ----------
+const POTIONS = [
+  { id:'luck1', name:'행운의 물약',  icon:'🍀', cost:150,   dur:90, effect:{luck:2},   desc:'행운 x2 · 90초' },
+  { id:'luck2', name:'광휘의 물약',  icon:'✨', cost:800,   dur:45, effect:{luck:5},   desc:'행운 x5 · 45초' },
+  { id:'luck3', name:'초월의 물약',  icon:'🌟', cost:5000,  dur:30, effect:{luck:15},  desc:'행운 x15 · 30초' },
+  { id:'haste', name:'신속의 물약',  icon:'💨', cost:300,   dur:90, effect:{haste:2},  desc:'뽑기속도 x2 · 90초' },
+  { id:'auto',  name:'자동뽑기 물약',icon:'♻️', cost:600,   dur:90, effect:{auto:true},desc:'자동으로 뽑기 · 90초' },
+];
+const POTION_BY_ID = Object.fromEntries(POTIONS.map(p => [p.id, p]));
+
+// ---------- 상태 ----------
+const SAVE_KEY = 'aura_gacha_save_v1';
+let state = {
+  coins: 0,
+  inv: {},          // { auraId: count }
+  equipped: null,   // auraId
+  rolls: 0,
+  best: null,       // 가장 희귀한 아우라 id
+  active: [],       // [{id, effect, endsAt}]
+};
+function load(){
+  try {
+    const s = JSON.parse(localStorage.getItem(SAVE_KEY));
+    if (s && typeof s === 'object') {
+      state.coins = s.coins||0;
+      state.inv = s.inv||{};
+      state.equipped = s.equipped||null;
+      state.rolls = s.rolls||0;
+      state.best = s.best||null;
+      // 저장된 포션 타이머는 실시간 값이라 복원하지 않음
+    }
+  } catch(e){}
+}
+function save(){
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      coins: state.coins, inv: state.inv, equipped: state.equipped,
+      rolls: state.rolls, best: state.best,
+    }));
+  } catch(e){}
+}
+
+// ---------- 포션 효과 계산 ----------
+function pruneActive(){
+  const now = performance.now();
+  const before = state.active.length;
+  state.active = state.active.filter(p => p.endsAt > now);
+  if (state.active.length !== before && currentTab === 'shop') renderTab();
+}
+function currentLuck(){ let l = 1; for (const p of state.active) if (p.effect.luck) l *= p.effect.luck; return l; }
+function hasteMul(){ let h = 1; for (const p of state.active) if (p.effect.haste) h = Math.max(h, p.effect.haste); return h; }
+function autoActive(){ return state.active.some(p => p.effect.auto); }
+
+// ---------- 뽑기 로직 ----------
+// 희귀→흔함 순서로 확률(=행운/rarity)을 굴려 최초로 맞은 아우라를 반환
+function rollAura(){
+  const luck = currentLuck();
+  for (let i = AURAS.length - 1; i >= 1; i--) {
+    const a = AURAS[i];
+    if (Math.random() < luck / a.rarity) return a;
+  }
+  return AURAS[0]; // 흔함 (기본값)
+}
+
+function addToInv(a){
+  state.inv[a.id] = (state.inv[a.id] || 0) + 1;
+  if (!state.best || a.rarity > AURA_BY_ID[state.best].rarity) state.best = a.id;
+}
+
+// ============================================================
+//  캔버스 / 아우라 이펙트
+// ============================================================
+const fx = document.getElementById('fx');
+const fxc = fx.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+function resize(){
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = window.innerWidth; H = window.innerHeight;
+  fx.width = W * DPR; fx.height = H * DPR;
+  fx.style.width = W + 'px'; fx.style.height = H + 'px';
+  fxc.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const cs = document.getElementById('csCanvas');
+  cs.width = W * DPR; cs.height = H * DPR;
+}
+window.addEventListener('resize', resize);
+
+let particles = [];      // 장착 아우라 파티클
+let burst = [];          // 뽑기 순간 버스트
+const stageEl = document.getElementById('stage');
+let cx = 0, cy = 0;      // 아바타 중심(캔버스 좌표)
+
+function avatarCenter(){
+  const r = stageEl.getBoundingClientRect();
+  cx = r.left + r.width/2;
+  cy = r.top + Math.min(r.height*0.42, r.height/2);
+}
+
+let rainbowHue = 0;
+let tPulse = 0;
+
+function spawnAuraParticle(a){
+  const f = a.fx;
+  const col = a.colors[(Math.random()*a.colors.length)|0];
+  let p = { color: col, size: f.size*(0.6+Math.random()*0.8), life: f.life, max: f.life, glow: f.glow, kind: f.type };
+  const ang = Math.random()*Math.PI*2;
+  if (f.type === 'orbit') {
+    p.a = ang; p.rad = (f.radius||70)*(0.7+Math.random()*0.5);
+    p.spin = (0.01+Math.random()*0.02)*f.speed*(Math.random()<0.5?1:-1);
+    p.spiral = f.spiral ? -(0.15+Math.random()*0.2) : 0;
+    p.wob = Math.random()*Math.PI*2;
+  } else if (f.type === 'vortex') {
+    p.a = ang; p.rad = (f.radius||90)*(0.9+Math.random()*0.4);
+    p.spin = (0.03+Math.random()*0.03)*f.speed*(Math.random()<0.5?1:-1);
+    p.pull = (0.6+Math.random()*0.6)*f.speed;
+  } else if (f.type === 'rise') {
+    p.x = cx + (Math.random()-0.5)*70; p.y = cy + 34 + Math.random()*20;
+    p.vx = (Math.random()-0.5)*0.7; p.vy = -f.speed*(0.7+Math.random()*0.7);
+    p.flicker = f.flicker;
+  } else if (f.type === 'fall') {
+    p.x = cx + (Math.random()-0.5)*120; p.y = cy - 90 - Math.random()*30;
+    p.vx = (Math.random()-0.5)*0.5; p.vy = f.speed*(0.6+Math.random()*0.6);
+  } else if (f.type === 'spark') {
+    p.x = cx + (Math.random()-0.5)*30; p.y = cy + (Math.random()-0.5)*30;
+    const s = f.speed*(0.8+Math.random()*1.2);
+    p.vx = Math.cos(ang)*s; p.vy = Math.sin(ang)*s;
+  } else { // dust
+    p.x = cx + (Math.random()-0.5)*60; p.y = cy + (Math.random()-0.5)*70;
+    p.vx = (Math.random()-0.5)*f.speed; p.vy = (Math.random()-0.5)*f.speed - 0.2;
+  }
+  particles.push(p);
+}
+
+function updateAuraParticles(){
+  const a = state.equipped ? AURA_BY_ID[state.equipped] : null;
+  if (a) {
+    let rate = a.fx.rate;
+    let acc = (updateAuraParticles._acc || 0) + rate;
+    while (acc >= 1 && particles.length < 520) { spawnAuraParticle(a); acc -= 1; }
+    if (Math.random() < acc) { spawnAuraParticle(a); acc = 0; }
+    updateAuraParticles._acc = acc;
+  }
+  for (const p of particles) {
+    if (p.kind === 'orbit') {
+      p.a += p.spin; p.rad += p.spiral; p.wob += 0.1;
+      p.x = cx + Math.cos(p.a)*p.rad; p.y = cy + Math.sin(p.a)*p.rad*0.62 + Math.sin(p.wob)*3;
+    } else if (p.kind === 'vortex') {
+      p.a += p.spin; p.rad -= p.pull;
+      p.x = cx + Math.cos(p.a)*p.rad; p.y = cy + Math.sin(p.a)*p.rad*0.62;
+      if (p.rad < 6) p.life = 0;
+    } else {
+      p.x += p.vx; p.y += p.vy;
+      if (p.kind === 'rise') { p.vy *= 0.99; p.vx += (Math.random()-0.5)*0.15; }
+      if (p.kind === 'spark') { p.vx *= 0.9; p.vy *= 0.9; }
+    }
+    p.life--;
+  }
+  particles = particles.filter(p => p.life > 0);
+
+  for (const b of burst) { b.x += b.vx; b.y += b.vy; b.vx*=0.92; b.vy*=0.92; b.vy+=0.05; b.life--; }
+  burst = burst.filter(b => b.life > 0);
+}
+
+function drawAvatar(a){
+  const bob = Math.sin(tPulse*0.04)*5;
+  const y = cy + bob;
+  const rim = a ? a.colors[0] : '#556';
+
+  // 후광
+  if (a) {
+    const glowR = 60 + a.tier*10 + Math.sin(tPulse*0.06)*6;
+    const g = fxc.createRadialGradient(cx, y, 8, cx, y, glowR);
+    let gc = a.fx.rainbow ? `hsl(${rainbowHue},100%,65%)` : rim;
+    g.addColorStop(0, hexA(gc, 0.55));
+    g.addColorStop(1, hexA(gc, 0));
+    fxc.fillStyle = g;
+    fxc.beginPath(); fxc.arc(cx, y, glowR, 0, Math.PI*2); fxc.fill();
+  }
+
+  // 그림자
+  fxc.fillStyle = 'rgba(0,0,0,0.4)';
+  fxc.beginPath(); fxc.ellipse(cx, cy+52, 40, 12, 0, 0, Math.PI*2); fxc.fill();
+
+  // 몸통 (귀여운 실루엣)
+  fxc.save();
+  fxc.translate(cx, y);
+  const grd = fxc.createLinearGradient(0, -40, 0, 46);
+  grd.addColorStop(0, '#2a2a44'); grd.addColorStop(1, '#12121f');
+  fxc.fillStyle = grd;
+  fxc.beginPath();
+  fxc.moveTo(-26, 44);
+  fxc.quadraticCurveTo(-30, -6, 0, -40);
+  fxc.quadraticCurveTo(30, -6, 26, 44);
+  fxc.quadraticCurveTo(0, 54, -26, 44);
+  fxc.closePath(); fxc.fill();
+  // 림 라이트
+  fxc.strokeStyle = a ? hexA(a.fx.rainbow ? `hsl(${rainbowHue},100%,70%)` : rim, 0.8) : 'rgba(120,120,160,0.5)';
+  fxc.lineWidth = 2; fxc.stroke();
+  // 눈
+  fxc.fillStyle = '#eef';
+  fxc.beginPath(); fxc.arc(-9, -6, 4.2, 0, Math.PI*2); fxc.fill();
+  fxc.beginPath(); fxc.arc(9, -6, 4.2, 0, Math.PI*2); fxc.fill();
+  fxc.fillStyle = '#0a0a14';
+  fxc.beginPath(); fxc.arc(-8.5, -5, 2, 0, Math.PI*2); fxc.fill();
+  fxc.beginPath(); fxc.arc(9.5, -5, 2, 0, Math.PI*2); fxc.fill();
+  fxc.restore();
+}
+
+function drawRingsRays(a){
+  const y = cy + Math.sin(tPulse*0.04)*5;
+  // 회전 링
+  if (a.fx.ring) {
+    const cnt = a.tier >= 6 ? 3 : 2;
+    for (let i=0;i<cnt;i++){
+      const rad = 60 + i*22 + Math.sin(tPulse*0.05 + i)*5;
+      const rot = tPulse*0.01*(i%2? -1:1);
+      fxc.save(); fxc.translate(cx, y); fxc.rotate(rot); fxc.scale(1, 0.62);
+      fxc.strokeStyle = hexA(a.fx.rainbow ? `hsl(${(rainbowHue+i*60)%360},100%,65%)` : a.fx.ring, 0.5 - i*0.1);
+      fxc.lineWidth = 2; fxc.setLineDash([10, 14]);
+      fxc.beginPath(); fxc.arc(0,0,rad,0,Math.PI*2); fxc.stroke();
+      fxc.setLineDash([]); fxc.restore();
+    }
+  }
+  // 광선
+  if (a.fx.rays) {
+    const n = 14;
+    fxc.save(); fxc.translate(cx, y); fxc.rotate(tPulse*0.004);
+    fxc.globalCompositeOperation = 'lighter';
+    for (let i=0;i<n;i++){
+      const ang = (i/n)*Math.PI*2;
+      const len = 120 + Math.sin(tPulse*0.06 + i)*30;
+      const g = fxc.createLinearGradient(0,0, Math.cos(ang)*len, Math.sin(ang)*len);
+      g.addColorStop(0, hexA(a.fx.rays, 0.35)); g.addColorStop(1, hexA(a.fx.rays,0));
+      fxc.strokeStyle = g; fxc.lineWidth = 3;
+      fxc.beginPath(); fxc.moveTo(0,0); fxc.lineTo(Math.cos(ang)*len, Math.sin(ang)*len); fxc.stroke();
+    }
+    fxc.restore(); fxc.globalCompositeOperation = 'source-over';
+  }
+}
+
+function drawBolt(x1,y1,x2,y2,col){
+  fxc.strokeStyle = col; fxc.lineWidth = 2; fxc.globalAlpha = 0.8;
+  fxc.beginPath(); fxc.moveTo(x1,y1);
+  const seg = 5;
+  for (let i=1;i<seg;i++){
+    const t=i/seg;
+    fxc.lineTo(x1+(x2-x1)*t + (Math.random()-0.5)*16, y1+(y2-y1)*t + (Math.random()-0.5)*16);
+  }
+  fxc.lineTo(x2,y2); fxc.stroke(); fxc.globalAlpha = 1;
+}
+
+function renderScene(){
+  tPulse++;
+  rainbowHue = (rainbowHue + 1.5) % 360;
+  avatarCenter();
+  const a = state.equipped ? AURA_BY_ID[state.equipped] : null;
+
+  fxc.clearRect(0,0,W,H);
+  // 배경
+  const bg = fxc.createRadialGradient(cx, cy, 40, cx, cy, Math.max(W,H)*0.75);
+  bg.addColorStop(0, '#0d0d1c'); bg.addColorStop(1, '#050509');
+  fxc.fillStyle = bg; fxc.fillRect(0,0,W,H);
+
+  // 별
+  fxc.fillStyle = 'rgba(255,255,255,0.5)';
+  for (let i=0;i<50;i++){
+    const sx=(i*97.13)%W, sy=(i*57.31*1.7)%H;
+    const tw = 0.3+0.3*Math.sin(tPulse*0.05+i);
+    fxc.globalAlpha = tw; fxc.fillRect(sx, sy, 1.4, 1.4);
+  }
+  fxc.globalAlpha = 1;
+
+  // 아우라 틴트
+  if (a && a.fx.tint) { fxc.fillStyle = a.fx.tint; fxc.fillRect(0,0,W,H); }
+
+  if (a) drawRingsRays(a);
+  drawAvatar(a);
+
+  // 파티클 (glow)
+  fxc.globalCompositeOperation = 'lighter';
+  for (const p of particles) {
+    const al = Math.min(1, p.life/p.max*1.5);
+    let col = p.color;
+    if (a && a.fx.rainbow) col = `hsl(${(rainbowHue + p.x)%360},100%,65%)`;
+    let s = p.size * (0.4 + al*0.8);
+    if (p.flicker) s *= 0.7 + Math.random()*0.6;
+    fxc.globalAlpha = al * (0.4 + p.glow*0.6);
+    fxc.fillStyle = col;
+    fxc.beginPath(); fxc.arc(p.x, p.y, s*2.1, 0, Math.PI*2); fxc.globalAlpha = al*p.glow*0.3; fxc.fill();
+    fxc.globalAlpha = al; fxc.beginPath(); fxc.arc(p.x, p.y, s, 0, Math.PI*2); fxc.fill();
+  }
+  // 번개
+  if (a && a.fx.bolt && Math.random() < 0.12) {
+    const ang = Math.random()*Math.PI*2;
+    drawBolt(cx, cy, cx+Math.cos(ang)*70, cy+Math.sin(ang)*70, a.colors[0]);
+  }
+  // 뽑기 버스트
+  for (const b of burst) {
+    fxc.globalAlpha = Math.min(1, b.life/b.max);
+    fxc.fillStyle = b.color;
+    fxc.beginPath(); fxc.arc(b.x, b.y, b.size, 0, Math.PI*2); fxc.fill();
+  }
+  fxc.globalCompositeOperation = 'source-over';
+  fxc.globalAlpha = 1;
+
+  updateAuraParticles();
+}
+
+function spawnBurst(a){
+  const n = 26 + a.tier*4;
+  for (let i=0;i<n;i++){
+    const ang = Math.random()*Math.PI*2;
+    const sp = 2 + Math.random()*6 + a.tier;
+    burst.push({
+      x: cx, y: cy, vx: Math.cos(ang)*sp, vy: Math.sin(ang)*sp - 1,
+      size: 2 + Math.random()*3, life: 30+Math.random()*20, max: 50,
+      color: a.colors[(Math.random()*a.colors.length)|0],
+    });
+  }
+}
+
+// helper: #rrggbb + alpha, or pass hsl() string
+function hexA(c, a){
+  if (c[0] === '#') {
+    let h = c.slice(1);
+    if (h.length === 3) h = h.split('').map(x=>x+x).join('');
+    const r = parseInt(h.slice(0,2),16), g=parseInt(h.slice(2,4),16), b=parseInt(h.slice(4,6),16);
+    return `rgba(${r},${g},${b},${a})`;
+  }
+  // hsl(...) -> hsla
+  if (c.startsWith('hsl(')) return c.replace('hsl(', 'hsla(').replace(')', `,${a})`);
+  return c;
+}
+
+// ============================================================
+//  오디오 (WebAudio, 애셋 없음)
+// ============================================================
+const AC = window.AudioContext || window.webkitAudioContext;
+let actx = null;
+function initAudio(){ if (!actx && AC) actx = new AC(); }
+function blip(o){
+  if (!actx) return;
+  const t = actx.currentTime;
+  const osc = actx.createOscillator(), g = actx.createGain();
+  osc.type = o.type||'sine';
+  osc.frequency.setValueAtTime(o.f0||440, t);
+  if (o.f1 != null) osc.frequency.exponentialRampToValueAtTime(o.f1, t+(o.dur||0.15));
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(o.vol||0.15, t+0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t+(o.dur||0.15));
+  osc.connect(g); g.connect(actx.destination);
+  osc.start(t); osc.stop(t+(o.dur||0.15)+0.02);
+}
+function noise(o){
+  if (!actx) return;
+  const t = actx.currentTime, dur=o.dur||0.2;
+  const buf = actx.createBuffer(1, actx.sampleRate*dur, actx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i=0;i<d.length;i++) d[i]=(Math.random()*2-1)*(1-i/d.length);
+  const src = actx.createBufferSource(); src.buffer=buf;
+  const f = actx.createBiquadFilter(); f.type='lowpass'; f.frequency.value=o.filter||1800;
+  const g = actx.createGain(); g.gain.value=o.vol||0.3;
+  src.connect(f); f.connect(g); g.connect(actx.destination); src.start(t);
+}
+const SFX = {
+  click: ()=> blip({type:'square', f0:520, f1:300, dur:0.06, vol:0.08}),
+  common:()=> blip({type:'triangle', f0:300, f1:200, dur:0.12, vol:0.1}),
+  rare: (tier)=>{ const b=300+tier*60; [0,0.08,0.16].forEach((d,i)=>setTimeout(()=>blip({type:'triangle', f0:b*(1+i*0.3), dur:0.14, vol:0.12}), d*1000)); },
+  buy:  ()=> blip({type:'sine', f0:660, f1:990, dur:0.12, vol:0.12}),
+  sell: ()=> blip({type:'sine', f0:880, f1:440, dur:0.1, vol:0.1}),
+  boom: ()=>{ blip({type:'sawtooth', f0:120, f1:40, dur:0.5, vol:0.25}); noise({dur:0.5, filter:1200, vol:0.4}); },
+  rise: (dur)=>{ if(!actx) return; const t=actx.currentTime; const o=actx.createOscillator(), g=actx.createGain(); o.type='sawtooth'; o.frequency.setValueAtTime(80,t); o.frequency.exponentialRampToValueAtTime(900,t+dur); g.gain.setValueAtTime(0.001,t); g.gain.linearRampToValueAtTime(0.14,t+dur*0.8); g.gain.exponentialRampToValueAtTime(0.0001,t+dur+0.1); const f=actx.createBiquadFilter(); f.type='lowpass'; f.frequency.setValueAtTime(400,t); f.frequency.exponentialRampToValueAtTime(6000,t+dur); o.connect(f); f.connect(g); g.connect(actx.destination); o.start(t); o.stop(t+dur+0.15); },
+  fanfare: (colors)=>{ const notes=[523,659,784,1047,1319]; notes.forEach((n,i)=>setTimeout(()=>blip({type:'triangle', f0:n, dur:0.25, vol:0.13}), i*90)); },
+};
+
+// ============================================================
+//  UI
+// ============================================================
+const $ = s => document.querySelector(s);
+const coinVal=$('#coinVal'), luckVal=$('#luckVal'), rollCountEl=$('#rollCount'),
+      bestAuraEl=$('#bestAura'), potionTimers=$('#potionTimers'),
+      tabBody=$('#tabBody'), rollBtn=$('#rollBtn'), rollResult=$('#rollResult'),
+      equipLabel=$('#equipLabel'), invBadge=$('#invBadge');
+let currentTab = 'inv';
+
+function updateTopbar(){
+  coinVal.textContent = fmt(state.coins);
+  const l = currentLuck();
+  luckVal.textContent = 'x' + l;
+  luckVal.parentElement.style.color = l > 1 ? '#ffe14d' : '#7effc0';
+  rollCountEl.textContent = fmt(state.rolls);
+  const b = state.best ? AURA_BY_ID[state.best] : null;
+  bestAuraEl.textContent = b ? b.name : '-';
+  bestAuraEl.style.color = b ? b.colors[0] : '#fff';
+
+  // 포션 타이머
+  const now = performance.now();
+  potionTimers.innerHTML = '';
+  for (const p of state.active) {
+    const def = POTION_BY_ID[p.id];
+    const remain = Math.max(0, (p.endsAt - now)/1000);
+    const pct = Math.max(0, (remain / def.dur) * 100);
+    const el = document.createElement('div');
+    el.className = 'ptimer';
+    el.innerHTML = `<span>${def.icon}</span><span>${remain.toFixed(0)}s</span><span class="bar"><i style="width:${pct}%"></i></span>`;
+    potionTimers.appendChild(el);
+  }
+  const total = ownedCount();
+  invBadge.textContent = total ? `(${total})` : '';
+}
+function ownedCount(){ let n=0; for (const k in state.inv) n+=state.inv[k]; return n; }
+
+function renderTab(){
+  if (currentTab === 'inv') renderInventory();
+  else if (currentTab === 'shop') renderShop();
+  else renderAdmin();
+}
+
+function renderInventory(){
+  const owned = AURAS.filter(a => (state.inv[a.id]||0) > 0)
+                     .sort((x,y)=> y.rarity - x.rarity);
+  if (!owned.length) { tabBody.innerHTML = `<div class="empty">아직 아우라가 없어요. <b>뽑기</b> 버튼을 눌러보세요!</div>`; return; }
+  const grid = document.createElement('div'); grid.className='grid';
+  for (const a of owned) {
+    const cnt = state.inv[a.id];
+    const isEq = state.equipped === a.id;
+    const card = document.createElement('div'); card.className='card';
+    card.style.borderLeftColor = a.colors[0];
+    card.innerHTML = `
+      <div class="row">
+        <div style="display:flex;align-items:center;gap:7px;min-width:0">
+          <span class="swatch" style="background:${a.colors[0]};color:${a.colors[0]}"></span>
+          <span class="nm" style="color:${a.colors[0]}">${a.name}</span>
+        </div>
+        <span class="count-pill">x${cnt}</span>
+      </div>
+      <div class="rar">${rarityText(a)}</div>
+      <div class="sub">판매가 🪙 ${fmt(sellValue(a))}</div>
+      ${isEq ? `<div class="equipped-tag">✓ 장착 중</div>` : ``}
+      <div class="btns">
+        <button class="mini equip" data-eq="${a.id}" ${isEq?'disabled':''}>${isEq?'장착됨':'장착'}</button>
+        <button class="mini sell" data-sell="${a.id}">판매</button>
+      </div>
+      <div class="btns">
+        <button class="mini" data-sellall="${a.id}">전체판매 (+${fmt(sellValue(a)*cnt)})</button>
+      </div>`;
+    grid.appendChild(card);
+  }
+  tabBody.innerHTML=''; tabBody.appendChild(grid);
+}
+
+function renderShop(){
+  const wrap = document.createElement('div');
+  wrap.innerHTML = `<div class="admin-note">아우라를 팔아 모은 🪙 코인으로 포션을 사서 행운을 높이세요.</div>`;
+  const grid = document.createElement('div'); grid.className='grid';
+  for (const p of POTIONS) {
+    const activeCnt = state.active.filter(x=>x.id===p.id).length;
+    const afford = state.coins >= p.cost;
+    const card = document.createElement('div'); card.className='card';
+    card.style.borderLeftColor = '#2fae7a';
+    card.innerHTML = `
+      <div class="row">
+        <span class="nm">${p.icon} ${p.name}</span>
+        ${activeCnt?`<span class="equipped-tag">● 활성 ${activeCnt>1?'x'+activeCnt:''}</span>`:''}
+      </div>
+      <div class="sub">${p.desc}</div>
+      <div class="sub" style="color:${afford?'#ffd23f':'#f77'}">가격 🪙 ${fmt(p.cost)}</div>
+      <div class="btns"><button class="mini buy" data-buy="${p.id}" ${afford?'':'disabled'}>구매</button></div>`;
+    grid.appendChild(card);
+  }
+  wrap.appendChild(grid);
+  tabBody.innerHTML=''; tabBody.appendChild(wrap);
+}
+
+function renderAdmin(){
+  const wrap = document.createElement('div');
+  wrap.innerHTML = `
+    <div class="admin-note">관리자 도구 — 아무 아우라나 <b>컷신 재생</b> 하거나 바로 <b>장착</b>할 수 있어요.</div>
+    <div class="admin-actions">
+      <button data-admin="coins">🪙 코인 +10,000</button>
+      <button data-admin="giveall">🎁 모든 아우라 지급</button>
+      <button data-admin="unequip">🚫 장착 해제</button>
+      <button class="warn-like" data-admin="reset" style="background:linear-gradient(160deg,#c0392b,#801f14);color:#fff;border:none">🗑 데이터 초기화</button>
+    </div>`;
+  const grid = document.createElement('div'); grid.className='grid';
+  for (const a of AURAS) {
+    const isEq = state.equipped === a.id;
+    const card = document.createElement('div'); card.className='card';
+    card.style.borderLeftColor = a.colors[0];
+    card.innerHTML = `
+      <div class="row">
+        <span class="nm" style="color:${a.colors[0]}">${a.name}</span>
+        <span class="rar">T${a.tier}</span>
+      </div>
+      <div class="rar">${rarityText(a)}${a.rarity>=CUTSCENE_MIN?' · 컷신':''}</div>
+      <div class="btns">
+        <button class="mini equip" data-adminEq="${a.id}" ${isEq?'disabled':''}>${isEq?'장착됨':'장착'}</button>
+        <button class="mini cut" data-adminCut="${a.id}">컷신</button>
+      </div>`;
+    grid.appendChild(card);
+  }
+  wrap.appendChild(grid);
+  tabBody.innerHTML=''; tabBody.appendChild(wrap);
+}
+
+function refreshAll(){ updateTopbar(); renderTab(); updateEquipLabel(); }
+function updateEquipLabel(){
+  if (state.equipped) {
+    const a = AURA_BY_ID[state.equipped];
+    equipLabel.innerHTML = `장착 중 · <b style="color:${a.colors[0]}">${a.name}</b> <span style="opacity:.6">${rarityText(a)}</span>`;
+  } else equipLabel.textContent = '장착된 아우라가 없어요';
+}
+
+// ---------- 토스트 ----------
+let toastT;
+function toast(msg){
+  const el = $('#toast'); el.textContent = msg; el.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(()=>el.classList.remove('show'), 1300);
+}
+
+// ---------- 화면 플래시 ----------
+function flashScreen(color, amt){
+  const el = $('#flash');
+  el.style.background = color;
+  el.style.transition = 'none'; el.style.opacity = amt;
+  requestAnimationFrame(()=>{ el.style.transition = 'opacity .5s ease'; el.style.opacity = 0; });
+}
+
+// ============================================================
+//  뽑기 실행
+// ============================================================
+let cooldownUntil = 0;
+function rollReady(){ return performance.now() >= cooldownUntil && !cutscene.active; }
+
+function doRoll(){
+  if (!rollReady()) return;
+  const base = 470 / hasteMul();
+  cooldownUntil = performance.now() + base;
+  const a = rollAura();
+  addToInv(a);
+  state.rolls++;
+  save();
+
+  SFX.click();
+  if (a.rarity >= CUTSCENE_MIN) {
+    playCutscene(a, ()=>{ showResult(a); refreshAll(); });
+  } else {
+    showResult(a);
+    spawnBurst(a);
+    if (a.tier >= 2) { flashScreen(a.colors[0], 0.18 + a.tier*0.03); SFX.rare(a.tier); }
+    else SFX.common();
+    refreshAll();
+  }
+}
+
+function showResult(a){
+  const rainbow = a.fx.rainbow;
+  rollResult.innerHTML = `
+    <div class="rr-name" style="color:${a.colors[0]}${rainbow?';background:linear-gradient(90deg,#ff5bd6,#5bd6ff,#7bff9b,#ffd23f);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent':''}">${a.name}</div>
+    <div class="rr-rar" style="color:${a.colors[0]}">${rarityText(a)}</div>`;
+  rollResult.classList.remove('show'); void rollResult.offsetWidth; rollResult.classList.add('show');
+  clearTimeout(showResult._t);
+  showResult._t = setTimeout(()=> rollResult.classList.remove('show'), 1600);
+  spawnBurst(a);
+}
+
+// ============================================================
+//  컷신 (희귀 아우라 등장 연출)
+// ============================================================
+const csEl = $('#cutscene'), csc = $('#csCanvas').getContext('2d');
+let cutscene = { active:false };
+
+function rarityToLevel(r){
+  if (r >= 1000000) return 5;
+  if (r >= 100000) return 4;
+  if (r >= 20000) return 3;
+  if (r >= 5000) return 2;
+  return 1;
+}
+
+function playCutscene(a, done){
+  const level = rarityToLevel(a.rarity);
+  const BUILD = 1000 + level*400;
+  const FLASH = 160;
+  const HOLD  = 1600 + level*350;
+  const FADE  = 500;
+  const start = performance.now();
+  let skipStart = null, finished = false;
+  let cparts = [];   // 수렴 파티클
+  let storm = [];    // 폭발 파티클
+  let rings = [];
+  let flashed = false, boomed = false;
+
+  cutscene.active = true;
+  csEl.classList.add('on');
+  SFX.rise(BUILD/1000);
+
+  function mk(n, converge){
+    for (let i=0;i<n;i++){
+      const ang = Math.random()*Math.PI*2;
+      const dist = converge ? (Math.max(W,H)*0.6*(0.5+Math.random()*0.6)) : 0;
+      cparts.push({
+        ang, dist, x: W/2+Math.cos(ang)*dist, y: H/2+Math.sin(ang)*dist,
+        size: 1.5+Math.random()*3, color: a.colors[(Math.random()*a.colors.length)|0],
+        sp: 0.006+Math.random()*0.01,
+      });
+    }
+  }
+  mk(90, true);
+
+  function explode(){
+    for (let i=0;i<180 + level*40;i++){
+      const ang = Math.random()*Math.PI*2;
+      const sp = 3 + Math.random()*11 + level;
+      storm.push({ x:W/2, y:H/2, vx:Math.cos(ang)*sp, vy:Math.sin(ang)*sp,
+        size:2+Math.random()*4, life:60+Math.random()*40, max:100,
+        color: a.colors[(Math.random()*a.colors.length)|0] });
+    }
+    for (let i=0;i<3+level;i++) rings.push({ r:10, life:0, max:70+level*10, w:6, delay:i*8 });
+  }
+
+  csEl.onclick = ()=>{
+    const t = performance.now() - start;
+    if (t < BUILD) { skipStart = performance.now(); /* jump */ }
+    else finished = true;
+  };
+
+  function frame(now){
+    if (!cutscene.active) return;
+    let t = now - start;
+    if (skipStart != null) { t = BUILD + FLASH; } // 건너뛰기 → 등장 단계로
+
+    const cw = W, ch = H;
+    csc.setTransform(DPR,0,0,DPR,0,0);
+    csc.clearRect(0,0,cw,ch);
+
+    // 배경 어둠 + 아우라 색 스며듦
+    const prog = Math.min(1, t/BUILD);
+    csc.fillStyle = `rgba(2,2,6,1)`; csc.fillRect(0,0,cw,ch);
+    const bgGrad = csc.createRadialGradient(cw/2,ch/2,10, cw/2,ch/2, Math.max(cw,ch)*0.6);
+    bgGrad.addColorStop(0, hexA(a.colors[0], 0.08 + prog*0.3));
+    bgGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    csc.fillStyle = bgGrad; csc.fillRect(0,0,cw,ch);
+
+    // 화면 흔들림
+    let shake = 0;
+    if (t < BUILD) shake = prog*prog*(6+level*3);
+    if (shake > 0) csEl.style.transform = `translate(${(Math.random()-0.5)*shake}px,${(Math.random()-0.5)*shake}px)`;
+    else csEl.style.transform = '';
+
+    if (t < BUILD) {
+      // 수렴
+      if (Math.random() < 0.5) mk(2, true);
+      csc.globalCompositeOperation = 'lighter';
+      for (const p of cparts) {
+        p.dist *= (1 - p.sp*(1+prog*3));
+        p.x = cw/2 + Math.cos(p.ang += 0.02)*p.dist;
+        p.y = ch/2 + Math.sin(p.ang)*p.dist;
+        csc.globalAlpha = 0.7;
+        csc.fillStyle = p.color;
+        csc.beginPath(); csc.arc(p.x, p.y, p.size, 0, Math.PI*2); csc.fill();
+      }
+      // 중앙 코어 성장
+      const coreR = 6 + prog*prog*70;
+      const cg = csc.createRadialGradient(cw/2,ch/2,0, cw/2,ch/2, coreR);
+      cg.addColorStop(0, '#fff'); cg.addColorStop(0.5, hexA(a.colors[0],0.9)); cg.addColorStop(1, hexA(a.colors[0],0));
+      csc.fillStyle = cg; csc.beginPath(); csc.arc(cw/2,ch/2,coreR,0,Math.PI*2); csc.fill();
+      csc.globalCompositeOperation='source-over'; csc.globalAlpha=1;
+    } else if (t < BUILD + FLASH) {
+      if (!flashed) { flashed = true; boomed = true; SFX.boom(); SFX.fanfare(); explode(); }
+      csc.fillStyle = '#fff'; csc.fillRect(0,0,cw,ch);
+    } else {
+      if (!flashed) { flashed = true; SFX.boom(); SFX.fanfare(); explode(); }
+      const rt = t - BUILD - FLASH;
+      const reveal = Math.min(1, rt/300);
+
+      // 폭발 파티클
+      csc.globalCompositeOperation = 'lighter';
+      for (const p of storm) {
+        p.x += p.vx; p.y += p.vy; p.vx*=0.96; p.vy*=0.96; p.life--;
+        const al = Math.max(0, p.life/p.max);
+        csc.globalAlpha = al;
+        let col = a.fx.rainbow ? `hsl(${(rainbowHue+p.x*0.3)%360},100%,65%)` : p.color;
+        csc.fillStyle = col;
+        csc.beginPath(); csc.arc(p.x,p.y, p.size*(0.4+al), 0, Math.PI*2); csc.fill();
+      }
+      storm = storm.filter(p=>p.life>0);
+      // 링
+      for (const r of rings) {
+        if (r.delay>0){ r.delay--; continue; }
+        r.life++; r.r += (r.max - r.r)*0.12;
+        const al = Math.max(0, 1 - r.life/50);
+        csc.globalAlpha = al*0.8;
+        csc.strokeStyle = a.fx.rainbow?`hsl(${rainbowHue},100%,65%)`:a.colors[0];
+        csc.lineWidth = r.w*al;
+        csc.beginPath(); csc.arc(cw/2,ch/2,r.r,0,Math.PI*2); csc.stroke();
+      }
+      csc.globalCompositeOperation='source-over'; csc.globalAlpha=1;
+
+      // 중앙 아우라 오브
+      const orbR = 40 + Math.sin(now*0.006)*6;
+      const og = csc.createRadialGradient(cw/2,ch/2,4, cw/2,ch/2, orbR*2.4);
+      const oc = a.fx.rainbow?`hsl(${rainbowHue},100%,65%)`:a.colors[0];
+      og.addColorStop(0,'#fff'); og.addColorStop(0.35, oc); og.addColorStop(1, hexA(oc,0));
+      csc.fillStyle = og; csc.beginPath(); csc.arc(cw/2,ch/2,orbR*2.4,0,Math.PI*2); csc.fill();
+
+      // 텍스트
+      const ty = ch/2 + orbR*2.4 + 30;
+      csc.textAlign='center';
+      csc.globalAlpha = reveal;
+      // 이름
+      csc.font = `900 ${Math.min(72, cw*0.11)}px -apple-system, sans-serif`;
+      csc.shadowColor = oc; csc.shadowBlur = 30;
+      if (a.fx.rainbow) {
+        const lg = csc.createLinearGradient(cw/2-160, 0, cw/2+160, 0);
+        lg.addColorStop(0,'#ff5bd6'); lg.addColorStop(0.5,'#5bd6ff'); lg.addColorStop(1,'#7bff9b');
+        csc.fillStyle = lg;
+      } else csc.fillStyle = '#fff';
+      csc.fillText(a.name, cw/2, ty);
+      csc.shadowBlur = 0;
+      // 확률
+      csc.font = `800 ${Math.min(30, cw*0.05)}px -apple-system, sans-serif`;
+      csc.fillStyle = oc;
+      csc.fillText(rarityText(a), cw/2, ty + Math.min(48, cw*0.07));
+      // 등급 라벨
+      csc.font = `700 15px -apple-system, sans-serif`;
+      csc.fillStyle = 'rgba(255,255,255,0.7)';
+      csc.fillText(['','희귀','에픽','전설','초월','신화'][level] + ' 아우라 획득!', cw/2, ch/2 - orbR*2.4 - 26);
+      csc.globalAlpha = 1;
+
+      // 종료 처리
+      if (rt > HOLD || finished) {
+        const fadeT = finished ? FADE : (rt - HOLD);
+        const fa = Math.min(1, fadeT/FADE);
+        csc.fillStyle = `rgba(0,0,0,${fa})`; csc.fillRect(0,0,cw,ch);
+        if (fa >= 1 && !finished) finished = true;
+        if (finished && fadeT >= FADE) return endCut();
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+  function endCut(){
+    cutscene.active = false;
+    csEl.classList.remove('on'); csEl.style.transform=''; csEl.onclick = null;
+    spawnBurst(a);
+    done && done();
+  }
+  requestAnimationFrame(frame);
+}
+
+// ============================================================
+//  액션 (장착 / 판매 / 구매 / 관리자)
+// ============================================================
+function equip(id){ state.equipped = id; particles = []; save(); refreshAll(); toast(`${AURA_BY_ID[id].name} 장착!`); }
+function sellOne(id){
+  if ((state.inv[id]||0) <= 0) return;
+  const a = AURA_BY_ID[id]; const v = sellValue(a);
+  state.inv[id]--; state.coins += v;
+  if (state.inv[id] <= 0) { delete state.inv[id]; if (state.equipped===id){ state.equipped=null; particles=[]; } }
+  SFX.sell(); save(); refreshAll(); toast(`${a.name} 판매 · +🪙${fmt(v)}`);
+}
+function sellAll(id){
+  const cnt = state.inv[id]||0; if (!cnt) return;
+  const a = AURA_BY_ID[id]; const v = sellValue(a)*cnt;
+  state.coins += v; delete state.inv[id];
+  if (state.equipped===id){ state.equipped=null; particles=[]; }
+  SFX.sell(); save(); refreshAll(); toast(`${a.name} ${cnt}개 판매 · +🪙${fmt(v)}`);
+}
+function buyPotion(id){
+  const p = POTION_BY_ID[id];
+  if (state.coins < p.cost) { toast('코인이 부족해요'); return; }
+  state.coins -= p.cost;
+  state.active.push({ id:p.id, effect:p.effect, endsAt: performance.now() + p.dur*1000 });
+  SFX.buy(); save(); refreshAll(); toast(`${p.name} 사용! (${p.desc})`);
+}
+
+// ---------- 이벤트 위임 ----------
+tabBody.addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.eq) equip(t.dataset.eq);
+  else if (t.dataset.sell) sellOne(t.dataset.sell);
+  else if (t.dataset.sellall) sellAll(t.dataset.sellall);
+  else if (t.dataset.buy) buyPotion(t.dataset.buy);
+  else if (t.dataset.admineq) equip(t.dataset.admineq);
+  else if (t.dataset.admincut) { const a=AURA_BY_ID[t.dataset.admincut]; if(cutscene.active) return; if(a.rarity>=CUTSCENE_MIN) playCutscene(a); else { showResult(a); spawnBurst(a); flashScreen(a.colors[0],0.2); SFX.rare(a.tier);} }
+  else if (t.dataset.admin) adminAction(t.dataset.admin);
+});
+function adminAction(kind){
+  if (kind==='coins'){ state.coins += 10000; SFX.buy(); toast('🪙 +10,000'); }
+  else if (kind==='giveall'){ for (const a of AURAS){ state.inv[a.id]=(state.inv[a.id]||0)+1; if(!state.best||a.rarity>AURA_BY_ID[state.best].rarity) state.best=a.id; } toast('모든 아우라 지급 완료'); }
+  else if (kind==='unequip'){ state.equipped=null; particles=[]; toast('장착 해제'); }
+  else if (kind==='reset'){ if(confirm('정말 모든 데이터를 초기화할까요?')){ state.coins=0; state.inv={}; state.equipped=null; state.rolls=0; state.best=null; state.active=[]; particles=[]; toast('초기화 완료'); } }
+  save(); refreshAll();
+}
+
+// ---------- 탭 전환 ----------
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', ()=>{
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+    tab.classList.add('active');
+    currentTab = tab.dataset.tab;
+    renderTab();
+  });
+});
+
+// ---------- 뽑기 버튼 ----------
+rollBtn.addEventListener('click', ()=>{ initAudio(); doRoll(); });
+window.addEventListener('keydown', e=>{ if (e.code==='Space'||e.code==='Enter'){ e.preventDefault(); initAudio(); doRoll(); } });
+window.addEventListener('pointerdown', initAudio, { once:true });
+
+// ---------- 메인 루프 ----------
+function tick(now){
+  pruneActive();
+  // 자동 뽑기
+  if (autoActive() && rollReady()) doRoll();
+  // 쿨다운 바
+  const rem = cooldownUntil - now;
+  const base = 470 / hasteMul();
+  if (rem > 0 && !cutscene.active) {
+    rollBtn.classList.add('cool');
+    rollBtn.querySelector('.cd').style.width = (100 * (1 - rem/base)) + '%';
+  } else {
+    rollBtn.classList.remove('cool');
+    rollBtn.querySelector('.cd').style.width = '0%';
+  }
+  updateTopbar();
+  renderScene();
+  requestAnimationFrame(tick);
+}
+
+// ---------- 시작 ----------
+load(); resize(); refreshAll();
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

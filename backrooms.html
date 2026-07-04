@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>THE BACKROOMS — LEVEL 0</title>
+<style>
+  html, body { margin:0; padding:0; height:100%; overflow:hidden; background:#000;
+    font-family:'Courier New', 'Segoe UI', monospace; user-select:none; cursor:default; }
+  #game { position:fixed; inset:0; }
+  canvas { display:block; }
+
+  /* ---------- VHS / film overlays ---------- */
+  #scanlines { position:fixed; inset:0; pointer-events:none; z-index:5; mix-blend-mode:overlay; opacity:.5;
+    background:repeating-linear-gradient(0deg, rgba(0,0,0,.28) 0 1px, transparent 1px 3px); }
+  #vignette { position:fixed; inset:0; pointer-events:none; z-index:6;
+    background:radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,.55) 100%); transition:box-shadow .3s; }
+  #grain { position:fixed; inset:0; pointer-events:none; z-index:7; opacity:.10; }
+  #redflash { position:fixed; inset:0; pointer-events:none; z-index:8; background:#a00; opacity:0; }
+  #sanityfx { position:fixed; inset:0; pointer-events:none; z-index:6; opacity:0;
+    background:radial-gradient(ellipse at center, transparent 25%, rgba(60,0,0,.65) 100%); }
+
+  /* ---------- VHS OSD ---------- */
+  #vhs { position:fixed; top:18px; left:0; right:0; padding:0 26px; z-index:9; pointer-events:none;
+    display:none; justify-content:space-between; color:#e8e8e8; font-size:20px; font-weight:bold;
+    letter-spacing:2px; text-shadow:2px 2px 0 rgba(0,0,0,.8), 0 0 8px rgba(255,255,255,.35); }
+  #rec::before { content:'●'; color:#ff2b2b; margin-right:8px; animation:blink 1.2s steps(1) infinite; }
+  @keyframes blink { 50% { opacity:0; } }
+
+  /* ---------- HUD ---------- */
+  #hud { position:fixed; inset:0; z-index:9; pointer-events:none; display:none; }
+  #crosshair { position:absolute; top:50%; left:50%; width:4px; height:4px; margin:-2px;
+    background:rgba(255,255,255,.7); border-radius:50%; box-shadow:0 0 6px rgba(0,0,0,.9); }
+  #bars { position:absolute; left:26px; bottom:26px; width:230px; }
+  .barlabel { font-size:11px; letter-spacing:3px; color:#ddd; text-shadow:1px 1px 0 #000; margin:6px 0 3px; }
+  .bar { height:8px; background:rgba(0,0,0,.55); border:1px solid rgba(255,255,255,.25); }
+  .bar > div { height:100%; transition:width .15s linear; }
+  #stamfill { background:linear-gradient(90deg,#7fae4c,#c7e06a); width:100%; }
+  #sanfill  { background:linear-gradient(90deg,#7a3fd4,#b78cff); width:100%; }
+  #objective { position:absolute; right:26px; bottom:26px; text-align:right; color:#f4e9b0;
+    font-size:15px; letter-spacing:1px; text-shadow:2px 2px 0 rgba(0,0,0,.85); line-height:1.7; }
+  #objective .cnt { font-size:22px; color:#fff; }
+  #prompt { position:absolute; top:58%; left:50%; transform:translateX(-50%); color:#fff;
+    font-size:17px; letter-spacing:2px; text-shadow:2px 2px 0 #000; opacity:0; transition:opacity .15s; }
+  #prompt b { color:#ffd94a; }
+  #toast { position:absolute; top:16%; left:50%; transform:translateX(-50%); color:#ffe9a0;
+    font-size:19px; letter-spacing:3px; text-shadow:2px 2px 0 #000; opacity:0; transition:opacity .5s; text-align:center; }
+
+  /* ---------- Screens ---------- */
+  .screen { position:fixed; inset:0; z-index:20; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; text-align:center; background:#060604; }
+  #title { background:radial-gradient(ellipse at 50% 40%, #24200a 0%, #060604 75%); cursor:pointer; }
+  #title h1 { font-size:min(11vw,110px); margin:0; color:#d8c159; letter-spacing:12px; font-weight:900;
+    text-shadow:0 0 30px rgba(216,193,89,.45), 4px 4px 0 #000; animation:flickT 4s infinite; }
+  @keyframes flickT { 0%,100%{opacity:1} 92%{opacity:1} 93%{opacity:.4} 94%{opacity:1} 97%{opacity:.6} 98%{opacity:1} }
+  #title h2 { color:#8f8355; font-size:18px; letter-spacing:8px; margin:10px 0 40px; font-weight:normal; }
+  #title .start { color:#fff; font-size:22px; letter-spacing:4px; animation:pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity:.35; } }
+  .controls { margin-top:46px; color:#9a9070; font-size:14px; line-height:2.1; letter-spacing:2px; }
+  .controls b { color:#e6d68a; display:inline-block; min-width:120px; }
+  .lore { max-width:640px; color:#6e6748; font-size:13px; line-height:1.9; margin-top:34px; letter-spacing:1px; padding:0 20px; }
+
+  #death { display:none; background:#000; }
+  #death h1 { color:#c11; font-size:min(12vw,96px); letter-spacing:10px; margin:0; text-shadow:0 0 40px rgba(255,0,0,.5); }
+  #death p { color:#888; font-size:16px; letter-spacing:2px; line-height:2; }
+  #win { display:none; background:radial-gradient(ellipse at center, #10240e 0%, #020402 80%); }
+  #win h1 { color:#7fdc6a; font-size:min(10vw,80px); letter-spacing:8px; margin:0; text-shadow:0 0 40px rgba(100,255,100,.4); }
+  #win p { color:#9fbf95; font-size:17px; letter-spacing:2px; line-height:2.2; }
+  .btn { margin-top:38px; padding:14px 46px; background:transparent; color:#fff; font-family:inherit;
+    font-size:17px; letter-spacing:4px; border:1px solid rgba(255,255,255,.5); cursor:pointer; }
+  .btn:hover { background:rgba(255,255,255,.12); }
+
+  #pause { display:none; background:rgba(0,0,0,.82); }
+  #pause h1 { color:#ddd; letter-spacing:10px; font-size:44px; }
+  #pause p { color:#888; letter-spacing:2px; }
+
+  #jumpscare { position:fixed; inset:0; z-index:15; display:none; pointer-events:none; }
+</style>
+</head>
+<body>
+<div id="game"></div>
+
+<div id="scanlines"></div>
+<div id="vignette"></div>
+<canvas id="grain"></canvas>
+<div id="sanityfx"></div>
+<div id="redflash"></div>
+<canvas id="jumpscare"></canvas>
+
+<div id="vhs">
+  <span id="rec">REC</span>
+  <span id="vhstime">PLAY 00:00:00</span>
+</div>
+
+<div id="hud">
+  <div id="crosshair"></div>
+  <div id="bars">
+    <div class="barlabel">STAMINA 스태미나</div>
+    <div class="bar"><div id="stamfill"></div></div>
+    <div class="barlabel">SANITY 정신력</div>
+    <div class="bar"><div id="sanfill"></div></div>
+  </div>
+  <div id="objective">
+    <div>아몬드 워터 <span class="cnt" id="cnt">0</span> / <span id="cntmax">8</span></div>
+    <div id="objtext">노클립 구역을 수색하라</div>
+  </div>
+  <div id="prompt"><b>[E]</b> 줍기</div>
+  <div id="toast"></div>
+</div>
+
+<div class="screen" id="title">
+  <h1>BACKROOMS</h1>
+  <h2>— LEVEL 0 : THE LOBBY —</h2>
+  <div class="start">[ 클릭하여 진입 ]</div>
+  <div class="controls">
+    <div><b>W A S D</b> 이동</div>
+    <div><b>SHIFT</b> 전력질주</div>
+    <div><b>마우스</b> 시점</div>
+    <div><b>F</b> 손전등</div>
+    <div><b>E</b> 상호작용</div>
+  </div>
+  <div class="lore">현실에서 잘못된 곳을 노클립하면, 축축한 카펫과 미쳐버릴 듯한
+    단일 황색의 세계에 떨어진다. 형광등의 웅웅거리는 소음 속에서 —
+    아몬드 워터 <b>8병</b>을 모아 출구를 열고 탈출하라.
+    당신의 소리를 들은 <b>무언가</b>가 이미 이곳을 배회하고 있다.</div>
+</div>
+
+<div class="screen" id="death">
+  <h1>포획되었다</h1>
+  <p id="deathstat"></p>
+  <button class="btn" id="retry">다시 노클립</button>
+</div>
+
+<div class="screen" id="win">
+  <h1>탈출 성공</h1>
+  <p id="winstat"></p>
+  <button class="btn" id="again">한 번 더</button>
+</div>
+
+<div class="screen" id="pause">
+  <h1>일시정지</h1>
+  <p>클릭하면 다시 게임으로 돌아갑니다</p>
+</div>
+
+<script src="lib/three.min.js"></script>
+<script>
+'use strict';
+/* =====================================================================
+   THE BACKROOMS — LEVEL 0   (single-file three.js horror game)
+   ===================================================================== */
+
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+const clamp = (v,a,b) => v<a ? a : (v>b ? b : v);
+const rand = (a,b) => a + Math.random()*(b-a);
+const irand = (a,b) => Math.floor(rand(a, b+1));
+
+/* ---------- constants ---------- */
+const CELL = 4, GRID = 31, WALL_H = 3.1, EYE = 1.62, PLAYER_R = 0.42;
+const BOTTLES_NEEDED = 8;
+const HALF = GRID*CELL/2;
+const cw = c => (c+0.5)*CELL - HALF;          // cell -> world coord
+const wc = w => Math.floor((w+HALF)/CELL);    // world -> cell coord
+
+/* ---------- game state ---------- */
+let state = 'title';
+let map, pillars = [], bottles = [], exitInfo = null;
+let got = 0, elapsed = 0;
+let stamina = 100, sanity = 100, exhausted = false;
+let flashOn = true;
+
+/* =====================================================================
+   PROCEDURAL TEXTURES
+   ===================================================================== */
+function canvasTex(size, draw, repX, repY){
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  draw(c.getContext('2d'), size);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(repX, repY);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
+function drawWall(g, s){
+  g.fillStyle = '#b3a04f'; g.fillRect(0,0,s,s);
+  // vertical two-tone wallpaper stripes
+  for(let x=0; x<s; x+=32){
+    g.fillStyle = 'rgba(255,240,170,.16)'; g.fillRect(x,0,16,s);
+    g.fillStyle = 'rgba(60,45,10,.10)';    g.fillRect(x+24,0,3,s);
+  }
+  // mottled noise
+  for(let i=0;i<2600;i++){
+    g.fillStyle = Math.random()<.5 ? 'rgba(40,30,5,.06)' : 'rgba(255,244,190,.05)';
+    g.fillRect(Math.random()*s, Math.random()*s, 2, 2);
+  }
+  // damp stains
+  for(let i=0;i<7;i++){
+    const x=Math.random()*s, y=Math.random()*s, r=rand(14,52);
+    const gr=g.createRadialGradient(x,y,2,x,y,r);
+    gr.addColorStop(0,'rgba(70,55,15,.16)'); gr.addColorStop(1,'rgba(70,55,15,0)');
+    g.fillStyle=gr; g.beginPath(); g.arc(x,y,r,0,7); g.fill();
+  }
+  // grime at bottom
+  const gr = g.createLinearGradient(0,s*.72,0,s);
+  gr.addColorStop(0,'rgba(35,25,5,0)'); gr.addColorStop(1,'rgba(35,25,5,.42)');
+  g.fillStyle = gr; g.fillRect(0,s*.72,s,s*.28);
+}
+
+function drawCarpet(g, s){
+  g.fillStyle = '#8a7a3e'; g.fillRect(0,0,s,s);
+  for(let i=0;i<9000;i++){
+    const v = Math.random();
+    g.fillStyle = v<.45 ? 'rgba(35,28,8,.20)' : (v<.9 ? 'rgba(190,170,95,.14)' : 'rgba(120,100,45,.25)');
+    g.fillRect(Math.random()*s, Math.random()*s, 2, 2);
+  }
+  for(let i=0;i<9;i++){ // wet patches
+    const x=Math.random()*s, y=Math.random()*s, r=rand(18,60);
+    const gr=g.createRadialGradient(x,y,2,x,y,r);
+    gr.addColorStop(0,'rgba(30,26,10,.30)'); gr.addColorStop(1,'rgba(30,26,10,0)');
+    g.fillStyle=gr; g.beginPath(); g.arc(x,y,r,0,7); g.fill();
+  }
+}
+
+// one texture tile = one 4m cell = 2x2 ceiling tiles, fluorescent panel in center
+function drawCeil(g, s){
+  g.fillStyle = '#c9bd96'; g.fillRect(0,0,s,s);
+  for(let i=0;i<2200;i++){
+    g.fillStyle = Math.random()<.5 ? 'rgba(90,80,50,.08)' : 'rgba(255,250,220,.07)';
+    g.fillRect(Math.random()*s, Math.random()*s, 2, 2);
+  }
+  g.strokeStyle = 'rgba(60,50,25,.55)'; g.lineWidth = 4;
+  g.strokeRect(0,0,s,s);
+  g.beginPath(); g.moveTo(s/2,0); g.lineTo(s/2,s); g.moveTo(0,s/2); g.lineTo(s,s/2); g.stroke();
+  // panel housing
+  g.fillStyle = '#ddd8c2'; g.fillRect(s*.30, s*.40, s*.40, s*.20);
+  g.fillStyle = '#fffbe8'; g.fillRect(s*.32, s*.43, s*.36, s*.14);
+}
+function drawCeilEmissive(g, s){
+  g.fillStyle = '#000'; g.fillRect(0,0,s,s);
+  g.fillStyle = '#fff6d0'; g.fillRect(s*.32, s*.43, s*.36, s*.14);
+}
+
+function drawExitSign(g, s){
+  g.fillStyle = '#04140a'; g.fillRect(0,0,s,s/2);
+  g.font = 'bold 96px monospace'; g.textAlign='center'; g.textBaseline='middle';
+  g.shadowColor = '#2f6'; g.shadowBlur = 26;
+  g.fillStyle = '#5aff7a'; g.fillText('EXIT', s/2, s/4);
+}
+
+/* =====================================================================
+   MAP GENERATION  (drunkard's walk => always connected)
+   ===================================================================== */
+const idx = (x,z) => z*GRID + x;
+const isWall = (x,z) => (x<0||z<0||x>=GRID||z>=GRID) ? true : map[idx(x,z)]===1;
+
+function genMap(){
+  map = new Uint8Array(GRID*GRID).fill(1);
+  const C = (GRID-1)>>1;
+  let x=C, z=C, carved=0;
+  const target = Math.floor(GRID*GRID*0.47);
+  const openCell=(a,b)=>{ if(map[idx(a,b)]===1){ map[idx(a,b)]=0; carved++; } };
+  openCell(x,z);
+  const DX=[1,-1,0,0], DZ=[0,0,1,-1];
+  let guard = 200000;
+  while(carved < target && guard-- > 0){
+    const d = irand(0,3), steps = irand(1,3);
+    for(let s=0;s<steps;s++){
+      x = clamp(x+DX[d], 1, GRID-2);
+      z = clamp(z+DZ[d], 1, GRID-2);
+      openCell(x,z);
+    }
+    // occasionally punch a room around current spot
+    if(Math.random()<0.04){
+      const w=irand(1,2), h=irand(1,2);
+      for(let a=-w;a<=w;a++) for(let b=-h;b<=h;b++){
+        const nx=clamp(x+a,1,GRID-2), nz=clamp(z+b,1,GRID-2);
+        openCell(nx,nz);
+      }
+    }
+  }
+  // pillars in large open areas
+  pillars = [];
+  for(let a=2;a<GRID-2;a++) for(let b=2;b<GRID-2;b++){
+    if(map[idx(a,b)]===0 && Math.abs(a-C)+Math.abs(b-C)>3 && Math.random()<0.05
+       && !isWall(a+1,b) && !isWall(a-1,b) && !isWall(a,b+1) && !isWall(a,b-1)){
+      pillars.push({x:cw(a), z:cw(b)});
+    }
+  }
+}
+
+// BFS distances from spawn (also used by entity pathfinding)
+function bfs(sx, sz){
+  const dist = new Int16Array(GRID*GRID).fill(-1);
+  const q = [[sx,sz]]; dist[idx(sx,sz)] = 0;
+  const DX=[1,-1,0,0], DZ=[0,0,1,-1];
+  for(let h=0; h<q.length; h++){
+    const [a,b] = q[h];
+    for(let d=0;d<4;d++){
+      const nx=a+DX[d], nz=b+DZ[d];
+      if(!isWall(nx,nz) && dist[idx(nx,nz)]<0){
+        dist[idx(nx,nz)] = dist[idx(a,b)]+1;
+        q.push([nx,nz]);
+      }
+    }
+  }
+  return dist;
+}
+
+/* =====================================================================
+   RENDERER / SCENE
+   ===================================================================== */
+const renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+$('game').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x6e6132);
+scene.fog = new THREE.FogExp2(0x6e6132, 0.052);
+
+const camera = new THREE.PerspectiveCamera(72, innerWidth/innerHeight, 0.05, 140);
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+/* ---------- lights ---------- */
+scene.add(new THREE.HemisphereLight(0xfff0bb, 0x3a3216, 0.75));
+
+const POOL = 5;                       // point lights that follow the player
+const pool = [];
+for(let i=0;i<POOL;i++){
+  const L = new THREE.PointLight(0xffedb0, 26, 15, 1.9);
+  L.position.y = WALL_H - 0.15;
+  scene.add(L); pool.push(L);
+}
+
+const flash = new THREE.SpotLight(0xfff3d0, 34, 30, 0.36, 0.5, 1.6);
+const flashTarget = new THREE.Object3D();
+scene.add(flash, flashTarget);
+flash.target = flashTarget;
+
+/* ---------- static world ---------- */
+genMap();
+
+const texWall   = canvasTex(256, drawWall, 1, 1);
+const texCarpet = canvasTex(256, drawCarpet, GRID*2, GRID*2);
+const texCeil   = canvasTex(256, drawCeil, GRID, GRID);
+const texCeilE  = canvasTex(256, drawCeilEmissive, GRID, GRID);
+texCeilE.colorSpace = THREE.NoColorSpace;
+
+const floor = new THREE.Mesh(
+  new THREE.PlaneGeometry(GRID*CELL, GRID*CELL),
+  new THREE.MeshLambertMaterial({ map: texCarpet, color: 0xbbaa77 }));
+floor.rotation.x = -Math.PI/2;
+scene.add(floor);
+
+const ceil = new THREE.Mesh(
+  new THREE.PlaneGeometry(GRID*CELL, GRID*CELL),
+  new THREE.MeshLambertMaterial({ map: texCeil, emissive: 0xfff2c4,
+    emissiveIntensity: 1.6, emissiveMap: texCeilE }));
+ceil.rotation.x = Math.PI/2;
+ceil.position.y = WALL_H;
+scene.add(ceil);
+
+const wallMat = new THREE.MeshLambertMaterial({ map: texWall });
+{
+  const cells = [];
+  for(let a=0;a<GRID;a++) for(let b=0;b<GRID;b++) if(map[idx(a,b)]===1) cells.push([a,b]);
+  const inst = new THREE.InstancedMesh(new THREE.BoxGeometry(CELL, WALL_H, CELL), wallMat, cells.length);
+  const M = new THREE.Matrix4();
+  cells.forEach(([a,b],i)=>{ M.setPosition(cw(a), WALL_H/2, cw(b)); inst.setMatrixAt(i, M); });
+  scene.add(inst);
+}
+{
+  const inst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.6, WALL_H, 0.6), wallMat, Math.max(pillars.length,1));
+  const M = new THREE.Matrix4();
+  pillars.forEach((p,i)=>{ M.setPosition(p.x, WALL_H/2, p.z); inst.setMatrixAt(i, M); });
+  inst.count = pillars.length;
+  scene.add(inst);
+}
+
+/* ---------- almond water bottles ---------- */
+const SPAWN = (GRID-1)>>1;
+const distFromSpawn = bfs(SPAWN, SPAWN);
+{
+  const far = [];
+  for(let a=1;a<GRID-1;a++) for(let b=1;b<GRID-1;b++)
+    if(map[idx(a,b)]===0 && distFromSpawn[idx(a,b)] >= 7) far.push([a,b]);
+  far.sort(()=>Math.random()-0.5);
+  const chosen = [];
+  for(const [a,b] of far){
+    if(chosen.length >= BOTTLES_NEEDED) break;
+    if(chosen.every(([x,z]) => Math.abs(x-a)+Math.abs(z-b) >= 6)) chosen.push([a,b]);
+  }
+  while(chosen.length < BOTTLES_NEEDED && far.length) chosen.push(far.pop()); // fallback
+  const bodyG = new THREE.CylinderGeometry(0.09, 0.09, 0.34, 10);
+  const capG  = new THREE.CylinderGeometry(0.035, 0.035, 0.07, 8);
+  const bodyM = new THREE.MeshLambertMaterial({ color: 0xbfe8ff, emissive: 0x2a6a88, emissiveIntensity: 1.4, transparent: true, opacity: 0.92 });
+  const capM  = new THREE.MeshLambertMaterial({ color: 0xeeeeee });
+  for(const [a,b] of chosen){
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(bodyG, bodyM);
+    const cap  = new THREE.Mesh(capG, capM); cap.position.y = 0.2;
+    g.add(body, cap);
+    g.position.set(cw(a) + rand(-1,1), 0.55, cw(b) + rand(-1,1));
+    scene.add(g);
+    bottles.push({ mesh: g, taken: false, phase: Math.random()*7 });
+  }
+}
+
+/* ---------- exit door ---------- */
+{
+  let best = null, bd = -1;
+  for(let a=1;a<GRID-1;a++) for(let b=1;b<GRID-1;b++){
+    const d = distFromSpawn[idx(a,b)];
+    if(d > bd && map[idx(a,b)]===0 &&
+       (isWall(a+1,b)||isWall(a-1,b)||isWall(a,b+1)||isWall(a,b-1))){ bd = d; best = [a,b]; }
+  }
+  const [a,b] = best;
+  // face the door toward the neighbouring wall
+  let dir = [1,0];
+  if(isWall(a-1,b)) dir=[-1,0]; else if(isWall(a,b+1)) dir=[0,1]; else if(isWall(a,b-1)) dir=[0,-1];
+  const wx = cw(a) + dir[0]*(CELL/2 - 0.08), wz = cw(b) + dir[1]*(CELL/2 - 0.08);
+  const g = new THREE.Group();
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.5, 0.14),
+    new THREE.MeshLambertMaterial({ color: 0x1a1a1a }));
+  frame.position.y = 1.25;
+  const slab = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 2.3),
+    new THREE.MeshLambertMaterial({ color: 0x050505, emissive: 0x000000 }));
+  slab.position.set(0, 1.2, dir[0]||dir[1] ? 0.08 : 0.08);
+  slab.position.z = 0.08;
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.32),
+    new THREE.MeshBasicMaterial({ map: canvasTex(256, drawExitSign, 1, 0.5), transparent: true }));
+  sign.position.set(0, 2.72, 0.1);
+  g.add(frame, slab, sign);
+  g.position.set(wx, 0, wz);
+  g.rotation.y = Math.atan2(-dir[0], -dir[1]);
+  scene.add(g);
+  const glow = new THREE.PointLight(0x33ff66, 0, 7, 2);
+  glow.position.set(cw(a), 2.4, cw(b));
+  scene.add(glow);
+  exitInfo = { x: cw(a), z: cw(b), open: false, slab, glow };
+}
+
+/* ---------- the entity ---------- */
+const entity = new THREE.Group();
+{
+  const skin = new THREE.MeshLambertMaterial({ color: 0x0b0906 });
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.30, 1.25, 4, 10), skin);
+  body.position.y = 1.25;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), skin);
+  head.position.y = 2.18; head.scale.y = 1.25;
+  const eyeG = new THREE.SphereGeometry(0.045, 8, 8);
+  const eyeM = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const e1 = new THREE.Mesh(eyeG, eyeM); e1.position.set(-0.09, 2.22, 0.19);
+  const e2 = new THREE.Mesh(eyeG, eyeM); e2.position.set( 0.09, 2.22, 0.19);
+  const armG = new THREE.CapsuleGeometry(0.06, 1.05, 3, 6);
+  const a1 = new THREE.Mesh(armG, skin); a1.position.set(-0.38, 1.35, 0); a1.rotation.z = 0.12;
+  const a2 = new THREE.Mesh(armG, skin); a2.position.set( 0.38, 1.35, 0); a2.rotation.z = -0.12;
+  entity.add(body, head, e1, e2, a1, a2);
+  entity.visible = false;
+  scene.add(entity);
+}
+const ent = {
+  state: 'dormant',      // dormant -> roam -> chase -> search
+  x: 0, z: 0, speed: 3.0,
+  path: [], repath: 0, lastSeen: null, loseT: 0, wanderT: 0
+};
+
+/* =====================================================================
+   AUDIO — everything synthesized with WebAudio
+   ===================================================================== */
+const audio = (() => {
+  let ctx = null, master, noiseBuf, buzzG, whisperG;
+  function noise(){ // 2s white noise buffer
+    const b = ctx.createBuffer(1, ctx.sampleRate*2, ctx.sampleRate);
+    const d = b.getChannelData(0);
+    for(let i=0;i<d.length;i++) d[i] = Math.random()*2-1;
+    return b;
+  }
+  function init(){
+    if(ctx) { ctx.resume(); return; }
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    master = ctx.createGain(); master.gain.value = 0.85; master.connect(ctx.destination);
+    noiseBuf = noise();
+    // --- room tone: deep hum ---
+    const o1 = ctx.createOscillator(); o1.frequency.value = 55;
+    const g1 = ctx.createGain(); g1.gain.value = 0.045;
+    o1.connect(g1); g1.connect(master); o1.start();
+    const o2 = ctx.createOscillator(); o2.frequency.value = 110;
+    const g2 = ctx.createGain(); g2.gain.value = 0.018;
+    o2.connect(g2); g2.connect(master); o2.start();
+    const rn = ctx.createBufferSource(); rn.buffer = noiseBuf; rn.loop = true;
+    const rf = ctx.createBiquadFilter(); rf.type='lowpass'; rf.frequency.value = 180;
+    const rg = ctx.createGain(); rg.gain.value = 0.05;
+    rn.connect(rf); rf.connect(rg); rg.connect(master); rn.start();
+    // --- fluorescent buzz ---
+    const bz = ctx.createOscillator(); bz.type='sawtooth'; bz.frequency.value = 120;
+    const bf = ctx.createBiquadFilter(); bf.type='bandpass'; bf.frequency.value = 2400; bf.Q.value = 2;
+    buzzG = ctx.createGain(); buzzG.gain.value = 0.006;
+    bz.connect(bf); bf.connect(buzzG); buzzG.connect(master); bz.start();
+    // --- whispers (gain driven by sanity) ---
+    const wn = ctx.createBufferSource(); wn.buffer = noiseBuf; wn.loop = true;
+    const wf = ctx.createBiquadFilter(); wf.type='bandpass'; wf.frequency.value = 1500; wf.Q.value = 3;
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 2.3;
+    const lfoG = ctx.createGain(); lfoG.gain.value = 0.5;
+    const wmix = ctx.createGain(); wmix.gain.value = 0.5;
+    whisperG = ctx.createGain(); whisperG.gain.value = 0;
+    lfo.connect(lfoG); lfoG.connect(wmix.gain);
+    wn.connect(wf); wf.connect(wmix); wmix.connect(whisperG); whisperG.connect(master);
+    wn.start(); lfo.start();
+  }
+  function env(g, t0, peak, dur){
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(peak, t0+0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0+dur);
+  }
+  function footstep(run){
+    if(!ctx) return;
+    const t = ctx.currentTime;
+    const s = ctx.createBufferSource(); s.buffer = noiseBuf;
+    s.playbackRate.value = rand(0.7, 1.0);
+    const f = ctx.createBiquadFilter(); f.type='lowpass'; f.frequency.value = run ? 640 : 420;
+    const g = ctx.createGain();
+    s.connect(f); f.connect(g); g.connect(master);
+    env(g, t, run ? 0.30 : 0.16, 0.13);
+    s.start(t, rand(0, 1.5)); s.stop(t+0.2);
+  }
+  function pickup(){
+    if(!ctx) return;
+    const t = ctx.currentTime;
+    [660, 990].forEach((fq, i) => {
+      const o = ctx.createOscillator(); o.type='triangle'; o.frequency.value = fq;
+      const g = ctx.createGain(); o.connect(g); g.connect(master);
+      env(g, t + i*0.09, 0.22, 0.25);
+      o.start(t + i*0.09); o.stop(t + i*0.09 + 0.3);
+    });
+  }
+  function click(){
+    if(!ctx) return;
+    const t = ctx.currentTime;
+    const s = ctx.createBufferSource(); s.buffer = noiseBuf;
+    const f = ctx.createBiquadFilter(); f.type='highpass'; f.frequency.value = 1800;
+    const g = ctx.createGain();
+    s.connect(f); f.connect(g); g.connect(master);
+    env(g, t, 0.12, 0.05); s.start(t); s.stop(t+0.08);
+  }
+  function unlock(){
+    if(!ctx) return;
+    const t = ctx.currentTime;
+    const o = ctx.createOscillator(); o.type='sine';
+    o.frequency.setValueAtTime(70, t); o.frequency.exponentialRampToValueAtTime(38, t+0.6);
+    const g = ctx.createGain(); o.connect(g); g.connect(master);
+    env(g, t, 0.55, 0.9); o.start(t); o.stop(t+1);
+    [523, 784, 1046].forEach((fq,i)=>{
+      const c = ctx.createOscillator(); c.type='sine'; c.frequency.value=fq;
+      const cg = ctx.createGain(); c.connect(cg); cg.connect(master);
+      env(cg, t+0.25+i*0.13, 0.12, 0.6);
+      c.start(t+0.25+i*0.13); c.stop(t+0.25+i*0.13+0.7);
+    });
+  }
+  function thump(v){
+    if(!ctx) return;
+    const t = ctx.currentTime;
+    [0, 0.16].forEach((dt,i)=>{
+      const o = ctx.createOscillator(); o.frequency.value = i ? 48 : 58;
+      const g = ctx.createGain(); o.connect(g); g.connect(master);
+      env(g, t+dt, v*(i?0.7:1), 0.14);
+      o.start(t+dt); o.stop(t+dt+0.2);
+    });
+  }
+  function stinger(){
+    if(!ctx) return;
+    const t = ctx.currentTime;
+    const o = ctx.createOscillator(); o.type='sawtooth';
+    o.frequency.setValueAtTime(180, t); o.frequency.exponentialRampToValueAtTime(60, t+1.4);
+    const f = ctx.createBiquadFilter(); f.type='lowpass'; f.frequency.value = 900;
+    const g = ctx.createGain();
+    o.connect(f); f.connect(g); g.connect(master);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.4, t+0.08);
+    g.gain.exponentialRampToValueAtTime(0.0001, t+1.5);
+    o.start(t); o.stop(t+1.6);
+  }
+  function scare(){
+    if(!ctx) return;
+    const t = ctx.currentTime;
+    const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
+    const g = ctx.createGain();
+    s.connect(g); g.connect(master);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.9, t+0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, t+1.1);
+    s.start(t); s.stop(t+1.2);
+    const o = ctx.createOscillator(); o.type='sawtooth';
+    o.frequency.setValueAtTime(520, t); o.frequency.exponentialRampToValueAtTime(55, t+0.9);
+    const og = ctx.createGain(); o.connect(og); og.connect(master);
+    og.gain.setValueAtTime(0.0001, t);
+    og.gain.exponentialRampToValueAtTime(0.65, t+0.04);
+    og.gain.exponentialRampToValueAtTime(0.0001, t+1.0);
+    o.start(t); o.stop(t+1.1);
+  }
+  return {
+    init, footstep, pickup, click, unlock, thump, stinger, scare,
+    setWhisper(v){ if(whisperG) whisperG.gain.value = v; },
+    setBuzz(v){ if(buzzG) buzzG.gain.value = v; }
+  };
+})();
+
+/* =====================================================================
+   INPUT
+   ===================================================================== */
+const keys = {};
+let yaw = rand(0, Math.PI*2), pitch = 0;
+
+addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if(e.code === 'KeyF' && state === 'playing'){
+    flashOn = !flashOn; audio.click();
+  }
+});
+addEventListener('keyup', e => keys[e.code] = false);
+
+addEventListener('mousemove', e => {
+  if(document.pointerLockElement !== renderer.domElement) return;
+  yaw   -= e.movementX * 0.0021;
+  pitch -= e.movementY * 0.0021;
+  pitch = clamp(pitch, -1.45, 1.45);
+});
+
+function lockPointer(){ renderer.domElement.requestPointerLock(); }
+
+document.addEventListener('pointerlockchange', () => {
+  const locked = document.pointerLockElement === renderer.domElement;
+  if(locked){
+    if(state === 'paused') { state = 'playing'; $('pause').style.display = 'none'; }
+  } else if(state === 'playing'){
+    state = 'paused'; $('pause').style.display = 'flex';
+  }
+});
+
+$('title').addEventListener('click', () => {
+  if(state !== 'title') return;
+  audio.init();
+  $('title').style.display = 'none';
+  $('hud').style.display = 'block';
+  $('vhs').style.display = 'flex';
+  state = 'playing';
+  lockPointer();
+  toast('LEVEL 0 — 아몬드 워터를 찾아라');
+});
+$('pause').addEventListener('click', () => { audio.init(); lockPointer(); });
+$('retry').addEventListener('click', () => location.reload());
+$('again').addEventListener('click', () => location.reload());
+
+/* =====================================================================
+   PLAYER + COLLISION
+   ===================================================================== */
+const player = { x: cw(SPAWN), z: cw(SPAWN), vx: 0, vz: 0, bob: 0, stepArmed: true };
+
+function blockedAt(x, z){
+  const x0 = wc(x - PLAYER_R), x1 = wc(x + PLAYER_R);
+  const z0 = wc(z - PLAYER_R), z1 = wc(z + PLAYER_R);
+  for(let a=x0; a<=x1; a++) for(let b=z0; b<=z1; b++){
+    if(!isWall(a,b)) continue;
+    const minx = a*CELL - HALF, minz = b*CELL - HALF;
+    const px = clamp(x, minx, minx+CELL), pz = clamp(z, minz, minz+CELL);
+    if((x-px)*(x-px) + (z-pz)*(z-pz) < PLAYER_R*PLAYER_R) return true;
+  }
+  for(const p of pillars){
+    if(Math.abs(p.x - x) > 1.5 || Math.abs(p.z - z) > 1.5) continue;
+    const px = clamp(x, p.x-0.3, p.x+0.3), pz = clamp(z, p.z-0.3, p.z+0.3);
+    if((x-px)*(x-px) + (z-pz)*(z-pz) < PLAYER_R*PLAYER_R) return true;
+  }
+  return false;
+}
+
+function movePlayer(dt){
+  const fwd = (keys.KeyW?1:0) - (keys.KeyS?1:0);
+  const str = (keys.KeyD?1:0) - (keys.KeyA?1:0);
+  const moving = fwd !== 0 || str !== 0;
+  const wantRun = keys.ShiftLeft || keys.ShiftRight;
+
+  if(exhausted && stamina > 25) exhausted = false;
+  const running = wantRun && moving && !exhausted && stamina > 0;
+  if(running){ stamina -= 26*dt; if(stamina <= 0){ stamina = 0; exhausted = true; } }
+  else stamina = clamp(stamina + 15*dt, 0, 100);
+
+  const speed = running ? 6.3 : 3.6;
+  const sy = Math.sin(yaw), cy = Math.cos(yaw);
+  let ax = 0, az = 0;
+  if(moving){
+    // camera looks along (-sin yaw, -cos yaw) in this convention
+    const fx = -sy, fz = -cy, rx = cy, rz = -sy;
+    ax = (fx*fwd - rx*str); az = (fz*fwd - rz*str);
+    const l = Math.hypot(ax, az); ax/=l; az/=l;
+  }
+  player.vx += ax * 42 * dt; player.vz += az * 42 * dt;
+  const damp = Math.exp(-9.5*dt);
+  player.vx *= damp; player.vz *= damp;
+  const v = Math.hypot(player.vx, player.vz);
+  if(v > speed){ player.vx *= speed/v; player.vz *= speed/v; }
+
+  let nx = player.x + player.vx*dt;
+  if(!blockedAt(nx, player.z)) player.x = nx; else player.vx = 0;
+  let nz = player.z + player.vz*dt;
+  if(!blockedAt(player.x, nz)) player.z = nz; else player.vz = 0;
+
+  // head bob + footsteps
+  const spd = Math.hypot(player.vx, player.vz);
+  if(spd > 0.6){
+    player.bob += dt * spd * 2.4;
+    const s = Math.sin(player.bob);
+    if(s < -0.92 && player.stepArmed){ audio.footstep(running); player.stepArmed = false; }
+    if(s > 0) player.stepArmed = true;
+  }
+  camera.position.set(player.x, EYE + Math.sin(player.bob)*0.05*clamp(spd/4,0,1), player.z);
+  camera.rotation.order = 'YXZ';
+  camera.rotation.y = yaw;
+  camera.rotation.x = pitch;
+  camera.rotation.z = Math.sin(elapsed*11) * (1 - sanity/100) * 0.028;
+  const targetFov = running && spd > 4 ? 80 : 72;
+  camera.fov += (targetFov - camera.fov) * clamp(6*dt, 0, 1);
+  camera.updateProjectionMatrix();
+  return running;
+}
+
+/* =====================================================================
+   ENTITY AI
+   ===================================================================== */
+function los(x1, z1, x2, z2){
+  const dx = x2-x1, dz = z2-z1;
+  const d = Math.hypot(dx, dz);
+  const steps = Math.ceil(d / 0.6);
+  for(let i=1; i<steps; i++){
+    const t = i/steps;
+    if(isWall(wc(x1+dx*t), wc(z1+dz*t))) return false;
+  }
+  return true;
+}
+
+function bfsPath(fx, fz, tx, tz){
+  const dist = bfs(tx, tz);           // distances from target
+  if(dist[idx(fx,fz)] < 0) return [];
+  const path = [];
+  let cx = fx, cz = fz;
+  const DX=[1,-1,0,0], DZ=[0,0,1,-1];
+  let guard = GRID*GRID;
+  while((cx !== tx || cz !== tz) && guard-- > 0){
+    let best = null, bd = dist[idx(cx,cz)];
+    for(let d=0; d<4; d++){
+      const nx = cx+DX[d], nz = cz+DZ[d];
+      if(!isWall(nx,nz) && dist[idx(nx,nz)] >= 0 && dist[idx(nx,nz)] < bd){
+        bd = dist[idx(nx,nz)]; best = [nx,nz];
+      }
+    }
+    if(!best) break;
+    [cx, cz] = best;
+    path.push([cw(cx), cw(cz)]);
+  }
+  return path;
+}
+
+function relocateEntity(minD, maxD){
+  const pc = [wc(player.x), wc(player.z)];
+  const dist = bfs(pc[0], pc[1]);
+  const opts = [];
+  for(let a=1; a<GRID-1; a++) for(let b=1; b<GRID-1; b++){
+    const d = dist[idx(a,b)];
+    if(d >= minD && d <= maxD) opts.push([a,b]);
+  }
+  if(!opts.length) return;
+  const [a,b] = opts[irand(0, opts.length-1)];
+  ent.x = cw(a); ent.z = cw(b);
+  ent.path = []; ent.repath = 0;
+}
+
+function wakeEntity(){
+  ent.state = 'roam';
+  relocateEntity(10, 18);
+  entity.visible = true;
+  flickerBurst = 1.6;
+  audio.stinger();
+  toast('무언가 잠에서 깨어났다...');
+}
+
+function updateEntity(dt){
+  if(ent.state === 'dormant') return;
+  const pdist = Math.hypot(player.x - ent.x, player.z - ent.z);
+  const seen = pdist < 24 && los(ent.x, ent.z, player.x, player.z);
+
+  if(ent.state !== 'chase'){
+    // spot the player: close range always, longer range if it "hears" sprinting
+    if(seen && (pdist < 7 || (pdist < 17 && isRunning))){
+      ent.state = 'chase'; ent.loseT = 0;
+      flickerBurst = Math.max(flickerBurst, 1.2);
+      audio.stinger();
+    }
+  }
+
+  if(ent.state === 'roam'){
+    ent.wanderT -= dt;
+    if(ent.path.length === 0 || ent.wanderT <= 0){
+      ent.wanderT = rand(4, 9);
+      const ec = [wc(ent.x), wc(ent.z)];
+      let tries = 30;
+      while(tries-- > 0){
+        const a = clamp(ec[0]+irand(-8,8), 1, GRID-2), b = clamp(ec[1]+irand(-8,8), 1, GRID-2);
+        if(!isWall(a,b)){ ent.path = bfsPath(ec[0], ec[1], a, b); break; }
+      }
+    }
+    stepEntity(dt, 2.4);
+  }
+  else if(ent.state === 'chase'){
+    ent.repath -= dt;
+    if(ent.repath <= 0){
+      ent.repath = 0.4;
+      ent.path = bfsPath(wc(ent.x), wc(ent.z), wc(player.x), wc(player.z));
+    }
+    if(seen){ ent.loseT = 0; ent.lastSeen = [player.x, player.z]; }
+    else {
+      ent.loseT += dt;
+      if(ent.loseT > 3.5){ ent.state = 'search'; ent.path = ent.lastSeen
+        ? bfsPath(wc(ent.x), wc(ent.z), wc(ent.lastSeen[0]), wc(ent.lastSeen[1])) : []; ent.loseT = 0; }
+    }
+    // final lunge straight at the player when very close and visible
+    if(seen && pdist < 3){
+      const dx = (player.x-ent.x)/pdist, dz = (player.z-ent.z)/pdist;
+      ent.x += dx * ent.speed * 1.1 * dt; ent.z += dz * ent.speed * 1.1 * dt;
+    } else stepEntity(dt, ent.speed);
+    if(pdist < 0.95) die();
+  }
+  else if(ent.state === 'search'){
+    ent.loseT += dt;
+    stepEntity(dt, 3.2);
+    if(ent.path.length === 0 || ent.loseT > 6){ ent.state = 'roam'; ent.loseT = 0; ent.wanderT = 0; }
+  }
+
+  entity.position.set(ent.x, Math.sin(elapsed*3)*0.03, ent.z);
+  // face movement direction, or the player when chasing
+  const face = ent.state === 'chase' ? [player.x, player.z]
+    : (ent.path.length ? ent.path[0] : null);
+  if(face){
+    const ty = Math.atan2(face[0]-ent.x, face[1]-ent.z);
+    let d = ty - entity.rotation.y;
+    while(d > Math.PI) d -= Math.PI*2;
+    while(d < -Math.PI) d += Math.PI*2;
+    entity.rotation.y += d * clamp(8*dt, 0, 1);
+  }
+}
+
+function stepEntity(dt, speed){
+  if(!ent.path.length) return;
+  const [tx, tz] = ent.path[0];
+  const dx = tx-ent.x, dz = tz-ent.z;
+  const d = Math.hypot(dx, dz);
+  if(d < 0.25){ ent.path.shift(); return; }
+  ent.x += dx/d * speed * dt;
+  ent.z += dz/d * speed * dt;
+}
+
+/* =====================================================================
+   PICKUPS / EXIT
+   ===================================================================== */
+let isRunning = false, flickerBurst = 0, toastT = 0;
+
+function toast(msg){
+  $('toast').textContent = msg;
+  $('toast').style.opacity = 1;
+  toastT = 3.2;
+}
+
+function updateItems(dt){
+  let nearBottle = null, nd = 2.0;
+  for(const b of bottles){
+    if(b.taken) continue;
+    b.mesh.rotation.y += dt*1.4;
+    b.mesh.position.y = 0.55 + Math.sin(elapsed*2 + b.phase)*0.08;
+    const d = Math.hypot(b.mesh.position.x - player.x, b.mesh.position.z - player.z);
+    if(d < nd){ nd = d; nearBottle = b; }
+  }
+  const exitD = Math.hypot(exitInfo.x - player.x, exitInfo.z - player.z);
+  const showPrompt = nearBottle || (exitD < 2.2 && !exitInfo.open);
+  $('prompt').style.opacity = showPrompt ? 1 : 0;
+  if(nearBottle) $('prompt').innerHTML = '<b>[E]</b> 아몬드 워터 줍기';
+  else if(showPrompt) $('prompt').innerHTML = '<b>잠겨 있다</b> — 아몬드 워터가 더 필요하다';
+
+  if(nearBottle && keys.KeyE){
+    nearBottle.taken = true;
+    scene.remove(nearBottle.mesh);
+    got++;
+    $('cnt').textContent = got;
+    audio.pickup();
+    sanity = clamp(sanity + 10, 0, 100);
+    if(got === 1){ wakeEntity(); }
+    else if(ent.state !== 'chase' && ent.state !== 'dormant'){
+      relocateEntity(8, 15);          // it heard that.
+      flickerBurst = Math.max(flickerBurst, 0.9);
+    }
+    ent.speed = Math.min(ent.speed + 0.14, 5.6);
+    if(got >= BOTTLES_NEEDED){
+      exitInfo.open = true;
+      exitInfo.glow.intensity = 26;
+      exitInfo.slab.material.emissive.setHex(0x0a2a12);
+      audio.unlock();
+      toast('출구가 열렸다 — EXIT 표지를 찾아라');
+      $('objtext').textContent = '출구를 찾아 탈출하라';
+    } else {
+      toast(['조금은 정신이 맑아진다...','벽 너머에서 소리가 들렸다...','아직 끝나지 않았다...',
+             '형광등이 깜빡인다...','발소리가... 내 것이 아니다...','거의 다 왔다...'][irand(0,5)]);
+    }
+  }
+  if(exitInfo.open && exitD < 1.6) win();
+}
+
+/* =====================================================================
+   LIGHTS / SANITY / FX
+   ===================================================================== */
+function updateLights(dt){
+  // move the light pool to the nearest open cells around the player
+  const pc = [wc(player.x), wc(player.z)];
+  const opts = [];
+  for(let a=pc[0]-3; a<=pc[0]+3; a++) for(let b=pc[1]-3; b<=pc[1]+3; b++){
+    if(!isWall(a,b)){
+      const dx = cw(a)-player.x, dz = cw(b)-player.z;
+      opts.push([dx*dx+dz*dz, a, b]);
+    }
+  }
+  opts.sort((p,q) => p[0]-q[0]);
+  const entD = Math.hypot(player.x-ent.x, player.z-ent.z);
+  const dread = ent.state !== 'dormant' && entD < 14 ? (14-entD)/14 : 0;
+  flickerBurst = Math.max(0, flickerBurst - dt);
+  for(let i=0; i<POOL; i++){
+    const L = pool[i];
+    if(i < opts.length){ L.position.x = cw(opts[i][1]); L.position.z = cw(opts[i][2]); }
+    let f = 1;
+    const fl = flickerBurst > 0 ? 0.5 : dread*0.4 + 0.03;
+    if(Math.random() < fl) f = rand(0.25, 0.8);
+    L.intensity = 26 * f;
+  }
+  audio.setBuzz(0.006 + dread*0.02 + (flickerBurst>0 ? 0.02 : 0));
+
+  // flashlight
+  flash.visible = flashOn;
+  if(flashOn){
+    const dir = new THREE.Vector3();
+    camera.getWorldDirection(dir);
+    flash.position.copy(camera.position);
+    flash.position.y -= 0.18;
+    flashTarget.position.copy(camera.position).addScaledVector(dir, 8);
+    flashTarget.position.x += Math.sin(elapsed*1.7)*0.15;
+    flashTarget.position.y += Math.cos(elapsed*2.3)*0.1 - 0.7;
+  }
+}
+
+let heartT = 0;
+function updateSanity(dt){
+  const entD = Math.hypot(player.x-ent.x, player.z-ent.z);
+  const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
+  const toE = new THREE.Vector3(ent.x-player.x, 0, ent.z-player.z);
+  const visible = ent.state !== 'dormant' && entD < 26 && toE.length() > 0.01 &&
+    dir.dot(toE.normalize()) > 0.25 && los(player.x, player.z, ent.x, ent.z);
+
+  let drain = 0;
+  if(visible) drain += 7 * (1 - clamp(entD/26, 0, 1)) + 2;
+  if(!flashOn) drain += 1.2;
+  if(drain > 0) sanity -= drain*dt;
+  else sanity += 2.5*dt;
+  sanity = clamp(sanity, 0, 100);
+
+  const mad = 1 - sanity/100;
+  $('sanityfx').style.opacity = mad * 0.9;
+  audio.setWhisper(sanity < 55 ? (0.065 * (1 - sanity/55)) : 0);
+
+  // heartbeat
+  const threat = ent.state !== 'dormant' ? clamp(1 - entD/16, 0, 1) : 0;
+  const hb = Math.max(threat, mad*0.55);
+  if(hb > 0.15){
+    heartT -= dt;
+    if(heartT <= 0){
+      heartT = 1.15 - hb*0.6;
+      audio.thump(0.25 + hb*0.5);
+    }
+  }
+}
+
+/* ---------- film grain ---------- */
+const grainC = $('grain'), grainG = grainC.getContext('2d');
+grainC.width = 160; grainC.height = 90;
+grainC.style.width = '100%'; grainC.style.height = '100%';
+let grainF = 0;
+function updateGrain(){
+  if(grainF++ % 3) return;
+  const img = grainG.createImageData(160, 90);
+  const d = img.data;
+  for(let i=0; i<d.length; i+=4){
+    const v = (Math.random()*255)|0;
+    d[i]=d[i+1]=d[i+2]=v; d[i+3]=255;
+  }
+  grainG.putImageData(img, 0, 0);
+}
+
+/* ---------- jumpscare ---------- */
+const jsC = $('jumpscare'), jsG = jsC.getContext('2d');
+let dieT = 0;
+function die(){
+  if(state !== 'playing') return;
+  state = 'dying'; dieT = 0;
+  audio.scare();
+  jsC.width = innerWidth; jsC.height = innerHeight;
+  jsC.style.display = 'block';
+  $('redflash').style.opacity = 0.55;
+}
+function updateDying(dt){
+  dieT += dt;
+  // camera snaps to the entity's face
+  camera.lookAt(ent.x, 2.1, ent.z);
+  const w = jsC.width, h = jsC.height;
+  const img = jsG.createImageData(w, h);
+  const d = img.data;
+  for(let i=0; i<d.length; i+=4){
+    const v = (Math.random()*255)|0;
+    d[i]=v; d[i+1]=v*0.35; d[i+2]=v*0.35; d[i+3]=255;
+  }
+  jsG.putImageData(img, 0, 0);
+  // huge white eyes bearing down
+  const s = 1 + dieT*2.2;
+  jsG.fillStyle = '#fff';
+  jsG.beginPath(); jsG.arc(w/2 - 60*s, h/2 - 20, 26*s, 0, 7); jsG.fill();
+  jsG.beginPath(); jsG.arc(w/2 + 60*s, h/2 - 20, 26*s, 0, 7); jsG.fill();
+  if(dieT > 0.95){
+    state = 'dead';
+    jsC.style.display = 'none';
+    $('redflash').style.opacity = 0;
+    $('deathstat').innerHTML =
+      `생존 시간 <b>${fmtTime(elapsed)}</b> · 아몬드 워터 <b>${got} / ${BOTTLES_NEEDED}</b><br>그것은 처음부터 당신을 보고 있었다.`;
+    $('death').style.display = 'flex';
+    document.exitPointerLock();
+  }
+}
+
+function win(){
+  if(state !== 'playing') return;
+  state = 'won';
+  $('winstat').innerHTML =
+    `탈출 시간 <b>${fmtTime(elapsed)}</b> · 남은 정신력 <b>${Math.round(sanity)}%</b><br>당신은 다시 현실로 노클립했다. ...아마도.`;
+  $('win').style.display = 'flex';
+  document.exitPointerLock();
+}
+
+const fmtTime = t => {
+  const m = Math.floor(t/60), s = Math.floor(t%60);
+  return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+};
+
+/* =====================================================================
+   MAIN LOOP
+   ===================================================================== */
+$('cntmax').textContent = BOTTLES_NEEDED;
+camera.position.set(player.x, EYE, player.z);
+camera.rotation.order = 'YXZ';
+
+let last = performance.now();
+function loop(now){
+  requestAnimationFrame(loop);
+  const dt = clamp((now - last)/1000, 0, 0.05);
+  last = now;
+
+  if(state === 'playing'){
+    elapsed += dt;
+    isRunning = movePlayer(dt);
+    updateItems(dt);
+    updateEntity(dt);
+    updateLights(dt);
+    updateSanity(dt);
+    $('stamfill').style.width = stamina + '%';
+    $('sanfill').style.width = sanity + '%';
+    if(toastT > 0){ toastT -= dt; if(toastT <= 0) $('toast').style.opacity = 0; }
+    const h = Math.floor(elapsed/3600), m = Math.floor(elapsed/60)%60, s = Math.floor(elapsed)%60;
+    $('vhstime').textContent =
+      `PLAY ${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  }
+  else if(state === 'dying'){
+    updateDying(dt);
+  }
+
+  updateGrain();
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

@@ -79,8 +79,14 @@ html,body{height:100%;background:#0f1923;color:#ece8e1;font-family:'Segoe UI',sy
 #pauseov{position:fixed;inset:0;background:rgba(10,14,19,.6);display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;z-index:8;cursor:pointer}
 #pauseov b{font-size:26px}
 #pauseov span{color:#8b97a3}
+/* 전술 맵 오버레이 */
+#tacwrap{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:rgba(8,12,17,.82);cursor:crosshair}
+#tacwrap.show{display:flex}
+#tacmap{border:2px solid rgba(255,70,85,.5);box-shadow:0 0 60px rgba(0,0,0,.7);background:#0d141c}
+#tactitle{position:absolute;top:5%;left:0;right:0;text-align:center;font-size:26px;font-weight:900;letter-spacing:2px;color:#ece8e1;text-shadow:0 2px 8px #000}
+#tachint{position:absolute;bottom:6%;left:0;right:0;text-align:center;font-size:16px;font-weight:700;color:#c9d3dc;text-shadow:0 2px 6px #000}
 /* 선택 화면 */
-#select{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(1200px 700px at 50% 30%,rgba(27,39,51,.97),rgba(15,25,35,.99) 70%);overflow:auto;padding:22px}
+#select{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:14px;background:radial-gradient(1200px 700px at 50% 30%,rgba(27,39,51,.97),rgba(15,25,35,.99) 70%);overflow:auto;padding:22px}
 .logo{font-size:46px;font-weight:900;letter-spacing:10px;color:#ff4655;text-shadow:0 0 34px rgba(255,70,85,.45)}
 .sub{color:#8b97a3;letter-spacing:2px}
 #modes{display:flex;gap:10px;margin-top:4px}
@@ -134,6 +140,10 @@ html,body{height:100%;background:#0f1923;color:#ece8e1;font-family:'Segoe UI',sy
   <div id="flash"></div><div id="hitov"></div>
   <div id="stuntxt"></div><div id="spect"></div>
 </div>
+<div id="tacwrap"><canvas id="tacmap"></canvas>
+  <div id="tactitle"></div>
+  <div id="tachint">좌클릭: 설치 &nbsp;·&nbsp; 우클릭 / ESC: 취소</div>
+</div>
 <div id="pauseov"><b>클릭하여 조준 모드로 복귀</b><span>ESC 를 누르면 마우스가 해제됩니다</span>
   <div class="sensbox"><label>마우스 감도</label><input type="range" class="sensrange" min="20" max="300" step="5" value="100"><span class="sensval">1.00x</span></div>
 </div>
@@ -143,7 +153,7 @@ html,body{height:100%;background:#0f1923;color:#ece8e1;font-family:'Segoe UI',sy
   <div id="modes">
     <button class="mode sel" data-m="swift">신속 플레이<small>5라운드 선승 · 4라운드 후 사이드 교체</small></button>
     <button class="mode" data-m="std">일반전<small>13라운드 선승 · 12라운드 후 사이드 교체</small></button>
-    <button class="mode" data-m="rank">랭크전<small id="rankinfo">아이언 0RR</small></button>
+    <button class="mode" data-m="rank">경쟁전<small id="rankinfo">아이언 0RR · 13라운드 선취</small></button>
   </div>
   <div class="sub" style="font-size:12px">맵은 매 판 3종 중 랜덤 선택 · 랭크: 아이언 → 브론즈 → 실버 → 골드 → 플래티넘 → 다이아몬드 → 초월자 → 불멸 → 레디언트</div>
   <div id="cards"></div>
@@ -355,14 +365,20 @@ addEventListener('keydown',e=>{
 });
 addEventListener('keyup',e=>keys[e.code]=false);
 addEventListener('mousemove',e=>{
+  if(G.mapCast){tac.mx=e.clientX;tac.my=e.clientY;return;}
   if(document.pointerLockElement){
     yaw+=e.movementX*SENS*sensMul;
     pitch=clamp(pitch-e.movementY*SENS*sensMul,-1.45,1.45);
   }
 });
 addEventListener('mousedown',e=>{
+  initAudio();
+  if(G.mapCast){
+    if(e.button===0)confirmMapCast();
+    else if(e.button===2)cancelMapCast();
+    e.preventDefault();return;
+  }
   if(e.button===0){
-    initAudio();
     if(G.state!=='select'&&G.state!=='matchEnd'&&!document.pointerLockElement){
       lockPointer();return;
     }
@@ -424,11 +440,14 @@ let me=null, banner=null, shake=0, kfVer=0;
 const MODES={
   swift:{name:'신속',win:5,half:4,roundT:80},
   std:{name:'일반',win:13,half:12,roundT:100},
-  rank:{name:'랭크',win:5,half:4,roundT:80},
+  rank:{name:'경쟁',win:13,half:12,roundT:100},
 };
 const G={state:'select',modeKey:'swift',round:0,myScore:0,enemyScore:0,mySide:'ATK',
   freezeT:0,roundT:0,roundEndT:0,atkSite:null,winMsg:'',intel:{x:0,y:0,t:0},
-  mapIdx:0,mapName:'',rankApplied:false,rankDelta:0,rankNote:''};
+  mapIdx:0,mapName:'',rankApplied:false,rankDelta:0,rankNote:'',
+  mapCast:null};
+/* 전술 맵 커서 (스크린 픽셀) */
+const tac={mx:innerWidth/2,my:innerHeight/2,rect:{x:0,y:0,w:0,h:0}};
 
 /* ================= 랭크 시스템 ================= */
 const TIERS=[
@@ -486,11 +505,28 @@ const AGENTS={
    e:{n:'치유 오브',c:2,d:'자신 또는 부상당한 아군 치유 (+60)'},
    x:{n:'소생',d:'죽은 아군 한 명을 부활시킴'}},
  brim:{name:'브림스톤',color:'#d9a05b',role:'전략가',ultCost:5,
-   q:{n:'하늘 연막',c:2,d:'원거리 조준 지점에 대형 연막'},
+   q:{n:'하늘 연막',c:2,d:'전술 맵에서 대형 연막 3개 설치',map:900},
    e:{n:'자극제 비컨',c:2,d:'주변 아군 연사력 8초간 증가'},
-   x:{n:'궤도 폭격',d:'조준 지점에 궤도 레이저 폭격'}},
+   x:{n:'궤도 폭격',d:'전술 맵에서 궤도 레이저 폭격 지정',map:1400}},
+ viper:{name:'바이퍼',color:'#3fae52',role:'전략가',ultCost:6,
+   q:{n:'독성 구름',c:2,d:'전술 맵에서 독 연막 설치',map:800},
+   e:{n:'독성 장막',c:2,d:'조준 지점에 독 장판 생성'},
+   x:{n:"바이퍼's 핏",d:'전술 맵에 대형 독 구덩이 생성',map:1100}},
+ breach:{name:'브리치',color:'#c87a3a',role:'척후대',ultCost:5,
+   q:{n:'섬광 폭발',c:2,d:'벽 너머로 섬광 2회 (조준 방향)'},
+   e:{n:'단층 균열',c:2,d:'직선 지진파로 적 기절'},
+   x:{n:'롤링 썬더',d:'조준 방향 넓은 지진파로 다수 기절'}},
+ skye:{name:'스카이',color:'#8ad46a',role:'척후대',ultCost:6,
+   q:{n:'가이딩 라이트',c:2,d:'조준 방향으로 날아가 적 실명'},
+   e:{n:'트레일블레이저',c:2,d:'적을 추적해 기절시키는 늑대'},
+   x:{n:'심리스',d:'죽은 아군 대신 정찰 사냥개 소환'}},
+ killjoy:{name:'킬조이',color:'#f2d24a',role:'감시자',ultCost:6,
+   q:{n:'나노스웜',c:2,d:'조준 지점에 피해 벌떼 장판 투척'},
+   e:{n:'터렛',c:1,d:'자동으로 적을 사격하는 터렛 설치'},
+   x:{n:'락다운',d:'넓은 범위 적을 8초 구속(기절)'}},
 };
-const AGENT_LIST=['jett','reyna','raze','gekko','omen','sova','phoenix','neon','sage','brim'];
+const AGENT_LIST=['jett','reyna','raze','gekko','omen','sova','phoenix','neon','sage','brim','viper','breach','skye','killjoy'];
+function abilityMap(agent,slot){const a=AGENTS[agent][slot];return a&&a.map?a.map:0;}
 
 /* ================= 스킬 공통 ================= */
 function enemiesOf(p){return players.filter(o=>o.alive&&o.team!==p.team);}
@@ -659,18 +695,67 @@ function castAbility(p,slot,tx,ty){
       addFx({type:'flashring',x:t2.x,y:t2.y,r:120,t:0.7,color:'#5ce8c5'});
       setBanner2(t2.name+' 부활!');
       sfx.ult();break;}
-    case 'brim_q':{
-      const rr=Math.min(dd,800);
-      projectiles.push({type:'skydrop',x:p.x+nx*rr,y:p.y+ny*rr,prog:0,owner:p});
+    case 'brim_q':{ // 전술 맵: 대형 연막 3개 클러스터
+      const cx=clamp(tx,80,WORLD.w-80),cy=clamp(ty,80,WORLD.h-80);
+      const pts=[[0,0],[-95,-55],[95,-55]];
+      for(const o of pts)projectiles.push({type:'skydrop',x:clamp(cx+o[0],60,WORLD.w-60),y:clamp(cy+o[1],60,WORLD.h-60),prog:0,owner:p,color:'#d9a05b'});
       sfx.click();break;}
     case 'brim_e':{
       const rr=Math.min(dd,260);
       projectiles.push({type:'toss',kind:'stim',x:p.x,y:p.y,sx:p.x,sy:p.y,tx:p.x+nx*rr,ty:p.y+ny*rr,prog:0,dur:0.35,owner:p,color:'#d9a05b'});
       sfx.click();break;}
-    case 'brim_x':{
-      const rr=Math.min(dd,1200);
-      zones.push({x:p.x+nx*rr,y:p.y+ny*rr,r:170,t:3,warm:1.2,owner:p,tick:0,kind:'orbital'});
+    case 'brim_x':{ // 전술 맵: 궤도 폭격
+      zones.push({x:clamp(tx,60,WORLD.w-60),y:clamp(ty,60,WORLD.h-60),r:180,t:3,warm:1.4,owner:p,tick:0,kind:'orbital'});
+      addFx({type:'flashring',x:tx,y:ty,r:180,t:0.6,color:'#ff5a3c'});
       sfx.ult();break;}
+    case 'viper_q':{ // 전술 맵: 독 연막 (시야 차단 + 지속 피해)
+      const cx=clamp(tx,70,WORLD.w-70),cy=clamp(ty,70,WORLD.h-70);
+      projectiles.push({type:'skydrop',x:cx,y:cy,prog:0,owner:p,color:'#3fae52',poison:true});
+      sfx.click();break;}
+    case 'viper_e':{
+      const rr=Math.min(dd,420);
+      projectiles.push({type:'toss',kind:'poison',x:p.x,y:p.y,sx:p.x,sy:p.y,tx:p.x+nx*rr,ty:p.y+ny*rr,prog:0,dur:0.5,owner:p,color:'#3fae52'});
+      break;}
+    case 'viper_x':{ // 전술 맵: 대형 독 구덩이
+      const cx=clamp(tx,90,WORLD.w-90),cy=clamp(ty,90,WORLD.h-90);
+      smokes.push({x:cx,y:cy,r:190,t:12,tint:'#3fae52'});
+      zones.push({x:cx,y:cy,r:190,t:12,owner:p,tick:0,kind:'poison'});
+      addFx({type:'flashring',x:cx,y:cy,r:190,t:0.6,color:'#3fae52'});
+      sfx.ult();break;}
+    case 'breach_q':{ // 벽 관통 섬광 2발
+      for(let s2=-1;s2<=1;s2+=2){
+        const a=Math.atan2(ny,nx)+s2*0.16;
+        projectiles.push({type:'leer',x:p.x,y:p.y,vx:Math.cos(a)*760,vy:Math.sin(a)*760,owner:p,life:0.55,r:240,dur:1.6,ignoreWalls:true,color:'#c87a3a'});
+      }
+      sfx.blind();break;}
+    case 'breach_e': // 단층 균열
+      projectiles.push({type:'quake',x:p.x,y:p.y,ang:Math.atan2(ny,nx),trav:0,maxD:620,half:70,stun:1.6,owner:p,color:'#c87a3a',hit:new Set()});
+      sfx.boom();break;
+    case 'breach_x': // 롤링 썬더
+      projectiles.push({type:'quake',x:p.x,y:p.y,ang:Math.atan2(ny,nx),trav:0,maxD:900,half:150,stun:2.2,owner:p,color:'#e08a4a',hit:new Set(),big:true});
+      sfx.ult();break;
+    case 'skye_q': // 가이딩 라이트 (섬광)
+      projectiles.push({type:'leer',x:p.x,y:p.y,vx:nx*680,vy:ny*680,owner:p,life:Math.min(Math.max(dd,180),460)/680,r:270,dur:1.8,color:'#8ad46a'});
+      sfx.blind();break;
+    case 'skye_e': // 트레일블레이저 (추적 늑대)
+      projectiles.push({type:'thrash',x:p.x,y:p.y,owner:p,life:4,stun:2,color:'#8ad46a'});
+      sfx.click();break;
+    case 'skye_x': // 심리스 (정찰 사냥개 3)
+      for(let s3=0;s3<3;s3++)projectiles.push({type:'thrash',x:p.x,y:p.y,owner:p,life:5,stun:2,reveal:true,color:'#8ad46a'});
+      sfx.ult();break;
+    case 'killjoy_q':{ // 나노스웜 (피해 벌떼)
+      const rr=Math.min(dd,430);
+      projectiles.push({type:'toss',kind:'nano',x:p.x,y:p.y,sx:p.x,sy:p.y,tx:p.x+nx*rr,ty:p.y+ny*rr,prog:0,dur:0.5,owner:p,color:'#f2d24a'});
+      break;}
+    case 'killjoy_e':{ // 터렛
+      const rr=Math.min(dd,150);
+      const px=collideWalls(p.x+nx*rr,p.y+ny*rr,14)?p.x:p.x+nx*rr;
+      const py=collideWalls(px,p.y+ny*rr,14)?p.y:p.y+ny*rr;
+      projectiles.push({type:'turret',x:px,y:py,ang:Math.atan2(ny,nx),owner:p,life:999,fireCd:0});
+      sfx.click();break;}
+    case 'killjoy_x': // 락다운 (구속)
+      projectiles.push({type:'lockdown',x:p.x,y:p.y,warm:2.2,r:340,owner:p});
+      sfx.ult();break;
     default: ok=false;
   }
   if(!ok)return false;
@@ -687,7 +772,7 @@ function updateProjectiles(dt){
         pr.x+=pr.vx*dt;pr.y+=pr.vy*dt;pr.life-=dt;
         if(pr.life<=0){
           const r=pr.r||(pr.type==='leer'?300:280);
-          applyBlind(pr.x,pr.y,r,pr.dur||(pr.type==='leer'?2.2:2.0),pr.owner,false);
+          applyBlind(pr.x,pr.y,r,pr.dur||(pr.type==='leer'?2.2:2.0),pr.owner,!!pr.ignoreWalls);
           sfx.blind();projectiles.splice(i,1);
         }
         break;}
@@ -748,15 +833,29 @@ function updateProjectiles(dt){
               for(const a of players)if(a.alive&&a.team===pr.owner.team&&dist(pr.x,pr.y,a.x,a.y)<250)a.stimT=8;
               addFx({type:'flashring',x:pr.x,y:pr.y,r:250,t:0.6,color:'#d9a05b'});
               sfx.click();break;
+            case 'poison': // 바이퍼 독성 장막: 연막(시야) + 독 장판(피해)
+              smokes.push({x:pr.x,y:pr.y,r:120,t:6,tint:'#3fae52'});
+              zones.push({x:pr.x,y:pr.y,r:120,t:6,owner:pr.owner,tick:0,kind:'poison'});
+              addFx({type:'flashring',x:pr.x,y:pr.y,r:120,t:0.4,color:'#3fae52'});
+              sfx.dash();break;
+            case 'nano': // 킬조이 나노스웜
+              zones.push({x:pr.x,y:pr.y,r:120,t:5,owner:pr.owner,tick:0,kind:'nano'});
+              addFx({type:'flashring',x:pr.x,y:pr.y,r:120,t:0.4,color:'#f2d24a'});
+              sfx.zap();break;
           }
           projectiles.splice(i,1);
         }
         break;}
-      case 'skydrop':{ // 브림스톤 하늘 연막: 하늘에서 낙하
+      case 'skydrop':{ // 하늘에서 낙하 (브림 연막 / 바이퍼 독)
         pr.prog+=dt/0.9;
         if(pr.prog>=1){
-          smokes.push({x:pr.x,y:pr.y,r:125,t:5.5});
-          addFx({type:'flashring',x:pr.x,y:pr.y,r:125,t:0.4,color:'#d9a05b'});
+          if(pr.poison){
+            smokes.push({x:pr.x,y:pr.y,r:130,t:8,tint:'#3fae52'});
+            zones.push({x:pr.x,y:pr.y,r:130,t:8,owner:pr.owner,tick:0,kind:'poison'});
+          }else{
+            smokes.push({x:pr.x,y:pr.y,r:125,t:6});
+          }
+          addFx({type:'flashring',x:pr.x,y:pr.y,r:125,t:0.4,color:pr.color||'#d9a05b'});
           sfx.dash();projectiles.splice(i,1);
         }
         break;}
@@ -814,11 +913,60 @@ function updateProjectiles(dt){
             else{nx2=pr.x;ny2=pr.y;}
           }
           pr.x=nx2;pr.y=ny2;
+          if(pr.reveal)tgt.revealT=Math.max(tgt.revealT,0.4);
         }
         if((tgt&&bd<34)||pr.life<=0){
-          applyStun(pr.x,pr.y,160,3,pr.owner);
-          explode(pr.x,pr.y,160,30,pr.owner);
+          applyStun(pr.x,pr.y,160,pr.stun||3,pr.owner);
+          explode(pr.x,pr.y,160,pr.reveal?12:30,pr.owner);
           projectiles.splice(i,1);
+        }
+        break;}
+      case 'quake':{ // 브리치 지진파: 전방 직선 이동, 경로 상 적 기절
+        const sp=1300*dt;
+        pr.trav+=sp;
+        pr.x+=Math.cos(pr.ang)*sp;pr.y+=Math.sin(pr.ang)*sp;
+        for(const e of enemiesOf(pr.owner)){
+          if(pr.hit.has(e))continue;
+          const dx=e.x-pr.x,dy=e.y-pr.y;
+          const perp=Math.abs(-dx*Math.sin(pr.ang)+dy*Math.cos(pr.ang));
+          const along=dx*Math.cos(pr.ang)+dy*Math.sin(pr.ang);
+          if(perp<pr.half&&along<60&&along>-120){
+            pr.hit.add(e);e.stunT=Math.max(e.stunT,pr.stun);
+          }
+        }
+        addFx({type:'flashring',x:pr.x,y:pr.y,r:pr.half,t:0.25,color:pr.color});
+        if(pr.trav>=pr.maxD){
+          applyStun(pr.x,pr.y,pr.half,pr.stun,pr.owner);
+          projectiles.splice(i,1);
+        }
+        break;}
+      case 'turret':{ // 킬조이 터렛: 사거리 내 적 자동 사격
+        pr.fireCd-=dt;
+        let tgt=null,bd=680;
+        for(const e of enemiesOf(pr.owner)){
+          const d=dist(pr.x,pr.y,e.x,e.y);
+          if(d<bd&&canSee(pr.x,pr.y,e.x,e.y)){bd=d;tgt=e;}
+        }
+        if(tgt){
+          pr.ang=Math.atan2(tgt.y-pr.y,tgt.x-pr.x);
+          if(pr.fireCd<=0){
+            pr.fireCd=0.28;
+            const spread=rand(-0.05,0.05);
+            const a=pr.ang+spread;
+            tracer(pr.x,pr.y,pr.x+Math.cos(a)*bd,pr.y+Math.sin(a)*bd,'#f2d24a',36,36);
+            if(Math.abs(spread)<0.035)damage(tgt,14,pr.owner);
+            if(me&&dist(pr.x,pr.y,me.x,me.y)<900)sfx.eshot();
+          }
+        }
+        if(G.state==='roundEnd'||G.state==='matchEnd'||G.state==='buy')projectiles.splice(i,1);
+        break;}
+      case 'lockdown':{ // 킬조이 락다운: 준비 후 범위 내 적 구속
+        pr.warm-=dt;
+        if(pr.warm<=0){
+          for(const e of enemiesOf(pr.owner))if(dist(pr.x,pr.y,e.x,e.y)<pr.r)e.stunT=Math.max(e.stunT,8);
+          applyStun(pr.x,pr.y,pr.r,8,pr.owner);
+          addFx({type:'flashring',x:pr.x,y:pr.y,r:pr.r,t:0.8,color:'#f2d24a'});
+          sfx.bigboom();projectiles.splice(i,1);
         }
         break;}
     }
@@ -1132,15 +1280,33 @@ function updateSpike(dt){
 /* ================= 인간 조작 ================= */
 function onKeyPress(code){
   if(G.state==='select'||G.state==='matchEnd')return;
+  // 전술 맵 열려있으면 ESC/스킬키로 취소
+  if(G.mapCast){
+    if(code==='Escape'||code==='KeyQ'||code==='KeyX'||code==='KeyE')cancelMapCast();
+    return;
+  }
   if(!me||!me.alive)return;
-  if(G.state==='buy'&&code!=='KeyR')return;
-  if(code==='KeyQ'){const ap=aimPoint(1200);castAbility(me,'q',ap.x,ap.y);}
-  else if(code==='KeyE'){const ap=aimPoint(1200);castAbility(me,'e',ap.x,ap.y);}
-  else if(code==='KeyX'){const ap=aimPoint(me.agent==='omen'?2400:1500);castAbility(me,'x',ap.x,ap.y);}
-  else if(code==='KeyR')startReload(me);
+  if(G.state==='buy'&&code!=='KeyR'&&code!=='KeyQ'&&code!=='KeyE'&&code!=='KeyX')return;
+  let slot=null;
+  if(code==='KeyQ')slot='q';
+  else if(code==='KeyE')slot='e';
+  else if(code==='KeyX')slot='x';
+  else if(code==='KeyR'){startReload(me);return;}
+  if(!slot)return;
+  // 맵 캐스트 스킬이면 전술 맵 열기
+  const mr=abilityMap(me.agent,slot);
+  if(mr){
+    const A=AGENTS[me.agent];
+    const enough=slot==='x'?me.ultPts>=A.ultCost:me.charges[slot]>0;
+    if(enough)openMapCast(slot,mr);
+    return;
+  }
+  const ap=aimPoint(slot==='x'?(me.agent==='omen'?2400:1500):1200);
+  castAbility(me,slot,ap.x,ap.y);
 }
 function updateHuman(p,dt){
   if(!p.alive)return;
+  if(G.mapCast){p.mvx=0;p.mvy=0;return;} // 전술 맵 사용 중 정지
   p.aim=yaw;
   let mx=0,my=0;
   const f={x:Math.cos(yaw),y:Math.sin(yaw)};
@@ -1274,6 +1440,22 @@ function botCast(p,e,d){
     case 'brim':
       if(Math.random()<0.6)castAbility(p,'q',e.x,e.y);
       else castAbility(p,'e',p.x,p.y);
+      break;
+    case 'viper':
+      if(Math.random()<0.5)castAbility(p,'e',e.x,e.y);
+      else castAbility(p,'q',e.x,e.y);
+      break;
+    case 'breach':
+      if(d<640&&Math.random()<0.6)castAbility(p,'e',e.x,e.y);
+      else castAbility(p,'q',e.x,e.y);
+      break;
+    case 'skye':
+      if(Math.random()<0.5)castAbility(p,'q',e.x,e.y);
+      else castAbility(p,'e',e.x,e.y);
+      break;
+    case 'killjoy':
+      if(p.charges.e>0&&Math.random()<0.4)castAbility(p,'e',e.x,e.y);
+      else castAbility(p,'q',e.x,e.y);
       break;
   }
 }
@@ -1844,6 +2026,25 @@ function projMesh(pr){
       g.add(m);
       g.add(new THREE.PointLight(0xffd75a,0.6,100,2));
       break;
+    case 'quake':{
+      const c2=col(pr.color||'#c87a3a');
+      m=new THREE.Mesh(new THREE.BoxGeometry(30,60,(pr.half||70)*2),new THREE.MeshBasicMaterial({color:c2,transparent:true,opacity:0.5,blending:THREE.AdditiveBlending,depthWrite:false}));
+      m.name='body';g.add(m);
+      g.add(new THREE.PointLight(c2,1.2,240,2));
+      break;}
+    case 'turret':{
+      const base=new THREE.Mesh(new THREE.CylinderGeometry(9,12,10,10),new THREE.MeshLambertMaterial({color:0xf2d24a,emissive:0x443800}));
+      base.position.y=5;g.add(base);
+      const head=new THREE.Mesh(new THREE.BoxGeometry(10,10,16),new THREE.MeshLambertMaterial({color:0x2a2a1a}));
+      head.position.y=13;head.name='head';g.add(head);
+      const eye=new THREE.Mesh(new THREE.SphereGeometry(2.5,8,6),new THREE.MeshBasicMaterial({color:0xff4655}));
+      eye.position.set(0,13,9);head.add(eye);
+      break;}
+    case 'lockdown':{
+      const core=new THREE.Mesh(new THREE.OctahedronGeometry(14),new THREE.MeshLambertMaterial({color:0xf2d24a,emissive:0x554400}));
+      core.position.y=16;core.name='core';g.add(core);
+      g.add(new THREE.PointLight(0xf2d24a,1.4,360,2));
+      break;}
   }
   return g;
 }
@@ -1860,6 +2061,9 @@ function projY(pr){
     case 'reconfly': return 42;
     case 'rocket': return 38;
     case 'thrash': return 13;
+    case 'quake': return 30;
+    case 'turret': return 0;
+    case 'lockdown': return 0;
   }
   return 20;
 }
@@ -1977,20 +2181,29 @@ function render3D(dt){
     }
     if(pr.type==='recon')pr._m.rotation.y=now/400;
     if(pr.type==='thrash')pr._m.children[0].scale.setScalar(1+0.15*Math.sin(now/70));
+    if(pr.type==='quake')pr._m.rotation.y=-pr.ang;
+    if(pr.type==='turret'){
+      const head=pr._m.getObjectByName('head');
+      if(head)head.rotation.y=-pr.ang;
+    }
+    if(pr.type==='lockdown'){
+      const core=pr._m.getObjectByName('core');
+      if(core){core.rotation.y=now/300;const s2=1+0.2*Math.sin(now/90);core.scale.setScalar(s2);}
+    }
   }
   // 연막
   for(const s of smokes){
     ensure(s,o=>{
       const m=new THREE.Mesh(new THREE.SphereGeometry(o.r,20,14),
-        new THREE.MeshLambertMaterial({color:0xbccddd,transparent:true,opacity:0.92,depthWrite:false}));
+        new THREE.MeshLambertMaterial({color:col(o.tint||'#bccddd'),transparent:true,opacity:0.92,depthWrite:false}));
       m.scale.y=0.72;
       m.position.set(o.x,46,o.y);
       return m;
     });
-    s._m.material.opacity=0.92*Math.min(1,s.t/0.6);
+    s._m.material.opacity=(s.tint?0.8:0.92)*Math.min(1,s.t/0.6);
   }
   // 장판
-  const ZCOL={mosh:0xff6e28,fire:0xff5030,slow:0x4dc8ff,orbital:0xff3020};
+  const ZCOL={mosh:0xff6e28,fire:0xff5030,slow:0x4dc8ff,orbital:0xff3020,poison:0x3fae52,nano:0xf2d24a};
   for(const z of zones){
     ensure(z,o=>{
       const kind=o.kind||'mosh';
@@ -2341,9 +2554,102 @@ syncSensUI();
   const ri=document.getElementById('rankinfo');
   if(ri){
     const T=TIERS[rank.tier];
-    ri.innerHTML='현재: <span style="color:'+T.c+'">'+T.n+'</span> '+rank.rr+'RR · 티어에 따라 봇 실력 변화';
+    ri.innerHTML='현재: <span style="color:'+T.c+'">'+T.n+'</span> '+rank.rr+'RR · 13R 선취 · 티어별 실력';
   }
 }
+
+/* ================= 전술 맵 캐스트 (발로란트식 클릭 배치) ================= */
+const tacWrap=$('tacwrap'), tacCanvas=$('tacmap'), tacCtx=tacCanvas.getContext('2d'), tacTitle=$('tactitle');
+function sizeTacCanvas(){
+  let cw=Math.min(innerWidth*0.84,innerHeight*0.84*(WORLD.w/WORLD.h));
+  cw=Math.max(360,cw);
+  const ch=cw*(WORLD.h/WORLD.w);
+  tacCanvas.width=Math.round(cw);tacCanvas.height=Math.round(ch);
+}
+function openMapCast(slot,range){
+  const A=AGENTS[me.agent];
+  G.mapCast={slot,range,label:A[slot].n};
+  tacTitle.textContent=A.name+' — '+A[slot].n;
+  sizeTacCanvas();
+  tacWrap.classList.add('show');
+  if(document.exitPointerLock)document.exitPointerLock();
+  tac.mx=innerWidth/2;tac.my=innerHeight/2;
+  sfx.click();
+}
+function tacWorldFromCursor(){
+  const r=tacCanvas.getBoundingClientRect();
+  let wx=(tac.mx-r.left)/r.width*WORLD.w;
+  let wy=(tac.my-r.top)/r.height*WORLD.h;
+  return {x:clamp(wx,20,WORLD.w-20),y:clamp(wy,20,WORLD.h-20)};
+}
+function tacValid(w){
+  return me&&dist(me.x,me.y,w.x,w.y)<=G.mapCast.range&&!collideWalls(w.x,w.y,10);
+}
+function confirmMapCast(){
+  if(!G.mapCast||!me||!me.alive)return cancelMapCast();
+  const w=tacWorldFromCursor();
+  if(!tacValid(w)){shake=Math.max(shake,1);return;} // 범위 밖/벽 → 무시
+  const slot=G.mapCast.slot;
+  const done=castAbility(me,slot,w.x,w.y);
+  if(done)closeMapCast();
+}
+function cancelMapCast(){closeMapCast();}
+function closeMapCast(){
+  G.mapCast=null;
+  tacWrap.classList.remove('show');
+  lockPointer();
+}
+function drawTacMap(){
+  if(!G.mapCast)return;
+  const cw=tacCanvas.width, ch=tacCanvas.height;
+  const SX=cw/WORLD.w, SY=ch/WORLD.h;
+  const g=tacCtx;
+  g.clearRect(0,0,cw,ch);
+  // 바닥
+  g.fillStyle='#161f29';g.fillRect(0,0,cw,ch);
+  // 스폰 음영
+  g.fillStyle='rgba(255,120,130,0.06)';g.fillRect(640*SX,1180*SY,640*SX,220*SY);
+  g.fillStyle='rgba(63,208,201,0.06)';g.fillRect(500*SX,40*SY,920*SX,220*SY);
+  // 사이트
+  for(const s of [siteA,siteB]){
+    g.fillStyle='rgba(255,70,85,0.14)';
+    g.fillRect(s.x*SX,s.y*SY,s.w*SX,s.h*SY);
+    g.strokeStyle='rgba(255,70,85,0.55)';g.lineWidth=2;g.setLineDash([8,6]);
+    g.strokeRect(s.x*SX,s.y*SY,s.w*SX,s.h*SY);g.setLineDash([]);
+    g.fillStyle='rgba(255,110,120,0.85)';
+    g.font='900 '+Math.round(34*SX*3)+'px sans-serif';g.textAlign='center';g.textBaseline='middle';
+    g.fillText(s.label,(s.x+s.w/2)*SX,(s.y+s.h/2)*SY);
+  }
+  // 벽
+  g.fillStyle='#3a4a5e';
+  for(const w of walls)g.fillRect(w.x*SX,w.y*SY,Math.max(1,w.w*SX),Math.max(1,w.h*SY));
+  // 기존 연막/장판 표시
+  for(const s of smokes){g.fillStyle='rgba(190,210,230,0.4)';g.beginPath();g.arc(s.x*SX,s.y*SY,s.r*SX,0,TAU);g.fill();}
+  // 아군
+  for(const p of players){
+    if(!p.alive||p.team!==me.team||p===me)continue;
+    g.fillStyle=AGENTS[p.agent].color;
+    g.beginPath();g.arc(p.x*SX,p.y*SY,5,0,TAU);g.fill();
+  }
+  // 사거리 원
+  g.strokeStyle='rgba(255,215,90,0.5)';g.lineWidth=1.5;g.setLineDash([6,5]);
+  g.beginPath();g.arc(me.x*SX,me.y*SY,G.mapCast.range*SX,0,TAU);g.stroke();g.setLineDash([]);
+  // 나 (위치 + 시야 방향)
+  g.fillStyle='#ffffff';
+  g.beginPath();g.arc(me.x*SX,me.y*SY,6,0,TAU);g.fill();
+  g.strokeStyle='#ffffff';g.lineWidth=2;
+  g.beginPath();g.moveTo(me.x*SX,me.y*SY);
+  g.lineTo((me.x+Math.cos(yaw)*70)*SX,(me.y+Math.sin(yaw)*70)*SY);g.stroke();
+  // 커서 표적
+  const w=tacWorldFromCursor(), valid=tacValid(w);
+  const cx=w.x*SX, cy=w.y*SY;
+  g.strokeStyle=valid?'#4ae8a0':'#ff4655';g.lineWidth=2;
+  g.beginPath();g.arc(cx,cy,14,0,TAU);g.stroke();
+  g.beginPath();g.moveTo(cx-20,cy);g.lineTo(cx+20,cy);g.moveTo(cx,cy-20);g.lineTo(cx,cy+20);g.stroke();
+  g.fillStyle=valid?'rgba(74,232,160,0.25)':'rgba(255,70,85,0.2)';
+  g.beginPath();g.arc(cx,cy,14,0,TAU);g.fill();
+}
+addEventListener('resize',()=>{if(G.mapCast)sizeTacCanvas();});
 
 /* ================= 메인 루프 ================= */
 init3D();
@@ -2359,6 +2665,10 @@ function frame(now){
   }
   render3D(dtF);
   updateHUD(dtF);
+  if(G.mapCast){
+    if(!me||!me.alive||G.state==='roundEnd'||G.state==='matchEnd'||G.state==='select')closeMapCast();
+    else drawTacMap();
+  }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

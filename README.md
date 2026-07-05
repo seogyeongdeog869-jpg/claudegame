@@ -18,6 +18,15 @@ python3 -m http.server 8000
 
 또는 `index.html`을 직접 열어도 대부분 동작합니다(오디오 자동재생 정책상 화면을 한 번 클릭해야 소리가 납니다).
 
+### 단일 실행 파일 만들기 (서버 없이 더블클릭 실행)
+
+모든 코드·이미지·음악을 하나의 HTML에 내장한 파일을 생성합니다. 만들어진 `ethergard.html`은
+서버 없이 브라우저로 바로 열어 플레이할 수 있습니다(데이터 URI 내장이라 `file://`에서도 동작).
+
+```bash
+python3 tools/build_standalone.py   # -> ethergard.html (약 32MB)
+```
+
 ## 조작
 
 | 동작 | 키 |

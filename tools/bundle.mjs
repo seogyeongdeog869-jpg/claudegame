@@ -52,9 +52,15 @@ for (const name of readdirSync(join(ROOT, 'js'))) {
   imports['app/' + name] = b64js(out);
 }
 
-// --- audio (base64 data URLs) ---
-const audioMain = 'data:audio/wav;base64,' + readFileSync(join(ROOT, 'assets/audio/theme_main.wav')).toString('base64');
-const audioCombat = 'data:audio/wav;base64,' + readFileSync(join(ROOT, 'assets/audio/theme_combat.wav')).toString('base64');
+// --- audio (base64 data URLs) — prefer compact MP3, fall back to WAV ---
+import { existsSync } from 'fs';
+function audioURL(base) {
+  const mp3 = join(ROOT, `assets/audio/${base}.mp3`);
+  if (existsSync(mp3)) return 'data:audio/mpeg;base64,' + readFileSync(mp3).toString('base64');
+  return 'data:audio/wav;base64,' + readFileSync(join(ROOT, `assets/audio/${base}.wav`)).toString('base64');
+}
+const audioMain = audioURL('theme_main');
+const audioCombat = audioURL('theme_combat');
 
 // --- assemble HTML ---
 let html = readFileSync(join(ROOT, 'index.html'), 'utf8');

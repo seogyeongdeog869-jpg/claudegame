@@ -24,7 +24,7 @@ python3 -m http.server 8000
 서버 없이 브라우저로 바로 열어 플레이할 수 있습니다(데이터 URI 내장이라 `file://`에서도 동작).
 
 ```bash
-python3 tools/build_standalone.py   # -> ethergard.html (약 32MB)
+python3 tools/build_standalone.py   # -> ethergard.html (약 3MB, 오디오 OGG 압축)
 ```
 
 ## 조작

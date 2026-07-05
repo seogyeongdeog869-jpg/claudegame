@@ -3,8 +3,12 @@
 Bundle ETHERGARD into ONE self-contained .html file:
 all JS inlined, all images/audio embedded as base64 data URIs.
 Double-click the result to play — no server needed.
+
+Audio is transcoded WAV -> OGG Vorbis (needs `pip install soundfile`) so the
+single file stays small (~3 MB instead of ~32 MB). If soundfile is missing it
+falls back to raw WAV. OGG plays in Chrome / Firefox / Edge / Safari 15+.
 """
-import os, base64, mimetypes, re
+import os, base64
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 IMG = os.path.join(ROOT, "assets", "img")
@@ -12,19 +16,36 @@ AUD = os.path.join(ROOT, "assets", "audio")
 JS_ORDER = ["core", "data", "sprites", "world", "entities", "ui", "game"]
 OUT = os.path.join(ROOT, "ethergard.html")
 
+def datauri_bytes(data, mime):
+    return f"data:{mime};base64," + base64.b64encode(data).decode("ascii")
+
 def datauri(path, mime):
     with open(path, "rb") as f:
-        return f"data:{mime};base64," + base64.b64encode(f.read()).decode("ascii")
+        return datauri_bytes(f.read(), mime)
 
-# ---- embed assets ----
+# ---- embed images ----
 emb_img = {}
 for fn in sorted(os.listdir(IMG)):
     if fn.endswith(".png"):
         emb_img[fn[:-4]] = datauri(os.path.join(IMG, fn), "image/png")
+
+# ---- embed audio (transcode WAV -> OGG Vorbis to shrink the file) ----
 emb_aud = {}
-for fn in sorted(os.listdir(AUD)):
-    if fn.endswith(".wav"):
-        emb_aud[fn[:-4]] = datauri(os.path.join(AUD, fn), "audio/wav")
+try:
+    import soundfile as sf, io
+    for fn in sorted(os.listdir(AUD)):
+        if not fn.endswith(".wav"):
+            continue
+        data, sr = sf.read(os.path.join(AUD, fn))
+        buf = io.BytesIO()
+        sf.write(buf, data, sr, format="OGG", subtype="VORBIS")
+        emb_aud[fn[:-4]] = datauri_bytes(buf.getvalue(), "audio/ogg")
+    print("  audio: transcoded to OGG Vorbis")
+except Exception as e:
+    print(f"  audio: soundfile unavailable ({e}); embedding raw WAV")
+    for fn in sorted(os.listdir(AUD)):
+        if fn.endswith(".wav"):
+            emb_aud[fn[:-4]] = datauri(os.path.join(AUD, fn), "audio/wav")
 
 def js_obj(d):
     return "{" + ",".join(f'"{k}":"{v}"' for k, v in d.items()) + "}"

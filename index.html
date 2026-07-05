@@ -2,838 +2,300 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<title>SMASH ARENA - 타격감 미친 게임</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>AETHER WING — 창공의 비상</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3 L29 27 L16 20 L3 27 Z' fill='%233df0ff'/%3E%3C/svg%3E">
 <style>
-  html, body {
-    margin: 0; padding: 0;
-    background: #08080c;
-    color: #fff;
-    font-family: -apple-system, "Segoe UI", sans-serif;
-    overflow: hidden;
-    height: 100%;
-    user-select: none;
+  :root{
+    --cyan:#3df0ff; --cyan-d:#0aa5c4; --amber:#ffb648; --pink:#ff3d7f;
+    --hud:#bff6ff; --bg:#05070d;
   }
-  #wrap {
-    position: fixed; inset: 0;
-    display: flex; align-items: center; justify-content: center;
+  *{ box-sizing:border-box; }
+  html,body{
+    margin:0; padding:0; height:100%; background:var(--bg); color:#eaf6ff;
+    font-family:"Rajdhani","Segoe UI",-apple-system,system-ui,sans-serif;
+    overflow:hidden; user-select:none; -webkit-user-select:none;
+    letter-spacing:.3px;
   }
-  canvas {
-    background: #0d0d14;
-    image-rendering: pixelated;
-    box-shadow: 0 0 80px rgba(255, 60, 100, 0.25);
-    cursor: crosshair;
+  canvas{ display:block; position:fixed; inset:0; }
+  #app{ position:fixed; inset:0; }
+
+  /* ---------- generic panels ---------- */
+  .center{ position:fixed; inset:0; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; text-align:center; z-index:30; }
+  .glass{
+    background:linear-gradient(160deg, rgba(12,24,40,.82), rgba(6,12,22,.9));
+    border:1px solid rgba(61,240,255,.25);
+    box-shadow:0 0 60px rgba(61,240,255,.12), inset 0 0 40px rgba(61,240,255,.05);
+    backdrop-filter:blur(6px);
+    border-radius:16px;
   }
-  #hud {
-    position: fixed; top: 12px; left: 12px;
-    font-size: 14px; line-height: 1.5;
-    text-shadow: 0 2px 6px #000;
-    pointer-events: none;
+
+  /* ---------- loading ---------- */
+  #loader{ background:radial-gradient(circle at 50% 40%, #0b1830, #04060c 70%); z-index:60; }
+  #loader .logo{ font-size:14px; letter-spacing:8px; color:var(--cyan);
+    opacity:.7; text-transform:uppercase; margin-bottom:26px; }
+  .bar{ width:min(420px,70vw); height:4px; background:rgba(255,255,255,.08);
+    border-radius:3px; overflow:hidden; }
+  .bar>i{ display:block; height:100%; width:0%;
+    background:linear-gradient(90deg,var(--cyan-d),var(--cyan));
+    box-shadow:0 0 16px var(--cyan); transition:width .25s ease; }
+  #loadPct{ margin-top:14px; font-size:12px; color:#89b7c9; letter-spacing:3px; }
+  #loadMsg{ margin-top:6px; font-size:11px; color:#4d7183; letter-spacing:2px; height:14px; }
+
+  /* ---------- title ---------- */
+  #menu{ background:radial-gradient(ellipse at 50% 30%, rgba(10,30,60,.35), rgba(3,5,10,.7) 75%); }
+  .title{
+    font-family:"Orbitron","Rajdhani",sans-serif; font-weight:900;
+    font-size:clamp(48px,10vw,120px); line-height:.92; margin:0;
+    background:linear-gradient(180deg,#ffffff 0%, #7fe9ff 45%, #1b9dc0 100%);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    text-shadow:0 0 60px rgba(61,240,255,.45); letter-spacing:6px;
   }
-  #hud .big {
-    font-size: 28px; font-weight: 900;
-    letter-spacing: 1px;
+  .subtitle{ margin:6px 0 2px; font-size:clamp(13px,2.2vw,20px); letter-spacing:14px;
+    color:#8fd7e8; text-transform:uppercase; }
+  .kor{ margin:2px 0 30px; font-size:14px; letter-spacing:8px; color:#5f96a8; }
+  .btn{
+    cursor:pointer; pointer-events:auto; margin:8px; padding:14px 46px;
+    font-size:18px; font-weight:700; letter-spacing:4px; text-transform:uppercase;
+    color:#031018; border:none; border-radius:10px;
+    background:linear-gradient(180deg,#7fe9ff,#22b6d6);
+    box-shadow:0 8px 30px rgba(61,240,255,.35), inset 0 -3px 0 rgba(0,0,0,.2);
+    transition:transform .12s cubic-bezier(.2,1.8,.4,1), box-shadow .2s;
   }
-  #combo {
-    position: fixed; top: 50%; right: 5%;
-    transform: translateY(-50%);
-    font-size: 80px; font-weight: 900;
-    color: #ffcc33;
-    text-shadow: 0 0 20px #ff6600, 0 4px 0 #000;
-    pointer-events: none;
-    opacity: 0;
-    transition: transform .12s cubic-bezier(.2,2,.4,1);
-  }
-  #title {
-    position: fixed; inset: 0;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    background: radial-gradient(circle at center, rgba(255,40,80,0.15), #000 70%);
-    text-align: center;
-    z-index: 10;
-    cursor: pointer;
-  }
-  #title h1 {
-    font-size: 72px; margin: 0;
-    background: linear-gradient(180deg, #fff, #ff3366);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    text-shadow: 0 0 40px rgba(255, 50, 100, 0.6);
-    letter-spacing: 4px;
-  }
-  #title p { font-size: 16px; opacity: .8; margin: 8px 0; }
-  #title .blink { animation: blink 1s infinite; font-size: 22px; margin-top: 30px; color: #ffcc33; }
-  @keyframes blink { 50% { opacity: .3; } }
-  .keys { margin-top: 12px; font-size: 13px; opacity: .6; }
-  .keys span { display: inline-block; padding: 3px 8px; border: 1px solid #555; border-radius: 4px; margin: 0 3px; }
+  .btn:hover{ transform:translateY(-2px) scale(1.03); box-shadow:0 12px 40px rgba(61,240,255,.55); }
+  .btn.ghost{ background:transparent; color:#9fe6f5; border:1px solid rgba(61,240,255,.4);
+    box-shadow:none; font-size:14px; padding:11px 28px; }
+  .btn.ghost:hover{ background:rgba(61,240,255,.08); }
+  .controls-hint{ margin-top:26px; font-size:12px; color:#6f9aab; line-height:2;
+    letter-spacing:2px; max-width:560px; }
+  .controls-hint b{ color:var(--cyan); font-weight:700; }
+  kbd{ display:inline-block; min-width:20px; padding:2px 7px; margin:0 2px;
+    background:rgba(61,240,255,.1); border:1px solid rgba(61,240,255,.35);
+    border-radius:5px; font-size:11px; color:#cdf4ff; font-family:inherit; }
+
+  /* ---------- HUD ---------- */
+  #hud{ position:fixed; inset:0; z-index:20; pointer-events:none;
+    opacity:0; transition:opacity .5s; color:var(--hud);
+    font-family:"Orbitron","Rajdhani",sans-serif; }
+  #hud.on{ opacity:1; }
+  .hud-corner{ position:fixed; text-shadow:0 0 10px rgba(61,240,255,.5); }
+  #hudTL{ top:18px; left:20px; }
+  #hudTR{ top:18px; right:20px; text-align:right; }
+  #hudBL{ bottom:18px; left:20px; }
+  #hudBR{ bottom:18px; right:20px; text-align:right; }
+  .stat-label{ font-size:10px; letter-spacing:3px; color:#5f96a8; }
+  .stat-val{ font-size:26px; font-weight:800; line-height:1.05; }
+  .stat-val small{ font-size:12px; color:#7fbfd0; font-weight:400; }
+  #score{ font-size:40px; color:#fff; text-shadow:0 0 22px rgba(61,240,255,.7); }
+  #combo{ font-size:16px; color:var(--amber); text-shadow:0 0 14px rgba(255,182,72,.8);
+    min-height:20px; }
+
+  /* bars */
+  .metal{ width:220px; }
+  .meter{ position:relative; height:12px; margin-top:5px; border-radius:6px;
+    background:rgba(255,255,255,.07); overflow:hidden;
+    border:1px solid rgba(255,255,255,.12); }
+  .meter>i{ display:block; height:100%; width:100%; border-radius:6px;
+    transition:width .12s linear; }
+  #shieldBar>i{ background:linear-gradient(90deg,#1b9dc0,#3df0ff);
+    box-shadow:0 0 12px var(--cyan); }
+  #hullBar>i{ background:linear-gradient(90deg,#c0392b,#ff6b57);
+    box-shadow:0 0 12px #ff6b57; }
+  #boostBar>i{ background:linear-gradient(90deg,#d98a15,#ffcf6b);
+    box-shadow:0 0 12px var(--amber); }
+  #boostBar.low>i{ background:linear-gradient(90deg,#7a3b12,#b06a2c); box-shadow:none; }
+
+  /* reticle */
+  #reticle{ position:fixed; left:50%; top:50%; width:120px; height:120px;
+    margin:-60px 0 0 -60px; z-index:19; pointer-events:none; opacity:0;
+    transition:opacity .4s; }
+  #hud.on ~ #reticle{ opacity:.9; }
+
+  /* radar */
+  #radar{ position:fixed; bottom:16px; left:50%; transform:translateX(-50%);
+    width:150px; height:150px; z-index:21; opacity:0; transition:opacity .5s; }
+  #hud.on ~ #radar{ opacity:.85; }
+
+  /* speed ladder / throttle */
+  #throttleWrap{ position:fixed; right:26px; top:50%; transform:translateY(-50%);
+    width:14px; height:180px; z-index:21; opacity:0; transition:opacity .5s;
+    background:rgba(255,255,255,.06); border:1px solid rgba(61,240,255,.25);
+    border-radius:8px; overflow:hidden; }
+  #hud.on ~ #throttleWrap{ opacity:.9; }
+  #throttleFill{ position:absolute; left:0; right:0; bottom:0; height:0%;
+    background:linear-gradient(0deg,#1b9dc0,#3df0ff); box-shadow:0 0 12px var(--cyan); }
+
+  /* boss bar */
+  #bossWrap{ position:fixed; top:16px; left:50%; transform:translateX(-50%);
+    width:min(560px,70vw); z-index:22; text-align:center; opacity:0;
+    transition:opacity .4s; }
+  #bossWrap.on{ opacity:1; }
+  #bossName{ font-size:13px; letter-spacing:6px; color:var(--pink);
+    text-shadow:0 0 14px rgba(255,61,127,.7); margin-bottom:4px; }
+  #bossBar{ height:10px; background:rgba(255,255,255,.08);
+    border:1px solid rgba(255,61,127,.4); border-radius:6px; overflow:hidden; }
+  #bossBar>i{ display:block; height:100%; width:100%;
+    background:linear-gradient(90deg,#7a1030,#ff3d7f); box-shadow:0 0 14px var(--pink); }
+
+  /* toast / wave banner */
+  #banner{ position:fixed; left:0; right:0; top:26%; text-align:center; z-index:25;
+    pointer-events:none; opacity:0; }
+  #banner .big{ font-family:"Orbitron",sans-serif; font-weight:900;
+    font-size:clamp(30px,6vw,64px); letter-spacing:4px;
+    background:linear-gradient(180deg,#fff,#7fe9ff);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    text-shadow:0 0 40px rgba(61,240,255,.5); }
+  #banner .small{ font-size:16px; letter-spacing:8px; color:#8fd7e8; margin-top:6px; }
+  @keyframes bannerIn{ 0%{opacity:0; transform:translateY(24px) scale(.9);}
+    15%{opacity:1; transform:translateY(0) scale(1);}
+    85%{opacity:1; transform:translateY(0) scale(1);}
+    100%{opacity:0; transform:translateY(-14px) scale(1.02);} }
+  #banner.play{ animation:bannerIn 2.6s ease forwards; }
+
+  /* damage vignette */
+  #vignette{ position:fixed; inset:0; z-index:18; pointer-events:none; opacity:0;
+    box-shadow:inset 0 0 200px 40px rgba(255,40,60,.85); transition:opacity .1s; }
+  #boostFx{ position:fixed; inset:0; z-index:17; pointer-events:none; opacity:0;
+    background:radial-gradient(ellipse at 50% 60%, transparent 40%, rgba(61,240,255,.14) 100%);
+    transition:opacity .25s; }
+
+  /* pause / gameover */
+  #pause,#over{ background:rgba(3,6,12,.72); z-index:40; }
+  .panel{ padding:38px 54px; }
+  .panel h2{ font-family:"Orbitron",sans-serif; font-size:34px; margin:0 0 8px;
+    letter-spacing:4px; }
+  #over h2{ color:#ff6b57; text-shadow:0 0 30px rgba(255,60,60,.5); }
+  .final-row{ display:flex; gap:40px; justify-content:center; margin:18px 0 6px; }
+  .final-row .fv{ font-size:34px; font-weight:800; color:#fff; }
+  .final-row .fl{ font-size:11px; letter-spacing:3px; color:#6f9aab; }
+  .hide{ display:none !important; }
+  .flash{ animation:flash .4s; }
+  @keyframes flash{ from{filter:brightness(2.2);} to{filter:brightness(1);} }
+  #hitmark{ position:fixed; left:50%; top:50%; transform:translate(-50%,-50%);
+    z-index:22; pointer-events:none; opacity:0; font-size:44px; color:#fff;
+    text-shadow:0 0 12px var(--pink); }
 </style>
 </head>
 <body>
-<div id="wrap"><canvas id="game" width="960" height="600"></canvas></div>
+<div id="app"></div>
 
+<!-- damage / boost fx -->
+<div id="vignette"></div>
+<div id="boostFx"></div>
+
+<!-- HUD -->
 <div id="hud">
-  <div class="big" id="score">0</div>
-  <div>HP: <span id="hp">100</span></div>
-  <div>WAVE: <span id="wave">1</span></div>
-</div>
-
-<div id="combo"></div>
-
-<div id="title">
-  <h1>SMASH ARENA</h1>
-  <p>타격감 미친 게임</p>
-  <div class="keys">
-    <span>WASD</span> 이동
-    <span>마우스</span> 조준
-    <span>좌클릭</span> 공격
-    <span>SPACE</span> 대시
+  <div class="hud-corner" id="hudTL">
+    <div class="stat-label">SCORE</div>
+    <div id="score">0</div>
+    <div id="combo"></div>
   </div>
-  <div class="blink">▶ 클릭해서 시작</div>
+  <div class="hud-corner" id="hudTR">
+    <div class="stat-label">WAVE</div>
+    <div class="stat-val" id="wave">1</div>
+    <div class="stat-label" style="margin-top:8px">ENEMIES</div>
+    <div class="stat-val" id="enemyCount" style="font-size:20px">0</div>
+  </div>
+  <div class="hud-corner" id="hudBL">
+    <div class="metal">
+      <div class="stat-label">SHIELD</div>
+      <div class="meter" id="shieldBar"><i></i></div>
+    </div>
+    <div class="metal" style="margin-top:8px">
+      <div class="stat-label">HULL</div>
+      <div class="meter" id="hullBar"><i></i></div>
+    </div>
+    <div class="metal" style="margin-top:8px">
+      <div class="stat-label">AFTERBURNER</div>
+      <div class="meter" id="boostBar"><i></i></div>
+    </div>
+  </div>
+  <div class="hud-corner" id="hudBR">
+    <div class="stat-label">VELOCITY</div>
+    <div class="stat-val" id="speed">0 <small>km/h</small></div>
+    <div class="stat-label" style="margin-top:8px">ALTITUDE</div>
+    <div class="stat-val" id="alt" style="font-size:20px">0 <small>m</small></div>
+    <div class="stat-label" style="margin-top:8px">MISSILES</div>
+    <div class="stat-val" id="missiles" style="font-size:20px; color:var(--amber)">3</div>
+  </div>
 </div>
 
-<script>
-// ============================================================
-//  SMASH ARENA  -  Hit Feedback Showcase
-// ============================================================
-const cvs = document.getElementById('game');
-const ctx = cvs.getContext('2d');
-const W = cvs.width, H = cvs.height;
+<svg id="reticle" viewBox="0 0 120 120" fill="none">
+  <circle cx="60" cy="60" r="40" stroke="#3df0ff" stroke-width="1.2" stroke-opacity=".5"/>
+  <circle cx="60" cy="60" r="3" fill="#3df0ff"/>
+  <path d="M60 8 L60 22 M60 98 L60 112 M8 60 L22 60 M98 60 L112 60"
+        stroke="#3df0ff" stroke-width="1.6"/>
+  <path d="M34 34 L44 44 M86 34 L76 44 M34 86 L44 76 M86 86 L76 76"
+        stroke="#3df0ff" stroke-width="1" stroke-opacity=".5"/>
+</svg>
 
-const scoreEl = document.getElementById('score');
-const hpEl    = document.getElementById('hp');
-const waveEl  = document.getElementById('wave');
-const comboEl = document.getElementById('combo');
-const titleEl = document.getElementById('title');
+<canvas id="radar" width="150" height="150"></canvas>
+<div id="throttleWrap"><div id="throttleFill"></div></div>
 
-// ---------- Audio (WebAudio synth, no assets) ----------
-const AC = window.AudioContext || window.webkitAudioContext;
-let actx = null;
-function initAudio() {
-  if (!actx) actx = new AC();
-}
-function blip(opt) {
-  if (!actx) return;
-  const t = actx.currentTime;
-  const o = actx.createOscillator();
-  const g = actx.createGain();
-  const f = actx.createBiquadFilter();
-  o.type = opt.type || 'square';
-  o.frequency.setValueAtTime(opt.f0 || 400, t);
-  if (opt.f1 != null) o.frequency.exponentialRampToValueAtTime(opt.f1, t + (opt.dur || .1));
-  f.type = 'lowpass';
-  f.frequency.value = opt.filter || 4000;
-  g.gain.setValueAtTime(0, t);
-  g.gain.linearRampToValueAtTime(opt.vol || .2, t + .005);
-  g.gain.exponentialRampToValueAtTime(.0001, t + (opt.dur || .1));
-  o.connect(f); f.connect(g); g.connect(actx.destination);
-  o.start(t); o.stop(t + (opt.dur || .1) + .02);
-}
-function noise(opt) {
-  if (!actx) return;
-  const t = actx.currentTime;
-  const dur = opt.dur || .15;
-  const buf = actx.createBuffer(1, actx.sampleRate * dur, actx.sampleRate);
-  const d = buf.getChannelData(0);
-  for (let i = 0; i < d.length; i++) d[i] = (Math.random()*2-1) * (1 - i/d.length);
-  const src = actx.createBufferSource(); src.buffer = buf;
-  const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = opt.filter || 2000;
-  const g = actx.createGain(); g.gain.value = opt.vol || .3;
-  src.connect(f); f.connect(g); g.connect(actx.destination);
-  src.start(t);
-}
-const SFX = {
-  hit:   () => { blip({type:'square', f0:880, f1:120, dur:.08, vol:.15}); noise({dur:.07, filter:1200, vol:.25}); },
-  crit:  () => { blip({type:'sawtooth', f0:1200, f1:200, dur:.18, vol:.22}); noise({dur:.15, filter:3000, vol:.35}); },
-  swing: () => { noise({dur:.08, filter:6000, vol:.08}); },
-  dash:  () => { blip({type:'sine', f0:200, f1:600, dur:.15, vol:.18}); },
-  hurt:  () => { blip({type:'sawtooth', f0:300, f1:80, dur:.2, vol:.25}); },
-  kill:  () => { blip({type:'square', f0:600, f1:1200, dur:.1, vol:.15}); noise({dur:.3, filter:1500, vol:.4}); },
-  combo: (n) => { blip({type:'triangle', f0: 400 + n*40, f1: 800 + n*40, dur:.1, vol:.15}); },
-};
+<div id="bossWrap">
+  <div id="bossName">GUARDIAN — 창공의 파수꾼</div>
+  <div id="bossBar"><i></i></div>
+</div>
 
-// ---------- Game state ----------
-let state = {
-  player: null,
-  enemies: [],
-  particles: [],
-  bullets: [],
-  damageNums: [],
-  ringFlashes: [],
-  slashes: [],
-  shockwaves: [],
-  shake: { x:0, y:0, t:0, mag:0 },
-  freeze: 0,        // hit-pause frames remaining
-  slowmo: 1,        // 1 = normal, <1 = slow
-  slowmoT: 0,
-  flash: 0,         // white flash 0..1
-  vignette: 0,
-  chroma: 0,        // chromatic aberration on hit
-  score: 0,
-  combo: 0,
-  comboTimer: 0,
-  wave: 1,
-  killsThisWave: 0,
-  killsNeeded: 5,
-  spawnCD: 0,
-  time: 0,
-  running: false,
-  mouse: { x: W/2, y: H/2, down: false },
-  keys: {},
-};
+<div id="banner"><div class="big" id="bannerBig"></div><div class="small" id="bannerSmall"></div></div>
+<div id="hitmark">✕</div>
 
-function reset() {
-  state.player = makePlayer();
-  state.enemies = [];
-  state.particles = [];
-  state.bullets = [];
-  state.damageNums = [];
-  state.ringFlashes = [];
-  state.slashes = [];
-  state.shockwaves = [];
-  state.shake = { x:0, y:0, t:0, mag:0 };
-  state.freeze = 0; state.slowmo = 1; state.slowmoT = 0;
-  state.flash = 0; state.chroma = 0; state.vignette = 0;
-  state.score = 0; state.combo = 0; state.comboTimer = 0;
-  state.wave = 1; state.killsThisWave = 0; state.killsNeeded = 5;
-  state.spawnCD = 60; state.time = 0;
-}
+<!-- Loader -->
+<div class="center" id="loader">
+  <div class="logo">Aether Wing</div>
+  <div class="bar"><i id="loadFill"></i></div>
+  <div id="loadPct">0%</div>
+  <div id="loadMsg">부팅 중...</div>
+</div>
 
-function makePlayer() {
-  return {
-    x: W/2, y: H/2, vx:0, vy:0,
-    r: 14, hp: 100, maxHp: 100,
-    speed: 3.2, angle: 0,
-    swingT: 0, swingDir: 1, swingCD: 0,
-    dashT: 0, dashCD: 0, iframes: 0,
-    hitFlash: 0, recoil: {x:0,y:0},
-  };
-}
+<!-- Main menu -->
+<div class="center hide" id="menu">
+  <h1 class="title">AETHER&nbsp;WING</h1>
+  <div class="subtitle">Skybound Combat</div>
+  <div class="kor">창 공 의 &nbsp; 비 상</div>
+  <div>
+    <button class="btn" id="playBtn">비행 시작</button>
+  </div>
+  <div class="controls-hint">
+    <b>조종</b> — <kbd>마우스</kbd> 기수 조작 · <kbd>W</kbd>/<kbd>S</kbd> 추력 ·
+    <kbd>A</kbd>/<kbd>D</kbd> 롤 · <kbd>Shift</kbd> 애프터버너<br>
+    <b>전투</b> — <kbd>클릭</kbd> / <kbd>Space</kbd> 캐논 · <kbd>우클릭</kbd> / <kbd>F</kbd> 유도미사일 ·
+    <kbd>Esc</kbd> 일시정지<br>
+    <span style="color:#4d7183">발광 링을 통과해 부스트를 충전하고, 에너지 오브를 모으세요.
+    드론 편대를 격추하고 최종 파수꾼을 쓰러뜨리면 승리합니다.</span>
+  </div>
+</div>
 
-function makeEnemy(type) {
-  const edge = Math.floor(Math.random()*4);
-  let x, y;
-  if (edge===0){ x=-30; y=Math.random()*H; }
-  else if (edge===1){ x=W+30; y=Math.random()*H; }
-  else if (edge===2){ x=Math.random()*W; y=-30; }
-  else { x=Math.random()*W; y=H+30; }
-  const base = {
-    x, y, vx:0, vy:0,
-    r: 16, hp: 30, maxHp: 30, dmg: 10,
-    speed: 1.2, color: '#ff3366',
-    hitFlash: 0, freeze:0,
-    knockx:0, knocky:0,
-    type: type || 'grunt',
-    angle: 0, attackCD: 0,
-  };
-  if (type === 'tank') {
-    base.r = 24; base.hp = base.maxHp = 80; base.speed = 0.8; base.color = '#aa44ff'; base.dmg = 18;
-  } else if (type === 'fast') {
-    base.r = 10; base.hp = base.maxHp = 15; base.speed = 2.4; base.color = '#33ffcc'; base.dmg = 6;
-  } else if (type === 'boss') {
-    base.r = 38; base.hp = base.maxHp = 400; base.speed = 0.6; base.color = '#ffaa00'; base.dmg = 25;
-  }
-  return base;
-}
+<!-- Pause -->
+<div class="center hide" id="pause">
+  <div class="glass panel">
+    <h2>일시정지</h2>
+    <div style="color:#7fbfd0; margin-bottom:20px; letter-spacing:2px">PAUSED</div>
+    <button class="btn" id="resumeBtn">계속</button>
+    <button class="btn ghost" id="restartBtn">재시작</button>
+  </div>
+</div>
 
-// ---------- Particles ----------
-function spawnParticles(x, y, opts) {
-  const n = opts.count || 12;
-  for (let i = 0; i < n; i++) {
-    const a = (opts.angle != null ? opts.angle + (Math.random()-.5)*(opts.spread || Math.PI*2) : Math.random()*Math.PI*2);
-    const sp = (opts.speed || 4) * (0.4 + Math.random()*0.9);
-    state.particles.push({
-      x, y,
-      vx: Math.cos(a)*sp,
-      vy: Math.sin(a)*sp,
-      life: opts.life || 30,
-      max: opts.life || 30,
-      size: (opts.size || 3) * (0.5 + Math.random()),
-      color: opts.color || '#ffcc66',
-      gravity: opts.gravity || 0,
-      drag: opts.drag || 0.92,
-      glow: opts.glow !== false,
-    });
-  }
-}
+<!-- Game over / victory -->
+<div class="center hide" id="over">
+  <div class="glass panel">
+    <h2 id="overTitle">격추됨</h2>
+    <div id="overSub" style="color:#7fbfd0; margin-bottom:6px; letter-spacing:2px">SHOT DOWN</div>
+    <div class="final-row">
+      <div><div class="fv" id="finalScore">0</div><div class="fl">SCORE</div></div>
+      <div><div class="fv" id="finalWave">1</div><div class="fl">WAVE</div></div>
+      <div><div class="fv" id="finalKills">0</div><div class="fl">KILLS</div></div>
+    </div>
+    <div style="margin-top:18px">
+      <button class="btn" id="againBtn">다시 도전</button>
+    </div>
+  </div>
+</div>
 
-function spawnSlash(x, y, angle, length) {
-  state.slashes.push({ x, y, angle, length: length || 80, life: 10, max: 10, width: 24 });
-}
-function spawnShockwave(x, y, color, max) {
-  state.shockwaves.push({ x, y, r: 5, max: max || 90, life: 24, maxLife: 24, color: color || '#ffffff' });
-}
-function spawnRingFlash(x, y, color) {
-  state.ringFlashes.push({ x, y, r: 8, max: 40, life: 12, maxLife: 12, color: color || '#ffffff' });
-}
-function spawnDamageNumber(x, y, val, crit) {
-  state.damageNums.push({
-    x, y: y-10,
-    vy: -2.2 - Math.random()*0.8,
-    vx: (Math.random()-.5)*1.5,
-    life: 50, max: 50,
-    val: Math.round(val),
-    crit: !!crit,
-    scale: crit ? 1.6 : 1,
-  });
-}
-
-// ---------- Camera shake / freeze ----------
-function shake(mag, dur) {
-  if (mag > state.shake.mag) { state.shake.mag = mag; state.shake.t = dur; }
-  else if (dur > state.shake.t) state.shake.t = dur;
-}
-function freezeFrames(n) { state.freeze = Math.max(state.freeze, n); }
-function slowmo(scale, dur) { state.slowmo = scale; state.slowmoT = dur; }
-function flash(amt) { state.flash = Math.max(state.flash, amt); }
-function chroma(amt) { state.chroma = Math.max(state.chroma, amt); }
-
-// ---------- Input ----------
-window.addEventListener('keydown', e => {
-  state.keys[e.key.toLowerCase()] = true;
-  if (e.key === ' ') { e.preventDefault(); tryDash(); }
-});
-window.addEventListener('keyup', e => { state.keys[e.key.toLowerCase()] = false; });
-cvs.addEventListener('mousemove', e => {
-  const r = cvs.getBoundingClientRect();
-  state.mouse.x = (e.clientX - r.left) * (W / r.width);
-  state.mouse.y = (e.clientY - r.top)  * (H / r.height);
-});
-cvs.addEventListener('mousedown', e => { state.mouse.down = true; tryAttack(); });
-cvs.addEventListener('mouseup',   e => { state.mouse.down = false; });
-cvs.addEventListener('contextmenu', e => e.preventDefault());
-
-titleEl.addEventListener('click', () => {
-  initAudio();
-  titleEl.style.display = 'none';
-  reset();
-  state.running = true;
-});
-
-function tryDash() {
-  if (!state.running) return;
-  const p = state.player;
-  if (p.dashCD > 0) return;
-  let dx = 0, dy = 0;
-  if (state.keys['w']) dy -= 1;
-  if (state.keys['s']) dy += 1;
-  if (state.keys['a']) dx -= 1;
-  if (state.keys['d']) dx += 1;
-  if (dx === 0 && dy === 0) { dx = Math.cos(p.angle); dy = Math.sin(p.angle); }
-  const L = Math.hypot(dx,dy) || 1; dx/=L; dy/=L;
-  p.vx = dx * 14; p.vy = dy * 14;
-  p.dashT = 10; p.dashCD = 35; p.iframes = 12;
-  SFX.dash();
-  spawnParticles(p.x, p.y, { count:18, color:'#66ddff', speed:5, life:25, size:3, angle: Math.atan2(-dy,-dx), spread: 0.8 });
-  spawnRingFlash(p.x, p.y, '#88eeff');
-  shake(4, 6);
-}
-
-function tryAttack() {
-  if (!state.running) return;
-  const p = state.player;
-  if (p.swingCD > 0) return;
-  p.swingT = 12;
-  p.swingDir *= -1;
-  p.swingCD = 16;
-  SFX.swing();
-  // hit detection
-  const angle = Math.atan2(state.mouse.y - p.y, state.mouse.x - p.x);
-  p.angle = angle;
-  const range = 70;
-  const arc = Math.PI * 0.9;
-  let hits = 0;
-  for (const e of state.enemies) {
-    if (e.dead) continue;
-    const dx = e.x - p.x, dy = e.y - p.y;
-    const d = Math.hypot(dx, dy);
-    if (d < range + e.r) {
-      const a = Math.atan2(dy, dx);
-      let diff = a - angle;
-      while (diff >  Math.PI) diff -= Math.PI*2;
-      while (diff < -Math.PI) diff += Math.PI*2;
-      if (Math.abs(diff) < arc/2) {
-        hits++;
-        hitEnemy(e, angle, d);
-      }
-    }
-  }
-  spawnSlash(p.x + Math.cos(angle)*30, p.y + Math.sin(angle)*30, angle, 70);
-  // small recoil
-  p.recoil.x = -Math.cos(angle) * 3;
-  p.recoil.y = -Math.sin(angle) * 3;
-  if (hits === 0) shake(1, 3);
-}
-
-function hitEnemy(e, angle, dist) {
-  const crit = Math.random() < 0.18;
-  let dmg = (10 + Math.random()*4) * (crit ? 2.5 : 1);
-  dmg += state.combo * 0.4;
-  e.hp -= dmg;
-  e.hitFlash = 8;
-  e.freeze = 4;
-  const k = crit ? 16 : 9;
-  e.knockx = Math.cos(angle) * k;
-  e.knocky = Math.sin(angle) * k;
-  spawnDamageNumber(e.x, e.y, dmg, crit);
-  spawnParticles(e.x, e.y, {
-    count: crit ? 18 : 10,
-    color: crit ? '#ffee66' : '#ff5577',
-    speed: crit ? 7 : 5,
-    life: crit ? 35 : 25,
-    size: crit ? 4 : 3,
-    angle, spread: 1.2,
-  });
-  spawnParticles(e.x, e.y, { count: 6, color:'#ffffff', speed:8, life:14, size:2, angle, spread:0.5 });
-  spawnRingFlash(e.x, e.y, crit ? '#ffee66' : '#ffffff');
-
-  // combo
-  state.combo++;
-  state.comboTimer = 90;
-  SFX.combo(state.combo);
-
-  // hit feel
-  if (crit) {
-    SFX.crit();
-    shake(12, 14);
-    freezeFrames(6);
-    slowmo(0.25, 8);
-    flash(0.5);
-    chroma(8);
-    spawnShockwave(e.x, e.y, '#ffee66', 80);
-  } else {
-    SFX.hit();
-    shake(6, 8);
-    freezeFrames(3);
-    flash(0.2);
-    chroma(3);
-  }
-
-  if (e.hp <= 0) killEnemy(e, angle);
-  state.score += Math.round(dmg);
-}
-
-function killEnemy(e, angle) {
-  e.dead = true;
-  SFX.kill();
-  shake(14, 16);
-  freezeFrames(8);
-  slowmo(0.18, 10);
-  flash(0.7);
-  chroma(10);
-  spawnShockwave(e.x, e.y, e.color, e.type === 'boss' ? 220 : 120);
-  spawnRingFlash(e.x, e.y, '#ffffff');
-  // gibs
-  spawnParticles(e.x, e.y, { count: 30, color: e.color, speed: 8, life: 50, size: 5, gravity: 0.25, drag: 0.94 });
-  spawnParticles(e.x, e.y, { count: 20, color: '#ffffff', speed: 10, life: 25, size: 3 });
-  spawnParticles(e.x, e.y, { count: 12, color: '#ffaa44', speed: 4, life: 60, size: 4, gravity: 0.1 });
-  state.killsThisWave++;
-  state.score += 50;
-}
-
-function damagePlayer(amount, from) {
-  const p = state.player;
-  if (p.iframes > 0) return;
-  p.hp -= amount;
-  p.hitFlash = 12;
-  p.iframes = 30;
-  SFX.hurt();
-  shake(10, 18);
-  freezeFrames(5);
-  flash(0.6);
-  chroma(6);
-  state.combo = 0;
-  const ang = Math.atan2(p.y - from.y, p.x - from.x);
-  p.vx += Math.cos(ang) * 8;
-  p.vy += Math.sin(ang) * 8;
-  spawnParticles(p.x, p.y, { count: 16, color:'#ff3366', speed:6, life:30, size:4, angle: ang, spread: 1.5 });
-  if (p.hp <= 0) { p.hp = 0; gameOver(); }
-}
-
-function gameOver() {
-  state.running = false;
-  titleEl.style.display = 'flex';
-  titleEl.querySelector('h1').textContent = 'GAME OVER';
-  titleEl.querySelector('p').textContent = `SCORE ${state.score}  •  WAVE ${state.wave}`;
-}
-
-// ---------- Update ----------
-function update(dt) {
-  state.time += dt;
-  if (state.freeze > 0) { state.freeze--; return; }
-
-  const slow = state.slowmo;
-  if (state.slowmoT > 0) { state.slowmoT--; if (state.slowmoT <= 0) state.slowmo = 1; }
-
-  // shake decay
-  if (state.shake.t > 0) {
-    state.shake.t--;
-    state.shake.mag *= 0.88;
-    state.shake.x = (Math.random()-.5) * state.shake.mag * 2;
-    state.shake.y = (Math.random()-.5) * state.shake.mag * 2;
-  } else {
-    state.shake.x = state.shake.y = 0; state.shake.mag = 0;
-  }
-  state.flash *= 0.86;
-  state.chroma *= 0.88;
-  state.vignette *= 0.95;
-
-  // combo timer
-  if (state.comboTimer > 0) { state.comboTimer--; if (state.comboTimer <= 0) state.combo = 0; }
-
-  // player
-  const p = state.player;
-  p.angle = Math.atan2(state.mouse.y - p.y, state.mouse.x - p.x);
-  let dx = 0, dy = 0;
-  if (state.keys['w']) dy -= 1;
-  if (state.keys['s']) dy += 1;
-  if (state.keys['a']) dx -= 1;
-  if (state.keys['d']) dx += 1;
-  const L = Math.hypot(dx,dy);
-  if (L > 0) { dx/=L; dy/=L; }
-  if (p.dashT > 0) { p.dashT--; }
-  else {
-    p.vx = p.vx * 0.7 + dx * p.speed * 0.5;
-    p.vy = p.vy * 0.7 + dy * p.speed * 0.5;
-  }
-  p.x += p.vx * slow;
-  p.y += p.vy * slow;
-  p.x = Math.max(p.r, Math.min(W-p.r, p.x));
-  p.y = Math.max(p.r, Math.min(H-p.r, p.y));
-  if (p.swingT > 0) p.swingT--;
-  if (p.swingCD > 0) p.swingCD--;
-  if (p.dashCD > 0) p.dashCD--;
-  if (p.iframes > 0) p.iframes--;
-  if (p.hitFlash > 0) p.hitFlash--;
-  p.recoil.x *= 0.7; p.recoil.y *= 0.7;
-
-  // dash trail
-  if (p.dashT > 0) {
-    spawnParticles(p.x, p.y, { count: 2, color:'#66ddff', speed: 0.5, life: 14, size: 4, drag: 0.85, glow:true });
-  }
-
-  // enemies
-  for (const e of state.enemies) {
-    if (e.dead) continue;
-    if (e.freeze > 0) { e.freeze--; }
-    else {
-      const dxe = p.x - e.x, dye = p.y - e.y;
-      const dd = Math.hypot(dxe, dye) || 1;
-      e.vx = (dxe/dd) * e.speed;
-      e.vy = (dye/dd) * e.speed;
-    }
-    e.x += (e.vx + e.knockx) * slow;
-    e.y += (e.vy + e.knocky) * slow;
-    e.knockx *= 0.78; e.knocky *= 0.78;
-    if (e.hitFlash > 0) e.hitFlash--;
-    if (e.attackCD > 0) e.attackCD--;
-    // attack
-    const dpx = p.x - e.x, dpy = p.y - e.y;
-    const ed = Math.hypot(dpx, dpy);
-    if (ed < e.r + p.r + 2 && e.attackCD <= 0) {
-      damagePlayer(e.dmg, e);
-      e.attackCD = 30;
-    }
-  }
-  state.enemies = state.enemies.filter(e => !e.dead);
-
-  // particles
-  for (const pa of state.particles) {
-    pa.x += pa.vx * slow; pa.y += pa.vy * slow;
-    pa.vx *= pa.drag; pa.vy *= pa.drag;
-    pa.vy += pa.gravity;
-    pa.life--;
-  }
-  state.particles = state.particles.filter(pa => pa.life > 0);
-
-  for (const s of state.slashes) s.life--;
-  state.slashes = state.slashes.filter(s => s.life > 0);
-
-  for (const sw of state.shockwaves) {
-    sw.life--;
-    sw.r += (sw.max - sw.r) * 0.18;
-  }
-  state.shockwaves = state.shockwaves.filter(sw => sw.life > 0);
-
-  for (const rf of state.ringFlashes) {
-    rf.life--;
-    rf.r += (rf.max - rf.r) * 0.3;
-  }
-  state.ringFlashes = state.ringFlashes.filter(rf => rf.life > 0);
-
-  for (const dn of state.damageNums) {
-    dn.x += dn.vx; dn.y += dn.vy;
-    dn.vy *= 0.92; dn.vx *= 0.95;
-    dn.life--;
-  }
-  state.damageNums = state.damageNums.filter(d => d.life > 0);
-
-  // spawning
-  if (state.spawnCD > 0) state.spawnCD--;
-  else if (state.enemies.length < 4 + state.wave) {
-    let type = 'grunt';
-    const r = Math.random();
-    if (state.wave >= 3 && r < 0.15) type = 'tank';
-    else if (state.wave >= 2 && r < 0.35) type = 'fast';
-    state.enemies.push(makeEnemy(type));
-    state.spawnCD = Math.max(20, 60 - state.wave * 4);
-  }
-
-  // wave complete
-  if (state.killsThisWave >= state.killsNeeded && state.enemies.length === 0) {
-    state.wave++;
-    state.killsThisWave = 0;
-    state.killsNeeded = 5 + state.wave * 2;
-    p.hp = Math.min(p.maxHp, p.hp + 20);
-    flash(0.4);
-    shake(6, 10);
-    if (state.wave % 5 === 0) {
-      state.enemies.push(makeEnemy('boss'));
-    }
-  }
-
-  // HUD
-  scoreEl.textContent = state.score.toLocaleString();
-  hpEl.textContent = Math.ceil(p.hp);
-  waveEl.textContent = state.wave;
-
-  // combo display
-  if (state.combo >= 2) {
-    comboEl.textContent = state.combo + ' HIT';
-    comboEl.style.opacity = Math.min(1, state.comboTimer / 60);
-    const scale = 1 + Math.min(0.6, state.combo*0.05) + (state.comboTimer > 80 ? 0.3 : 0);
-    comboEl.style.transform = `translateY(-50%) scale(${scale})`;
-    const hue = Math.min(60, state.combo*4);
-    comboEl.style.color = `hsl(${50-hue}, 100%, 60%)`;
-  } else {
-    comboEl.style.opacity = 0;
-  }
-}
-
-// ---------- Render ----------
-function render() {
-  // background w/ slight motion
-  ctx.fillStyle = '#0a0a12';
-  ctx.fillRect(0,0,W,H);
-
-  // grid
-  ctx.save();
-  ctx.translate(state.shake.x, state.shake.y);
-  ctx.strokeStyle = 'rgba(80, 80, 120, 0.18)';
-  ctx.lineWidth = 1;
-  const grid = 40;
-  const offX = -((state.player.x * 0.05) % grid);
-  const offY = -((state.player.y * 0.05) % grid);
-  ctx.beginPath();
-  for (let x = offX; x < W; x += grid) { ctx.moveTo(x, 0); ctx.lineTo(x, H); }
-  for (let y = offY; y < H; y += grid) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
-  ctx.stroke();
-
-  // shockwaves
-  for (const sw of state.shockwaves) {
-    const a = sw.life / sw.maxLife;
-    ctx.strokeStyle = sw.color;
-    ctx.globalAlpha = a * 0.8;
-    ctx.lineWidth = 6 * a;
-    ctx.beginPath(); ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI*2); ctx.stroke();
-    ctx.globalAlpha = a * 0.3;
-    ctx.lineWidth = 16 * a;
-    ctx.beginPath(); ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI*2); ctx.stroke();
-  }
-  ctx.globalAlpha = 1;
-
-  // ring flashes
-  for (const rf of state.ringFlashes) {
-    const a = rf.life / rf.maxLife;
-    ctx.strokeStyle = rf.color;
-    ctx.globalAlpha = a;
-    ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(rf.x, rf.y, rf.r, 0, Math.PI*2); ctx.stroke();
-  }
-  ctx.globalAlpha = 1;
-
-  // particles (with glow)
-  ctx.globalCompositeOperation = 'lighter';
-  for (const pa of state.particles) {
-    const a = pa.life / pa.max;
-    ctx.fillStyle = pa.color;
-    ctx.globalAlpha = a;
-    const s = pa.size * a;
-    if (pa.glow) {
-      ctx.beginPath(); ctx.arc(pa.x, pa.y, s*2.2, 0, Math.PI*2); ctx.globalAlpha = a*0.25; ctx.fill();
-      ctx.globalAlpha = a;
-    }
-    ctx.beginPath(); ctx.arc(pa.x, pa.y, s, 0, Math.PI*2); ctx.fill();
-  }
-  ctx.globalCompositeOperation = 'source-over';
-  ctx.globalAlpha = 1;
-
-  // enemies
-  for (const e of state.enemies) {
-    // shadow
-    ctx.fillStyle = 'rgba(0,0,0,0.4)';
-    ctx.beginPath(); ctx.ellipse(e.x, e.y + e.r*0.9, e.r*0.9, e.r*0.3, 0, 0, Math.PI*2); ctx.fill();
-    // body
-    const sx = 1 + Math.sin(state.time*0.2 + e.x*0.01)*0.05;
-    const sy = 1 - Math.sin(state.time*0.2 + e.x*0.01)*0.05;
-    ctx.save();
-    ctx.translate(e.x, e.y); ctx.scale(sx, sy);
-    if (e.hitFlash > 0) {
-      ctx.fillStyle = '#ffffff';
-    } else {
-      ctx.fillStyle = e.color;
-    }
-    ctx.beginPath(); ctx.arc(0, 0, e.r, 0, Math.PI*2); ctx.fill();
-    // outline
-    ctx.strokeStyle = '#000';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    // eyes
-    ctx.fillStyle = '#fff';
-    const eyeOff = e.r*0.35;
-    ctx.beginPath(); ctx.arc(-eyeOff, -eyeOff*0.3, e.r*0.18, 0, Math.PI*2); ctx.fill();
-    ctx.beginPath(); ctx.arc(eyeOff, -eyeOff*0.3, e.r*0.18, 0, Math.PI*2); ctx.fill();
-    ctx.fillStyle = '#000';
-    const eang = Math.atan2(state.player.y - e.y, state.player.x - e.x);
-    const epx = Math.cos(eang)*e.r*0.08, epy = Math.sin(eang)*e.r*0.08;
-    ctx.beginPath(); ctx.arc(-eyeOff+epx, -eyeOff*0.3+epy, e.r*0.09, 0, Math.PI*2); ctx.fill();
-    ctx.beginPath(); ctx.arc(eyeOff+epx, -eyeOff*0.3+epy, e.r*0.09, 0, Math.PI*2); ctx.fill();
-    ctx.restore();
-    // HP bar
-    if (e.hp < e.maxHp) {
-      const w = e.r * 2;
-      ctx.fillStyle = '#222'; ctx.fillRect(e.x - w/2, e.y - e.r - 10, w, 4);
-      ctx.fillStyle = '#ff4466';
-      ctx.fillRect(e.x - w/2, e.y - e.r - 10, w * (e.hp / e.maxHp), 4);
-    }
-  }
-
-  // player
-  const p = state.player;
-  ctx.save();
-  ctx.translate(p.x + p.recoil.x, p.y + p.recoil.y);
-  // shadow
-  ctx.fillStyle = 'rgba(0,0,0,0.4)';
-  ctx.beginPath(); ctx.ellipse(0, p.r*0.9, p.r*0.9, p.r*0.3, 0, 0, Math.PI*2); ctx.fill();
-  // body
-  const flicker = p.iframes > 0 && Math.floor(p.iframes/3)%2 === 0;
-  if (p.hitFlash > 0) ctx.fillStyle = '#ffffff';
-  else if (flicker) ctx.fillStyle = '#888888';
-  else ctx.fillStyle = '#3aa9ff';
-  ctx.beginPath(); ctx.arc(0, 0, p.r, 0, Math.PI*2); ctx.fill();
-  ctx.strokeStyle = '#000'; ctx.lineWidth = 2; ctx.stroke();
-  // pointer
-  ctx.rotate(p.angle);
-  ctx.fillStyle = '#fff';
-  ctx.beginPath();
-  ctx.moveTo(p.r-2, -4); ctx.lineTo(p.r+8, 0); ctx.lineTo(p.r-2, 4); ctx.closePath(); ctx.fill();
-  // sword swing
-  if (p.swingT > 0) {
-    const t = 1 - p.swingT/12;
-    const arc = Math.PI * 0.9;
-    const startA = -arc/2 * p.swingDir;
-    const a = startA + arc * t * p.swingDir;
-    ctx.save();
-    ctx.rotate(a);
-    ctx.strokeStyle = '#fff';
-    ctx.globalAlpha = 0.9 - t*0.5;
-    ctx.lineWidth = 10;
-    ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(60, 0); ctx.stroke();
-    ctx.strokeStyle = '#88ccff';
-    ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(60, 0); ctx.stroke();
-    ctx.restore();
-  }
-  ctx.restore();
-
-  // slash trails
-  for (const s of state.slashes) {
-    const t = s.life / s.max;
-    ctx.save();
-    ctx.translate(s.x, s.y); ctx.rotate(s.angle);
-    ctx.strokeStyle = `rgba(255,255,255,${t*0.8})`;
-    ctx.lineWidth = s.width * t;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.arc(0, 0, s.length*0.6, -1.0, 1.0);
-    ctx.stroke();
-    ctx.strokeStyle = `rgba(120,200,255,${t*0.6})`;
-    ctx.lineWidth = s.width * t * 0.4;
-    ctx.beginPath();
-    ctx.arc(0, 0, s.length*0.6, -1.0, 1.0);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // damage numbers
-  for (const dn of state.damageNums) {
-    const a = Math.min(1, dn.life/20);
-    ctx.save();
-    ctx.translate(dn.x, dn.y);
-    const s = dn.scale * (dn.life > dn.max-6 ? 1 + (dn.max-dn.life)*0.1 : 1);
-    ctx.scale(s, s);
-    ctx.font = `900 ${dn.crit ? 26 : 18}px -apple-system, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = `rgba(0,0,0,${a})`;
-    ctx.fillStyle = dn.crit ? `rgba(255,220,80,${a})` : `rgba(255,255,255,${a})`;
-    ctx.strokeText(dn.val + (dn.crit?'!':''), 0, 0);
-    ctx.fillText(dn.val + (dn.crit?'!':''), 0, 0);
-    ctx.restore();
-  }
-
-  ctx.restore(); // close shake translate
-
-  // chromatic aberration (cheap: draw the canvas content tinted offsets - skip for perf)
-  // We approximate with full-screen colored overlays driven by `chroma`.
-  if (state.chroma > 0.5) {
-    ctx.globalCompositeOperation = 'screen';
-    ctx.fillStyle = `rgba(255,0,80,${Math.min(0.25, state.chroma*0.04)})`;
-    ctx.fillRect(state.chroma, 0, W, H);
-    ctx.fillStyle = `rgba(0,200,255,${Math.min(0.25, state.chroma*0.04)})`;
-    ctx.fillRect(-state.chroma, 0, W, H);
-    ctx.globalCompositeOperation = 'source-over';
-  }
-
-  // hit flash
-  if (state.flash > 0.02) {
-    ctx.fillStyle = `rgba(255,255,255,${state.flash})`;
-    ctx.fillRect(0, 0, W, H);
-  }
-
-  // vignette
-  const vg = ctx.createRadialGradient(W/2, H/2, Math.min(W,H)*0.3, W/2, H/2, Math.max(W,H)*0.7);
-  vg.addColorStop(0, 'rgba(0,0,0,0)');
-  vg.addColorStop(1, 'rgba(0,0,0,0.55)');
-  ctx.fillStyle = vg; ctx.fillRect(0,0,W,H);
-
-  // slow-mo tint
-  if (state.slowmoT > 0) {
-    ctx.fillStyle = `rgba(80,30,80,${0.15 * (state.slowmoT/10)})`;
-    ctx.fillRect(0,0,W,H);
-  }
-}
-
-// ---------- Main loop ----------
-let last = performance.now();
-function loop(now) {
-  const dt = Math.min(2, (now - last) / 16.67);
-  last = now;
-  if (state.running) update(dt);
-  render();
-  requestAnimationFrame(loop);
-}
-requestAnimationFrame(loop);
-
-// auto fit on resize
-function fit() {
-  const ratio = W / H;
-  let w = window.innerWidth - 24;
-  let h = window.innerHeight - 24;
-  if (w / h > ratio) w = h * ratio; else h = w / ratio;
-  cvs.style.width = w + 'px';
-  cvs.style.height = h + 'px';
-}
-window.addEventListener('resize', fit); fit();
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js" } }
 </script>
+<script type="module" src="./js/main.js"></script>
 </body>
 </html>

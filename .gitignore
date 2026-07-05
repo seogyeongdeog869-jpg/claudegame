@@ -2,3 +2,6 @@ node_modules/
 package-lock.json
 *.tgz
 *.log
+
+# single-file build artifact (regenerate with: node tools/bundle.mjs)
+AETHER-WING.html

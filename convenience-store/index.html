@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>클로드마트 24 — 편의점 타이쿤</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏪</text></svg>">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+
+  <header id="hud">
+    <div id="brand"><span class="logo">🏪</span><b>클로드마트<i>24</i></b></div>
+    <div class="hud-item money" id="hudMoney"><span class="ico">💰</span><b id="money">0원</b></div>
+    <div class="hud-item level" id="hudLevel">
+      <span class="lv">Lv.<b id="level">1</b></span>
+      <div class="xpbar"><i id="xpfill"></i><em id="xptxt"></em></div>
+    </div>
+    <div class="hud-item clock" id="hudClock"><span id="clockIco">☀️</span><b id="dayLabel">1일차</b><span id="timeLabel">09:00</span></div>
+    <div class="hud-item rep" id="hudRep" title="평판 (손님 만족도)"><span>⭐</span><b id="repLabel">2.5</b></div>
+    <button id="muteBtn" title="소리 켜기/끄기">🔊</button>
+  </header>
+
+  <div id="questBar">
+    <span class="qico" id="questIcon">📋</span>
+    <div class="qbody">
+      <div id="questText">퀘스트를 불러오는 중...</div>
+      <div class="qprog"><i id="questFill"></i><em id="questCnt"></em></div>
+    </div>
+    <button id="questClaim" class="hidden">보상 받기 ✨</button>
+  </div>
+
+  <main id="main">
+    <div id="stageWrap">
+      <canvas id="game" width="1280" height="720"></canvas>
+      <div id="comboPop"></div>
+      <div id="eventBanner" class="hidden"></div>
+      <div id="hint" class="hidden"></div>
+    </div>
+
+    <aside id="side">
+      <nav id="tabs">
+        <button data-tab="order" class="active">🚚<span>발주</span><i id="badgeOrder" class="badge hidden"></i></button>
+        <button data-tab="stock">📦<span>창고</span><i id="badgeStock" class="badge hidden"></i></button>
+        <button data-tab="staff">👥<span>직원</span></button>
+        <button data-tab="upgrade">⬆️<span>강화</span></button>
+        <button data-tab="stats">📊<span>정보</span></button>
+      </nav>
+      <section id="tabContent"></section>
+    </aside>
+  </main>
+
+  <div id="toasts"></div>
+  <div id="modalRoot" class="hidden"></div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/state.js"></script>
+<script src="js/render.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

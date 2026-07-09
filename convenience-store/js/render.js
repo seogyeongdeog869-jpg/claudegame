@@ -24,7 +24,8 @@ const SHELF_POS = (() => {
   return [A(0), A(1), B(0), B(1), A(2), B(2), C(0), C(1), A(3), B(3), C(2), C(3)];
 })();
 const SHELF_ZONES = SHELF_POS.map(p => ({ x: p.x, y: p.baseY - p.h, w: p.w, h: p.h + 10 }));
-const REG_ZONES = REG_Y.map(y => ({ x: REG_X - 15, y: y - 95, w: 250, h: 105 }));
+// 계산대 탭 영역 (모바일에서 누르기 쉽도록 넉넉하게)
+const REG_ZONES = REG_Y.map(y => ({ x: REG_X - 30, y: y - 118, w: 285, h: 140 }));
 
 /* ---------- 화면 흔들림 ---------- */
 const SHAKE = { m: 0 };

@@ -21,7 +21,7 @@
           당신은 오늘부터 편의점 점주!<br><br>
           <b>1.</b> 🚚 <b>[발주]</b> 탭에서 상품을 주문하고<br>
           <b>2.</b> 📦 배송이 오면 <b>진열대를 클릭</b>해 채우고<br>
-          <b>3.</b> 🧾 손님이 오면 <b>계산대 탭</b> · <b>🧾 계산 버튼</b> · <b>스페이스바</b>로 계산!<br><br>
+          <b>3.</b> 🧾 손님이 오면 <b>계산대를 탭(클릭)</b> 하거나 <b>스페이스바</b>로 계산!<br><br>
           빠르게 연속 계산하면 <b style="color:var(--gold)">⚡콤보 팁</b>이 터져요.<br>
           돈을 모아 직원을 고용하면 <b style="color:var(--blue)">완전 자동화</b>도 가능!
         </div>
@@ -85,18 +85,6 @@
       manualScan();
     }
   });
-
-  /* ---------- 모바일 계산 버튼 ---------- */
-  const scanBtn = document.getElementById('scanBtn');
-  if (scanBtn){
-    // pointerdown으로 지연 없는 즉각 반응 + 유령 클릭 방지
-    scanBtn.addEventListener('pointerdown', e => {
-      e.preventDefault();
-      SND.ensure();
-      if (!manualScan()) FX.text(1000, 120, '대기 손님 없음', '#8f9ab5', 14);
-    });
-    scanBtn.addEventListener('contextmenu', e => e.preventDefault());
-  }
 
   /* ---------- 메인 루프 ---------- */
   let last = performance.now();

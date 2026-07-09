@@ -136,6 +136,18 @@ const UI = (() => {
       badge.classList.remove('hidden');
     } else badge.classList.add('hidden');
 
+    // 계산 버튼: 대기 손님 있으면 강조
+    const sb = $('scanBtn');
+    if (sb){
+      let waiting = false;
+      if (typeof SIM !== 'undefined'){
+        for (const r of SIM.regs){
+          if (r.current && r.current.items.some(i => i.scanned < i.qty)){ waiting = true; break; }
+        }
+      }
+      sb.classList.toggle('hot', waiting);
+    }
+
     // 탭 다시 그리기 or 부분 업데이트
     if (dirty){ renderTab(); dirty = false; }
     else liveUpdate();

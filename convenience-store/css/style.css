@@ -112,6 +112,7 @@ button{font-family:inherit;color:inherit}
   box-shadow:0 10px 40px rgba(0,0,0,.55),0 0 0 1px var(--line);
   cursor:pointer;
   display:block;
+  touch-action:none;   /* 캔버스 탭이 스크롤/제스처로 새지 않도록 */
 }
 #stageWrap.fever #game{
   animation:feverGlow .5s linear infinite;
@@ -390,15 +391,62 @@ button{font-family:inherit;color:inherit}
 @keyframes lvupPop{from{transform:scale(.3)}to{transform:scale(1)}}
 @keyframes lvupFade{0%{opacity:0}8%{opacity:1}78%{opacity:1}100%{opacity:0}}
 
+/* ---------------- 터치 스캔 버튼 (모바일 핵심 조작) ---------------- */
+#scanBtn{
+  position:absolute; right:14px; bottom:14px; z-index:6;
+  width:78px; height:78px; border-radius:50%;
+  border:none; cursor:pointer;
+  display:none; flex-direction:column; align-items:center; justify-content:center; gap:0;
+  background:linear-gradient(180deg,var(--mint),var(--mint2)); color:#04291a;
+  font-size:28px; line-height:1;
+  box-shadow:0 6px 18px rgba(0,0,0,.45), inset 0 2px 0 rgba(255,255,255,.4);
+  -webkit-user-select:none; user-select:none; touch-action:manipulation;
+}
+#scanBtn em{font-style:normal; font-size:11.5px; font-weight:900; margin-top:2px}
+#scanBtn:active{transform:scale(.9)}
+#scanBtn.hot{animation:scanHot .75s ease infinite}
+@keyframes scanHot{
+  0%,100%{box-shadow:0 6px 18px rgba(0,0,0,.45),0 0 0 0 rgba(61,220,151,.55)}
+  50%{box-shadow:0 6px 22px rgba(0,0,0,.45),0 0 0 13px rgba(61,220,151,0)}
+}
+
 /* ---------------- 반응형 ---------------- */
 @media (max-width:900px){
   #main{flex-direction:column}
-  #stageWrap{flex:0 0 auto;padding:6px}
-  #game{max-width:100%;border-radius:10px}
-  #side{width:100%;flex:1;border-left:none;border-top:1px solid var(--line)}
+  #stageWrap{flex:0 0 auto; padding:6px; max-height:46vh}
+  #game{max-width:100%; max-height:46vh; border-radius:10px}
+  #side{width:100%; flex:1; border-left:none; border-top:1px solid var(--line)}
+  #hud{height:auto; min-height:50px; flex-wrap:wrap; gap:6px; padding:6px 8px}
   #brand b{display:none}
-  .xpbar{width:80px}
-  #hud{gap:7px;padding:0 8px}
-  .hud-item{padding:5px 8px;font-size:12px}
-  #comboPop{font-size:34px}
+  .hud-item{padding:5px 8px; font-size:12px; border-radius:9px}
+  #hudMoney b{font-size:14px}
+  .xpbar{width:72px}
+  #hudLevel{gap:7px}
+  #muteBtn{width:34px; height:34px; font-size:15px}
+  #questBar{height:auto; min-height:46px; padding:6px 10px}
+  #questText{font-size:12.5px; white-space:normal}
+  #comboPop{font-size:34px; right:4%}
+  #eventBanner{font-size:12.5px; padding:7px 14px}
+  #hint{font-size:12.5px; padding:8px 14px; bottom:10px; max-width:88%; white-space:normal; text-align:center}
+  #tabs button{font-size:18px; padding:10px 2px 8px}
+  #tabs button span{font-size:10.5px}
+  #tabContent{padding:10px}
+  #scanBtn{display:flex}
+  #toasts{left:8px; bottom:8px}
+  .toast{font-size:12px; padding:9px 13px; max-width:74vw}
+}
+
+/* 터치 기기 전반: 스캔 버튼 노출 */
+@media (hover:none) and (pointer:coarse){
+  #scanBtn{display:flex}
+}
+
+/* 좁은 세로 폰 */
+@media (max-width:560px){
+  #brand .logo{font-size:20px}
+  #stageWrap, #game{max-height:40vh}
+  .hud-item{padding:4px 7px; font-size:11.5px}
+  #scanBtn{width:68px; height:68px; font-size:25px; right:10px; bottom:10px}
+  .card{padding:11px}
+  .modal{padding:18px}
 }

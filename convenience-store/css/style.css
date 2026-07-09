@@ -306,6 +306,14 @@ button{font-family:inherit;color:inherit}
 .prestigeCard h4{color:var(--purple)}
 .starCount{font-size:13px;color:var(--gold);font-weight:800;margin-bottom:8px}
 
+/* 가게 등급 카드 */
+.storeCard{
+  background:linear-gradient(160deg,#3a2f14,#241d0d);
+  border:1px solid rgba(255,213,74,.45);
+  box-shadow:0 0 0 1px rgba(255,213,74,.08) inset;
+}
+.storeCard h4{color:var(--gold)}
+
 /* ---------------- 토스트 ---------------- */
 #toasts{
   position:fixed;left:16px;bottom:16px;z-index:60;
@@ -376,6 +384,9 @@ button{font-family:inherit;color:inherit}
 }
 .lvup .unlocks{margin-top:10px;text-align:center;font-size:15px;font-weight:700;line-height:1.9;text-shadow:0 2px 8px rgba(0,0,0,.8)}
 .lvup .unlocks span{background:rgba(10,14,24,.85);padding:4px 14px;border-radius:99px;display:inline-block;margin:2px;border:1px solid rgba(61,220,151,.4)}
+.lvup.store{background:radial-gradient(ellipse at center,rgba(255,213,74,.18),transparent 65%)}
+.lvup.store .big{background:linear-gradient(180deg,#fff,var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 24px rgba(255,213,74,.8))}
+.lvup.store .unlocks span{border-color:rgba(255,213,74,.5)}
 @keyframes lvupPop{from{transform:scale(.3)}to{transform:scale(1)}}
 @keyframes lvupFade{0%{opacity:0}8%{opacity:1}78%{opacity:1}100%{opacity:0}}
 

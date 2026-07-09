@@ -35,18 +35,22 @@ function fmtDur(sec){
 
 /* ---------- 상품 ---------- */
 const PRODUCTS = [
-  { id:'gimbap',   name:'삼각김밥',   emoji:'🍙', cost:400,   price:750,   unlock:1,  color:'#f2ead8' },
-  { id:'ramen',    name:'컵라면',     emoji:'🍜', cost:600,   price:1150,  unlock:2,  color:'#e2543e' },
-  { id:'cola',     name:'콜라',       emoji:'🥤', cost:500,   price:950,   unlock:3,  color:'#e0392f' },
-  { id:'snack',    name:'과자',       emoji:'🍿', cost:700,   price:1350,  unlock:4,  color:'#f4a83c' },
-  { id:'sandwich', name:'샌드위치',   emoji:'🥪', cost:1100,  price:2100,  unlock:6,  color:'#cfe3a8' },
-  { id:'coffee',   name:'원두커피',   emoji:'☕', cost:1000,  price:1950,  unlock:8,  color:'#8d5a3b' },
-  { id:'icecream', name:'아이스크림', emoji:'🍦', cost:1300,  price:2550,  unlock:10, color:'#f8c8dc' },
-  { id:'dosirak',  name:'프리미엄 도시락', emoji:'🍱', cost:2300, price:4500, unlock:13, color:'#e7cf9f' },
-  { id:'chicken',  name:'통다리 치킨', emoji:'🍗', cost:3600,  price:7200,  unlock:16, color:'#e8a34c' },
-  { id:'cake',     name:'조각 케이크', emoji:'🍰', cost:5500,  price:11000, unlock:20, color:'#f3b8d9' },
-  { id:'wine',     name:'하우스 와인', emoji:'🍷', cost:9500,  price:19500, unlock:24, color:'#7b2b4e' },
-  { id:'gift',     name:'명절 선물세트', emoji:'🎁', cost:16000, price:34000, unlock:28, color:'#e05666' },
+  { id:'gimbap',      name:'삼각김밥',   emoji:'🍙', cost:400,   price:750,   unlock:1,  color:'#f2ead8' },
+  { id:'ramen',       name:'컵라면',     emoji:'🍜', cost:600,   price:1150,  unlock:2,  color:'#e2543e' },
+  { id:'cola',        name:'콜라',       emoji:'🥤', cost:500,   price:950,   unlock:3,  color:'#e0392f' },
+  { id:'snack',       name:'과자',       emoji:'🍿', cost:700,   price:1350,  unlock:4,  color:'#f4a83c' },
+  { id:'bungeoppang', name:'붕어빵',     emoji:'🐟', cost:500,   price:1050,  unlock:5,  color:'#d8a15a' },
+  { id:'sandwich',    name:'샌드위치',   emoji:'🥪', cost:1100,  price:2100,  unlock:6,  color:'#cfe3a8' },
+  { id:'hotbar',      name:'핫바',       emoji:'🌭', cost:800,   price:1650,  unlock:7,  color:'#c9663a' },
+  { id:'coffee',      name:'원두커피',   emoji:'☕', cost:1000,  price:1950,  unlock:8,  color:'#8d5a3b' },
+  { id:'icecream',    name:'아이스크림', emoji:'🍦', cost:1300,  price:2550,  unlock:10, color:'#f8c8dc' },
+  { id:'mask',        name:'마스크팩',   emoji:'🧖', cost:1500,  price:3100,  unlock:11, color:'#bfe3f0' },
+  { id:'dosirak',     name:'프리미엄 도시락', emoji:'🍱', cost:2300, price:4500, unlock:13, color:'#e7cf9f' },
+  { id:'chicken',     name:'통다리 치킨', emoji:'🍗', cost:3600,  price:7200,  unlock:16, color:'#e8a34c' },
+  { id:'cake',        name:'조각 케이크', emoji:'🍰', cost:5500,  price:11000, unlock:20, color:'#f3b8d9' },
+  { id:'wine',        name:'하우스 와인', emoji:'🍷', cost:9500,  price:19500, unlock:24, color:'#7b2b4e' },
+  { id:'redginseng',  name:'홍삼정 세트', emoji:'🫙', cost:12000, price:25500, unlock:26, color:'#8a2f2f' },
+  { id:'gift',        name:'명절 선물세트', emoji:'🎁', cost:16000, price:34000, unlock:28, color:'#e05666' },
 ];
 const prodById = id => PRODUCTS.find(p => p.id === id);
 
@@ -63,6 +67,9 @@ const UPGRADES = [
   { id:'basket',    icon:'🧺', name:'장바구니 프로모션', unlock:8, base:18000,  mult:1.65, max:10, per:'1인 구매량 +6%',          info:l=>`구매량 +${6*l}%` },
   { id:'orderSlot', icon:'📑', name:'발주 라인 증설',   unlock:5, base:30000,  mult:6,    max:3,  per:'동시 발주 +1건',          info:l=>`동시 발주 ${1+l}건` },
   { id:'register',  icon:'🛎️', name:'계산대 추가',     unlock:9, base:120000, mult:8,    max:2,  per:'계산대 +1대',            info:l=>`계산대 ${1+l}대` },
+  { id:'showcase',  icon:'❄️', name:'냉장 쇼케이스',   unlock:9, base:16000,  mult:1.62, max:12, per:'판매가 +3%',              info:l=>`판매가 +${3*l}%` },
+  { id:'membership',icon:'🎟️', name:'멤버십 적립',     unlock:10,base:22000,  mult:1.6,  max:12, per:'단골 재방문 +4%',         info:l=>`손님 유입 +${4*l}%` },
+  { id:'security',  icon:'📹', name:'CCTV 보안',       unlock:14,base:40000,  mult:1.65, max:8,  per:'평판 획득 +6% · 콤보 팁 +5%', info:l=>`평판 +${6*l}% · 팁 +${5*l}%` },
 ];
 const upById = id => UPGRADES.find(u => u.id === id);
 const upCost = (u, lvl) => Math.floor(u.base * Math.pow(u.mult, lvl));
@@ -97,17 +104,37 @@ const STAFF_DEFS = {
     desc:'진열 중인 상품의 창고 재고가 떨어지면 자동으로 발주를 넣습니다.',
     effTxt: l => `재고 부족 시 ${40+10*l}개씩 자동 발주`,
   },
+  promoter: {
+    key:'promoter', name:'홍보 알바', emoji:'🙋', unlock:15,
+    hire:200000, hireMult:1,
+    upBase:80000, upMult:1.62, maxLv:12,
+    wage: l => 8000 + 4000 * l,
+    interval: l => Math.max(10, 26 - 1.4 * (l - 1)),
+    rush: l => 2 + Math.floor(l / 3),
+    desc:'매장 앞에서 전단지를 돌려 손님을 끌어옵니다. 상시 손님 증가 + 주기적으로 미니 러시!',
+    effTxt: l => `상시 손님 +${5*(l+1)}% · ${Math.max(10,26-1.4*(l-1)).toFixed(0)}초마다 손님 몰이`,
+  },
 };
 
 /* ---------- 진열대 해금 레벨 (i번째 진열대) ---------- */
 const SHELF_UNLOCK = [1, 1, 3, 5, 7, 9, 12, 15, 18, 22, 26, 30];
 
+/* ---------- 가게 등급 (돈으로 승급하는 매장 렙업) ---------- */
+const STORE_GRADES = [
+  '무허가 노점', '동네 구멍가게', '골목 편의점', '역세권 편의점', '프랜차이즈 가맹점',
+  '플래그십 스토어', '메가 편의점', '24시 백화점', '랜드마크 상점', '편의점 제국',
+];
+function storeGradeName(lv){ return STORE_GRADES[Math.min(Math.max(0, lv - 1), STORE_GRADES.length - 1)]; }
+
 /* ---------- 랜덤 이벤트 ---------- */
 const EVENTS = [
-  { id:'rush', name:'🔥 러시아워!',   desc:'손님이 몰려옵니다',            dur:35, spawn:2.6 },
-  { id:'tv',   name:'📺 방송 출연!',  desc:'판매가 1.5배',                dur:45, price:1.5 },
-  { id:'rain', name:'🌧️ 소나기',     desc:'손님은 적지만 왕창 사가요',     dur:40, spawn:0.5, basket:2.2 },
-  { id:'sale', name:'🎉 타임세일',    desc:'손님 1.8배!',                 dur:30, spawn:1.8, price:0.9 },
+  { id:'rush',       name:'🔥 러시아워!',      desc:'손님이 몰려옵니다',          dur:35, spawn:2.6 },
+  { id:'tv',         name:'📺 방송 출연!',     desc:'판매가 1.5배',              dur:45, price:1.5 },
+  { id:'rain',       name:'🌧️ 소나기',        desc:'손님은 적지만 왕창 사가요',   dur:40, spawn:0.5, basket:2.2 },
+  { id:'sale',       name:'🎉 타임세일',       desc:'손님 1.8배!',               dur:30, spawn:1.8, price:0.9 },
+  { id:'influencer', name:'🤳 인플루언서 방문', desc:'손님 2배 · 판매가 1.3배',    dur:40, spawn:2.0, price:1.3 },
+  { id:'payday',     name:'💳 월급날',         desc:'다들 지갑이 두둑해요!',       dur:38, spawn:1.5, basket:1.7 },
+  { id:'festival',   name:'🎪 지역 축제',      desc:'인파가 몰려듭니다',          dur:50, spawn:2.3 },
 ];
 
 /* ---------- 퀘스트 (순차 진행) ---------- */
@@ -122,6 +149,7 @@ const QUESTS = [
   { icon:'🛒', name:'누적 100개 판매',        reward:8000,    p:s=>[s.stats.itemsSold,100] },
   { icon:'🆙', name:'레벨 5 달성',           reward:10000,   p:s=>[s.level,5] },
   { icon:'🧑‍💼', name:'캐셔 알바 고용하기',    reward:12000,   hint:'👥 [직원] 탭에서 고용하면 자동으로 계산해줘요!', p:s=>[s.staff.cashier.n,1] },
+  { icon:'🏬', name:'가게 등급 2 승급',       reward:12000,   hint:'🏬 [강화] 탭 맨 위에서 돈으로 가게를 승급하세요!', p:s=>[s.storeLv,2] },
   { icon:'⚡', name:'콤보 15 달성',          reward:10000,   p:s=>[s.stats.bestCombo,15] },
   { icon:'💰', name:'보유금 10만원 모으기',   reward:15000,   p:s=>[Math.floor(s.money),100000] },
   { icon:'🆙', name:'레벨 8 달성',           reward:18000,   p:s=>[s.level,8] },
@@ -132,6 +160,8 @@ const QUESTS = [
   { icon:'🆙', name:'레벨 12 달성',          reward:35000,   p:s=>[s.level,12] },
   { icon:'👨‍💼', name:'발주 매니저 고용하기',  reward:40000,   hint:'👥 재고가 떨어지면 자동으로 발주!', p:s=>[s.staff.manager.n,1] },
   { icon:'⭐', name:'평판 70 달성',          reward:30000,   hint:'⭐ 손님을 오래 기다리게 하지 마세요!', p:s=>[Math.floor(s.rep),70] },
+  { icon:'🙋', name:'홍보 알바 고용하기',     reward:50000,   hint:'👥 손님을 적극적으로 끌어오는 홍보 알바!', p:s=>[s.staff.promoter?s.staff.promoter.n:0,1] },
+  { icon:'🏬', name:'가게 등급 5 승급',       reward:60000,   p:s=>[s.storeLv,5] },
   { icon:'⚡', name:'콤보 30 달성',          reward:40000,   p:s=>[s.stats.bestCombo,30] },
   { icon:'🛎️', name:'계산대 2대 만들기',      reward:60000,   hint:'⬆️ [강화] 탭 → 계산대 추가', p:s=>[1+(s.up.register||0),2] },
   { icon:'🆙', name:'레벨 16 달성',          reward:80000,   p:s=>[s.level,16] },
@@ -141,6 +171,7 @@ const QUESTS = [
   { icon:'🍱', name:'상품 8종 동시 진열',     reward:150000,  p:s=>[new Set(s.shelves.filter(sh=>sh.pid&&sh.stock>0).map(sh=>sh.pid)).size,8] },
   { icon:'🧑‍💼', name:'캐셔 레벨 10 만들기',  reward:250000,  p:s=>[s.staff.cashier.n?s.staff.cashier.lv:0,10] },
   { icon:'🆙', name:'레벨 25 달성',          reward:400000,  hint:'👑 레벨 25부터 프랜차이즈 확장 가능!', p:s=>[s.level,25] },
+  { icon:'🏬', name:'가게 등급 12 승급',      reward:500000,  p:s=>[s.storeLv,12] },
   { icon:'🛒', name:'누적 10,000개 판매',    reward:600000,  p:s=>[s.stats.itemsSold,10000] },
   { icon:'💰', name:'보유금 1,000만원 달성', reward:800000,  p:s=>[Math.floor(s.money),10000000] },
   { icon:'🆙', name:'레벨 30 달성',          reward:1500000, p:s=>[s.level,30] },
@@ -159,7 +190,7 @@ const ACHIEVEMENTS = [
   { id:'order', name:'물류 큰손',   icon:'🚚', stat:s=>s.stats.ordersPlaced,    tiers:[[10,8000],[50,80000],[300,800000]] },
   { id:'level', name:'초고속 승진', icon:'🆙', stat:s=>s.level,                 tiers:[[5,5000],[10,30000],[20,200000],[30,1000000],[50,10000000]] },
   { id:'gold',  name:'골든 손님',   icon:'✨', stat:s=>s.stats.goldenServed,    tiers:[[5,20000],[25,200000],[100,2000000]] },
-  { id:'bonus', name:'행운 사냥꾼', icon:'🍀', stat:s=>s.stats.bonusClicked,    tiers:[[5,10000],[30,100000],[100,1000000]] },
+  { id:'store', name:'점포 확장왕', icon:'🏬', stat:s=>s.storeLv,               tiers:[[3,20000],[8,150000],[15,800000],[25,5000000]] },
 ];
 const TIER_MARK = ['Ⅰ','Ⅱ','Ⅲ','Ⅳ','Ⅴ'];
 
@@ -177,6 +208,10 @@ const BAL = {
   feverAt: 25,               // 이 콤보에서 피버 발동
   feverDur: 8,
   prestigeLevel: 25,
+  maxStore: 40,              // 가게 등급 상한
+  storeUpCost: lv => Math.floor(35000 * Math.pow(1.9, lv - 1)),   // 등급 lv→lv+1 비용
+  storeSaleBonus: 0.07,      // 등급당 판매가 +7%
+  storeSpawnBonus: 0.04,     // 등급당 손님 +4%
   xpNeed: l => Math.floor(30 * Math.pow(l, 2.3) + 40 * l),
   rent:   l => Math.floor(800 * Math.pow(l, 1.5)),
   deliverySec: (p, qty) => 22 + p.unlock * 4 + qty * 0.06,

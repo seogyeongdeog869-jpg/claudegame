@@ -36,10 +36,7 @@
     SND.ensure();
     const { x, y } = canvasPos(e);
 
-    // 1) 보너스 버블
-    if (pickBubble(x, y)){ clickBubble(); return; }
-
-    // 2) 계산대
+    // 1) 계산대
     const r = pickRegister(x, y);
     if (r >= 0){
       if (!manualScan(r)){

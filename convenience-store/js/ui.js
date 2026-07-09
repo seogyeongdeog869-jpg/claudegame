@@ -49,6 +49,7 @@ const UI = (() => {
       else if (act === 'hire') hireStaff(b.dataset.k);
       else if (act === 'upstaff') upStaff(b.dataset.k);
       else if (act === 'buyup') buyUpgrade(b.dataset.id);
+      else if (act === 'buystore') buyStoreGrade();
       else if (act === 'prestige') prestigeConfirm();
       else if (act === 'saveNow'){ saveGame(); toast('💾 저장 완료!', 'blue'); }
       else if (act === 'reset') resetConfirm();
@@ -330,7 +331,20 @@ const UI = (() => {
 
   /* ---------- 강화 탭 ---------- */
   function renderUpgrade(){
-    let h = '';
+    // ★ 가게 등급 (돈으로 승급) — 최상단 강조 카드
+    const gLv = S.storeLv, gName = storeGradeName(gLv);
+    const maxed = gLv >= BAL.maxStore;
+    const saleP = Math.round(BAL.storeSaleBonus * (gLv - 1) * 100);
+    const spawnP = Math.round(BAL.storeSpawnBonus * (gLv - 1) * 100);
+    let h = `<div class="card storeCard">
+      <h4>🏬 가게 등급 <span class="lvtag">${gName} · Lv.${gLv}${maxed ? '' : '/' + BAL.maxStore}</span></h4>
+      <div class="eff">현재 효과: 판매가 +${saleP}% · 손님 +${spawnP}%</div>
+      <div class="desc">레벨과 별개로 <b style="color:var(--gold)">돈을 써서</b> 매장을 승급합니다. 등급마다 판매가 +${Math.round(BAL.storeSaleBonus*100)}%, 손님 +${Math.round(BAL.storeSpawnBonus*100)}%!</div>
+      ${maxed
+        ? `<button class="btn wide" disabled>🏆 최고 등급 달성!</button>`
+        : `<button class="btn wide gold" data-act="buystore" data-need="${storeUpCost()}">⬆️ ${storeGradeName(gLv + 1)}(으)로 승급 — ${fmtMoney(storeUpCost())}</button>`}
+    </div>
+    <div class="sectionTitle">⚙️ 설비 강화</div>`;
     const sorted = UPGRADES.slice().sort((a, b) => (S.level >= a.unlock ? 0 : 1) - (S.level >= b.unlock ? 0 : 1));
     for (const u of sorted){
       const locked = S.level < u.unlock;
@@ -373,6 +387,7 @@ const UI = (() => {
       ['최고 콤보', '×' + st.bestCombo], ['발주 횟수', fmtNum(st.ordersPlaced) + '회'],
       ['골든 손님', fmtNum(st.goldenServed) + '명'], ['평판', (S.rep / 20).toFixed(1) + ' / 5.0'],
       ['영업일', S.day + '일차'], ['초당 수익', fmtMoney(S.rateEMA) + '/초'],
+      ['가게 등급', storeGradeName(S.storeLv) + ' (Lv.' + S.storeLv + ')'], ['판매가 배율', '×' + storeMult().toFixed(2)],
     ];
     for (const [k, v] of rows) h += `<div class="statBox"><div class="k">${k}</div><div class="v">${v}</div></div>`;
     h += `</div>`;
@@ -511,6 +526,17 @@ const UI = (() => {
     setTimeout(() => d.remove(), 2900);
   }
 
+  /* 가게 승급 오버레이 */
+  function storeUpPopup(lv, name){
+    const d = document.createElement('div');
+    d.className = 'lvup store';
+    d.innerHTML = `<div class="big">🏬 가게 승급! 등급 ${lv}</div>
+      <div class="unlocks"><span>${name}</span><br>
+      <span>판매가 +${Math.round(BAL.storeSaleBonus*(lv-1)*100)}% · 손님 +${Math.round(BAL.storeSpawnBonus*(lv-1)*100)}%</span></div>`;
+    document.body.appendChild(d);
+    setTimeout(() => d.remove(), 2600);
+  }
+
   /* 확인 모달들 */
   function prestigeConfirm(){
     const stars = prestigeStarsGain();
@@ -540,7 +566,7 @@ const UI = (() => {
     init, markDirty, lightTick, toast, moneyPulse,
     comboPop, comboEnd, setFever,
     showEventBanner, updateEventBanner, hideEventBanner,
-    chooseProduct, daySummary, welcomeBack, levelUpPopup,
+    chooseProduct, daySummary, welcomeBack, levelUpPopup, storeUpPopup,
     showModal, closeModal,
   };
 })();

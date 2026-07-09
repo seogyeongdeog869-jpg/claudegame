@@ -8,11 +8,11 @@ const SIM = {
   regs: [],              // {queue:[], current:null, botT:0}
   regFlash: [0, 0, 0],
   truck: null,           // {x, phase, t}
-  bubble: null,          // {x, y, vx, kind, life}
-  bubbleT: rand(25, 45),
   doorOpen: 0,
   stocker: { active: false, x: 300, y: 600, tx: 300, ty: 600, ph: 0, moving: false, t: 0 },
   managerT: 0,
+  promoterT: 8,          // 홍보 알바 미니 러시 타이머
+  promoter: { ph: 0, emote: 0 },
   event: null,           // {def, t}
   eventT: rand(150, 260),
   combo: 0, comboT: 0,
@@ -222,7 +222,7 @@ function scanOne(regIdx, manual){
   if (!it) return false;
 
   const P = prodById(it.pid);
-  let mult = priceMult() * prestigeMult() * evPriceMult();
+  let mult = priceMult() * prestigeMult() * evPriceMult() * storeMult();
   if (c.golden) mult *= 3;
   let val = P.price * mult;
   let tip = 0;
@@ -232,7 +232,7 @@ function scanOne(regIdx, manual){
     SIM.combo++;
     SIM.comboT = comboWindow();
     if (SIM.combo > S.stats.bestCombo) S.stats.bestCombo = SIM.combo;
-    tip = P.price * mult * Math.min(SIM.combo, 60) * 0.01 * (SIM.fever > 0 ? 2 : 1);
+    tip = P.price * mult * Math.min(SIM.combo, 60) * 0.01 * tipMult() * (SIM.fever > 0 ? 2 : 1);
     if (SIM.combo === BAL.feverAt && SIM.fever <= 0) startFever();
     UI.comboPop(SIM.combo);
     if (SIM.combo % 10 === 0) addShake(3);
@@ -542,9 +542,30 @@ function tickStaff(dt){
       }
     }
   }
+
+  // 홍보 알바 — 주기적 미니 러시 (전단지)
+  const promo = S.staff.promoter;
+  if (promo && promo.n > 0){
+    SIM.promoter.ph += dt;
+    if (SIM.promoter.emote > 0) SIM.promoter.emote -= dt;
+    SIM.promoterT -= dt;
+    if (SIM.promoterT <= 0){
+      SIM.promoterT = STAFF_DEFS.promoter.interval(promo.lv);
+      const n = STAFF_DEFS.promoter.rush(promo.lv);
+      let spawned = 0;
+      for (let i = 0; i < n; i++){
+        if (SIM.customers.length < BAL.maxCustomers){ spawnCustomer(); spawned++; }
+      }
+      if (spawned > 0){
+        SIM.promoter.emote = 2.2;
+        bump('promoRush');
+        FX.text(180, 470, '📣 손님 몰이!', '#5aa7ff', 15);
+      }
+    }
+  }
 }
 
-/* ---------- 랜덤 이벤트 / 보너스 버블 ---------- */
+/* ---------- 랜덤 이벤트 ---------- */
 function tickEvents(dt){
   if (SIM.event){
     SIM.event.t -= dt;
@@ -565,39 +586,6 @@ function tickEvents(dt){
       addShake(3);
     }
   }
-
-  // 보너스 버블
-  if (SIM.bubble){
-    const b = SIM.bubble;
-    b.x += b.vx * dt;
-    b.life -= dt;
-    if (b.x > W + 60 || b.life <= 0) SIM.bubble = null;
-  } else {
-    SIM.bubbleT -= dt;
-    if (SIM.bubbleT <= 0){
-      SIM.bubbleT = rand(40, 85);
-      SIM.bubble = {
-        x: -40, y: rand(200, 420),
-        vx: rand(55, 85),
-        kind: Math.random() < 0.15 ? 'gift' : 'money',
-        life: 25,
-      };
-    }
-  }
-}
-function clickBubble(){
-  const b = SIM.bubble;
-  if (!b) return;
-  SIM.bubble = null;
-  const base = Math.max(600, Math.floor(S.rateEMA * 45));
-  const gain = b.kind === 'gift' ? base * 4 : base;
-  addMoney(gain, b.x, b.y);
-  bump('bonusClicked');
-  SND.pop();
-  FX.burst(b.x, b.y, b.kind === 'gift' ? '#b58cff' : '#ffd54a', 18);
-  FX.confetti(b.x, b.y, 14);
-  addShake(3);
-  UI.toast(`${b.kind === 'gift' ? '🎁 선물 상자' : '💰 행운의 돈다발'} +${fmtMoney(gain)}!`, 'gold');
 }
 
 /* ---------- 하루 사이클 ---------- */
@@ -684,6 +672,25 @@ function buyUpgrade(id){
   SND.hire();
   UI.toast(`${u.icon} [${u.name}] Lv.${lvl + 1} 구매!`, 'gold');
   FX.burst(W / 2, 300, '#ffd54a', 16);
+  UI.markDirty();
+  return true;
+}
+
+/* ---------- 가게 등급 승급 (돈으로 매장 렙업) ---------- */
+function buyStoreGrade(){
+  if (S.storeLv >= BAL.maxStore){ SND.error(); UI.toast('🏆 이미 최고 등급이에요!', 'gold'); return false; }
+  const cost = storeUpCost();
+  if (!trySpend(cost)) return false;
+  S.storeLv++;
+  bump('storeUps');
+  ensureShelves();
+  const nm = storeGradeName(S.storeLv);
+  SND.level();
+  addXP(15 + S.storeLv * 6);                 // 승급 시 경험치도 약간
+  UI.storeUpPopup(S.storeLv, nm);
+  UI.toast(`🏬 가게 승급! [${nm}] 등급 ${S.storeLv} — 판매가·손님 상승!`, 'gold');
+  FX.confetti(W / 2, 250, 80);
+  addShake(6);
   UI.markDirty();
   return true;
 }

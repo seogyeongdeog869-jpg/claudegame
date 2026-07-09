@@ -11,6 +11,7 @@ function defaultState(){
     v: 1,
     money: BAL.startMoney,
     level: 1, xp: 0,
+    storeLv: 1,                     // 가게 등급 (돈으로 승급)
     rep: 50,
     day: 1, time: 9 * 60,          // 게임 분 (09:00 시작)
     shelves: [],                    // {pid:null|string, stock:number}
@@ -18,9 +19,10 @@ function defaultState(){
     orders: [],                     // {pid, qty, t(남은 초), total(전체 초)}
     up: {},                         // 업그레이드: id -> 레벨
     staff: {
-      cashier: { n: 0, lv: 1 },
-      stocker: { n: 0, lv: 1 },
-      manager: { n: 0, lv: 1 },
+      cashier:  { n: 0, lv: 1 },
+      stocker:  { n: 0, lv: 1 },
+      manager:  { n: 0, lv: 1 },
+      promoter: { n: 0, lv: 1 },
     },
     questIdx: 0, questReached: false,
     ach: {},                        // 업적: id -> 달성 티어 수
@@ -30,6 +32,7 @@ function defaultState(){
       itemsSold: 0, customersServed: 0, customersLost: 0,
       ordersPlaced: 0, restocks: 0, upgradesBought: 0,
       bestCombo: 0, questsDone: 0, goldenServed: 0, bonusClicked: 0,
+      storeUps: 0, promoRush: 0,
       per: {},                      // pid -> 판매 수량
     },
     dayRevenue: 0, dayExpense: 0,
@@ -52,8 +55,9 @@ function loadGame(){
   if (!saved || saved.v !== def.v){ S = def; return false; }
   // 얕은 병합 + 중요 객체는 개별 병합 (버전 간 호환)
   S = Object.assign(def, saved);
+  S.storeLv = saved.storeLv || 1;
   S.staff   = Object.assign(def.staff, saved.staff || {});
-  ['cashier','stocker','manager'].forEach(k=>{
+  ['cashier','stocker','manager','promoter'].forEach(k=>{
     S.staff[k] = Object.assign({ n:0, lv:1 }, S.staff[k] || {});
   });
   S.stats    = Object.assign(defaultState().stats, saved.stats || {});
@@ -84,19 +88,31 @@ function whIncoming(){ return S.orders.reduce((a, o) => a + o.qty, 0); }
 function whFree(){ return Math.max(0, whCap() - whUsed() - whIncoming()); }
 function regCount(){ return 1 + upLv('register'); }
 function orderSlots(){ return 1 + upLv('orderSlot'); }
-function priceMult(){ return 1 + 0.05 * upLv('pos'); }
+function priceMult(){ return 1 + 0.05 * upLv('pos') + 0.03 * upLv('showcase'); }
 function scannerBonus(){ return 1 + 0.08 * upLv('scanner'); }
 function comboWindow(){ return BAL.comboWindow + 0.06 * upLv('scanner'); }
 function orderCostMult(){ return 1 - 0.03 * upLv('bulk'); }
 function deliveryMult(){ return Math.max(0.35, 1 - 0.06 * upLv('delivery')); }
 function patienceMult(){ return 1 + 0.10 * upLv('interior'); }
-function repGainMult(){ return 1 + 0.10 * upLv('interior'); }
+function repGainMult(){ return 1 + 0.10 * upLv('interior') + 0.06 * upLv('security'); }
+function tipMult(){ return 1 + 0.05 * upLv('security'); }
 function basketMult(){ return 1 + 0.06 * upLv('basket'); }
 function prestigeMult(){ return 1 + 0.02 * S.prestige.stars; }
+/* 가게 등급 판매 배율 */
+function storeMult(){ return 1 + BAL.storeSaleBonus * (S.storeLv - 1); }
+function storeUpCost(){ return BAL.storeUpCost(S.storeLv); }
+/* 홍보 알바 상시 손님 배율 */
+function promoterMult(){
+  const st = S.staff.promoter;
+  return (st && st.n > 0) ? 1 + 0.05 * (st.lv + 1) : 1;
+}
 function spawnMult(){
   return (1 + 0.08 * upLv('marketing'))
+       * (1 + 0.04 * upLv('membership'))
        * (1 + 0.03 * (S.level - 1))
-       * (1 + 0.01 * S.prestige.stars);
+       * (1 + BAL.storeSpawnBonus * (S.storeLv - 1))
+       * (1 + 0.01 * S.prestige.stars)
+       * promoterMult();
 }
 function unlockedProducts(){ return PRODUCTS.filter(p => S.level >= p.unlock); }
 

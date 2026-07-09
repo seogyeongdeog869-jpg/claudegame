@@ -345,6 +345,22 @@ function drawStructure(hour){
   CX.font = '900 19px Pretendard, sans-serif';
   CX.fillText('24', W / 2 + 168, 90);
 
+  // ---- 가게 등급 배너 ----
+  if (typeof S !== 'undefined' && S){
+    const gLv = S.storeLv || 1;
+    const gName = storeGradeName(gLv);
+    const label = `⭐ ${gName} · 등급 ${gLv}`;
+    CX.font = '800 13px Pretendard, sans-serif';
+    const pw = CX.measureText(label).width + 26;
+    CX.fillStyle = 'rgba(20,26,44,.92)';
+    CX.beginPath(); CX.roundRect(W / 2 - pw / 2, 116, pw, 20, 10); CX.fill();
+    CX.strokeStyle = 'rgba(255,213,74,.7)'; CX.lineWidth = 1.5;
+    CX.beginPath(); CX.roundRect(W / 2 - pw / 2, 116, pw, 20, 10); CX.stroke();
+    CX.fillStyle = '#ffd54a';
+    CX.textAlign = 'center'; CX.textBaseline = 'middle';
+    CX.fillText(label, W / 2, 127);
+  }
+
   // ---- 형광등 ----
   for (let i = 0; i < 4; i++){
     const lx = 200 + i * 280;
@@ -686,26 +702,30 @@ function drawManagerDesk(){
   CX.fillRect(x - 9, y - 43, 24, 12);
 }
 
-/* ---------- 보너스 버블 ---------- */
-function drawBubble(b){
-  const wob = Math.sin(performance.now() / 240) * 8;
-  const y = b.y + wob;
+/* ---------- 홍보 알바 (매장 앞 전단지) ---------- */
+function drawPromoter(){
+  const x = 178, y = 500;
+  const wave = Math.sin(SIM.promoter.ph * 6) * 0.35;
+  drawPerson({
+    x, y, ph: SIM.promoter.ph, moving: false,
+    look: { skin:'#f2c29b', hair:'#5a3d2a', hairStyle:3, shirt:'#ffa63c', pants:'#39445f' },
+    isStaff: true,
+  });
+  // 흔드는 팻말
   CX.save();
-  const g = CX.createRadialGradient(b.x, y, 4, b.x, y, 34);
-  g.addColorStop(0, 'rgba(255,213,74,.5)');
-  g.addColorStop(1, 'rgba(255,213,74,0)');
-  CX.fillStyle = g;
-  CX.beginPath(); CX.arc(b.x, y, 34, 0, 7); CX.fill();
-  CX.globalAlpha = 0.92;
-  CX.fillStyle = b.kind === 'gift' ? 'rgba(181,140,255,.28)' : 'rgba(255,213,74,.25)';
-  CX.beginPath(); CX.arc(b.x, y, 26, 0, 7); CX.fill();
-  CX.strokeStyle = b.kind === 'gift' ? '#b58cff' : '#ffd54a';
-  CX.lineWidth = 2.5;
-  CX.beginPath(); CX.arc(b.x, y, 26, 0, 7); CX.stroke();
-  CX.font = '26px sans-serif';
+  CX.translate(x + 15, y - 34);
+  CX.rotate(wave);
+  CX.fillStyle = '#6b4a2f'; CX.fillRect(-1.5, 0, 3, 22);
+  CX.fillStyle = '#fff'; CX.fillRect(-15, -18, 30, 20);
+  CX.strokeStyle = '#e05666'; CX.lineWidth = 2; CX.strokeRect(-15, -18, 30, 20);
+  CX.fillStyle = '#e05666'; CX.font = '900 12px Pretendard, sans-serif';
   CX.textAlign = 'center'; CX.textBaseline = 'middle';
-  CX.fillText(b.kind === 'gift' ? '🎁' : '💰', b.x, y + 1);
+  CX.fillText('SALE', 0, -8);
   CX.restore();
+  if (SIM.promoter.emote > 0){
+    CX.font = '20px sans-serif'; CX.textAlign = 'center'; CX.textBaseline = 'middle';
+    CX.fillText('📣', x - 16, y - 52 + Math.sin(performance.now()/160)*2);
+  }
 }
 
 /* ---------- 메인 드로우 ---------- */
@@ -742,6 +762,7 @@ function draw(dt){
     for (const c of SIM.customers) ents.push({ y: c.y, fn: () => drawPerson(c) });
     if (SIM.stocker.active) ents.push({ y: SIM.stocker.y, fn: () => drawStocker(SIM.stocker) });
     if (S.staff.manager.n > 0) ents.push({ y: 692, fn: drawManagerDesk });
+    if (S.staff.promoter && S.staff.promoter.n > 0) ents.push({ y: 500, fn: drawPromoter });
   }
   ents.sort((a, b) => a.y - b.y);
   for (const e of ents) e.fn();
@@ -752,9 +773,6 @@ function draw(dt){
     CX.fillStyle = `rgba(10,14,42,${dk * 0.22})`;
     CX.fillRect(0, 0, W, H);
   }
-
-  // 보너스 버블
-  if (typeof SIM !== 'undefined' && SIM.bubble) drawBubble(SIM.bubble);
 
   // 파티클
   FX.update(dt);
@@ -794,9 +812,4 @@ function pickRegister(x, y){
     if (x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h) return r;
   }
   return -1;
-}
-function pickBubble(x, y){
-  if (typeof SIM === 'undefined' || !SIM.bubble) return false;
-  const b = SIM.bubble;
-  return Math.hypot(x - b.x, y - b.y) < 42;
 }

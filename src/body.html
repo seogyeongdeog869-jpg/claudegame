@@ -1,0 +1,102 @@
+<canvas id="game"></canvas>
+
+<div id="loading">
+  <div class="spinner"></div>
+  <div>공장 가동 준비 중...</div>
+</div>
+
+<div id="uiRoot">
+  <div id="topbar">
+    <div id="hpBox">❤ <div id="hpBar"><div id="hpFill"></div></div><span id="hpText"></span></div>
+    <div id="resProg"></div>
+    <div id="clock"></div>
+    <div id="killCount"></div>
+  </div>
+  <div id="minimapBox"><canvas id="minimap" width="190" height="190"></canvas></div>
+  <div id="alertsBox"></div>
+  <div id="hotbar"></div>
+  <div id="toast"></div>
+
+  <div id="invWin" class="win"></div>
+  <div id="machWin" class="win"></div>
+  <div id="techWin" class="win"></div>
+</div>
+
+<div id="cursorItem"></div>
+<div id="tooltip"></div>
+
+<div id="titleOverlay" class="overlay">
+  <div class="panel">
+    <h1 class="gametitle">FACTORY FRONTIER</h1>
+    <div class="subtitle">자동화 공장 건설 게임 — 팩토리오 스타일</div>
+    <button id="btnNew" class="menubtn primary">🏭 새 게임</button>
+    <button id="btnContinue" class="menubtn">💾 이어하기</button>
+    <button id="btnHelp" class="menubtn">📖 조작법</button>
+    <label class="optrow">
+      <input type="checkbox" id="titleEnemies" checked>
+      <span>괴물(바이터) 활성화
+        <span class="optdesc">끄면 적이 등장하지 않는 평화 모드로 시작합니다. 게임 중 ESC 설정에서 언제든 켜고 끌 수 있습니다.</span>
+      </span>
+    </label>
+  </div>
+</div>
+
+<div id="menuOverlay" class="overlay">
+  <div class="panel">
+    <h2 class="bigmsg">일시 정지</h2>
+    <button id="btnResume" class="menubtn primary">▶ 계속하기</button>
+    <button id="btnSave" class="menubtn">💾 저장 (F5)</button>
+    <button id="btnMenuHelp" class="menubtn">📖 조작법</button>
+    <label class="optrow">
+      <input type="checkbox" id="optEnemies">
+      <span>괴물(바이터) 활성화
+        <span class="optdesc">끄면 모든 바이터와 둥지가 사라집니다. 켜면 먼 곳에 둥지가 다시 생성됩니다.</span>
+      </span>
+    </label>
+    <label class="optrow">
+      <input type="checkbox" id="optSound">
+      <span>효과음</span>
+    </label>
+    <button id="btnTitle" class="menubtn">🚪 저장 후 타이틀로</button>
+  </div>
+</div>
+
+<div id="helpOverlay" class="overlay">
+  <div class="panel">
+    <h2 class="bigmsg">조작법</h2>
+    <div class="helpbox">
+      <b>이동</b> — <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 또는 방향키 · <kbd>휠</kbd> 줌<br>
+      <b>채굴/철거</b> — <kbd>우클릭 홀드</kbd> 광석·나무·바위 채굴, 건물 회수<br>
+      <b>설치</b> — 핫바에서 건물 선택(<kbd>1</kbd>~<kbd>0</kbd> 또는 클릭) 후 <kbd>좌클릭</kbd>, <kbd>R</kbd> 회전, <kbd>Q</kbd> 선택 해제<br>
+      <b>건물 열기</b> — 건물에 <kbd>좌클릭</kbd> (연료·재료 넣기, Shift+클릭 빠른 이동)<br>
+      <b>인벤토리/제작</b> — <kbd>E</kbd> · <b>연구</b> — <kbd>T</kbd> · <b>일시정지</b> — <kbd>ESC</kbd> · <b>저장</b> — <kbd>F5</kbd><br>
+      <b>공격</b> — <kbd>Space</kbd> 근처 바이터 자동 사격 (탄약 필요)<br>
+      <br>
+      <b>🏭 공장의 기본</b><br>
+      ① 화력 채굴기를 광석 위에 설치하고 석탄을 넣으세요.<br>
+      ② 채굴기 출력 방향에 용광로나 벨트를 두면 광석이 자동으로 흘러갑니다.<br>
+      ③ 용광로에 연료를 넣으면 철판/구리판을 제련합니다.<br>
+      ④ 삽입기는 뒤 칸에서 앞 칸으로 아이템을 옮깁니다 (벨트→기계, 기계→벨트).<br>
+      ⑤ 연구소를 짓고 자동화 과학팩을 공급해 기술을 연구하세요.<br>
+      ⑥ 모든 연구를 완료하면 승리합니다!
+    </div>
+    <button id="btnHelpClose" class="menubtn primary">닫기</button>
+  </div>
+</div>
+
+<div id="deathOverlay" class="overlay">
+  <div class="panel">
+    <h2 class="bigmsg" style="color:#ff6a4a">💀 사망했습니다</h2>
+    <p style="color:#9aa3b6">공장은 계속 돌아갑니다. 다시 일어나세요.</p>
+    <button id="btnRespawn" class="menubtn primary">부활하기</button>
+  </div>
+</div>
+
+<div id="winOverlay" class="overlay">
+  <div class="panel">
+    <h2 class="bigmsg" style="color:#ffd23e">🏆 모든 연구 완료!</h2>
+    <p style="color:#9aa3b6">당신의 공장이 기술의 정점에 도달했습니다.</p>
+    <p id="winStats" style="color:#c8cdd8"></p>
+    <button id="btnWinClose" class="menubtn primary">계속 플레이</button>
+  </div>
+</div>

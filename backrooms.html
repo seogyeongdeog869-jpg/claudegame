@@ -699,7 +699,7 @@ function movePlayer(dt){
   if(moving){
     // camera looks along (-sin yaw, -cos yaw) in this convention
     const fx = -sy, fz = -cy, rx = cy, rz = -sy;
-    ax = (fx*fwd - rx*str); az = (fz*fwd - rz*str);
+    ax = (fx*fwd + rx*str); az = (fz*fwd + rz*str);
     const l = Math.hypot(ax, az); ax/=l; az/=l;
   }
   player.vx += ax * 42 * dt; player.vz += az * 42 * dt;

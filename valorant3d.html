@@ -173,6 +173,32 @@ html,body{height:100%;background:#0f1923;color:#ece8e1;font-family:'Segoe UI',sy
 @keyframes kbpop{0%{opacity:0;transform:translateX(-50%) scale(.4)}12%{opacity:1;transform:translateX(-50%) scale(1.05)}20%{transform:translateX(-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translateX(-50%) scale(1)}}
 #kbtext{font-size:15px;font-weight:900;letter-spacing:2px;text-shadow:0 2px 8px #000}
 #endrp{font-size:15px;color:#ffd75a;font-weight:800}
+/* 기기 선택 */
+#devicepick{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;background:radial-gradient(1200px 800px at 50% 30%,rgba(30,44,58,.99),rgba(10,15,22,1) 72%)}
+#devrow{display:flex;gap:22px;flex-wrap:wrap;justify-content:center}
+.devbtn{pointer-events:auto;cursor:pointer;background:#1c2632;border:2px solid #2e3b47;color:#ece8e1;width:210px;padding:28px 18px;font-family:inherit;display:flex;flex-direction:column;align-items:center;gap:8px;transition:.14s}
+.devbtn:hover,.devbtn.sel{border-color:#ff4655;background:#26323e;transform:translateY(-3px)}
+.devbtn .devico{font-size:54px}
+.devbtn b{font-size:22px;letter-spacing:2px}
+.devbtn span{font-size:12px;color:#8b97a3}
+/* 모바일 컨트롤 */
+#mobilectrl{position:fixed;inset:0;z-index:6;display:none;touch-action:none;-webkit-user-select:none;user-select:none}
+#mobilectrl.on{display:block}
+#joy{position:absolute;left:26px;bottom:30px;width:150px;height:150px;border-radius:50%;background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.22);pointer-events:auto}
+#joyknob{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px 0 0 -31px;border-radius:50%;background:rgba(220,235,245,.32);border:2px solid rgba(255,255,255,.4)}
+#mFire{position:absolute;right:28px;bottom:36px;width:118px;height:118px;border-radius:50%;background:rgba(255,70,85,.4);border:3px solid rgba(255,90,105,.85);color:#fff;font-weight:900;font-size:17px;font-family:inherit;pointer-events:auto}
+#mFire:active{background:rgba(255,70,85,.7)}
+.mbtn{position:absolute;pointer-events:auto;width:62px;height:62px;border-radius:50%;background:rgba(18,26,36,.62);border:2px solid rgba(120,200,240,.45);color:#dce8f2;font-weight:900;font-size:16px;font-family:inherit}
+.mbtn:active{background:rgba(63,208,201,.5)}
+.mbtn.ult{border-color:rgba(255,215,90,.7);color:#ffd75a}
+.mbtn.ult:active{background:rgba(255,215,90,.5)}
+#mAction{background:rgba(255,215,90,.35);border-color:rgba(255,215,90,.8);color:#fff;font-size:15px}
+/* 전술맵 모바일 버튼 */
+#tacbtns{position:absolute;bottom:4%;left:50%;transform:translateX(-50%);display:none;gap:16px}
+#tacbtns.on{display:flex}
+#tacbtns button{pointer-events:auto;cursor:pointer;font-family:inherit;font-weight:800;font-size:16px;padding:12px 30px;border:none;color:#fff}
+#tacConfirm{background:#4ae8a0;color:#0f1923}
+#tacCancel{background:#ff4655}
 </style>
 </head>
 <body>
@@ -201,6 +227,28 @@ html,body{height:100%;background:#0f1923;color:#ece8e1;font-family:'Segoe UI',sy
 <div id="tacwrap"><canvas id="tacmap"></canvas>
   <div id="tactitle"></div>
   <div id="tachint">좌클릭: 설치 &nbsp;·&nbsp; 우클릭 / ESC: 취소</div>
+  <div id="tacbtns"><button id="tacConfirm">설치</button><button id="tacCancel">취소</button></div>
+</div>
+<!-- 모바일 터치 컨트롤 -->
+<div id="mobilectrl">
+  <div id="joy"><div id="joyknob"></div></div>
+  <button id="mFire">발사</button>
+  <button class="mbtn mAbil" data-k="q" style="right:132px;bottom:206px">Q</button>
+  <button class="mbtn mAbil" data-k="e" style="right:200px;bottom:150px">E</button>
+  <button class="mbtn mAbil ult" data-k="x" style="right:250px;bottom:70px">X</button>
+  <button class="mbtn" id="mReload" style="right:40px;bottom:230px">R</button>
+  <button class="mbtn" id="mAction" style="left:50%;bottom:26px;transform:translateX(-50%);width:88px;height:88px;display:none">설치</button>
+  <button class="mbtn" id="mBuy" style="right:20px;top:70px;width:70px">구매</button>
+  <button class="mbtn" id="mJump" style="display:none"></button>
+</div>
+<!-- 기기 선택 -->
+<div id="devicepick">
+  <div class="logo" style="font-size:40px">VALORANT 3D</div>
+  <div class="sub">플레이 방식을 선택하세요</div>
+  <div id="devrow">
+    <button class="devbtn" data-dev="pc"><div class="devico">🖥️</div><b>PC</b><span>키보드 + 마우스</span></button>
+    <button class="devbtn" data-dev="mobile"><div class="devico">📱</div><b>모바일</b><span>조이스틱 + 터치</span></button>
+  </div>
 </div>
 <div id="pauseov"><b>클릭하여 조준 모드로 복귀</b><span>ESC 를 누르면 마우스가 해제됩니다</span>
   <div class="sensbox"><label>마우스 감도</label><input type="range" class="sensrange" min="20" max="300" step="5" value="100"><span class="sensval">1.00x</span></div>
@@ -1766,6 +1814,7 @@ const keys={};
 const mouse={down:false};
 let shootQueued=false;
 let astarBudget=0;
+let joyX=0, joyY=0; // 모바일 이동 조이스틱 (-1..1)
 let yaw=0,pitch=0;
 const SENS=0.0024;
 let sensMul=1;
@@ -1797,6 +1846,7 @@ addEventListener('mousedown',e=>{
   // 오버레이(구매/보관함/상점/홈/매칭/선택) 열려있으면 무시 (DOM 버튼이 처리)
   if(document.querySelector('.overlay.show')||(typeof buyOpen!=='undefined'&&buyOpen))return;
   if(G.state==='select'||G.state==='matchEnd')return;
+  if(G.device==='mobile')return; // 모바일은 터치 컨트롤 사용
   if(e.button===0){
     if(!document.pointerLockElement){lockPointer();return;}
     mouse.down=true;shootQueued=true;
@@ -1873,7 +1923,7 @@ const MODES={
 const G={state:'select',modeKey:'swift',round:0,myScore:0,enemyScore:0,mySide:'ATK',
   freezeT:0,roundT:0,roundEndT:0,atkSite:null,winMsg:'',intel:{x:0,y:0,t:0},
   mapIdx:0,mapName:'',rankApplied:false,rankDelta:0,rankNote:'',
-  mapCast:null};
+  mapCast:null,device:'pc'};
 /* 전술 맵 커서 (스크린 픽셀) */
 const tac={mx:innerWidth/2,my:innerHeight/2,rect:{x:0,y:0,w:0,h:0}};
 
@@ -3043,10 +3093,13 @@ function updateHuman(p,dt){
   const f={x:Math.cos(yaw),y:Math.sin(yaw)};
   const r={x:-Math.sin(yaw),y:Math.cos(yaw)};
   let fw=0,sd=0;
-  if(keys['KeyW'])fw+=1;
-  if(keys['KeyS'])fw-=1;
-  if(keys['KeyD'])sd+=1;
-  if(keys['KeyA'])sd-=1;
+  if(G.device==='mobile'){fw=-joyY;sd=joyX;}
+  else{
+    if(keys['KeyW'])fw+=1;
+    if(keys['KeyS'])fw-=1;
+    if(keys['KeyD'])sd+=1;
+    if(keys['KeyA'])sd-=1;
+  }
   mx=f.x*fw+r.x*sd;my=f.y*fw+r.y*sd;
   const channeling=(spike.planter===p)||(spike.defuser===p);
   if(channeling||p.stunT>0){mx=0;my=0;}
@@ -4731,9 +4784,10 @@ function updateHUD(dt){
   el.ch.style.display=me.alive?'block':'none';
   hmT=Math.max(0,hmT-dt);
   el.hitmark.style.opacity=hmT>0?Math.min(1,hmT/0.12):0;
-  // 포인터 락 안내
+  // 포인터 락 안내 (모바일 제외)
   const playing=G.state!=='select'&&G.state!=='matchEnd';
-  el.pauseov.style.display=(playing&&!document.pointerLockElement)?'flex':'none';
+  el.pauseov.style.display=(G.device!=='mobile'&&playing&&!document.pointerLockElement)?'flex':'none';
+  updateMobileUI();
   drawMinimap();
 }
 function showEndScreen(){
@@ -4836,6 +4890,87 @@ document.querySelectorAll('.sensrange').forEach(r=>{
   r.addEventListener('input',()=>{setSens(parseInt(r.value,10)/100);syncSensUI();});
 });
 syncSensUI();
+
+/* ================= 기기 선택 + 모바일 컨트롤 ================= */
+const isTouch=('ontouchstart' in window)||navigator.maxTouchPoints>0;
+document.querySelectorAll('.devbtn').forEach(b=>{
+  const pick=()=>{G.device=b.dataset.dev;initAudio();$('devicepick').style.display='none';refreshHomeChips();
+    if(G.device==='mobile'){document.querySelectorAll('.sensbox label').forEach(l=>l.textContent='조준 감도');}};
+  b.addEventListener('click',pick);
+});
+if(isTouch){const mb=document.querySelector('.devbtn[data-dev="mobile"]');if(mb)mb.classList.add('sel');}
+
+const mctrl=$('mobilectrl'), joyEl=$('joy'), joyknob=$('joyknob'), mFire=$('mFire'), mAction=$('mAction');
+let joyId=null,joyCX=0,joyCY=0,lookId=null,lookX=0,lookY=0;
+const TOUCHSENS=0.006;
+function elIsBtn(el){return el&&(el.id==='mFire'||el.classList.contains('mbtn'));}
+function joyStart(t){const r=joyEl.getBoundingClientRect();joyCX=r.left+r.width/2;joyCY=r.top+r.height/2;joyId=t.identifier;joyMove(t);}
+function joyMove(t){
+  let dx=t.clientX-joyCX,dy=t.clientY-joyCY;const mx=joyEl.offsetWidth/2;const d=Math.hypot(dx,dy);
+  if(d>mx){dx=dx/d*mx;dy=dy/d*mx;}
+  joyknob.style.transform=`translate(${dx}px,${dy}px)`;
+  joyX=dx/mx;joyY=dy/mx;
+  if(Math.hypot(joyX,joyY)<0.2){joyX=0;joyY=0;}
+}
+function joyEnd(){joyId=null;joyX=0;joyY=0;joyknob.style.transform='translate(0,0)';}
+function inJoy(x,y){const r=joyEl.getBoundingClientRect();return x>=r.left-20&&x<=r.right+20&&y>=r.top-20&&y<=r.bottom+20;}
+mctrl.addEventListener('touchstart',e=>{
+  initAudio();
+  for(const t of e.changedTouches){
+    if(joyId===null&&inJoy(t.clientX,t.clientY)){joyStart(t);continue;}
+    if(elIsBtn(document.elementFromPoint(t.clientX,t.clientY)))continue;
+    if(lookId===null){lookId=t.identifier;lookX=t.clientX;lookY=t.clientY;}
+  }
+},{passive:false});
+mctrl.addEventListener('touchmove',e=>{
+  e.preventDefault();
+  for(const t of e.changedTouches){
+    if(t.identifier===joyId)joyMove(t);
+    else if(t.identifier===lookId){
+      const dx=t.clientX-lookX,dy=t.clientY-lookY;lookX=t.clientX;lookY=t.clientY;
+      if(G.mapCast){tac.mx=t.clientX;tac.my=t.clientY;}
+      else{yaw+=dx*TOUCHSENS*sensMul;pitch=clamp(pitch-dy*TOUCHSENS*sensMul,-1.45,1.45);}
+    }
+  }
+},{passive:false});
+function mEnd(e){for(const t of e.changedTouches){if(t.identifier===joyId)joyEnd();if(t.identifier===lookId)lookId=null;}}
+mctrl.addEventListener('touchend',mEnd);mctrl.addEventListener('touchcancel',mEnd);
+function fireDown(e){e.preventDefault();e.stopPropagation();mouse.down=true;shootQueued=true;}
+function fireUp(e){e.preventDefault();mouse.down=false;}
+mFire.addEventListener('touchstart',fireDown,{passive:false});mFire.addEventListener('touchend',fireUp);mFire.addEventListener('touchcancel',fireUp);
+mFire.addEventListener('mousedown',fireDown);mFire.addEventListener('mouseup',fireUp);
+document.querySelectorAll('.mAbil').forEach(b=>{
+  const code=b.dataset.k==='q'?'KeyQ':b.dataset.k==='e'?'KeyE':'KeyX';
+  const h=e=>{e.preventDefault();e.stopPropagation();onKeyPress(code);};
+  b.addEventListener('touchstart',h,{passive:false});b.addEventListener('mousedown',h);
+});
+{const h=e=>{e.preventDefault();e.stopPropagation();onKeyPress('KeyR');};$('mReload').addEventListener('touchstart',h,{passive:false});$('mReload').addEventListener('mousedown',h);}
+{const h=e=>{e.preventDefault();e.stopPropagation();if(G.state==='buy'){if(buyOpen)closeBuyMenu();else openBuyMenu();}};$('mBuy').addEventListener('touchstart',h,{passive:false});$('mBuy').addEventListener('mousedown',h);}
+function actDown(e){e.preventDefault();e.stopPropagation();if(mAction.dataset.act==='plant')keys['Digit4']=true;else if(mAction.dataset.act==='defuse')keys['KeyF']=true;}
+function actUp(e){e.preventDefault();keys['Digit4']=false;keys['KeyF']=false;}
+mAction.addEventListener('touchstart',actDown,{passive:false});mAction.addEventListener('touchend',actUp);mAction.addEventListener('touchcancel',actUp);
+mAction.addEventListener('mousedown',actDown);mAction.addEventListener('mouseup',actUp);
+// 전술맵 모바일 확인/취소
+$('tacConfirm').addEventListener('click',()=>confirmMapCast());
+$('tacCancel').addEventListener('click',()=>cancelMapCast());
+$('tacwrap').addEventListener('touchstart',e=>{if(G.mapCast){const t=e.changedTouches[0];if(!e.target.closest('#tacbtns')){tac.mx=t.clientX;tac.my=t.clientY;}}},{passive:true});
+$('tacwrap').addEventListener('touchmove',e=>{if(G.mapCast){const t=e.changedTouches[0];tac.mx=t.clientX;tac.my=t.clientY;}},{passive:true});
+function updateMobileUI(){
+  if(G.device!=='mobile'){mctrl.classList.remove('on');$('tacbtns').classList.remove('on');return;}
+  const playing=me&&(G.state==='live'||G.state==='planted'||G.state==='buy');
+  mctrl.classList.toggle('on',!!playing&&!G.mapCast);
+  $('tacbtns').classList.toggle('on',!!G.mapCast);
+  $('mBuy').style.display=(G.state==='buy')?'block':'none';
+  // 액션(설치/해체) 버튼 컨텍스트
+  let show=false,label='',act='';
+  if(me&&me.alive){
+    if(G.state==='live'&&!spike.planted&&spike.carrier===me&&siteZoneOf(me.x,me.y)){show=true;label='설치';act='plant';}
+    else if(spike.planted&&me.team==='DEF'&&dist(me.x,me.y,spike.x,spike.y)<60){show=true;label='해체';act='defuse';}
+  }
+  mAction.style.display=show?'block':'none';
+  mAction.textContent=label;mAction.dataset.act=act;
+  if(!show){keys['Digit4']=false;keys['KeyF']=false;}
+}
 
 /* ================= 보관함 (스킨) ================= */
 function openOverlay(id){$(id).classList.add('show');}

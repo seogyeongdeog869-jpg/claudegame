@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>🏭 자동화 공장</title>
+<link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">🏭</text></svg>'>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#12161c;font-family:system-ui,-apple-system,'Segoe UI','Malgun Gothic',sans-serif;color:#e8edf4}
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+#top{display:flex;align-items:center;gap:8px;padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top));background:#1b222c;border-bottom:1px solid #2b3542;z-index:5}
+#money{font-weight:800;font-size:17px;color:#ffd75e;white-space:nowrap}
+#quest{flex:1;font-size:12.5px;color:#aebccd;line-height:1.35;min-width:0}
+.iconBtn{background:#242e3b;border:1px solid #35424f;color:#e8edf4;border-radius:10px;width:38px;height:38px;font-size:17px;flex:none;cursor:pointer}
+#canvasWrap{flex:1;position:relative;min-height:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#toolbar{display:flex;gap:6px;padding:8px;padding-bottom:max(8px,env(safe-area-inset-bottom));background:#1b222c;border-top:1px solid #2b3542;overflow-x:auto;z-index:5}
+.tool{flex:1 0 auto;min-width:62px;display:flex;flex-direction:column;align-items:center;gap:2px;background:#242e3b;border:2px solid #35424f;border-radius:12px;padding:7px 8px;color:#e8edf4;cursor:pointer;user-select:none;-webkit-user-select:none}
+.tool .ic{font-size:20px;line-height:1.15}
+.tool .nm{font-size:11px;font-weight:700;white-space:nowrap}
+.tool .cost{font-size:10px;color:#ffd75e;white-space:nowrap}
+.tool.sel{border-color:#ffb84d;background:#3a3423}
+.tool:active{transform:scale(.95)}
+#toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:rgba(20,26,34,.94);border:1px solid #3a4656;padding:10px 18px;border-radius:12px;font-size:14px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .25s;z-index:20;text-align:center;max-width:90vw}
+#toast.show{opacity:1}
+#toast.big{font-size:17px;border-color:#ffb84d;color:#ffd75e;box-shadow:0 0 24px rgba(255,184,77,.25)}
+#modal{position:fixed;inset:0;background:rgba(8,11,15,.75);display:none;align-items:center;justify-content:center;z-index:30;padding:16px}
+#modal.show{display:flex}
+.panel{background:#1c2430;border:1px solid #35424f;border-radius:16px;max-width:540px;width:100%;max-height:86vh;overflow-y:auto;padding:20px}
+.panel h1{font-size:20px;margin-bottom:8px}
+.panel h2{font-size:14px;color:#ffb84d;margin:14px 0 5px}
+.panel p,.panel li{font-size:13.5px;color:#c3cedb;line-height:1.6}
+.panel ul{padding-left:18px}
+.chip{display:inline-block;background:#242e3b;border:1px solid #35424f;border-radius:6px;padding:2px 8px;font-size:12px;margin:2px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:-1px;margin-right:3px}
+.btnRow{display:flex;gap:8px;margin-top:16px}
+.btn{flex:1;padding:12px;border-radius:10px;border:none;font-size:15px;font-weight:800;cursor:pointer}
+.btn.primary{background:#ffb84d;color:#241a05}
+.btn.danger{background:#2b1d1d;color:#ff8a8a;border:1px solid #5a3030;flex:0 0 auto;padding:12px 14px}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top">
+    <div id="money">🪙 0</div>
+    <div id="quest"></div>
+    <button class="iconBtn" id="muteBtn" title="소리 켜기/끄기">🔊</button>
+    <button class="iconBtn" id="helpBtn" title="도움말">❓</button>
+  </div>
+  <div id="canvasWrap"><canvas id="cv"></canvas></div>
+  <div id="toolbar"></div>
+</div>
+<div id="toast"></div>
+<div id="modal">
+  <div class="panel">
+    <h1>🏭 자동화 공장에 오신 걸 환영합니다!</h1>
+    <p>광석을 캐고 → 가공하고 → 판매해서 골드를 모으세요. 공장은 당신이 쉬는 동안에도 자동으로 돌아갑니다!</p>
+    <h2>🔄 생산 흐름</h2>
+    <p>⛏️ 채굴기(광석 위) → ➡️ 벨트 → 🔥 용광로(광석→주괴) → ➡️ 벨트 → 💰 판매소</p>
+    <p>⚙️ 조립기: 철 주괴 1 + 구리 주괴 1 → 회로 (🪙80!)</p>
+    <p>건물의 <b>흰색 화살표</b>가 아이템이 나가는 방향입니다. 광석은 무한하니 마음껏 캐세요!</p>
+    <h2>🗺️ 광석 종류</h2>
+    <p>
+      <span class="chip"><span class="dot" style="background:#93a7bd"></span>철광석</span>
+      <span class="chip"><span class="dot" style="background:#e0834a"></span>구리광석</span>
+      <span class="chip"><span class="dot" style="background:#eec84f"></span>금광석 (희귀!)</span>
+    </p>
+    <h2>📱 모바일 조작</h2>
+    <ul>
+      <li>하단에서 건물 선택 → 화면 탭/드래그로 설치 (벨트는 드래그하면 방향 자동!)</li>
+      <li>두 손가락: 화면 이동 + 확대/축소</li>
+      <li>✋ 이동 모드: 한 손가락으로 화면 이동</li>
+      <li>설치된 벨트/건물을 같은 도구로 다시 탭하면 회전</li>
+    </ul>
+    <h2>🖥️ PC 조작</h2>
+    <ul>
+      <li>클릭/드래그 설치 · 휠 확대/축소 · 우클릭 드래그 또는 WASD로 화면 이동</li>
+      <li>단축키: <b>R</b> 회전 · <b>1~5</b> 건물 선택 · <b>X</b> 철거 · <b>Q</b> 이동 모드</li>
+    </ul>
+    <h2>💰 판매 가격</h2>
+    <p id="priceChips"></p>
+    <div class="btnRow">
+      <button class="btn primary" id="closeModalBtn">시작하기!</button>
+      <button class="btn danger" id="resetBtn">🗑️ 처음부터</button>
+    </div>
+  </div>
+</div>
+<script>
+'use strict';
+// ============ 상수 ============
+const TILE=48, MW=48, MH=48;
+const DIRS=[[1,0],[0,1],[-1,0],[0,-1]];
+const DIR_ARROWS=['→','↓','←','↑'];
+const BELT_SPEED=2.2; // 타일/초
+
+const ITEMS={
+  iron_ore:   {name:'철광석',   price:5,  c1:'#93a7bd', c2:'#5f6f83', shape:'ore'},
+  copper_ore: {name:'구리광석', price:5,  c1:'#e0834a', c2:'#9c5527', shape:'ore'},
+  gold_ore:   {name:'금광석',   price:20, c1:'#eec84f', c2:'#a8862a', shape:'ore'},
+  iron_ingot: {name:'철 주괴',  price:18, c1:'#d3dce6', c2:'#7f93a8', shape:'ingot'},
+  copper_ingot:{name:'구리 주괴',price:18, c1:'#f5a06a', c2:'#b06430', shape:'ingot'},
+  gold_ingot: {name:'금 주괴',  price:60, c1:'#ffd75e', c2:'#bd8f1d', shape:'ingot'},
+  circuit:    {name:'회로',     price:80, c1:'#46d97d', c2:'#1e7a44', shape:'circuit'},
+};
+const ORE_ITEM={1:'iron_ore',2:'copper_ore',3:'gold_ore'};
+const ORE_TILE_BG={1:'#39434f',2:'#463527',3:'#48402a'};
+const SMELT={
+  iron_ore:{out:'iron_ingot',time:2},
+  copper_ore:{out:'copper_ingot',time:2},
+  gold_ore:{out:'gold_ingot',time:3},
+};
+const BUILDS={
+  belt:   {name:'벨트',   cost:10,  icon:'➡️'},
+  miner:  {name:'채굴기', cost:60,  icon:'⛏️'},
+  smelter:{name:'용광로', cost:120, icon:'🔥'},
+  asm:    {name:'조립기', cost:300, icon:'⚙️'},
+  seller: {name:'판매소', cost:80,  icon:'💰'},
+};
+const MACH_COLORS={miner:['#6b4a26','#8a6335'],smelter:['#6e2f2b','#94443c'],asm:['#2c4a6e','#3d6592'],seller:['#2f5e38','#417f4c']};
+
+const QUESTS=[
+  {desc:'광석 위에 ⛏️ 채굴기를 설치하세요', reward:100, check:e=>e.type==='place'&&e.b==='miner'},
+  {desc:'💰 판매소를 짓고 벨트로 연결해 아이템을 판매하세요', reward:150, check:e=>e.type==='sell'},
+  {desc:'🔥 용광로로 제련한 주괴를 판매하세요', reward:300, check:e=>e.type==='sell'&&e.item.endsWith('ingot')},
+  {desc:'⚙️ 조립기로 회로(철+구리 주괴)를 만들어 판매하세요', reward:600, check:e=>e.type==='sell'&&e.item==='circuit'},
+  {desc:'🪙 10,000 골드를 모으세요', reward:0, check:e=>e.type==='money'&&money>=10000},
+];
+
+// ============ 상태 ============
+let seed=0, ore=new Uint8Array(MW*MH);
+let buildings=new Map();
+let money=300, questIndex=0, stats={sold:0};
+let cam={x:MW*TILE/2, y:MH*TILE/2, z:1};
+let curTool='pan', curDir=0;
+let floats=[], hoverTile=null;
+let cssW=100, cssH=100, dpr=1;
+
+const idx=(x,y)=>y*MW+x;
+const inB=(x,y)=>x>=0&&y>=0&&x<MW&&y<MH;
+const bAt=(x,y)=>inB(x,y)?buildings.get(idx(x,y)):undefined;
+
+// ============ 맵 생성 ============
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function genMap(s){
+  ore=new Uint8Array(MW*MH);
+  const rnd=mulberry32(s);
+  let firstIron=null;
+  const clusters=[[1,9],[2,7],[3,4]];
+  for(const [type,count] of clusters){
+    for(let i=0;i<count;i++){
+      const cx=4+Math.floor(rnd()*(MW-8)), cy=4+Math.floor(rnd()*(MH-8));
+      const r=1.6+rnd()*2.2;
+      if(type===1&&!firstIron)firstIron={x:cx,y:cy};
+      for(let y=Math.max(0,cy-4);y<=Math.min(MH-1,cy+4);y++)
+        for(let x=Math.max(0,cx-4);x<=Math.min(MW-1,cx+4);x++){
+          const d=Math.hypot(x-cx,y-cy);
+          if(d<=r+(rnd()-0.5)*1.2)ore[idx(x,y)]=type;
+        }
+    }
+  }
+  return firstIron||{x:MW>>1,y:MH>>1};
+}
+
+// ============ 사운드 ============
+let audioCtx=null, muted=false;
+try{muted=localStorage.getItem('factory_muted')==='1'}catch(e){}
+function initAudio(){
+  if(!audioCtx){try{audioCtx=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}
+  if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume();
+}
+function tone(f,dur,type,vol,delay){
+  if(!audioCtx||muted)return;
+  type=type||'square';vol=vol||0.06;delay=delay||0;
+  const t0=audioCtx.currentTime+delay;
+  const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+  o.type=type;o.frequency.value=f;
+  g.gain.setValueAtTime(vol,t0);
+  g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
+  o.connect(g);g.connect(audioCtx.destination);
+  o.start(t0);o.stop(t0+dur+0.02);
+}
+const sfxPlace=()=>{tone(200,.07,'square',.06);tone(300,.06,'square',.05,.04)};
+const sfxDemol=()=>tone(140,.12,'triangle',.08);
+const sfxErr=()=>tone(110,.18,'sawtooth',.06);
+const sfxSell=()=>{tone(880,.08,'sine',.05);tone(1244,.1,'sine',.04,.05)};
+const sfxQuest=()=>[523,659,784,1047].forEach((f,i)=>tone(f,.14,'sine',.06,i*.09));
+const sfxRot=()=>tone(420,.05,'square',.04);
+
+// ============ 건물 ============
+function makeB(t,x,y,d){
+  const b={t,x,y,d};
+  if(t==='belt')b.item=null;
+  if(t==='miner'){b.timer=0;b.out=null}
+  if(t==='smelter'){b.in=null;b.proc=null;b.out=null}
+  if(t==='asm'){b.ir=0;b.cu=0;b.proc=null;b.out=null}
+  return b;
+}
+function accept(b,type){
+  switch(b.t){
+    case 'belt': if(!b.item){b.item={ty:type,p:0};return true}return false;
+    case 'seller': sell(type,b.x,b.y);return true;
+    case 'smelter': if(SMELT[type]&&!b.in){b.in=type;return true}return false;
+    case 'asm':
+      if(type==='iron_ingot'&&b.ir<2){b.ir++;return true}
+      if(type==='copper_ingot'&&b.cu<2){b.cu++;return true}
+      return false;
+    default: return false;
+  }
+}
+let lastSellSfx=0;
+function sell(type,x,y){
+  const p=ITEMS[type].price;
+  money+=p;stats.sold++;
+  floats.push({x:x*TILE+TILE/2,y:y*TILE+4,txt:'+'+p,age:0,color:'#ffd75e'});
+  const now=performance.now();
+  if(now-lastSellSfx>130){lastSellSfx=now;sfxSell()}
+  fireEvent({type:'sell',item:type});
+}
+function tryOut(b,field){
+  const f=bAt(b.x+DIRS[b.d][0],b.y+DIRS[b.d][1]);
+  if(f&&accept(f,b[field]))b[field]=null;
+}
+
+// ============ 퀘스트 ============
+function fireEvent(e){
+  if(questIndex>=QUESTS.length)return;
+  const q=QUESTS[questIndex];
+  if(q.check(e)){
+    questIndex++;
+    if(q.reward)money+=q.reward;
+    toast(questIndex>=QUESTS.length
+      ?'🏆 모든 목표 달성! 자유롭게 공장을 키워보세요!'
+      :'🎉 목표 달성!'+(q.reward?' +🪙'+q.reward:''),true);
+    sfxQuest();updateQuestUI();
+  }
+}
+function updateQuestUI(){
+  const el=document.getElementById('quest');
+  if(questIndex>=QUESTS.length){el.innerHTML='🏆 <b>모든 목표 달성!</b> 공장을 마음껏 확장하세요';return}
+  const q=QUESTS[questIndex];
+  el.innerHTML='📌 <b>'+q.desc+'</b>'+(q.reward?' <span style="color:#ffd75e">(보상 🪙'+q.reward+')</span>':'');
+}
+
+// ============ 설치/철거 ============
+function tryBuy(cost){
+  if(money<cost){toast('🪙 골드가 부족합니다!');sfxErr();return false}
+  money-=cost;return true;
+}
+function place(t,x,y,d){
+  if(!inB(x,y))return false;
+  if(t==='miner'&&!ore[idx(x,y)]){toast('⛏️ 채굴기는 광석 위에만 설치할 수 있어요!');sfxErr();return false}
+  if(!tryBuy(BUILDS[t].cost))return false;
+  buildings.set(idx(x,y),makeB(t,x,y,d));
+  sfxPlace();
+  fireEvent({type:'place',b:t});
+  return true;
+}
+function removeAt(x,y){
+  const b=bAt(x,y);
+  if(!b)return;
+  buildings.delete(idx(x,y));
+  const ref=Math.floor(BUILDS[b.t].cost/2);
+  money+=ref;
+  floats.push({x:x*TILE+TILE/2,y:y*TILE+4,txt:'+'+ref,age:0,color:'#9fb8ff'});
+  sfxDemol();
+}
+function dirFrom(dx,dy){return dx>0?0:dx<0?2:dy>0?1:3}
+let placeState=null;
+function applyTool(x,y,prev){
+  if(!inB(x,y))return;
+  const ex=bAt(x,y);
+  if(curTool==='delete'){removeAt(x,y);return}
+  if(curTool==='belt'){
+    let d=curDir;
+    if(prev){
+      d=dirFrom(x-prev.x,y-prev.y);
+      const pb=bAt(prev.x,prev.y);
+      if(pb&&pb.t==='belt'&&placeState&&placeState.placed.has(idx(prev.x,prev.y)))pb.d=d;
+    }
+    if(ex){
+      if(ex.t==='belt'){
+        if(prev){ex.d=d}
+        else{ex.d=(ex.d+1)%4;sfxRot()}
+      }
+      return;
+    }
+    if(place('belt',x,y,d)&&placeState)placeState.placed.add(idx(x,y));
+    return;
+  }
+  if(ex){
+    if(ex.t===curTool&&!prev){ex.d=(ex.d+1)%4;sfxRot()}
+    return;
+  }
+  place(curTool,x,y,curDir);
+}
+function walkApply(from,to){
+  let px=from.x,py=from.y,guard=0;
+  while((px!==to.x||py!==to.y)&&guard++<300){
+    let nx=px,ny=py;
+    if(px!==to.x)nx=px+Math.sign(to.x-px);
+    else ny=py+Math.sign(to.y-py);
+    applyTool(nx,ny,{x:px,y:py});
+    px=nx;py=ny;
+  }
+}
+
+// ============ 업데이트 ============
+const keys=new Set();
+function update(dt){
+  const sp=520/cam.z*dt;
+  if(keys.has('a')||keys.has('arrowleft'))cam.x-=sp;
+  if(keys.has('d')||keys.has('arrowright'))cam.x+=sp;
+  if(keys.has('w')||keys.has('arrowup'))cam.y-=sp;
+  if(keys.has('s')||keys.has('arrowdown'))cam.y+=sp;
+  clampCam();
+
+  for(const b of buildings.values()){
+    switch(b.t){
+      case 'miner':{
+        const o=ore[idx(b.x,b.y)];
+        if(o&&!b.out){
+          b.timer-=dt;
+          if(b.timer<=0){b.out=ORE_ITEM[o];b.timer=(o===3?3:2)}
+        }
+        if(b.out)tryOut(b,'out');
+        break;
+      }
+      case 'belt':{
+        if(b.item){
+          b.item.p=Math.min(1,b.item.p+dt*BELT_SPEED);
+          if(b.item.p>=1){
+            const f=bAt(b.x+DIRS[b.d][0],b.y+DIRS[b.d][1]);
+            if(f&&accept(f,b.item.ty))b.item=null;
+          }
+        }
+        break;
+      }
+      case 'smelter':{
+        if(!b.proc&&b.in){const r=SMELT[b.in];b.proc={out:r.out,t:r.time,total:r.time};b.in=null}
+        if(b.proc){b.proc.t-=dt;if(b.proc.t<=0&&!b.out){b.out=b.proc.out;b.proc=null}}
+        if(b.out)tryOut(b,'out');
+        break;
+      }
+      case 'asm':{
+        if(!b.proc&&b.ir>=1&&b.cu>=1){b.ir--;b.cu--;b.proc={t:3,total:3}}
+        if(b.proc){b.proc.t-=dt;if(b.proc.t<=0&&!b.out){b.out='circuit';b.proc=null}}
+        if(b.out)tryOut(b,'out');
+        break;
+      }
+    }
+  }
+  for(let i=floats.length-1;i>=0;i--){
+    floats[i].age+=dt;
+    if(floats[i].age>1)floats.splice(i,1);
+  }
+  fireEvent({type:'money'});
+  updateMoneyUI();
+}
+let lastMoneyShown=null;
+function updateMoneyUI(){
+  const m=Math.floor(money);
+  if(m!==lastMoneyShown){
+    lastMoneyShown=m;
+    document.getElementById('money').textContent='🪙 '+m.toLocaleString('ko-KR');
+  }
+}
+
+// ============ 렌더링 ============
+const canvas=document.getElementById('cv');
+const ctx=canvas.getContext('2d');
+function resize(){
+  const r=document.getElementById('canvasWrap').getBoundingClientRect();
+  dpr=window.devicePixelRatio||1;
+  cssW=r.width;cssH=r.height;
+  canvas.width=Math.round(r.width*dpr);
+  canvas.height=Math.round(r.height*dpr);
+}
+window.addEventListener('resize',resize);
+function clampCam(){
+  cam.x=Math.max(0,Math.min(MW*TILE,cam.x));
+  cam.y=Math.max(0,Math.min(MH*TILE,cam.y));
+  cam.z=Math.max(0.35,Math.min(2.5,cam.z));
+}
+function rr(x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);
+  ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r);
+  ctx.arcTo(x,y,x+w,y,r);
+  ctx.closePath();
+}
+function tri(x1,y1,x2,y2,x3,y3){
+  ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.lineTo(x3,y3);ctx.closePath();ctx.fill();
+}
+function h2(x,y,i){
+  let n=x*374761393+y*668265263+i*1274126177;
+  n=(n^(n>>>13))*1103515245;
+  return((n>>>16)&255)/255;
+}
+function drawBelt(b,time){
+  const cx=b.x*TILE+TILE/2,cy=b.y*TILE+TILE/2;
+  ctx.save();
+  ctx.translate(cx,cy);ctx.rotate(b.d*Math.PI/2);
+  ctx.fillStyle='#262b34';ctx.fillRect(-TILE/2,-TILE/2,TILE,TILE);
+  ctx.fillStyle='#343b47';ctx.fillRect(-TILE/2,-TILE/2+5,TILE,TILE-10);
+  ctx.beginPath();ctx.rect(-TILE/2,-TILE/2+5,TILE,TILE-10);ctx.clip();
+  const ph=(time*BELT_SPEED*TILE)%(TILE/2);
+  ctx.fillStyle='#4b5566';
+  for(let i=-2;i<2;i++){
+    const bx=ph+i*(TILE/2)+TILE/4-TILE/2;
+    tri(bx-5,-8,bx-5,8,bx+5,0);
+  }
+  ctx.restore();
+}
+function drawMachine(b,time){
+  const x=b.x*TILE,y=b.y*TILE;
+  const cols=MACH_COLORS[b.t];
+  rr(x+3,y+3,TILE-6,TILE-6,8);ctx.fillStyle=cols[0];ctx.fill();
+  rr(x+6,y+6,TILE-12,TILE-12,6);ctx.fillStyle=cols[1];ctx.fill();
+  if(b.t!=='seller'){
+    ctx.save();
+    ctx.translate(x+TILE/2,y+TILE/2);ctx.rotate(b.d*Math.PI/2);
+    ctx.fillStyle='rgba(255,255,255,.9)';
+    tri(TILE/2-10,-6,TILE/2-10,6,TILE/2-2,0);
+    ctx.restore();
+  }
+  ctx.font='21px system-ui,"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(BUILDS[b.t].icon,x+TILE/2,y+TILE/2+1);
+  let pr=null;
+  if((b.t==='smelter'||b.t==='asm')&&b.proc)pr=1-Math.max(0,b.proc.t)/b.proc.total;
+  if(pr!=null){
+    ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillRect(x+8,y+TILE-11,TILE-16,5);
+    ctx.fillStyle='#ffb84d';ctx.fillRect(x+8,y+TILE-11,(TILE-16)*pr,5);
+  }
+  if(b.t==='asm'){
+    for(let i=0;i<(b.ir||0);i++){ctx.fillStyle=ITEMS.iron_ingot.c1;ctx.fillRect(x+7+i*7,y+7,5,5)}
+    for(let i=0;i<(b.cu||0);i++){ctx.fillStyle=ITEMS.copper_ingot.c1;ctx.fillRect(x+TILE-12-i*7,y+7,5,5)}
+  }
+  if(b.out)drawItem(b.out,x+TILE-11,y+TILE-11,0.62);
+}
+function drawItem(ty,cx,cy,s){
+  const it=ITEMS[ty];
+  if(!it)return;
+  s=s||1;
+  ctx.save();ctx.translate(cx,cy);ctx.scale(s,s);
+  if(it.shape==='ore'){
+    ctx.fillStyle=it.c2;ctx.beginPath();ctx.arc(0,1,8,0,7);ctx.fill();
+    ctx.fillStyle=it.c1;ctx.beginPath();ctx.arc(-3,-2,5,0,7);ctx.fill();
+    ctx.beginPath();ctx.arc(4,-1,4,0,7);ctx.fill();
+  }else if(it.shape==='ingot'){
+    ctx.fillStyle=it.c2;rr(-9,-4,18,10,3);ctx.fill();
+    ctx.fillStyle=it.c1;rr(-7,-6,14,8,3);ctx.fill();
+  }else{
+    ctx.fillStyle=it.c2;rr(-8,-8,16,16,3);ctx.fill();
+    ctx.fillStyle=it.c1;rr(-6,-6,12,12,2);ctx.fill();
+    ctx.strokeStyle=it.c2;ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.moveTo(-3,-6);ctx.lineTo(-3,6);ctx.moveTo(3,-6);ctx.lineTo(3,6);ctx.stroke();
+  }
+  ctx.restore();
+}
+function render(time){
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.fillStyle='#151a21';ctx.fillRect(0,0,cssW,cssH);
+  ctx.save();
+  ctx.translate(cssW/2,cssH/2);
+  ctx.scale(cam.z,cam.z);
+  ctx.translate(-cam.x,-cam.y);
+
+  const x0=Math.max(0,Math.floor((cam.x-cssW/2/cam.z)/TILE)-1);
+  const x1=Math.min(MW-1,Math.ceil((cam.x+cssW/2/cam.z)/TILE)+1);
+  const y0=Math.max(0,Math.floor((cam.y-cssH/2/cam.z)/TILE)-1);
+  const y1=Math.min(MH-1,Math.ceil((cam.y+cssH/2/cam.z)/TILE)+1);
+
+  // 타일
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+    const o=ore[idx(x,y)];
+    if(o){
+      ctx.fillStyle=ORE_TILE_BG[o];
+      ctx.fillRect(x*TILE,y*TILE,TILE,TILE);
+      const it=ITEMS[ORE_ITEM[o]];
+      for(let i=0;i<5;i++){
+        const px=x*TILE+8+h2(x,y,i)*32, py=y*TILE+8+h2(y,x,i+7)*32;
+        ctx.fillStyle=(i%2)?it.c1:it.c2;
+        ctx.beginPath();ctx.arc(px,py,3.2,0,7);ctx.fill();
+      }
+    }else{
+      ctx.fillStyle=((x+y)&1)?'#2e4d37':'#2b4834';
+      ctx.fillRect(x*TILE,y*TILE,TILE,TILE);
+    }
+  }
+  // 그리드
+  if(cam.z>0.55){
+    ctx.strokeStyle='rgba(0,0,0,.1)';ctx.lineWidth=1;
+    ctx.beginPath();
+    for(let x=x0;x<=x1+1;x++){ctx.moveTo(x*TILE,y0*TILE);ctx.lineTo(x*TILE,(y1+1)*TILE)}
+    for(let y=y0;y<=y1+1;y++){ctx.moveTo(x0*TILE,y*TILE);ctx.lineTo((x1+1)*TILE,y*TILE)}
+    ctx.stroke();
+  }
+  // 맵 테두리
+  ctx.strokeStyle='#0d1116';ctx.lineWidth=3;
+  ctx.strokeRect(0,0,MW*TILE,MH*TILE);
+
+  // 건물
+  for(const b of buildings.values()){
+    if(b.x<x0||b.x>x1||b.y<y0||b.y>y1)continue;
+    if(b.t==='belt')drawBelt(b,time);else drawMachine(b,time);
+  }
+  // 벨트 위 아이템
+  for(const b of buildings.values()){
+    if(b.t!=='belt'||!b.item)continue;
+    if(b.x<x0||b.x>x1||b.y<y0||b.y>y1)continue;
+    const dx=DIRS[b.d][0],dy=DIRS[b.d][1];
+    drawItem(b.item.ty,
+      b.x*TILE+TILE/2+dx*(b.item.p-0.5)*TILE,
+      b.y*TILE+TILE/2+dy*(b.item.p-0.5)*TILE,0.9);
+  }
+  // 고스트 미리보기 (마우스)
+  if(hoverTile&&curTool!=='pan'&&inB(hoverTile.x,hoverTile.y)){
+    const gx=hoverTile.x,gy=hoverTile.y;
+    if(curTool==='delete'){
+      if(bAt(gx,gy)){ctx.fillStyle='rgba(255,60,60,.35)';ctx.fillRect(gx*TILE,gy*TILE,TILE,TILE)}
+    }else{
+      const ok=!bAt(gx,gy)&&(curTool!=='miner'||ore[idx(gx,gy)]>0)&&money>=BUILDS[curTool].cost;
+      ctx.globalAlpha=.55;
+      if(curTool==='belt')drawBelt({x:gx,y:gy,d:curDir},time);
+      else drawMachine({t:curTool,x:gx,y:gy,d:curDir},time);
+      ctx.globalAlpha=1;
+      ctx.fillStyle=ok?'rgba(80,255,120,.15)':'rgba(255,60,60,.3)';
+      ctx.fillRect(gx*TILE,gy*TILE,TILE,TILE);
+    }
+  }
+  // 플로팅 텍스트
+  ctx.font='bold 15px system-ui,sans-serif';
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  for(const f of floats){
+    ctx.globalAlpha=Math.max(0,1-f.age);
+    ctx.fillStyle=f.color;
+    ctx.fillText('🪙'+f.txt,f.x,f.y-f.age*26);
+  }
+  ctx.globalAlpha=1;
+  ctx.restore();
+}
+
+// ============ 입력 ============
+const pointers=new Map();
+let panState=null,pinch=null;
+function s2w(cx,cy){
+  const r=canvas.getBoundingClientRect();
+  return{x:(cx-r.left-r.width/2)/cam.z+cam.x, y:(cy-r.top-r.height/2)/cam.z+cam.y};
+}
+function tileFromClient(cx,cy){
+  const w=s2w(cx,cy);
+  return{x:Math.floor(w.x/TILE),y:Math.floor(w.y/TILE)};
+}
+canvas.addEventListener('pointerdown',e=>{
+  e.preventDefault();
+  initAudio();
+  try{canvas.setPointerCapture(e.pointerId)}catch(err){}
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pointers.size===2){
+    placeState=null;panState=null;
+    const pts=[...pointers.values()];
+    pinch={
+      d0:Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y)||1,
+      z0:cam.z,
+      camW:s2w((pts[0].x+pts[1].x)/2,(pts[0].y+pts[1].y)/2),
+    };
+    return;
+  }
+  if(pointers.size>2)return;
+  const isPanBtn=e.pointerType==='mouse'&&(e.button===1||e.button===2);
+  if(curTool==='pan'||isPanBtn){
+    panState={id:e.pointerId,sx:e.clientX,sy:e.clientY,cx0:cam.x,cy0:cam.y};
+  }else{
+    const t=tileFromClient(e.clientX,e.clientY);
+    placeState={id:e.pointerId,last:t,placed:new Set()};
+    applyTool(t.x,t.y,null);
+  }
+});
+canvas.addEventListener('pointermove',e=>{
+  if(e.pointerType==='mouse')hoverTile=tileFromClient(e.clientX,e.clientY);
+  if(!pointers.has(e.pointerId))return;
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pinch&&pointers.size>=2){
+    const pts=[...pointers.values()];
+    const d=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y)||1;
+    const mx=(pts[0].x+pts[1].x)/2,my=(pts[0].y+pts[1].y)/2;
+    cam.z=Math.max(0.35,Math.min(2.5,pinch.z0*d/pinch.d0));
+    const r=canvas.getBoundingClientRect();
+    cam.x=pinch.camW.x-(mx-r.left-r.width/2)/cam.z;
+    cam.y=pinch.camW.y-(my-r.top-r.height/2)/cam.z;
+    clampCam();
+    return;
+  }
+  if(panState&&panState.id===e.pointerId){
+    cam.x=panState.cx0-(e.clientX-panState.sx)/cam.z;
+    cam.y=panState.cy0-(e.clientY-panState.sy)/cam.z;
+    clampCam();
+    return;
+  }
+  if(placeState&&placeState.id===e.pointerId){
+    const t=tileFromClient(e.clientX,e.clientY);
+    if(t.x!==placeState.last.x||t.y!==placeState.last.y){
+      walkApply(placeState.last,t);
+      placeState.last=t;
+    }
+  }
+});
+function endPointer(e){
+  pointers.delete(e.pointerId);
+  if(pointers.size<2)pinch=null;
+  if(panState&&panState.id===e.pointerId)panState=null;
+  if(placeState&&placeState.id===e.pointerId)placeState=null;
+  if(e.pointerType!=='mouse')hoverTile=null;
+}
+canvas.addEventListener('pointerup',endPointer);
+canvas.addEventListener('pointercancel',endPointer);
+canvas.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')hoverTile=null});
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+canvas.addEventListener('wheel',e=>{
+  e.preventDefault();
+  const f=e.deltaY<0?1.12:1/1.12;
+  const w=s2w(e.clientX,e.clientY);
+  cam.z=Math.max(0.35,Math.min(2.5,cam.z*f));
+  const r=canvas.getBoundingClientRect();
+  cam.x=w.x-(e.clientX-r.left-r.width/2)/cam.z;
+  cam.y=w.y-(e.clientY-r.top-r.height/2)/cam.z;
+  clampCam();
+},{passive:false});
+
+window.addEventListener('keydown',e=>{
+  const modal=document.getElementById('modal');
+  if(modal.classList.contains('show')){
+    if(e.key==='Escape')modal.classList.remove('show');
+    return;
+  }
+  if(e.key==='r'||e.key==='R'){rotateDir();return}
+  const map={'1':'belt','2':'miner','3':'smelter','4':'asm','5':'seller','x':'delete','X':'delete','q':'pan','Q':'pan','Escape':'pan'};
+  if(map[e.key])setTool(map[e.key]);
+  keys.add(e.key.toLowerCase());
+});
+window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
+window.addEventListener('blur',()=>keys.clear());
+window.addEventListener('pointerdown',initAudio);
+
+// ============ 툴바 UI ============
+function makeToolBtn(id,ic,nm,cost,title){
+  const b=document.createElement('button');
+  b.className='tool';b.id=id;b.title=title||'';
+  b.innerHTML='<span class="ic">'+ic+'</span><span class="nm">'+nm+'</span><span class="cost">'+cost+'</span>';
+  return b;
+}
+function buildToolbar(){
+  const tb=document.getElementById('toolbar');
+  const panB=makeToolBtn('tool_pan','✋','이동','드래그','이동 모드 (Q)');
+  panB.onclick=()=>setTool('pan');
+  tb.appendChild(panB);
+  const keysHint={belt:'1',miner:'2',smelter:'3',asm:'4',seller:'5'};
+  for(const k of ['belt','miner','smelter','asm','seller']){
+    const d=BUILDS[k];
+    const b=makeToolBtn('tool_'+k,d.icon,d.name,'🪙'+d.cost,d.name+' ('+keysHint[k]+')');
+    b.onclick=()=>setTool(k);
+    tb.appendChild(b);
+  }
+  const rotB=makeToolBtn('tool_rot','→','회전','R키','설치 방향 회전 (R)');
+  rotB.onclick=rotateDir;
+  tb.appendChild(rotB);
+  const delB=makeToolBtn('tool_delete','🧨','철거','50%환불','철거 모드 (X)');
+  delB.onclick=()=>setTool('delete');
+  tb.appendChild(delB);
+}
+function setTool(t){
+  curTool=t;
+  document.querySelectorAll('.tool').forEach(b=>b.classList.remove('sel'));
+  const el=document.getElementById('tool_'+t);
+  if(el)el.classList.add('sel');
+  canvas.style.cursor=t==='pan'?'grab':'crosshair';
+}
+function rotateDir(){
+  curDir=(curDir+1)%4;
+  document.querySelector('#tool_rot .ic').textContent=DIR_ARROWS[curDir];
+  sfxRot();
+}
+
+// ============ 저장/불러오기 ============
+const SKEY='factory_save_v1';
+function saveGame(){
+  try{
+    localStorage.setItem(SKEY,JSON.stringify({
+      v:1,seed,money,qi:questIndex,sold:stats.sold,dir:curDir,
+      cam:{x:cam.x,y:cam.y,z:cam.z},
+      blds:[...buildings.values()],
+    }));
+  }catch(e){}
+}
+function loadGame(){
+  try{
+    const s=localStorage.getItem(SKEY);
+    if(!s)return false;
+    const d=JSON.parse(s);
+    if(d.v!==1)return false;
+    seed=d.seed;genMap(seed);
+    money=d.money;questIndex=d.qi||0;stats.sold=d.sold||0;curDir=d.dir||0;
+    cam.x=d.cam.x;cam.y=d.cam.y;cam.z=d.cam.z;
+    buildings=new Map();
+    for(const b of d.blds)buildings.set(idx(b.x,b.y),b);
+    clampCam();
+    return true;
+  }catch(e){return false}
+}
+function newGame(){
+  seed=(Math.random()*1e9)|0;
+  const start=genMap(seed);
+  money=300;questIndex=0;stats={sold:0};
+  buildings=new Map();floats=[];
+  cam={x:start.x*TILE+TILE/2,y:start.y*TILE+TILE/2,z:1};
+  clampCam();
+}
+setInterval(saveGame,8000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)saveGame()});
+window.addEventListener('pagehide',saveGame);
+
+// ============ 모달/토스트 ============
+let toastTimer=null;
+function toast(msg,big){
+  const el=document.getElementById('toast');
+  el.textContent=msg;
+  el.className='show'+(big?' big':'');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>{el.className=''},big?2600:1500);
+}
+document.getElementById('helpBtn').onclick=()=>document.getElementById('modal').classList.add('show');
+document.getElementById('closeModalBtn').onclick=()=>document.getElementById('modal').classList.remove('show');
+document.getElementById('resetBtn').onclick=()=>{
+  if(confirm('정말 처음부터 다시 시작할까요? 저장된 공장이 삭제됩니다.')){
+    try{localStorage.removeItem(SKEY)}catch(e){}
+    location.reload();
+  }
+};
+const muteBtn=document.getElementById('muteBtn');
+function updateMuteUI(){muteBtn.textContent=muted?'🔇':'🔊'}
+muteBtn.onclick=()=>{
+  muted=!muted;
+  try{localStorage.setItem('factory_muted',muted?'1':'0')}catch(e){}
+  updateMuteUI();
+};
+function fillPrices(){
+  const el=document.getElementById('priceChips');
+  el.innerHTML=Object.values(ITEMS).map(it=>'<span class="chip">'+it.name+' 🪙'+it.price+'</span>').join('');
+}
+
+// ============ 시작 ============
+buildToolbar();
+fillPrices();
+updateMuteUI();
+resize();
+if(!loadGame()){
+  newGame();
+  document.getElementById('modal').classList.add('show');
+}
+updateQuestUI();
+updateMoneyUI();
+setTool('pan');
+
+let lastT=performance.now();
+function frame(now){
+  const dt=Math.min((now-lastT)/1000,0.05);
+  lastT=now;
+  update(dt);
+  render(now/1000);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

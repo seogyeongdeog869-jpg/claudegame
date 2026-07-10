@@ -1,51 +1,75 @@
 'use strict';
-/* ⚔️ 마을 전쟁 : Village War — 핵심 게임 로직 */
+/* ⚔️ 마을 전쟁 : Village War — 21세기 현대전 핵심 게임 로직 */
 
 // ===== 상수 =====
 const W = 960, H = 600;
 const COLS = 4, ROWS = 3, PLOTN = COLS * ROWS;
-const LANE_Y = 292;            // 전장 지면 기준선
-const HQX = { p: 60, e: 900 }; // 성 위치
-const HQ_HP = 1500;
-const HQ_RADIUS = 30;
+const LANE_Y = 292;            // 지상 전장 기준선
+const AIR_Y = 150;             // 공중 회랑 기준선
+const HQX = { p: 60, e: 900 }; // 사령부 위치
+const HQ_HP = 2000;
+const HQ_RADIUS = 34;
 const START_MONEY = 300;
-const BASE_POP = 10;
-const BASE_INCOME = 2;         // 성 기본 수입 (완전 파산 방지)
+const BASE_POP = 12;
+const BASE_INCOME = 2;         // 사령부 기본 수입 (완전 파산 방지)
 const QUEUE_MAX = 6;
 const SELL_RATE = 0.5;
 const BOUNTY_RATE = 0.3;
 
+// 핵무기
+const NUKE_RESEARCH_COST = 2500;
+const NUKE_RESEARCH_TIME = 60;
+const NUKE_COST = 2000;
+const NUKE_CD = 45;
+const NUKE_DMG_HQ = 500;
+const NUKE_DMG_UNIT = 600;
+const NUKE_RADIUS = 260;
+const NUKE_FLIGHT = 3.5;
+
 const BUILDINGS = {
-  house:    { name: '집',         icon: '🏠', cost: 150,  income: 1,  upkeep: 0, pop: 5,
+  house:    { name: '주택',       icon: '🏠', cost: 150,  income: 1,  upkeep: 0, pop: 5,
               desc: '인구 상한 +5, 초당 +1' },
-  farm:     { name: '농장',       icon: '🌾', cost: 100,  income: 3,  upkeep: 0,
+  shop:     { name: '상점',       icon: '🏪', cost: 100,  income: 3,  upkeep: 0,
               desc: '초당 +3' },
-  market:   { name: '시장',       icon: '🏪', cost: 280,  income: 8,  upkeep: 0,
+  office:   { name: '회사',       icon: '🏢', cost: 280,  income: 8,  upkeep: 0,
               desc: '초당 +8' },
-  mine:     { name: '금광',       icon: '⛏️', cost: 650,  income: 18, upkeep: 0,
+  oil:      { name: '유전',       icon: '🛢️', cost: 650,  income: 18, upkeep: 0,
               desc: '초당 +18' },
   bank:     { name: '은행',       icon: '🏦', cost: 1500, income: 42, upkeep: 0,
               desc: '초당 +42' },
-  barracks: { name: '병영',       icon: '⚔️', cost: 200,  income: 0,  upkeep: 1, military: true, trains: 'soldier',
-              desc: '🪖 병사 생산 해금' },
-  archery:  { name: '궁술훈련소', icon: '🎯', cost: 350,  income: 0,  upkeep: 2, military: true, trains: 'archer',
-              desc: '🏹 궁수 생산 해금' },
-  factory:  { name: '로봇공장',   icon: '🏭', cost: 900,  income: 0,  upkeep: 5, military: true, trains: 'robot',
-              desc: '🤖 로봇 생산 해금' },
-  tower:    { name: '방어탑',     icon: '🗼', cost: 320,  income: 0,  upkeep: 2, military: true,
-              tower: { range: 250, dmg: 14, rate: 0.8 },
-              desc: '사거리 내 적을 자동 공격' },
+  barracks: { name: '병영',       icon: '🎖️', cost: 200,  income: 0,  upkeep: 1, military: true,
+              desc: '🪖 보병 · 🎯 저격수 · 👨‍⚕️ 의무병 해금' },
+  depot:    { name: '군수공장',   icon: '🏭', cost: 700,  income: 0,  upkeep: 4, military: true,
+              desc: '🛻 험비 · 🚜 탱크 해금' },
+  airbase:  { name: '공군기지',   icon: '🛫', cost: 1200, income: 0,  upkeep: 6, military: true,
+              desc: '✈️ 전투기 · 🛩️ 폭격기 해금' },
+  mg:       { name: '기관총탑',   icon: '🗼', cost: 320,  income: 0,  upkeep: 2, military: true,
+              tower: { range: 250, dmg: 10, rate: 0.5, air: false },
+              desc: '지상 유닛 자동 공격' },
+  aa:       { name: '대공포',     icon: '📡', cost: 420,  income: 0,  upkeep: 2, military: true,
+              tower: { range: 310, dmg: 38, rate: 1.0, air: true },
+              desc: '전투기·폭격기 전용 요격' },
   lab:      { name: '연구소',     icon: '🔬', cost: 750,  income: 0,  upkeep: 3, military: true, buff: 0.2,
               desc: '새 유닛 공격/체력 +20% (중첩)' },
+  silo:     { name: '핵 사일로',  icon: '☢️', cost: 2000, income: 0,  upkeep: 8, military: true, silo: true,
+              desc: '핵무기 연구·발사 기지' },
 };
 
 const UNITS = {
-  soldier: { name: '병사', icon: '🪖', cost: 50,  pop: 1, hp: 100, dmg: 11, range: 26,
-             rate: 0.9, speed: 46, time: 2,   need: 'barracks', key: '1' },
-  archer:  { name: '궁수', icon: '🏹', cost: 85,  pop: 1, hp: 60,  dmg: 13, range: 150,
-             rate: 1.1, speed: 42, time: 3,   need: 'archery',  key: '2', proj: true },
-  robot:   { name: '로봇', icon: '🤖', cost: 320, pop: 3, hp: 520, dmg: 34, range: 30,
-             rate: 1.4, speed: 28, time: 6.5, need: 'factory',  key: '3' },
+  rifle:  { name: '보병',   icon: '🪖',   cost: 50,  pop: 1, hp: 110, dmg: 9,  range: 75,
+            rate: 0.7,  speed: 46, time: 2,   need: 'barracks', key: '1', proj: true, projSpd: 480 },
+  sniper: { name: '저격수', icon: '🎯',   cost: 140, pop: 1, hp: 60,  dmg: 46, range: 260,
+            rate: 2.2,  speed: 36, time: 3.5, need: 'barracks', key: '2', proj: true, projSpd: 560 },
+  medic:  { name: '의무병', icon: '👨‍⚕️', cost: 110, pop: 1, hp: 85,  dmg: 0,  range: 90,
+            rate: 0.5,  speed: 44, time: 3,   need: 'barracks', key: '3', heal: 9 },
+  humvee: { name: '험비',   icon: '🛻',   cost: 220, pop: 2, hp: 280, dmg: 13, range: 110,
+            rate: 0.35, speed: 72, time: 4,   need: 'depot',    key: '4', proj: true, projSpd: 480, glyphDir: -1 },
+  tank:   { name: '탱크',   icon: null,   cost: 380, pop: 3, hp: 650, dmg: 48, range: 150,
+            rate: 1.6,  speed: 30, time: 6.5, need: 'depot',    key: '5', proj: true, projSpd: 380, aoe: 45 },
+  jet:    { name: '전투기', icon: '✈️',   cost: 520, pop: 3, hp: 240, dmg: 26, range: 140,
+            rate: 0.8,  speed: 95, time: 7,   need: 'airbase',  key: '6', proj: true, projSpd: 440, air: true, glyphDir: 1 },
+  bomber: { name: '폭격기', icon: '🛩️',  cost: 700, pop: 4, hp: 400, dmg: 85, range: 70,
+            rate: 2.0,  speed: 55, time: 9,   need: 'airbase',  key: '7', proj: true, projSpd: 320, air: true, hqOnly: true, glyphDir: 1 },
 };
 
 // ===== 전역 상태 =====
@@ -61,11 +85,15 @@ const ctx = canvas.getContext('2d');
 function newSide() {
   return {
     money: START_MONEY,
-    plots: new Array(PLOTN).fill(null), // {b:'farm', cd:0}
+    plots: new Array(PLOTN).fill(null), // {b:'shop', cd:0}
     hq: HQ_HP,
-    queue: [],                          // [{u:'soldier', t:남은시간, total}]
+    queue: [],                          // [{u:'rifle', t:남은시간, total}]
     disabled: false,
-    stat: { kills: 0, trained: 0 },
+    nukeResearching: false,
+    nukeProg: 0,
+    nukeResearched: false,
+    nukeCd: 0,
+    stat: { kills: 0, trained: 0, nukes: 0 },
   };
 }
 
@@ -78,13 +106,16 @@ function newGame(mode, opts = {}) {
     speed: 1,
     aiMul: opts.aiMul || 1,
     sides: { p: newSide(), e: newSide() },
-    units: [],            // {id, side, type, x, y, hp, maxHp, cd, dmgMul, tx?}
-    projs: [],            // {x, y, side, dmg, tid, thq}
+    units: [],            // {id, side, type, x, y, hp, maxHp, dmg, cd, blocked}
+    projs: [],            // {x, y, side, dmg, tid, thq, tx, ty, spd, aoe}
+    missiles: [],         // 핵미사일 {side, t, dur, x0, x1, x, y, vx, vy}
     particles: [],
     floaters: [],
     bubbles: { p: null, e: null }, // {e:'😀', t:시간}
     shake: 0,
+    flash: 0,
     snapT: 0,
+    netFx: [],            // 호스트→게스트 이펙트 이벤트
   };
   MYSIM = mode === 'guest' ? 'e' : 'p';
   mirror = mode === 'guest';
@@ -140,6 +171,16 @@ function simPlotRect(sd, i) {
     : W - 26 - w - col * (w + gx);
   return { x, y, w, h };
 }
+function siloX(sd) {
+  for (let i = 0; i < PLOTN; i++) {
+    const t = game.sides[sd].plots[i];
+    if (t && t.b === 'silo') {
+      const r = simPlotRect(sd, i);
+      return r.x + r.w / 2;
+    }
+  }
+  return HQX[sd];
+}
 
 // ===== 행동 (호스트/AI전에서만 직접 호출, 게스트는 명령 전송) =====
 function tryBuild(sd, i, b) {
@@ -175,19 +216,48 @@ function tryTrain(sd, u) {
   return true;
 }
 
+function tryResearch(sd) {
+  const s = game.sides[sd];
+  if (!hasBuilding(sd, 'silo') || s.disabled) return false;
+  if (s.nukeResearching || s.nukeResearched || s.money < NUKE_RESEARCH_COST) return false;
+  s.money -= NUKE_RESEARCH_COST;
+  s.nukeResearching = true;
+  s.nukeProg = 0;
+  floater(siloX(sd), 320, '🔬 핵 개발 시작...', '#ffd76a');
+  if (sd === MYSIM) SND.play('train');
+  return true;
+}
+
+function tryNuke(sd) {
+  const s = game.sides[sd];
+  if (!hasBuilding(sd, 'silo') || s.disabled) return false;
+  if (!s.nukeResearched || s.nukeCd > 0 || s.money < NUKE_COST) return false;
+  s.money -= NUKE_COST;
+  s.nukeCd = NUKE_CD;
+  s.stat.nukes++;
+  const foe = opSide(sd);
+  game.missiles.push({
+    side: sd, t: 0, dur: NUKE_FLIGHT,
+    x0: siloX(sd), x1: HQX[foe], x: siloX(sd), y: LANE_Y - 8, vx: 0, vy: -1,
+  });
+  floater(HQX[foe], LANE_Y - 130, '☢️ 핵미사일 발사 감지!', '#ff5d5d', 3);
+  SND.play('siren');
+  return true;
+}
+
 function spawnUnit(sd, type) {
   const def = UNITS[type], mul = labMul(sd);
   const dir = sd === 'p' ? 1 : -1;
   game.units.push({
     id: uidc++, side: sd, type,
-    x: HQX[sd] + dir * (34 + Math.random() * 10),
-    y: LANE_Y - Math.random() * 26,
+    x: HQX[sd] + dir * (38 + Math.random() * 10),
+    y: def.air ? AIR_Y - Math.random() * 40 : LANE_Y - Math.random() * 26,
     hp: Math.round(def.hp * mul), maxHp: Math.round(def.hp * mul),
     dmg: Math.round(def.dmg * mul),
     cd: 0, blocked: false,
   });
   game.sides[sd].stat.trained++;
-  puff(HQX[sd] + dir * 40, LANE_Y - 14, '#bfe3ff');
+  puff(HQX[sd] + dir * 44, def.air ? AIR_Y - 20 : LANE_Y - 14, '#bfe3ff');
   if (sd === MYSIM) SND.play('spawn');
 }
 
@@ -196,9 +266,11 @@ function simTick(dt) {
   game.time += dt;
   tickEconomy(dt);
   tickQueue(dt);
+  tickNuke(dt);
   tickUnits(dt);
   tickTowers(dt);
   tickProjs(dt);
+  tickMissiles(dt);
   checkOver();
 }
 
@@ -210,14 +282,14 @@ function tickEconomy(dt) {
       s.money += inc * dt; // 시설 중지 상태: 유지비 안 나감, 수입만 누적
       if (s.money >= up * 2 + 50) {
         s.disabled = false;
-        if (sd === MYSIM) floater(HQX[sd], LANE_Y - 90, '✅ 시설 재가동!', '#7dff9a');
+        if (sd === MYSIM) floater(HQX[sd], LANE_Y - 110, '✅ 시설 재가동!', '#7dff9a');
       }
     } else {
       s.money += (inc - up) * dt;
       if (s.money <= 0 && inc < up) {
         s.money = 0;
         s.disabled = true;
-        floater(HQX[sd], LANE_Y - 90, '⚡ 자금 부족!', '#ffd23e');
+        floater(HQX[sd], LANE_Y - 110, '⚡ 자금 부족!', '#ffd23e');
         if (sd === MYSIM) SND.play('powerdown');
       }
     }
@@ -237,14 +309,43 @@ function tickQueue(dt) {
   }
 }
 
+function tickNuke(dt) {
+  for (const sd of ['p', 'e']) {
+    const s = game.sides[sd];
+    s.nukeCd = Math.max(0, s.nukeCd - dt);
+    if (s.nukeResearching && !s.disabled && hasBuilding(sd, 'silo')) {
+      s.nukeProg += dt;
+      if (s.nukeProg >= NUKE_RESEARCH_TIME) {
+        s.nukeResearching = false;
+        s.nukeResearched = true;
+        floater(siloX(sd), 320, '☢️ 핵무기 준비 완료!', '#ff9a3e', 2.5);
+        if (sd === MYSIM) SND.play('research');
+      }
+    }
+  }
+}
+
+// 공중 유닛은 공중 유닛(전투기)과 대공포만 공격 가능
+function canHit(u, v) {
+  return !UNITS[v.type].air || UNITS[u.type].air;
+}
+
 function tickUnits(dt) {
-  // 아군 겹침 방지: 앞 유닛과 26px 이내면 정지
-  const ps = game.units.filter(u => u.side === 'p').sort((a, b) => b.x - a.x);
-  let last = Infinity;
-  for (const u of ps) { u.blocked = (last - u.x) < 26; last = u.x; }
-  const es = game.units.filter(u => u.side === 'e').sort((a, b) => a.x - b.x);
-  last = -Infinity;
-  for (const u of es) { u.blocked = (u.x - last) < 26; last = u.x; }
+  // 아군 겹침 방지: 같은 층(지상/공중)의 앞 유닛과 가까우면 정지
+  for (const sd of ['p', 'e']) {
+    for (const air of [false, true]) {
+      const gap = air ? 34 : 26;
+      const list = game.units
+        .filter(u => u.side === sd && !!UNITS[u.type].air === air)
+        .sort((a, b) => sd === 'p' ? b.x - a.x : a.x - b.x);
+      let last = Infinity;
+      for (const u of list) {
+        const d = Math.abs(last === Infinity ? Infinity : last - u.x);
+        u.blocked = d < gap;
+        last = u.x;
+      }
+    }
+  }
 
   for (const u of game.units) {
     const def = UNITS[u.type];
@@ -252,22 +353,55 @@ function tickUnits(dt) {
     const foe = opSide(u.side);
     u.cd = Math.max(0, u.cd - dt);
 
-    // 가장 가까운 전방의 적
-    let tgt = null, best = Infinity;
-    for (const v of game.units) {
-      if (v.side !== foe) continue;
-      if ((v.x - u.x) * dir < -20) continue; // 등 뒤는 무시
-      const d = Math.abs(v.x - u.x);
-      if (d < best) { best = d; tgt = v; }
+    // 의무병: 다친 아군(지상)을 치료
+    if (def.heal) {
+      let pat = null, worst = 1;
+      for (const v of game.units) {
+        if (v.side !== u.side || v.id === u.id || UNITS[v.type].air) continue;
+        const ratio = v.hp / v.maxHp;
+        if (ratio < 1 && Math.abs(v.x - u.x) <= def.range && ratio < worst) { worst = ratio; pat = v; }
+      }
+      if (pat) {
+        if (u.cd <= 0) {
+          u.cd = def.rate;
+          pat.hp = Math.min(pat.maxHp, pat.hp + def.heal);
+          healText(pat.x, pat.y - 30, def.heal);
+        }
+      } else if (!u.blocked) {
+        u.x += dir * def.speed * dt;
+      }
+      continue;
     }
+
+    // 목표 탐색 (전방의 가장 가까운 적, 전투기는 공중 우선)
+    let tgt = null, best = Infinity;
+    if (!def.hqOnly) {
+      for (const v of game.units) {
+        if (v.side !== foe || !canHit(u, v)) continue;
+        if ((v.x - u.x) * dir < -20) continue; // 등 뒤는 무시
+        let d = Math.abs(v.x - u.x);
+        if (def.air && UNITS[v.type].air) d *= 0.5; // 전투기는 공중 목표 우선
+        if (d < best) { best = d; tgt = v; }
+      }
+    }
+    const tgtDist = tgt ? Math.abs(tgt.x - u.x) : Infinity;
     const hqDist = Math.abs(HQX[foe] - u.x) - HQ_RADIUS;
 
-    if (tgt && best <= def.range) {
-      if (u.cd <= 0) { u.cd = def.rate; attack(u, tgt, false); }
-    } else if (hqDist <= def.range) {
-      if (u.cd <= 0) { u.cd = def.rate; attack(u, null, true); }
-    } else if (!u.blocked) {
-      u.x += dir * def.speed * dt;
+    if (def.air) {
+      // 공중 유닛: 사령부 사거리 전까지 계속 비행, 이동 중에도 사격
+      if (u.cd <= 0) {
+        if (tgt && tgtDist <= def.range) { u.cd = def.rate; attack(u, tgt, false); }
+        else if (hqDist <= def.range) { u.cd = def.rate; attack(u, null, true); }
+      }
+      if (hqDist > def.range && !u.blocked) u.x += dir * def.speed * dt;
+    } else {
+      if (tgt && tgtDist <= def.range) {
+        if (u.cd <= 0) { u.cd = def.rate; attack(u, tgt, false); }
+      } else if (hqDist <= def.range) {
+        if (u.cd <= 0) { u.cd = def.rate; attack(u, null, true); }
+      } else if (!u.blocked) {
+        u.x += dir * def.speed * dt;
+      }
     }
   }
 
@@ -291,14 +425,14 @@ function attack(u, tgt, isHq) {
   const foe = opSide(u.side);
   if (def.proj) {
     game.projs.push({
-      x: u.x, y: u.y - 14, side: u.side, dmg: u.dmg,
-      tid: tgt ? tgt.id : 0, thq: isHq,
-      tx: isHq ? HQX[foe] : tgt.x, ty: isHq ? LANE_Y - 24 : tgt.y - 10,
+      x: u.x, y: u.y - (def.air ? 4 : 14), side: u.side, dmg: u.dmg,
+      tid: tgt ? tgt.id : 0, thq: isHq, spd: def.projSpd || 420, aoe: def.aoe || 0,
+      tx: isHq ? HQX[foe] : tgt.x, ty: isHq ? LANE_Y - 26 : tgt.y - 10,
     });
     SND.play('shot');
   } else if (isHq) {
     damageHQ(foe, u.dmg);
-    spark(HQX[foe] - (u.side === 'p' ? 1 : -1) * 24, LANE_Y - 30);
+    spark(HQX[foe], LANE_Y - 30);
   } else {
     tgt.hp -= u.dmg;
     spark(tgt.x, tgt.y - 12);
@@ -314,16 +448,17 @@ function tickTowers(dt) {
     const foe = opSide(sd);
     for (let i = 0; i < PLOTN; i++) {
       const t = s.plots[i];
-      if (!t || t.b !== 'tower') continue;
+      if (!t) continue;
+      const tw = BUILDINGS[t.b].tower;
+      if (!tw) continue;
       t.cd = Math.max(0, (t.cd || 0) - dt);
       if (t.cd > 0) continue;
       const r = simPlotRect(sd, i);
       const cx = r.x + r.w / 2, cy = r.y + 14;
-      const tw = BUILDINGS.tower.tower;
-      // 수평 사거리 내 가장 앞선 적
+      // 수평 사거리 내 가장 가까운 적 (지상탑/대공포 층 구분)
       let tgt = null, best = Infinity;
       for (const v of game.units) {
-        if (v.side !== foe) continue;
+        if (v.side !== foe || !!UNITS[v.type].air !== tw.air) continue;
         const d = Math.abs(v.x - cx);
         if (d <= tw.range && d < best) { best = d; tgt = v; }
       }
@@ -331,7 +466,8 @@ function tickTowers(dt) {
         t.cd = tw.rate;
         game.projs.push({
           x: cx, y: cy, side: sd, dmg: tw.dmg,
-          tid: tgt.id, thq: false, tx: tgt.x, ty: tgt.y - 10,
+          tid: tgt.id, thq: false, spd: tw.air ? 460 : 480, aoe: 0,
+          tx: tgt.x, ty: tgt.y - 10,
         });
         SND.play('shot');
       }
@@ -340,7 +476,6 @@ function tickTowers(dt) {
 }
 
 function tickProjs(dt) {
-  const SPD = 340;
   for (let i = game.projs.length - 1; i >= 0; i--) {
     const p = game.projs[i];
     // 목표가 살아있으면 추적 좌표 갱신
@@ -353,6 +488,19 @@ function tickProjs(dt) {
     if (d < 10) {
       if (p.thq) {
         damageHQ(opSide(p.side), p.dmg);
+        spark(p.tx, p.ty);
+      } else if (p.aoe > 0) {
+        // 포탄: 착탄 지점 주변 스플래시
+        const foe = opSide(p.side);
+        boomSmall(p.tx, p.ty);
+        for (const v of game.units) {
+          if (v.side !== foe) continue;
+          if (Math.hypot(v.x - p.tx, (v.y - 10) - p.ty) <= p.aoe) {
+            v.hp -= p.dmg;
+            dmgText(v.x, v.y - 26, p.dmg);
+          }
+        }
+        SND.play('hit');
       } else {
         const t = game.units.find(u => u.id === p.tid);
         if (t) {
@@ -365,9 +513,58 @@ function tickProjs(dt) {
       game.projs.splice(i, 1);
       continue;
     }
-    p.x += dx / d * SPD * dt;
-    p.y += dy / d * SPD * dt;
+    p.x += dx / d * p.spd * dt;
+    p.y += dy / d * p.spd * dt;
   }
+}
+
+function tickMissiles(dt) {
+  const ARC = 240;
+  for (let i = game.missiles.length - 1; i >= 0; i--) {
+    const m = game.missiles[i];
+    m.t += dt;
+    const k = Math.min(1, m.t / m.dur);
+    m.x = m.x0 + (m.x1 - m.x0) * k;
+    m.y = LANE_Y - 8 - ARC * Math.sin(Math.PI * k);
+    m.vx = (m.x1 - m.x0) / m.dur;
+    m.vy = -ARC * Math.cos(Math.PI * k) * Math.PI / m.dur;
+    // 궤적 연기
+    game.particles.push({
+      x: m.x, y: m.y, vx: (Math.random() - 0.5) * 14, vy: (Math.random() - 0.5) * 14,
+      life: 0.8, max: 0.8, r: 3, color: 'rgba(200,200,200,0.8)',
+    });
+    if (m.t >= m.dur) {
+      game.missiles.splice(i, 1);
+      nukeImpact(m.side, m.x1);
+    }
+  }
+}
+
+function nukeImpact(sd, x) {
+  const foe = opSide(sd);
+  damageHQ(foe, NUKE_DMG_HQ);
+  for (const u of game.units) { // 폭심지 근처는 피아 구분 없음
+    if (Math.hypot(u.x - x, u.y - LANE_Y) <= NUKE_RADIUS) {
+      u.hp -= NUKE_DMG_UNIT;
+      dmgText(u.x, u.y - 26, NUKE_DMG_UNIT);
+    }
+  }
+  nukeBoom(x, LANE_Y - 10);
+  game.netFx.push({ k: 'nuke', x, y: LANE_Y - 10 });
+}
+
+function nukeBoom(x, y) {
+  game.flash = 1;
+  game.shake = 22;
+  for (let i = 0; i < 60; i++) {
+    const a = Math.random() * Math.PI * 2, s = 60 + Math.random() * 320;
+    game.particles.push({
+      x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 80,
+      life: 0.8 + Math.random() * 0.9, max: 1.7, r: 3 + Math.random() * 6,
+      color: ['#ff9a3e', '#ffd23e', '#ff5d5d', '#aaa', '#fff'][i % 5],
+    });
+  }
+  SND.play('nukeboom');
 }
 
 function damageHQ(sd, dmg) {
@@ -429,12 +626,26 @@ function boom(x, y) {
     });
   }
 }
+function boomSmall(x, y) {
+  for (let i = 0; i < 8; i++) {
+    const a = Math.random() * Math.PI * 2, s = 30 + Math.random() * 90;
+    game.particles.push({
+      x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 20,
+      life: 0.35, max: 0.4, r: 2 + Math.random() * 3,
+      color: ['#ff9a3e', '#ffd23e', '#999'][i % 3],
+    });
+  }
+}
 function floater(x, y, text, color, life = 1.4, rise = 26) {
   game.floaters.push({ x, y, text, color, life, rise });
 }
 function dmgText(x, y, n) {
-  if (game.floaters.length > 24) return;
-  game.floaters.push({ x, y, text: String(n), color: '#ffb3b3', life: 0.7, small: true });
+  if (game.floaters.length > 28) return;
+  game.floaters.push({ x, y, text: String(n), color: '#ffb3b3', life: 0.7, rise: 26, small: true });
+}
+function healText(x, y, n) {
+  if (game.floaters.length > 28) return;
+  game.floaters.push({ x, y, text: `+${n}`, color: '#8dffa8', life: 0.7, rise: 26, small: true });
 }
 
 function tickCosmetics(dt) {
@@ -454,6 +665,7 @@ function tickCosmetics(dt) {
     if (b) { b.t -= dt; if (b.t <= 0) game.bubbles[sd] = null; }
   }
   game.shake = Math.max(0, game.shake - dt * 14);
+  game.flash = Math.max(0, game.flash - dt * 1.1);
 }
 
 function showEmote(sd, e) {
@@ -465,6 +677,7 @@ function showEmote(sd, e) {
 // 게스트는 좌우 반전(자기 진영이 항상 왼쪽)
 function PX(x) { return mirror ? W - x : x; }
 function RX(x, w) { return mirror ? W - x - w : x; }
+function PXd(dx) { return mirror ? -dx : dx; } // 방향 벡터 반전
 
 let hoverPlot = -1; // 내 진영 부지 인덱스
 let cloudT = 0;
@@ -481,11 +694,12 @@ function render(dt) {
   sky.addColorStop(0, '#6db3e8');
   sky.addColorStop(1, '#bfe3f7');
   ctx.fillStyle = sky;
-  ctx.fillRect(-12, -12, W + 24, 322);
+  ctx.fillRect(-24, -24, W + 48, 334);
 
   // 해 & 구름
   ctx.font = '38px serif';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#000';
   ctx.fillText('☀️', W / 2, 46);
   ctx.globalAlpha = 0.9;
   ctx.font = '30px serif';
@@ -502,13 +716,13 @@ function render(dt) {
 
   // 전장 지면
   ctx.fillStyle = '#8bc474';
-  ctx.fillRect(-12, 250, W + 24, 62);
+  ctx.fillRect(-24, 250, W + 48, 62);
   ctx.fillStyle = '#c9a26a';
-  ctx.fillRect(-12, LANE_Y + 6, W + 24, 14);
+  ctx.fillRect(-24, LANE_Y + 6, W + 48, 14);
 
   // 마을 잔디
   ctx.fillStyle = '#79b465';
-  ctx.fillRect(-12, 312, W + 24, H - 312 + 12);
+  ctx.fillRect(-24, 312, W + 48, H - 312 + 24);
 
   if (!game) { ctx.restore(); return; }
 
@@ -518,9 +732,16 @@ function render(dt) {
   drawHQ('e');
   drawUnits();
   drawProjs();
+  drawMissiles();
   drawParticles();
   drawFloaters();
   drawBubbles();
+
+  // 핵 섬광
+  if (game.flash > 0) {
+    ctx.fillStyle = `rgba(255,255,240,${Math.min(0.92, game.flash)})`;
+    ctx.fillRect(-24, -24, W + 48, H + 48);
+  }
 
   ctx.restore();
 }
@@ -563,21 +784,35 @@ function drawPlots(sd) {
         ctx.fillStyle = '#8c2020';
         ctx.fillText(`-${def.upkeep}/초`, x + r.w / 2, y + r.h - 12);
       }
+      // 사일로 상태 표시
+      if (def.silo) {
+        const ns = s;
+        ctx.font = 'bold 10px sans-serif';
+        ctx.fillStyle = '#fff';
+        if (ns.nukeResearching) {
+          ctx.fillText(`연구 ${Math.floor(ns.nukeProg / NUKE_RESEARCH_TIME * 100)}%`, x + r.w / 2, y + 12);
+        } else if (ns.nukeResearched) {
+          ctx.fillText(ns.nukeCd > 0 ? `재장전 ${Math.ceil(ns.nukeCd)}초` : '발사 준비 완료', x + r.w / 2, y + 12);
+        }
+      }
       // 자금 부족으로 정지된 군사시설
       if (s.disabled && def.military) {
         ctx.globalAlpha = 0.85;
         ctx.font = '20px serif';
+        ctx.fillStyle = '#000';
         ctx.fillText('⚡', x + r.w - 16, y + 16);
         ctx.globalAlpha = 1;
       }
-      // 방어탑 사거리 표시 (호버 시)
-      if (hov && t.b === 'tower') {
-        const cx = r.x + r.w / 2, rg = BUILDINGS.tower.tower.range;
+      // 포탑 사거리 표시 (호버 시)
+      if (hov && def.tower) {
+        const cx = r.x + r.w / 2, rg = def.tower.range;
         const bx = RX(cx - rg, rg * 2);
+        const by = def.tower.air ? 84 : 250;
+        const bh = def.tower.air ? 100 : 56;
         ctx.fillStyle = 'rgba(255, 226, 122, 0.18)';
-        ctx.fillRect(bx, 250, rg * 2, 56);
+        ctx.fillRect(bx, by, rg * 2, bh);
         ctx.strokeStyle = 'rgba(255, 226, 122, 0.6)';
-        ctx.strokeRect(bx, 250, rg * 2, 56);
+        ctx.strokeRect(bx, by, rg * 2, bh);
       }
     } else if (hov) {
       ctx.font = 'bold 26px sans-serif';
@@ -588,22 +823,48 @@ function drawPlots(sd) {
   }
 }
 
+// 사령부: 콘크리트 벙커 + 진영 깃발
 function drawHQ(sd) {
   const s = game.sides[sd];
   const x = PX(HQX[sd]);
-  ctx.font = '56px serif';
-  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = '#000';
-  ctx.fillText('🏰', x, LANE_Y + 8);
+  const isMine = sd === MYSIM;
+  const teamColor = isMine ? '#2563d8' : '#d32626';
+
+  ctx.save();
+  ctx.translate(x, LANE_Y + 4);
+  // 본체
+  ctx.fillStyle = '#9aa0a6';
+  roundRect(-34, -30, 68, 32, 6); ctx.fill();
+  ctx.strokeStyle = '#6a7076'; ctx.lineWidth = 2;
+  roundRect(-34, -30, 68, 32, 6); ctx.stroke();
+  // 돔
+  ctx.fillStyle = '#7d848b';
+  ctx.beginPath(); ctx.arc(0, -30, 22, Math.PI, 0); ctx.fill();
+  // 문
+  ctx.fillStyle = '#4a4f55';
+  roundRect(-9, -16, 18, 18, 3); ctx.fill();
+  // 안테나 + 점멸등
+  ctx.strokeStyle = '#555'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(20, -34); ctx.lineTo(20, -58); ctx.stroke();
+  ctx.fillStyle = `rgba(255,80,80,${0.4 + 0.6 * (Math.sin(cloudT * 5) * 0.5 + 0.5)})`;
+  ctx.beginPath(); ctx.arc(20, -60, 3, 0, Math.PI * 2); ctx.fill();
+  // 깃발
+  ctx.strokeStyle = '#777'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(-18, -48); ctx.lineTo(-18, -70); ctx.stroke();
+  ctx.fillStyle = teamColor;
+  ctx.beginPath();
+  ctx.moveTo(-18, -70); ctx.lineTo(2, -64); ctx.lineTo(-18, -58);
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
 
   // 이름표
-  const isMine = sd === MYSIM;
   ctx.font = 'bold 13px sans-serif';
-  ctx.fillStyle = isMine ? '#2563d8' : '#d32626';
-  ctx.fillText(isMine ? '우리 성' : '적의 성', x, LANE_Y - 78);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = teamColor;
+  ctx.fillText(isMine ? '아군 사령부' : '적 사령부', x, LANE_Y - 94);
 
   // HP 바
-  const bw = 92, bh = 10, bx = x - bw / 2, by = LANE_Y - 72;
+  const bw = 92, bh = 10, bx = x - bw / 2, by = LANE_Y - 88;
   ctx.fillStyle = 'rgba(0,0,0,0.45)';
   roundRect(bx, by, bw, bh, 5); ctx.fill();
   const ratio = Math.max(0, s.hq / HQ_HP);
@@ -614,25 +875,79 @@ function drawHQ(sd) {
   ctx.fillText(`${Math.ceil(s.hq)}`, x, by + bh + 11);
 }
 
+// 탱크는 이모지가 없어 직접 그린다
+function drawTankSprite(x, y, flip, teamColor) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(flip, 1);
+  // 무한궤도
+  ctx.fillStyle = '#3d3f33';
+  roundRect(-17, -9, 34, 9, 4.5); ctx.fill();
+  ctx.fillStyle = '#5c5e4e';
+  for (const wx of [-11, -4, 3, 10]) {
+    ctx.beginPath(); ctx.arc(wx, -4.5, 3, 0, Math.PI * 2); ctx.fill();
+  }
+  // 차체
+  ctx.fillStyle = '#5a6b46';
+  roundRect(-16, -16, 32, 8, 3); ctx.fill();
+  // 포탑
+  ctx.fillStyle = '#4e5d3c';
+  roundRect(-8, -23, 15, 8, 3); ctx.fill();
+  // 포신
+  ctx.fillStyle = '#39452c';
+  ctx.fillRect(6, -21, 15, 3);
+  // 진영 마크
+  ctx.fillStyle = teamColor;
+  ctx.fillRect(-6, -14, 5, 4);
+  ctx.restore();
+}
+
 function drawUnits() {
   for (const u of game.units) {
     const def = UNITS[u.type];
     const x = PX(u.x);
-    ctx.font = `${u.type === 'robot' ? 34 : 26}px serif`;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = '#000';
-    ctx.fillText(def.icon, x, u.y);
+    const isMine = u.side === MYSIM;
+    const teamColor = isMine ? '#2563d8' : '#d32626';
+    const viewFacing = isMine ? 1 : -1; // 내 유닛은 화면상 항상 오른쪽으로 진행
+
+    // 공중 유닛 그림자
+    if (def.air) {
+      ctx.fillStyle = 'rgba(0,0,0,0.18)';
+      ctx.beginPath();
+      ctx.ellipse(x, LANE_Y + 2, 11, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (u.type === 'tank') {
+      drawTankSprite(x, u.y, viewFacing, teamColor);
+    } else {
+      ctx.font = `${def.air ? 28 : 26}px serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = '#000';
+      const flip = def.glyphDir ? viewFacing * def.glyphDir : 1;
+      if (flip === -1) {
+        ctx.save();
+        ctx.translate(x, u.y);
+        ctx.scale(-1, 1);
+        ctx.fillText(def.icon, 0, 0);
+        ctx.restore();
+      } else {
+        ctx.fillText(def.icon, x, u.y);
+      }
+    }
+
     // HP 바
     const ratio = Math.max(0, u.hp / u.maxHp);
+    const barY = u.y - (u.type === 'tank' ? 30 : 34);
     if (ratio < 1) {
       const bw = 26, bh = 4;
       ctx.fillStyle = 'rgba(0,0,0,0.5)';
-      ctx.fillRect(x - bw / 2, u.y - (u.type === 'robot' ? 42 : 34), bw, bh);
-      ctx.fillStyle = u.side === MYSIM ? '#4ddb6a' : '#ff5d5d';
-      ctx.fillRect(x - bw / 2, u.y - (u.type === 'robot' ? 42 : 34), bw * ratio, bh);
+      ctx.fillRect(x - bw / 2, barY, bw, bh);
+      ctx.fillStyle = isMine ? '#4ddb6a' : '#ff5d5d';
+      ctx.fillRect(x - bw / 2, barY, bw * ratio, bh);
     }
     // 진영 표시 점
-    ctx.fillStyle = u.side === MYSIM ? '#2563d8' : '#d32626';
+    ctx.fillStyle = teamColor;
     ctx.beginPath();
     ctx.arc(x, u.y + 5, 2.5, 0, Math.PI * 2);
     ctx.fill();
@@ -642,9 +957,9 @@ function drawUnits() {
 function drawProjs() {
   for (const p of game.projs) {
     const x = PX(p.x);
-    ctx.fillStyle = '#ffe27a';
+    ctx.fillStyle = p.aoe ? '#ffb04d' : '#ffe27a';
     ctx.beginPath();
-    ctx.arc(x, p.y, 3, 0, Math.PI * 2);
+    ctx.arc(x, p.y, p.aoe ? 4 : 3, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = 'rgba(255, 226, 122, 0.4)';
     ctx.lineWidth = 2;
@@ -655,7 +970,21 @@ function drawProjs() {
     ctx.stroke();
   }
 }
-function PXd(dx) { return mirror ? -dx : dx; } // 방향 벡터 반전
+
+function drawMissiles() {
+  for (const m of game.missiles) {
+    const x = PX(m.x);
+    const ang = Math.atan2(m.vy, PXd(m.vx));
+    ctx.save();
+    ctx.translate(x, m.y);
+    ctx.rotate(ang + Math.PI / 4); // 🚀 이모지는 45° 위-오른쪽을 향한다
+    ctx.font = '30px serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#000';
+    ctx.fillText('🚀', 0, 0);
+    ctx.restore();
+  }
+}
 
 function drawParticles() {
   for (const p of game.particles) {
@@ -673,10 +1002,13 @@ function drawFloaters() {
     ctx.globalAlpha = Math.min(1, f.life * 2);
     ctx.font = f.small ? 'bold 12px sans-serif' : 'bold 16px sans-serif';
     ctx.textAlign = 'center';
+    // 긴 문구가 화면 밖으로 잘리지 않게 클램프
+    const half = f.small ? 20 : Math.min(200, ctx.measureText(f.text).width / 2 + 6);
+    const cx = Math.min(W - half, Math.max(half, PX(f.x)));
     ctx.fillStyle = '#000';
-    ctx.fillText(f.text, PX(f.x) + 1, f.y + 1);
+    ctx.fillText(f.text, cx + 1, f.y + 1);
     ctx.fillStyle = f.color;
-    ctx.fillText(f.text, PX(f.x), f.y);
+    ctx.fillText(f.text, cx, f.y);
   }
   ctx.globalAlpha = 1;
 }
@@ -685,7 +1017,7 @@ function drawBubbles() {
   for (const sd of ['p', 'e']) {
     const b = game.bubbles[sd];
     if (!b) continue;
-    const x = PX(HQX[sd]), y = LANE_Y - 118;
+    const x = PX(HQX[sd]), y = LANE_Y - 132;
     ctx.globalAlpha = Math.min(1, b.t * 2);
     ctx.fillStyle = '#fff';
     roundRect(x - 24, y - 22, 48, 40, 12); ctx.fill();
@@ -694,6 +1026,7 @@ function drawBubbles() {
     ctx.fill();
     ctx.font = '24px serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#000';
     ctx.fillText(b.e, x, y - 1);
     ctx.globalAlpha = 1;
   }
@@ -743,9 +1076,10 @@ canvas.addEventListener('click', ev => {
 
 document.addEventListener('keydown', ev => {
   if (!game || game.over) return;
-  if (ev.key === '1') actTrain('soldier');
-  if (ev.key === '2') actTrain('archer');
-  if (ev.key === '3') actTrain('robot');
+  for (const [key, def] of Object.entries(UNITS)) {
+    if (ev.key === def.key) actTrain(key);
+  }
+  if (ev.key === '8' || ev.key === 'n' || ev.key === 'N') nukeButtonAction();
   if (ev.key === 'Escape') closeBuildMenu();
 });
 
@@ -769,6 +1103,21 @@ function actTrain(u) {
     tryTrain(MYSIM, u);
   }
 }
+function actResearch() {
+  if (game.mode === 'guest') { NET.send({ t: 'cmd', a: 'research' }); SND.play('train'); }
+  else tryResearch(MYSIM);
+}
+function actNuke() {
+  if (game.mode === 'guest') { NET.send({ t: 'cmd', a: 'nuke' }); }
+  else tryNuke(MYSIM);
+}
+
+function nukeButtonAction() {
+  const s = game.sides[MYSIM];
+  if (!hasBuilding(MYSIM, 'silo') || s.disabled) return;
+  if (!s.nukeResearched && !s.nukeResearching) actResearch();
+  else if (s.nukeResearched && s.nukeCd <= 0) actNuke();
+}
 
 // ===== 건설 메뉴 UI =====
 const $ = id => document.getElementById(id);
@@ -789,6 +1138,7 @@ function openBuildMenu(i) {
     sellBox.classList.remove('hidden');
     const lines = [def.desc];
     if (def.upkeep > 0) lines.push(`유지비 <span style="color:#ff9a9a">-${def.upkeep}/초</span>`);
+    if (def.silo) lines.push('연구·발사는 하단 ☢️ 버튼으로!');
     $('sellInfo').innerHTML = lines.join('<br>');
     $('btnSell').textContent = `판매 (+${Math.floor(def.cost * SELL_RATE)}💰)`;
   } else {
@@ -820,6 +1170,7 @@ function closeBuildMenu() { $('buildMenu').classList.add('hidden'); buildTarget 
 
 // ===== HUD =====
 let unitBtnEls = {};
+let nukeBtnEl = null;
 
 function buildUnitBar() {
   const bar = $('unitBtns');
@@ -828,8 +1179,9 @@ function buildUnitBar() {
   for (const [key, def] of Object.entries(UNITS)) {
     const b = document.createElement('button');
     b.className = 'unitbtn';
+    const icon = key === 'tank' ? '🚜' : def.icon; // 버튼용 아이콘 (탱크는 캔버스에서 직접 그림)
     b.innerHTML =
-      `<span class="ic">${def.icon}</span>` +
+      `<span class="ic">${icon}</span>` +
       `<span>${def.name}</span>` +
       `<span class="cost">💰${def.cost} · 👥${def.pop}</span>` +
       `<span class="key">[${def.key}] ${def.time}초</span>`;
@@ -837,6 +1189,11 @@ function buildUnitBar() {
     bar.appendChild(b);
     unitBtnEls[key] = b;
   }
+  // ☢️ 핵 버튼
+  nukeBtnEl = document.createElement('button');
+  nukeBtnEl.className = 'unitbtn nuke hidden';
+  nukeBtnEl.addEventListener('click', () => { SND.init(); nukeButtonAction(); });
+  bar.appendChild(nukeBtnEl);
 }
 
 function updateHUD() {
@@ -866,6 +1223,29 @@ function updateHUD() {
       : s.disabled ? '자금 부족 — 시설 가동 중지' : '';
   }
 
+  // ☢️ 핵 버튼 상태
+  if (nukeBtnEl) {
+    const silo = hasBuilding(MYSIM, 'silo');
+    nukeBtnEl.classList.toggle('hidden', !silo);
+    if (silo) {
+      let html, enabled = false;
+      if (s.nukeResearching) {
+        const pct = Math.floor(s.nukeProg / NUKE_RESEARCH_TIME * 100);
+        html = `<span class="ic">🔬</span><span>연구중</span><span class="cost">${pct}%</span><span class="key">핵 개발</span>`;
+      } else if (!s.nukeResearched) {
+        html = `<span class="ic">☢️</span><span>핵 개발</span><span class="cost">💰${NUKE_RESEARCH_COST}</span><span class="key">[8] ${NUKE_RESEARCH_TIME}초</span>`;
+        enabled = !s.disabled && s.money >= NUKE_RESEARCH_COST;
+      } else if (s.nukeCd > 0) {
+        html = `<span class="ic">⏳</span><span>재장전</span><span class="cost">${Math.ceil(s.nukeCd)}초</span><span class="key">핵미사일</span>`;
+      } else {
+        html = `<span class="ic">☢️</span><span>핵 발사</span><span class="cost">💰${NUKE_COST}</span><span class="key">[8] 발사!</span>`;
+        enabled = !s.disabled && s.money >= NUKE_COST;
+      }
+      nukeBtnEl.innerHTML = html;
+      nukeBtnEl.disabled = !enabled || !!game.over;
+    }
+  }
+
   // 생산 대기열
   const qb = $('queueBar');
   qb.innerHTML = '';
@@ -873,7 +1253,8 @@ function updateHUD() {
     const el = document.createElement('div');
     el.className = 'qitem';
     const pct = Math.max(0, Math.min(100, (1 - q.t / q.total) * 100));
-    el.innerHTML = `${UNITS[q.u].icon}<div class="prog" style="width:${pct}%"></div>`;
+    const icon = q.u === 'tank' ? '🚜' : UNITS[q.u].icon;
+    el.innerHTML = `${icon}<div class="prog" style="width:${pct}%"></div>`;
     qb.appendChild(el);
   }
 }
@@ -884,10 +1265,14 @@ function showGameOver(winner, stats, time) {
   $('overTitle').textContent = win ? '🏆 승리!' : '💀 패배...';
   const my = stats[MYSIM], op = stats[opSide(MYSIM)];
   const m = Math.floor(time / 60), sec = Math.floor(time % 60);
-  $('overStats').innerHTML =
+  let html =
     `⏱️ 게임 시간: <b>${m}분 ${sec}초</b><br>` +
     `⚔️ 처치: <b>${my.kills}</b> vs ${op.kills}<br>` +
     `🪖 생산한 유닛: <b>${my.trained}</b> vs ${op.trained}`;
+  if ((my.nukes || 0) + (op.nukes || 0) > 0) {
+    html += `<br>☢️ 핵 발사: <b>${my.nukes || 0}</b> vs ${op.nukes || 0}`;
+  }
+  $('overStats').innerHTML = html;
   const note = $('overNote');
   if (game.mode === 'guest') {
     $('btnAgain').classList.add('hidden');
@@ -924,7 +1309,7 @@ function enterGame() {
   const gx = MYSIM === 'p' ? 240 : W - 240;
   const hx = MYSIM === 'p' ? HQX.e - 110 : HQX.p + 110;
   floater(gx, 400, '🖱️ 빈 땅을 클릭해 건물을 지으세요!', '#ffffff', 5, 4);
-  floater(hx, LANE_Y - 100, '🎯 이 성을 부수면 승리! →', '#ffe27a', 5, 4);
+  floater(hx, LANE_Y - 120, '🎯 이 사령부를 부수면 승리! →', '#ffe27a', 5, 4);
 }
 
 function toMenu() {
@@ -972,6 +1357,16 @@ const SND = {
       case 'hqhit': this.tone(95, 0.2, 'sawtooth', 0.06, -40); break;
       case 'powerdown': this.tone(300, 0.4, 'sawtooth', 0.05, -220); break;
       case 'emote': this.tone(700, 0.07, 'sine', 0.05, 150); break;
+      case 'research': this.tone(523, 0.12, 'triangle', 0.06, 260); break;
+      case 'siren':
+        this.tone(620, 0.35, 'sawtooth', 0.05, -240);
+        setTimeout(() => this.tone(620, 0.35, 'sawtooth', 0.05, -240), 400);
+        setTimeout(() => this.tone(620, 0.35, 'sawtooth', 0.05, -240), 800);
+        break;
+      case 'nukeboom':
+        this.tone(70, 1.4, 'sawtooth', 0.12, -40);
+        this.tone(50, 1.8, 'square', 0.08, -20);
+        break;
       case 'win':
         this.tone(523, 0.14, 'square', 0.05);
         setTimeout(() => this.tone(659, 0.14, 'square', 0.05), 140);

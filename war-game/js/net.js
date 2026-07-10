@@ -196,6 +196,8 @@ const NET = {
       case 'build': tryBuild('e', d.i | 0, String(d.b)); break;
       case 'sell': trySell('e', d.i | 0); break;
       case 'train': tryTrain('e', String(d.u)); break;
+      case 'research': tryResearch('e'); break;
+      case 'nuke': tryNuke('e'); break;
       case 'surrender': gameOver('p'); break;
     }
   },
@@ -219,13 +221,18 @@ const NET = {
         pl: s.plots.map(t => (t ? t.b : 0)),
         q: s.queue.map(x => [x.u, R(x.t * 10) / 10, x.total]),
         net: R((incomeOf(sd) - upkeepOf(sd)) * 10) / 10,
+        nk: [s.nukeResearching ? 1 : 0, R(s.nukeProg * 10) / 10, s.nukeResearched ? 1 : 0, R(s.nukeCd * 10) / 10],
       };
     };
+    const fx = g.netFx;
+    g.netFx = [];
     return {
       p: side('p'),
       e: side('e'),
       u: g.units.map(u => [u.id, u.side, u.type, R(u.x), R(u.y), R(u.hp), u.maxHp]),
-      pr: g.projs.map(p => [R(p.x), R(p.y), R(p.tx), R(p.ty)]),
+      pr: g.projs.map(p => [R(p.x), R(p.y), R(p.tx), R(p.ty), p.aoe ? 1 : 0]),
+      ms: g.missiles.map(m => [m.side, R(m.x), R(m.y), R(m.vx), R(m.vy)]),
+      fx,
     };
   },
 
@@ -243,6 +250,12 @@ const NET = {
         else if (!dst.plots[i] || dst.plots[i].b !== b) dst.plots[i] = { b, cd: 0 };
       }
       dst.queue = src.q.map(x => ({ u: x[0], t: x[1], total: x[2] }));
+      if (src.nk) {
+        dst.nukeResearching = !!src.nk[0];
+        dst.nukeProg = src.nk[1];
+        dst.nukeResearched = !!src.nk[2];
+        dst.nukeCd = src.nk[3];
+      }
       if (sd === MYSIM) game.netView = src.net;
     }
 
@@ -269,7 +282,11 @@ const NET = {
       }
     }
 
-    game.projs = s.pr.map(p => ({ x: p[0], y: p[1], tx: p[2], ty: p[3] }));
+    game.projs = s.pr.map(p => ({ x: p[0], y: p[1], tx: p[2], ty: p[3], aoe: p[4] || 0 }));
+    game.missiles = (s.ms || []).map(m => ({ side: m[0], x: m[1], y: m[2], vx: m[3], vy: m[4] }));
+    for (const f of (s.fx || [])) {
+      if (f.k === 'nuke') nukeBoom(f.x, f.y);
+    }
   },
 
   // ===== 게스트: 프레임 보간 =====

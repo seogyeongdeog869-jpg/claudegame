@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>⚔️ 마을 전쟁 : Village War</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="stage">
+  <!-- 상단 HUD -->
+  <div id="topbar">
+    <div class="hudgroup">
+      <span class="hud" id="hudMoney">💰 0</span>
+      <span class="hud" id="hudIncome">(+0/초)</span>
+      <span class="hud" id="hudPop">👥 0/10</span>
+      <span class="hud warn hidden" id="hudWarn">⚡ 자금 부족! 군사시설 가동 중지</span>
+    </div>
+    <div class="hudgroup">
+      <button class="mini" id="btnSpeed" title="게임 속도">⏩ 1x</button>
+      <button class="mini" id="btnSound" title="소리 켜기/끄기">🔊</button>
+      <button class="mini" id="btnHelp2" title="게임 방법">❓</button>
+      <button class="mini danger" id="btnSurrender" title="항복하고 메뉴로">🏳️ 항복</button>
+    </div>
+  </div>
+
+  <!-- 게임 캔버스 -->
+  <div id="canvasWrap">
+    <canvas id="game" width="960" height="600"></canvas>
+  </div>
+
+  <!-- 하단 바: 유닛 생산 -->
+  <div id="bottombar">
+    <div id="unitBtns"></div>
+    <div id="queueBar"></div>
+    <div id="emotes">
+      <button class="emote" data-e="😀">😀</button>
+      <button class="emote" data-e="😡">😡</button>
+      <button class="emote" data-e="💰">💰</button>
+      <button class="emote" data-e="☠️">☠️</button>
+    </div>
+  </div>
+</div>
+
+<!-- 메인 메뉴 -->
+<div id="menu" class="overlay">
+  <div class="panel big">
+    <h1>⚔️ 마을 전쟁</h1>
+    <p class="subtitle">마을을 키워 돈을 벌고, 군대를 길러 적의 성을 무너뜨려라!</p>
+    <div class="menusec">
+      <h3>🤖 AI와 대전</h3>
+      <div class="row">
+        <button class="btn" data-diff="easy">😊 쉬움</button>
+        <button class="btn" data-diff="normal">😐 보통</button>
+        <button class="btn" data-diff="hard">😈 어려움</button>
+      </div>
+    </div>
+    <div class="menusec">
+      <h3>🌐 친구와 대전 (P2P)</h3>
+      <div class="row">
+        <button class="btn blue" id="btnHost">🏠 방 만들기</button>
+        <button class="btn blue" id="btnJoin">🚪 참가하기</button>
+      </div>
+    </div>
+    <div class="menusec">
+      <button class="btn ghost" id="btnHelp">❓ 게임 방법</button>
+    </div>
+  </div>
+</div>
+
+<!-- 멀티플레이 로비 -->
+<div id="lobby" class="overlay hidden">
+  <div class="panel">
+    <h2 id="lobbyTitle">🌐 멀티플레이</h2>
+    <div id="lobbyHost" class="hidden">
+      <p>친구에게 이 코드를 알려주세요:</p>
+      <div id="roomCode">----</div>
+      <p class="dim" id="hostStatus">상대를 기다리는 중<span class="dots"></span></p>
+    </div>
+    <div id="lobbyJoin" class="hidden">
+      <p>친구에게 받은 방 코드를 입력하세요:</p>
+      <input id="joinInput" maxlength="4" placeholder="ABCD" autocomplete="off">
+      <p class="dim" id="joinStatus"></p>
+      <button class="btn blue" id="btnJoinGo">접속</button>
+    </div>
+    <button class="btn ghost" id="btnLobbyBack">← 뒤로</button>
+  </div>
+</div>
+
+<!-- 게임 방법 -->
+<div id="help" class="overlay hidden">
+  <div class="panel wide">
+    <h2>❓ 게임 방법</h2>
+    <div class="helpcols">
+      <div>
+        <h3>🏘️ 마을 (경제)</h3>
+        <ul>
+          <li>아래쪽 <b>빈 땅을 클릭</b>해 건물을 지으세요.</li>
+          <li>🌾 농장 · 🏪 시장 · ⛏️ 금광 · 🏦 은행은 <b>초당 돈</b>을 벌어줍니다.</li>
+          <li>🏠 집은 인구 상한(👥)을 늘려 더 많은 유닛을 유지하게 해줍니다.</li>
+          <li>건물을 다시 클릭하면 <b>판매</b>(50% 환불)할 수 있습니다.</li>
+        </ul>
+        <h3>⚔️ 군사시설 (유지비!)</h3>
+        <ul>
+          <li>⚔️ 병영 · 🎯 궁술훈련소 · 🏭 로봇공장은 유닛 생산을 해금합니다.</li>
+          <li>🗼 방어탑은 다가오는 적을 자동으로 공격합니다.</li>
+          <li>🔬 연구소는 새로 뽑는 유닛의 공격/체력을 +20% 올립니다 (중첩).</li>
+          <li>군사시설은 모두 <b>초당 유지비</b>가 나갑니다. 돈이 바닥나면
+              <b>⚡ 가동 중지</b> — 생산과 방어탑이 멈춥니다!</li>
+        </ul>
+      </div>
+      <div>
+        <h3>🪖 전투</h3>
+        <ul>
+          <li>아래 버튼(또는 키보드 <b>1 / 2 / 3</b>)으로 유닛을 생산하세요.</li>
+          <li>유닛은 자동으로 진격해 적과 싸우고, <b>적의 성 🏰을 부수면 승리!</b></li>
+          <li>적 유닛을 처치하면 가격의 30%를 현상금으로 받습니다.</li>
+          <li>🪖 병사: 싸고 빠른 근접 / 🏹 궁수: 원거리 지원 / 🤖 로봇: 느리지만 강력한 탱커</li>
+        </ul>
+        <h3>💡 꿀팁</h3>
+        <ul>
+          <li>초반엔 경제! 농장 몇 개 없이 군대만 뽑으면 유지비로 파산합니다.</li>
+          <li>방어탑은 가운데쪽 칸에 지을수록 전장을 멀리 커버합니다.</li>
+          <li>🤖 로봇을 앞세우고 🏹 궁수를 뒤에 붙이면 강력합니다.</li>
+        </ul>
+      </div>
+    </div>
+    <button class="btn" id="btnHelpClose">알겠어요!</button>
+  </div>
+</div>
+
+<!-- 건설 메뉴 -->
+<div id="buildMenu" class="overlay hidden">
+  <div class="panel wide">
+    <h2 id="buildTitle">🏗️ 건설</h2>
+    <div id="buildCards"></div>
+    <div id="sellBox" class="hidden">
+      <div id="sellInfo"></div>
+      <button class="btn danger" id="btnSell">판매</button>
+    </div>
+    <button class="btn ghost" id="btnBuildClose">닫기</button>
+  </div>
+</div>
+
+<!-- 게임 종료 -->
+<div id="gameover" class="overlay hidden">
+  <div class="panel">
+    <h1 id="overTitle">🏆 승리!</h1>
+    <div id="overStats"></div>
+    <div class="row">
+      <button class="btn" id="btnAgain">🔄 한판 더</button>
+      <button class="btn ghost" id="btnToMenu">🏠 메뉴로</button>
+    </div>
+    <p class="dim hidden" id="overNote"></p>
+  </div>
+</div>
+
+<script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/net.js"></script>
+<script>boot();</script>
+</body>
+</html>

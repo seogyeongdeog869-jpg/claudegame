@@ -184,16 +184,28 @@ html,body{height:100%;background:#0f1923;color:#ece8e1;font-family:'Segoe UI',sy
 .pbtn.sel{border-color:#4ae8a0;color:#4ae8a0}
 .psub{font-size:12px;color:#7b8894;line-height:1.6}
 #pmanual summary{cursor:pointer;color:#8b97a3;font-weight:700;padding:6px 0}
-#pcode{font-size:26px;font-weight:900;letter-spacing:6px;color:#4ae8a0;text-align:center;padding:10px;background:#141d27;border:1px dashed #2e3b47}
-#pmembers{display:flex;flex-direction:column;gap:6px}
-.pmem{display:flex;align-items:center;gap:10px;background:#171f29;border:1px solid #2a3540;padding:8px 12px}
-.pmem .pnm{font-weight:800;min-width:90px}
-.pmem select{background:#141d27;border:1px solid #2e3b47;color:#ece8e1;padding:5px;font-family:inherit}
-.pteam{pointer-events:auto;cursor:pointer;border:none;font-weight:900;font-family:inherit;padding:5px 12px;color:#0f1923}
-.pteam.ATK{background:#ff7a86}
-.pteam.DEF{background:#3fd0c9}
-.phostmark{font-size:11px;color:#ffd75a;font-weight:800}
-#popts{display:flex;gap:8px;align-items:center}
+#pcodebar{display:flex;align-items:center;gap:10px;background:#141d27;border:1px dashed #3a4a5c;padding:10px 14px;justify-content:center}
+#pcode{font-size:24px;font-weight:900;letter-spacing:5px;color:#4ae8a0}
+#pteams{display:grid;grid-template-columns:1fr 44px 1fr;gap:8px;align-items:start}
+.pteamcol{background:#131b24;border:1px solid #26313d;border-radius:6px;overflow:hidden;min-height:150px}
+.pth{font-weight:900;letter-spacing:2px;padding:9px 12px;font-size:14px;color:#0f1923}
+.pth.atk{background:linear-gradient(90deg,#ff5a68,#ff8a74)}
+.pth.def{background:linear-gradient(90deg,#3fd0c9,#5ce8c5)}
+.pth span{float:right;font-size:12px;opacity:.75}
+.pvs{align-self:center;text-align:center;font-weight:900;font-size:17px;color:#5a6a7a;letter-spacing:1px}
+.ptlist{display:flex;flex-direction:column;gap:6px;padding:8px}
+.pmem{display:flex;align-items:center;gap:8px;background:#1a2430;border:1px solid #2a3540;border-radius:5px;padding:7px 9px}
+.pmem .psw{width:30px;height:30px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:13px;color:#0f1923}
+.pmem .pnm{font-weight:800;font-size:13px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pmem select{background:#141d27;border:1px solid #2e3b47;color:#ece8e1;padding:4px 6px;font-family:inherit;font-size:12px;max-width:96px}
+.pmem .pmove{pointer-events:auto;cursor:pointer;border:1px solid #3a4a5c;background:#141d27;color:#9db4c8;font-weight:900;font-family:inherit;padding:4px 9px;border-radius:4px}
+.pmem .pmove:hover{border-color:#4ae8a0;color:#4ae8a0}
+.pempty{color:#4a5866;font-size:12px;text-align:center;padding:16px 6px}
+.phostmark{font-size:10px;color:#ffd75a;font-weight:800}
+#popts{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#pbotlab{font-size:12px;color:#8b97a3;font-weight:700;display:flex;align-items:center;gap:5px;pointer-events:auto;cursor:pointer}
+#pbotlab input{accent-color:#4ae8a0}
+#pwarn{color:#ff8a95;font-size:13px;font-weight:700;min-height:16px;text-align:center}
 /* 기기 선택 */
 #devicepick{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;background:radial-gradient(1200px 800px at 50% 30%,rgba(30,44,58,.99),rgba(10,15,22,1) 72%)}
 #devrow{display:flex;gap:22px;flex-wrap:wrap;justify-content:center}
@@ -347,15 +359,27 @@ html,body{height:100%;background:#0f1923;color:#ece8e1;font-family:'Segoe UI',sy
       </details>
     </div>
     <div id="plobby" style="display:none">
-      <div id="pcode"></div>
-      <div id="pmembers"></div>
+      <div id="pcodebar"><span id="pcode"></span><button id="pcopy" class="pbtn">복사</button></div>
+      <div id="pteams">
+        <div class="pteamcol">
+          <div class="pth atk">공격 <span id="pcntATK"></span></div>
+          <div class="ptlist" id="plistATK"></div>
+        </div>
+        <div class="pvs">VS</div>
+        <div class="pteamcol">
+          <div class="pth def">수비 <span id="pcntDEF"></span></div>
+          <div class="ptlist" id="plistDEF"></div>
+        </div>
+      </div>
       <div id="popts">
-        <span class="psub">규칙:</span>
+        <span class="psub">규칙</span>
         <button class="pbtn prule sel" data-r="swift">신속 (5선승)</button>
         <button class="pbtn prule" data-r="std">일반 (13선승)</button>
+        <label id="pbotlab"><input type="checkbox" id="pbotfill"> 봇 채우기 (3v3)</label>
       </div>
+      <div id="pwarn"></div>
       <button class="pbig" id="pstartmatch">내전 시작</button>
-      <div class="psub">빈 자리는 봇으로 채워집니다 · 방장은 멤버의 팀 배지를 눌러 팀 변경 · 자기 요원은 직접 선택</div>
+      <div class="psub">참가한 인원만으로 대결합니다 (1v1, 2v1, 2v2...) · 방장이 <b>⇄</b> 버튼으로 팀 이동 · 자기 요원은 직접 선택</div>
     </div>
   </div>
 </div>
@@ -5310,7 +5334,8 @@ function frame(now){
 requestAnimationFrame(frame);
 /* ================= 멀티플레이 (WebRTC P2P, 호스트 권한) ================= */
 const NET={role:'off',myId:'P0',myName:'플레이어',conns:[],members:[],inputs:{},events:[],
-  snapT:0,inT:0,lastRound:-1,lastState:'',rules:'swift',peer:null,manualPC:null,nextId:1};
+  snapT:0,inT:0,lastRound:-1,lastState:'',rules:'swift',botFill:false,roomCode:'',
+  peer:null,manualPC:null,nextId:1};
 function isHost(){return NET.role==='host';}
 function isNetClient(){return NET.role==='client';}
 function netIdOf(p){return p.netId||('B'+players.indexOf(p));}
@@ -5426,15 +5451,18 @@ async function manualAnswer(offerB64){
 /* ---- 로비 ---- */
 function becomeHost(code){
   NET.role='host';NET.myId='P0';
+  NET.roomCode=code;
   NET.myName=($('pname').value||'플레이어').slice(0,10);
   if(!NET.members.length)NET.members.push({id:'P0',name:NET.myName,agent:'jett',team:'ATK'});
   $('pstart').style.display='none';$('plobby').style.display='flex';$('plobby').style.flexDirection='column';$('plobby').style.gap='10px';
   $('pcode').textContent=code==='수동'?'수동 초대 모드':'방 코드: '+code;
+  $('pcopy').style.display=code==='수동'?'none':'block';
   $('pstatus').textContent='방장';
   renderLobby();
 }
 function becomeClient(){
   NET.role='client';
+  NET.myId='?'; // welcome 메시지로 부여받음
   NET.myName=($('pname').value||'플레이어').slice(0,10);
   netSendHost({t:'hello',name:NET.myName,agent:'jett'});
   $('pstart').style.display='none';$('plobby').style.display='flex';$('plobby').style.flexDirection='column';$('plobby').style.gap='10px';
@@ -5443,37 +5471,56 @@ function becomeClient(){
   $('pstartmatch').style.display='none';
   document.querySelectorAll('.prule').forEach(b=>b.style.pointerEvents='none');
 }
-function lobbyBroadcast(){netBroadcast({t:'lobby',members:NET.members,rules:NET.rules});}
+function lobbyBroadcast(){netBroadcast({t:'lobby',members:NET.members,rules:NET.rules,botFill:NET.botFill});}
 function autoTeam(){
   const a=NET.members.filter(m=>m.team==='ATK').length,d=NET.members.filter(m=>m.team==='DEF').length;
   return a<=d?'ATK':'DEF';
 }
 function renderLobby(){
-  const el2=$('pmembers');el2.innerHTML='';
+  const cols={ATK:$('plistATK'),DEF:$('plistDEF')};
+  cols.ATK.innerHTML='';cols.DEF.innerHTML='';
+  const cnt={ATK:0,DEF:0};
   for(const m of NET.members){
+    cnt[m.team]++;
     const row=document.createElement('div');row.className='pmem';
     const mine=m.id===NET.myId;
+    const A=AGENTS[m.agent]||AGENTS.jett;
     let agentSel='<select data-mid="'+m.id+'" '+(mine?'':'disabled')+'>';
     for(const k of AGENT_LIST)agentSel+='<option value="'+k+'"'+(m.agent===k?' selected':'')+'>'+AGENTS[k].name+'</option>';
     agentSel+='</select>';
-    row.innerHTML='<span class="pnm">'+m.name+(m.id==='P0'?' <span class="phostmark">방장</span>':'')+(mine?' (나)':'')+'</span>'
+    row.innerHTML='<span class="psw" style="background:'+A.color+'">'+A.name[0]+'</span>'
+      +'<span class="pnm">'+m.name+(m.id==='P0'?' <span class="phostmark">👑</span>':'')+(mine?' <span style="color:#4ae8a0">(나)</span>':'')+'</span>'
       +agentSel
-      +'<button class="pteam '+m.team+'" data-tid="'+m.id+'">'+(m.team==='ATK'?'공격':'수비')+'</button>';
-    el2.appendChild(row);
+      +(isHost()?'<button class="pmove" data-tid="'+m.id+'" title="팀 이동">⇄</button>':'');
+    cols[m.team].appendChild(row);
   }
-  el2.querySelectorAll('select').forEach(s=>{
+  for(const t of ['ATK','DEF']){
+    if(cnt[t]===0)cols[t].innerHTML='<div class="pempty">비어 있음<br>'+(isHost()?'⇄ 로 팀 이동':'')+'</div>';
+    $('pcnt'+t).textContent=cnt[t]+'명';
+  }
+  // 검증 경고
+  const warn=$('pwarn');
+  if(!NET.botFill&&(cnt.ATK===0||cnt.DEF===0)){
+    warn.textContent='⚠ 양 팀에 최소 1명씩 필요합니다 (또는 봇 채우기를 켜세요)';
+  }else warn.textContent='';
+  const bf=$('pbotfill');
+  bf.checked=!!NET.botFill;
+  bf.disabled=!isHost();
+  document.querySelectorAll('.prule').forEach(b=>b.classList.toggle('sel',b.dataset.r===NET.rules));
+  // 리스너
+  document.querySelectorAll('#pteams select').forEach(s=>{
     s.addEventListener('change',()=>{
       const mid=s.dataset.mid;
       if(mid!==NET.myId)return;
-      if(isHost()){const m=NET.members.find(x=>x.id===mid);if(m)m.agent=s.value;lobbyBroadcast();}
+      if(isHost()){const m=NET.members.find(x=>x.id===mid);if(m)m.agent=s.value;lobbyBroadcast();renderLobby();}
       else netSendHost({t:'pref',agent:s.value});
     });
   });
-  el2.querySelectorAll('.pteam').forEach(b=>{
+  document.querySelectorAll('.pmove').forEach(b=>{
     b.addEventListener('click',()=>{
-      if(!isHost())return; // 방장만 팀 변경
+      if(!isHost())return;
       const m=NET.members.find(x=>x.id===b.dataset.tid);
-      if(m){m.team=m.team==='ATK'?'DEF':'ATK';lobbyBroadcast();renderLobby();}
+      if(m){m.team=m.team==='ATK'?'DEF':'ATK';sfx.click();lobbyBroadcast();renderLobby();}
     });
   });
 }
@@ -5483,7 +5530,10 @@ function onNetMsg(from,msg){
     switch(msg.t){
       case 'hello':{
         const m={id:from,name:(msg.name||'게스트').slice(0,10),agent:msg.agent||'jett',team:autoTeam()};
-        NET.members.push(m);lobbyBroadcast();renderLobby();
+        NET.members.push(m);
+        const c=NET.conns.find(x=>x.id===from);
+        if(c)try{c.send(JSON.stringify({t:'welcome',id:from}));}catch(e){} // 참가자에게 본인 ID 부여
+        lobbyBroadcast();renderLobby();
         $('pstatus').textContent='방장 · '+NET.members.length+'명';
         break;}
       case 'pref':{
@@ -5510,9 +5560,9 @@ function onNetMsg(from,msg){
     }
   }else{
     switch(msg.t){
+      case 'welcome': NET.myId=msg.id; renderLobby(); break;
       case 'lobby':
-        NET.members=msg.members;NET.rules=msg.rules||'swift';
-        document.querySelectorAll('.prule').forEach(b=>b.classList.toggle('sel',b.dataset.r===NET.rules));
+        NET.members=msg.members;NET.rules=msg.rules||'swift';NET.botFill=!!msg.botFill;
         renderLobby();
         $('pstatus').textContent='대기 중 · '+NET.members.length+'명';
         break;
@@ -5535,13 +5585,15 @@ function startMatchNet(cfg){
     if(m.id===NET.myId)me=p;
     players.push(p);
   }
-  // 봇 채우기 (팀당 3)
-  const used=new Set(cfg.members.map(m=>m.agent));
-  const pool=AGENT_LIST.filter(a=>!used.has(a));
-  let pi=0;
-  for(const team of ['ATK','DEF']){
-    while(players.filter(p=>p.team===team).length<3){
-      players.push(makePlayer(pool[pi++%pool.length],team,true));
+  // 봇 채우기는 옵션 (기본: 참가 인원만으로 대결)
+  if(cfg.botFill){
+    const used=new Set(cfg.members.map(m=>m.agent));
+    const pool=AGENT_LIST.filter(a=>!used.has(a));
+    let pi=0;
+    for(const team of ['ATK','DEF']){
+      while(players.filter(p=>p.team===team).length<3){
+        players.push(makePlayer(pool[pi++%pool.length],team,true));
+      }
     }
   }
   if(!me){me=players[0];} // 안전장치
@@ -5788,11 +5840,26 @@ document.querySelectorAll('.prule').forEach(b=>{
     lobbyBroadcast();
   });
 });
+$('pcopy').addEventListener('click',()=>{
+  const code=NET.roomCode;
+  if(navigator.clipboard)navigator.clipboard.writeText(code).then(()=>{$('pcopy').textContent='복사됨!';setTimeout(()=>$('pcopy').textContent='복사',1200);});
+});
+$('pbotfill').addEventListener('change',()=>{
+  if(!isHost()){renderLobby();return;}
+  NET.botFill=$('pbotfill').checked;
+  lobbyBroadcast();renderLobby();
+});
 $('pstartmatch').addEventListener('click',()=>{
   if(!isHost())return;
+  // 검증: 봇 채우기 꺼짐이면 양 팀에 최소 1명
+  const a=NET.members.filter(m=>m.team==='ATK').length;
+  const d=NET.members.filter(m=>m.team==='DEF').length;
+  if(!NET.botFill&&(a===0||d===0)){
+    $('pwarn').textContent='⚠ 양 팀에 최소 1명씩 필요합니다 — ⇄ 로 팀을 나누거나 봇 채우기를 켜세요';
+    sfx.die();return;
+  }
   sfx.click();
-  // 내 요원 최신값 반영
-  const cfg={rules:NET.rules,mapIdx:Math.floor(Math.random()*MAPS.length),members:NET.members};
+  const cfg={rules:NET.rules,mapIdx:Math.floor(Math.random()*MAPS.length),members:NET.members,botFill:NET.botFill};
   netBroadcast({t:'start',cfg});
   startMatchNet(cfg);
 });

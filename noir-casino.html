@@ -1,0 +1,2955 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GOLDEN CLOVER — 밤의 제국 1924</title>
+<style>
+/* ============================================================
+   GOLDEN CLOVER — 1920s Mafia Noir Casino
+   팔레트: 세피아 다크 + 골드 + 벨벳 레드
+   ============================================================ */
+:root {
+  --bg: #0d0a07;
+  --bg2: #161009;
+  --panel: #1c150c;
+  --panel2: #241a0f;
+  --gold: #d4af37;
+  --gold-dim: #8a6d2f;
+  --gold-dark: #5c4a1e;
+  --ink: #e8dcc0;
+  --ink-dim: #a89878;
+  --ink-faint: #6b5f48;
+  --red: #a3212e;
+  --red-bright: #d43a49;
+  --green: #2e7d4f;
+  --green-felt: #1e4d33;
+  --blue-smoke: #3a4a5a;
+  --shadow: rgba(0,0,0,.6);
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: Georgia, "Nanum Myeongjo", "Noto Serif KR", "Times New Roman", serif;
+  height: 100%;
+  -webkit-font-smoothing: antialiased;
+}
+body { overflow: hidden; }
+
+/* ---------- 필름 그레인 & 비네트 ---------- */
+#grain {
+  position: fixed; inset: -100px; z-index: 999; pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+  opacity: .045;
+  animation: grainShift .4s steps(3) infinite;
+}
+@keyframes grainShift {
+  0% { transform: translate(0,0); }
+  33% { transform: translate(-30px,20px); }
+  66% { transform: translate(20px,-30px); }
+  100% { transform: translate(0,0); }
+}
+#vignette {
+  position: fixed; inset: 0; z-index: 998; pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.55) 100%);
+}
+
+/* ---------- 레이아웃 ---------- */
+#app { display: none; flex-direction: column; height: 100vh; }
+#app.on { display: flex; }
+
+#topbar {
+  display: flex; align-items: center; gap: 14px;
+  padding: 8px 16px;
+  background: linear-gradient(180deg, #221a10, #171009);
+  border-bottom: 2px solid var(--gold-dark);
+  box-shadow: 0 3px 12px var(--shadow);
+  flex-wrap: wrap;
+  z-index: 20;
+}
+#topbar .logo {
+  font-size: 19px; font-weight: bold; letter-spacing: 3px;
+  background: linear-gradient(180deg, #f5e5b0, var(--gold) 55%, #9a7c28);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  white-space: nowrap;
+}
+#topbar .logo small { font-size: 11px; letter-spacing: 2px; color: var(--ink-dim); -webkit-text-fill-color: var(--ink-dim); }
+.stat {
+  display: flex; align-items: baseline; gap: 5px;
+  font-size: 13px; color: var(--ink-dim);
+  padding: 2px 8px;
+  border-left: 1px solid var(--gold-dark);
+  white-space: nowrap;
+}
+.stat b { color: var(--ink); font-size: 15px; font-variant-numeric: tabular-nums; }
+.stat b.gold { color: var(--gold); }
+.stat b.red { color: var(--red-bright); }
+.stat b.warn { color: #e0a030; }
+.stat .bar {
+  width: 52px; height: 7px; border-radius: 4px;
+  background: #0a0805; border: 1px solid #3a2f1a;
+  overflow: hidden; align-self: center;
+}
+.stat .bar i { display: block; height: 100%; transition: width .4s; }
+
+#layout { display: flex; flex: 1; min-height: 0; }
+
+#nav {
+  width: 148px; flex-shrink: 0;
+  background: linear-gradient(180deg, #1a130b, #120d07);
+  border-right: 1px solid var(--gold-dark);
+  padding: 10px 0;
+  display: flex; flex-direction: column; gap: 2px;
+  overflow-y: auto;
+}
+#nav button {
+  background: none; border: none;
+  border-left: 3px solid transparent;
+  color: var(--ink-dim);
+  font-family: inherit; font-size: 14px;
+  text-align: left; padding: 10px 14px;
+  cursor: pointer; letter-spacing: 1px;
+  transition: all .15s;
+  position: relative;
+}
+#nav button:hover { color: var(--ink); background: rgba(212,175,55,.06); }
+#nav button.on {
+  color: var(--gold); border-left-color: var(--gold);
+  background: linear-gradient(90deg, rgba(212,175,55,.12), transparent);
+}
+#nav button .dot {
+  position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--red-bright);
+  box-shadow: 0 0 6px var(--red-bright);
+  animation: pulse 1.2s infinite;
+}
+@keyframes pulse { 50% { opacity: .3; } }
+#nav .navsep { border-top: 1px solid #2c2114; margin: 8px 12px; }
+
+#main { flex: 1; overflow-y: auto; padding: 18px 22px 60px; position: relative; }
+.tabpage { display: none; max-width: 1060px; margin: 0 auto; }
+.tabpage.on { display: block; animation: fadeUp .25s ease; }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } }
+
+/* ---------- 공용 컴포넌트 ---------- */
+h2.deco {
+  font-size: 21px; letter-spacing: 4px; color: var(--gold);
+  text-align: center; margin: 6px 0 4px;
+  text-transform: uppercase;
+}
+h2.deco::before, h2.deco::after { content: " ✦ "; color: var(--gold-dim); font-size: 14px; }
+.sub { text-align: center; color: var(--ink-faint); font-size: 12.5px; letter-spacing: 1px; margin: 0 0 16px; font-style: italic; }
+
+.panel {
+  background: linear-gradient(180deg, var(--panel2), var(--panel));
+  border: 1px solid var(--gold-dark);
+  border-radius: 4px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  box-shadow: inset 0 0 30px rgba(0,0,0,.35), 0 2px 8px var(--shadow);
+  position: relative;
+}
+.panel::before {
+  content: ""; position: absolute; inset: 3px;
+  border: 1px solid rgba(212,175,55,.14);
+  border-radius: 2px; pointer-events: none;
+}
+.panel h3 {
+  margin: 0 0 10px; font-size: 15px; color: var(--gold);
+  letter-spacing: 2px; border-bottom: 1px solid #33270f;
+  padding-bottom: 7px;
+}
+.panel h3 small { color: var(--ink-faint); letter-spacing: 0; font-weight: normal; }
+
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+@media (max-width: 860px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+
+button.btn {
+  font-family: inherit;
+  background: linear-gradient(180deg, #3a2d15, #241a0c);
+  color: var(--gold);
+  border: 1px solid var(--gold-dim);
+  border-radius: 3px;
+  padding: 8px 16px;
+  font-size: 14px; letter-spacing: 1px;
+  cursor: pointer;
+  transition: all .12s;
+  box-shadow: 0 2px 5px rgba(0,0,0,.4);
+}
+button.btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, #4a3a1c, #2e2210);
+  border-color: var(--gold);
+  box-shadow: 0 0 10px rgba(212,175,55,.25);
+}
+button.btn:active:not(:disabled) { transform: translateY(1px); }
+button.btn:disabled { opacity: .35; cursor: default; }
+button.btn.big { font-size: 17px; padding: 12px 30px; letter-spacing: 3px; }
+button.btn.red {
+  color: #f0c0c5; border-color: #7a2530;
+  background: linear-gradient(180deg, #4a1219, #2c0b10);
+}
+button.btn.red:hover:not(:disabled) { border-color: var(--red-bright); box-shadow: 0 0 10px rgba(212,58,73,.3); }
+button.btn.green {
+  color: #c5e8d0; border-color: #2e6d47;
+  background: linear-gradient(180deg, #16351f, #0d2314);
+}
+button.btn.green:hover:not(:disabled) { border-color: #4a9d6a; }
+button.btn.sm { font-size: 12px; padding: 4px 10px; }
+
+.rowline {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; padding: 8px 4px;
+  border-bottom: 1px dashed #2c2114;
+  font-size: 13.5px;
+}
+.rowline:last-child { border-bottom: none; }
+.rowline .name { color: var(--ink); }
+.rowline .desc { color: var(--ink-faint); font-size: 12px; display: block; margin-top: 2px; }
+.rowline .val { color: var(--gold); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.money { color: var(--gold); font-variant-numeric: tabular-nums; }
+.neg { color: var(--red-bright); }
+.pos { color: #6dc78a; }
+.dim { color: var(--ink-faint); }
+
+/* ---------- 카지노 홀 (플로어) ---------- */
+#floorGrid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: 10px;
+}
+.tableCard {
+  background: linear-gradient(180deg, #201808, #171106);
+  border: 1px solid #4a3a18;
+  border-radius: 5px;
+  padding: 10px;
+  text-align: center;
+  position: relative;
+}
+.tableCard.owned { border-color: var(--gold-dim); }
+.tableCard .ticon { font-size: 30px; filter: sepia(.4); }
+.tableCard .tname { font-size: 13px; color: var(--gold); letter-spacing: 1px; margin: 4px 0 2px; }
+.tableCard .tinfo { font-size: 11px; color: var(--ink-faint); line-height: 1.5; min-height: 32px; }
+.tableCard .lv { color: var(--gold); font-size: 11px; }
+.tableCard .cnt {
+  position: absolute; top: 6px; right: 8px;
+  font-size: 11px; color: var(--ink-dim);
+  background: rgba(0,0,0,.4); border-radius: 3px; padding: 1px 6px;
+}
+
+#dayReport { font-size: 13.5px; line-height: 1.9; }
+#dayReport .rep-row { display: flex; justify-content: space-between; border-bottom: 1px dotted #2c2114; padding: 2px 0; }
+
+/* ---------- 게임(루비 룸) 공용 ---------- */
+#gameSelect { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
+.gameCard {
+  background: linear-gradient(160deg, #241505, #170e04);
+  border: 1px solid var(--gold-dark);
+  border-radius: 6px; padding: 20px 14px;
+  text-align: center; cursor: pointer;
+  transition: all .15s;
+}
+.gameCard:hover { border-color: var(--gold); transform: translateY(-3px); box-shadow: 0 8px 20px rgba(0,0,0,.5), 0 0 14px rgba(212,175,55,.12); }
+.gameCard .gicon { font-size: 42px; }
+.gameCard .gname { color: var(--gold); font-size: 16px; letter-spacing: 2px; margin-top: 8px; }
+.gameCard .gdesc { color: var(--ink-faint); font-size: 11.5px; margin-top: 5px; line-height: 1.5; }
+
+.gameArea { display: none; }
+.gameArea.on { display: block; animation: fadeUp .25s; }
+.gameTop { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.gameTop .gtitle { color: var(--gold); font-size: 17px; letter-spacing: 3px; }
+
+.felt {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(255,255,255,.06), transparent 60%),
+    linear-gradient(180deg, #235539, var(--green-felt));
+  border: 3px solid #5c4a1e;
+  outline: 1px solid #2c230e;
+  border-radius: 14px;
+  padding: 18px;
+  box-shadow: inset 0 0 60px rgba(0,0,0,.45), 0 4px 16px var(--shadow);
+  min-height: 200px;
+}
+
+.chipRow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
+.chip {
+  width: 46px; height: 46px; border-radius: 50%;
+  border: none; cursor: pointer;
+  font-family: inherit; font-size: 12px; font-weight: bold;
+  color: #fff; position: relative;
+  box-shadow: 0 3px 6px rgba(0,0,0,.5), inset 0 0 0 4px rgba(255,255,255,.25), inset 0 0 0 6px rgba(0,0,0,.15);
+  transition: transform .1s;
+}
+.chip:hover:not(:disabled) { transform: translateY(-3px) scale(1.06); }
+.chip:disabled { opacity: .35; cursor: default; }
+.chip.c10 { background: radial-gradient(circle at 35% 30%, #4a76b8, #2a4a80); }
+.chip.c25 { background: radial-gradient(circle at 35% 30%, #3d9960, #1e5c38); }
+.chip.c100 { background: radial-gradient(circle at 35% 30%, #333, #111); border: 1px solid #555; }
+.chip.c500 { background: radial-gradient(circle at 35% 30%, #b03040, #701a26); }
+.chip.sel { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* 카드 */
+.pcard {
+  display: inline-flex; flex-direction: column; justify-content: space-between;
+  width: 58px; height: 82px;
+  background: linear-gradient(155deg, #f7f2e2, #e5dcc2);
+  border-radius: 5px;
+  border: 1px solid #b0a888;
+  box-shadow: 2px 3px 6px rgba(0,0,0,.45);
+  padding: 4px 6px;
+  font-size: 16px; font-weight: bold;
+  color: #1a1a1a;
+  margin: 0 -14px 0 0;
+  position: relative;
+  animation: cardIn .28s ease;
+  font-family: Georgia, serif;
+}
+@keyframes cardIn { from { transform: translateY(-24px) rotate(-6deg); opacity: 0; } }
+.pcard.redsuit { color: #b02030; }
+.pcard .mid { text-align: center; font-size: 22px; }
+.pcard .bot { transform: rotate(180deg); font-size: 13px; }
+.pcard.back {
+  background: repeating-linear-gradient(45deg, #5c1520, #5c1520 4px, #4a101a 4px, #4a101a 8px);
+  border-color: #2c080e;
+}
+.pcard.back::after {
+  content: "♣"; position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  color: rgba(212,175,55,.5); font-size: 24px;
+}
+.handRow { display: flex; align-items: center; min-height: 88px; padding: 4px 14px 4px 4px; flex-wrap: wrap; }
+.handLabel { font-size: 12px; color: rgba(255,255,255,.75); letter-spacing: 2px; margin-bottom: 2px; }
+.handScore {
+  display: inline-block; margin-left: 20px;
+  background: rgba(0,0,0,.45); border-radius: 3px;
+  padding: 2px 9px; font-size: 14px; color: #ffe9a0;
+}
+.bjActions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.betDisplay { font-size: 14px; color: #ffe9a0; margin: 6px 0; letter-spacing: 1px; }
+.gameMsg {
+  min-height: 26px; text-align: center;
+  font-size: 16px; letter-spacing: 1px; color: var(--gold);
+  text-shadow: 0 2px 8px rgba(0,0,0,.8);
+  margin: 8px 0;
+}
+.gameMsg.win { color: #7de89f; }
+.gameMsg.lose { color: var(--red-bright); }
+
+/* 룰렛 */
+#rouletteWrap { display: flex; gap: 16px; flex-wrap: wrap; }
+#wheelBox { flex: 0 0 auto; text-align: center; }
+#rouletteCanvas { border-radius: 50%; box-shadow: 0 0 0 6px #3a2c12, 0 0 0 8px #171006, 0 8px 24px rgba(0,0,0,.6); background:#111; }
+#rouletteBoard { flex: 1; min-width: 300px; }
+.rTable { border-collapse: collapse; width: 100%; user-select: none; }
+.rTable td {
+  border: 1px solid rgba(255,255,255,.25);
+  text-align: center; font-size: 12px; font-weight: bold;
+  padding: 0; cursor: pointer; position: relative;
+  height: 34px; color: #fff;
+  transition: filter .1s;
+}
+.rTable td:hover { filter: brightness(1.45); }
+.rTable td.rnum.red { background: #8c1f2b; }
+.rTable td.rnum.black { background: #17130e; }
+.rTable td.zero { background: #1e5c38; }
+.rTable td.outside { background: rgba(0,0,0,.3); font-size: 11px; letter-spacing: 1px; height: 30px; }
+.rTable td .betchip {
+  position: absolute; top: 50%; left: 50%;
+  transform: translate(-50%,-50%);
+  width: 22px; height: 22px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffd76a, #b8912a);
+  color: #221a08; font-size: 9px; font-weight: bold;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 2px 4px rgba(0,0,0,.6);
+  pointer-events: none;
+}
+#rouletteHistory { margin-top: 8px; font-size: 12px; }
+#rouletteHistory span {
+  display: inline-flex; width: 24px; height: 24px; border-radius: 50%;
+  align-items: center; justify-content: center;
+  margin-right: 4px; font-weight: bold; color: #fff; font-size: 11px;
+}
+
+/* 슬롯 */
+#slotCab {
+  max-width: 460px; margin: 0 auto;
+  background: linear-gradient(180deg, #3a2508, #1c1105);
+  border: 3px solid var(--gold-dim);
+  border-radius: 14px;
+  padding: 18px;
+  box-shadow: 0 8px 30px rgba(0,0,0,.6), inset 0 0 40px rgba(0,0,0,.4);
+  text-align: center;
+}
+#slotTitle { color: var(--gold); letter-spacing: 5px; font-size: 15px; margin-bottom: 12px; text-shadow: 0 0 12px rgba(212,175,55,.5); }
+#reels { display: flex; justify-content: center; gap: 8px; margin: 0 auto 12px; }
+.reelWin {
+  width: 88px; height: 96px; overflow: hidden;
+  background: linear-gradient(180deg, #d8cfae, #f2ecd6 30%, #f2ecd6 70%, #d8cfae);
+  border: 2px solid #6b571f; border-radius: 6px;
+  position: relative;
+  box-shadow: inset 0 4px 14px rgba(0,0,0,.35);
+}
+.reelStrip { position: absolute; left: 0; width: 100%; }
+.reelCell { height: 96px; display: flex; align-items: center; justify-content: center; font-size: 46px; }
+.reelWin::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 50%;
+  border-top: 1px dashed rgba(163,33,46,.55); pointer-events: none;
+}
+#slotLever { margin-top: 6px; }
+#payTable { font-size: 12px; color: var(--ink-dim); margin-top: 12px; text-align: left; columns: 2; }
+#payTable div { padding: 1px 0; }
+
+/* 비디오 포커 */
+#vpHand { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 14px 0; }
+.vpSlot { text-align: center; cursor: pointer; }
+.vpSlot .pcard { margin: 0; }
+.vpSlot .holdTag {
+  margin-top: 5px; font-size: 11px; letter-spacing: 2px;
+  color: transparent; border: 1px solid transparent;
+  border-radius: 3px; padding: 1px 6px; display: inline-block;
+}
+.vpSlot.held .holdTag { color: var(--gold); border-color: var(--gold-dim); background: rgba(212,175,55,.1); }
+.vpSlot.held .pcard { transform: translateY(-6px); box-shadow: 0 0 0 2px var(--gold), 2px 6px 10px rgba(0,0,0,.5); }
+#vpPayTable { font-size: 12px; width: 100%; border-collapse: collapse; margin-top: 10px; }
+#vpPayTable td { padding: 2px 8px; border-bottom: 1px dotted #2c2114; color: var(--ink-dim); }
+#vpPayTable td:last-child { text-align: right; color: var(--gold); }
+#vpPayTable tr.hit td { color: #ffe9a0; background: rgba(212,175,55,.08); }
+
+/* ---------- 스토리 / 모달 ---------- */
+#modalRoot {
+  position: fixed; inset: 0; z-index: 1000;
+  display: none; align-items: center; justify-content: center;
+  background: rgba(4,2,0,.82);
+  backdrop-filter: blur(2px);
+}
+#modalRoot.on { display: flex; animation: mFade .3s; }
+@keyframes mFade { from { opacity: 0; } }
+#modalBox {
+  width: min(640px, 92vw); max-height: 86vh;
+  overflow-y: auto;
+  background: linear-gradient(180deg, #221809, #140e05);
+  border: 1px solid var(--gold-dim);
+  border-radius: 6px;
+  box-shadow: 0 0 80px rgba(0,0,0,.9), 0 0 30px rgba(212,175,55,.08);
+  padding: 26px 30px;
+  position: relative;
+  animation: mUp .35s cubic-bezier(.2,1.2,.4,1);
+}
+@keyframes mUp { from { transform: translateY(30px); opacity: 0; } }
+#modalBox::before {
+  content: ""; position: absolute; inset: 6px;
+  border: 1px solid rgba(212,175,55,.18); border-radius: 3px;
+  pointer-events: none;
+}
+#modalKicker { text-align: center; font-size: 11px; letter-spacing: 5px; color: var(--red-bright); margin-bottom: 6px; text-transform: uppercase; }
+#modalTitle {
+  text-align: center; font-size: 22px; letter-spacing: 3px;
+  color: var(--gold); margin: 0 0 14px;
+}
+#modalBody { font-size: 14.5px; line-height: 2.0; color: var(--ink); white-space: pre-line; }
+#modalBody em { color: var(--ink-dim); }
+#modalBody .quote { color: #d8c090; font-style: italic; }
+#modalChoices { margin-top: 20px; display: flex; flex-direction: column; gap: 9px; }
+.choiceBtn {
+  font-family: inherit; text-align: left;
+  background: linear-gradient(90deg, rgba(212,175,55,.08), transparent);
+  border: 1px solid var(--gold-dark);
+  border-left: 3px solid var(--gold-dim);
+  color: var(--ink);
+  padding: 11px 16px; font-size: 14px;
+  cursor: pointer; border-radius: 3px;
+  transition: all .13s; line-height: 1.5;
+}
+.choiceBtn:hover:not(:disabled) { border-left-color: var(--gold); background: linear-gradient(90deg, rgba(212,175,55,.16), transparent); transform: translateX(4px); }
+.choiceBtn:disabled { opacity: .4; cursor: default; }
+.choiceBtn .csub { display: block; font-size: 11.5px; color: var(--ink-faint); margin-top: 3px; }
+.choiceBtn.dark { border-left-color: var(--red); }
+.choiceBtn.dark:hover:not(:disabled) { border-left-color: var(--red-bright); background: linear-gradient(90deg, rgba(163,33,46,.18), transparent); }
+
+/* ---------- 토스트 / 로그 ---------- */
+#toasts {
+  position: fixed; right: 16px; bottom: 16px; z-index: 1100;
+  display: flex; flex-direction: column; gap: 8px;
+  max-width: 320px;
+}
+.toast {
+  background: linear-gradient(180deg, #2a1f0e, #1a1208);
+  border: 1px solid var(--gold-dim);
+  border-radius: 4px;
+  padding: 10px 14px;
+  font-size: 13px; line-height: 1.5;
+  box-shadow: 0 4px 14px rgba(0,0,0,.6);
+  animation: toastIn .3s ease;
+}
+.toast.bad { border-color: #7a2530; }
+.toast.good { border-color: #2e6d47; }
+@keyframes toastIn { from { transform: translateX(40px); opacity: 0; } }
+.toast.out { transition: all .5s; opacity: 0; transform: translateX(40px); }
+
+#storyLogList .logEntry {
+  border-left: 2px solid var(--gold-dark);
+  padding: 8px 14px; margin-bottom: 10px;
+  font-size: 13.5px; line-height: 1.8;
+}
+#storyLogList .logEntry .when { font-size: 11px; color: var(--ink-faint); letter-spacing: 1px; }
+#storyLogList .logEntry.choice { border-left-color: var(--red); }
+
+/* ---------- 타이틀 화면 ---------- */
+#titleScreen {
+  position: fixed; inset: 0; z-index: 500;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background:
+    radial-gradient(ellipse at 50% 30%, rgba(212,175,55,.08), transparent 55%),
+    radial-gradient(ellipse at 50% 110%, rgba(163,33,46,.14), transparent 60%),
+    #0a0703;
+  text-align: center; padding: 20px;
+}
+#titleScreen .year { font-size: 13px; letter-spacing: 10px; color: var(--red-bright); margin-bottom: 10px; }
+#titleScreen h1 {
+  font-size: clamp(38px, 8vw, 74px); margin: 0; letter-spacing: 8px; line-height: 1.1;
+  background: linear-gradient(180deg, #fff2ce, var(--gold) 50%, #7a5f20);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  text-shadow: 0 0 60px rgba(212,175,55,.25);
+}
+#titleScreen .tagline {
+  margin: 16px 0 8px; font-size: 15px; color: var(--ink-dim);
+  font-style: italic; letter-spacing: 1px; line-height: 1.9;
+  max-width: 560px;
+}
+#titleScreen .deco-line { width: 220px; height: 1px; background: linear-gradient(90deg, transparent, var(--gold-dim), transparent); margin: 18px 0; }
+#titleScreen .btns { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; margin-top: 8px; }
+#titleScreen .hint { margin-top: 26px; font-size: 11.5px; color: var(--ink-faint); letter-spacing: 1px; }
+
+/* ---------- 엔딩 ---------- */
+#endScreen {
+  position: fixed; inset: 0; z-index: 1200;
+  display: none; flex-direction: column; align-items: center; justify-content: center;
+  background: #050302; text-align: center; padding: 24px;
+}
+#endScreen.on { display: flex; animation: mFade 1.2s; }
+#endScreen .ekicker { font-size: 12px; letter-spacing: 8px; color: var(--red-bright); margin-bottom: 14px; }
+#endScreen h1 { font-size: clamp(30px, 6vw, 54px); letter-spacing: 6px; color: var(--gold); margin: 0 0 20px; }
+#endScreen .etext { max-width: 620px; font-size: 15px; line-height: 2.1; color: var(--ink); white-space: pre-line; }
+#endScreen .estats { margin-top: 22px; font-size: 13px; color: var(--ink-dim); line-height: 2; }
+
+/* ---------- 업적 ---------- */
+.achv {
+  display: flex; gap: 12px; align-items: center;
+  padding: 9px 6px; border-bottom: 1px dashed #2c2114;
+  opacity: .38; font-size: 13.5px;
+}
+.achv.got { opacity: 1; }
+.achv .aicon { font-size: 22px; width: 30px; text-align: center; }
+.achv .aname { color: var(--gold); }
+.achv .adesc { color: var(--ink-faint); font-size: 12px; }
+
+/* ---------- 스크롤바 ---------- */
+::-webkit-scrollbar { width: 10px; }
+::-webkit-scrollbar-track { background: #0d0a07; }
+::-webkit-scrollbar-thumb { background: #3a2f1a; border-radius: 5px; }
+::-webkit-scrollbar-thumb:hover { background: var(--gold-dark); }
+
+@media (max-width: 720px) {
+  #nav { width: 62px; }
+  #nav button { font-size: 18px; text-align: center; padding: 10px 4px; }
+  #nav button .txt { display: none; }
+  #main { padding: 12px 10px 60px; }
+  #topbar { gap: 6px; padding: 6px 8px; }
+  #topbar .logo { font-size: 14px; letter-spacing: 1px; }
+  .stat { padding: 2px 5px; font-size: 11px; }
+  .stat b { font-size: 12px; }
+}
+</style>
+</head>
+<body>
+
+<div id="grain"></div>
+<div id="vignette"></div>
+
+<!-- ================= 타이틀 ================= -->
+<div id="titleScreen">
+  <div class="year">— 1924 · CHICAGO —</div>
+  <h1>GOLDEN<br>CLOVER</h1>
+  <div class="deco-line"></div>
+  <div class="tagline">금주법의 밤, 형이 남긴 것은 지하 카지노 한 채와<br>갚을 수 없는 빚, 그리고 아무도 말해주지 않는 죽음의 진실이었다.</div>
+  <div class="deco-line"></div>
+  <div class="btns">
+    <button class="btn big" id="btnNewGame">새로운 밤</button>
+    <button class="btn big" id="btnContinue" style="display:none">이어서</button>
+  </div>
+  <div class="hint">경영 시뮬레이션 × 카지노 플레이 × 느와르 스토리 · 자동 저장</div>
+</div>
+
+<!-- ================= 엔딩 ================= -->
+<div id="endScreen">
+  <div class="ekicker" id="endKicker">FIN</div>
+  <h1 id="endTitle"></h1>
+  <div class="etext" id="endText"></div>
+  <div class="estats" id="endStats"></div>
+  <div style="margin-top:28px"><button class="btn big" id="btnEndRestart">새로운 밤</button></div>
+</div>
+
+<!-- ================= 앱 ================= -->
+<div id="app">
+  <div id="topbar">
+    <div class="logo">GOLDEN CLOVER <small>· 1924</small></div>
+    <div class="stat">🗓 <b id="stDay">1일차</b></div>
+    <div class="stat">💵 <b class="gold" id="stCash">$0</b></div>
+    <div class="stat">🧾 빚 <b class="red" id="stDebt">$0</b></div>
+    <div class="stat">🌟 평판 <b id="stRep">0</b><span class="bar"><i id="barRep" style="background:#d4af37"></i></span></div>
+    <div class="stat">🚨 주목 <b id="stHeat">0</b><span class="bar"><i id="barHeat" style="background:#d43a49"></i></span></div>
+    <div class="stat">🤝 신뢰 <b id="stTrust">0</b><span class="bar"><i id="barTrust" style="background:#4a76b8"></i></span></div>
+    <div class="stat">🥃 <b id="stBooze">0</b></div>
+  </div>
+
+  <div id="layout">
+    <div id="nav">
+      <button data-tab="hall" class="on">🏛 <span class="txt">카지노 홀</span></button>
+      <button data-tab="build">🏗 <span class="txt">시설·확장</span></button>
+      <button data-tab="staff">👥 <span class="txt">직원</span></button>
+      <button data-tab="booze">🥃 <span class="txt">밀주 사업</span></button>
+      <button data-tab="mob">🕴 <span class="txt">조직</span></button>
+      <div class="navsep"></div>
+      <button data-tab="ruby">🎲 <span class="txt">루비 룸</span></button>
+      <div class="navsep"></div>
+      <button data-tab="story">📜 <span class="txt">기록</span></button>
+      <button data-tab="achv">⭐ <span class="txt">업적</span></button>
+      <button data-tab="settings">⚙ <span class="txt">설정</span></button>
+    </div>
+
+    <div id="main">
+      <!-- 카지노 홀 -->
+      <div class="tabpage on" id="tab-hall">
+        <h2 class="deco">카지노 홀</h2>
+        <p class="sub">클로버의 문양 아래, 시카고의 밤이 모여든다</p>
+        <div class="grid2">
+          <div class="panel">
+            <h3>오늘 밤의 영업</h3>
+            <div id="hallSummary" style="font-size:13.5px; line-height:2"></div>
+            <div style="text-align:center; margin-top:14px">
+              <button class="btn big green" id="btnOpenNight">🌙 영업 시작 — 밤을 연다</button>
+            </div>
+          </div>
+          <div class="panel">
+            <h3>지난 밤 장부</h3>
+            <div id="dayReport"><span class="dim">아직 영업 전이다. 첫 밤을 열어라.</span></div>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>플로어 <small id="floorCap"></small></h3>
+          <div id="floorGrid"></div>
+        </div>
+      </div>
+
+      <!-- 시설/확장 -->
+      <div class="tabpage" id="tab-build">
+        <h2 class="deco">시설 · 확장</h2>
+        <p class="sub">돈은 벨벳 커튼 뒤에서 조용히 불어난다</p>
+        <div class="panel">
+          <h3>게임 테이블</h3>
+          <div id="buildTables"></div>
+        </div>
+        <div class="panel">
+          <h3>카지노 개선</h3>
+          <div id="buildUpgrades"></div>
+        </div>
+      </div>
+
+      <!-- 직원 -->
+      <div class="tabpage" id="tab-staff">
+        <h2 class="deco">직원</h2>
+        <p class="sub">이 바닥에서 신뢰는 급여로 산다</p>
+        <div class="panel">
+          <h3>고용 명부 <small id="staffWage"></small></h3>
+          <div id="staffList"></div>
+        </div>
+      </div>
+
+      <!-- 밀주 -->
+      <div class="tabpage" id="tab-booze">
+        <h2 class="deco">밀주 사업</h2>
+        <p class="sub">금주법? 그건 목마른 자들을 위한 초대장이다</p>
+        <div class="grid2">
+          <div class="panel">
+            <h3>위스키 재고</h3>
+            <div id="boozePanel"></div>
+          </div>
+          <div class="panel">
+            <h3>밀수 루트</h3>
+            <div id="boozeRoutes"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 조직 -->
+      <div class="tabpage" id="tab-mob">
+        <h2 class="deco">조직 — 팔코네 패밀리</h2>
+        <p class="sub">돈 살바토레 팔코네에게 진 빚은, 돈으로만 갚아지는 게 아니다</p>
+        <div class="grid2">
+          <div class="panel">
+            <h3>빚 장부</h3>
+            <div id="debtPanel"></div>
+          </div>
+          <div class="panel">
+            <h3>관계</h3>
+            <div id="mobPanel"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 루비 룸 -->
+      <div class="tabpage" id="tab-ruby">
+        <h2 class="deco">루비 룸</h2>
+        <p class="sub">비비안 로크의 카지노 — 여기서 잃는 돈은 진짜 네 돈이다</p>
+        <div id="gameSelect">
+          <div class="gameCard" data-game="bj">
+            <div class="gicon">🂡</div>
+            <div class="gname">블랙잭</div>
+            <div class="gdesc">딜러를 이겨라. 21에 가깝게, 그러나 넘지 말 것.<br>블랙잭 3:2 지급 · 더블 · 스플릿</div>
+          </div>
+          <div class="gameCard" data-game="roulette">
+            <div class="gicon">🎡</div>
+            <div class="gname">룰렛</div>
+            <div class="gdesc">유러피언 휠 · 숫자 맞추면 35배.<br>구슬이 구르는 동안엔 누구나 평등하다.</div>
+          </div>
+          <div class="gameCard" data-game="slots">
+            <div class="gicon">🎰</div>
+            <div class="gname">슬롯 — 럭키 클로버</div>
+            <div class="gdesc">레버를 당겨라. 세븐 셋이면 50배.<br>가장 정직한 사기꾼.</div>
+          </div>
+          <div class="gameCard" data-game="vp">
+            <div class="gicon">🃏</div>
+            <div class="gname">비디오 포커</div>
+            <div class="gdesc">잭스 오어 베터 · 5장 드로우.<br>버릴 줄 아는 자가 이긴다.</div>
+          </div>
+        </div>
+
+        <!-- 블랙잭 -->
+        <div class="gameArea" id="game-bj">
+          <div class="gameTop">
+            <button class="btn sm" data-back>← 루비 룸</button>
+            <div class="gtitle">♠ 블랙잭</div>
+            <div class="betDisplay">잔액 <span class="money" id="bjCash"></span></div>
+          </div>
+          <div class="felt">
+            <div class="handLabel">딜러 <span class="handScore" id="bjDealerScore" style="display:none"></span></div>
+            <div class="handRow" id="bjDealerHand"></div>
+            <div class="gameMsg" id="bjMsg">베팅하고 딜을 받아라.</div>
+            <div id="bjPlayerHands"></div>
+          </div>
+          <div class="chipRow" id="bjChips">
+            <span class="dim" style="font-size:12px">베팅:</span>
+            <button class="chip c10" data-v="10">$10</button>
+            <button class="chip c25" data-v="25">$25</button>
+            <button class="chip c100" data-v="100">$100</button>
+            <button class="chip c500" data-v="500">$500</button>
+            <span class="betDisplay" style="margin-left:8px">베팅액 <b class="money" id="bjBet">$0</b></span>
+            <button class="btn sm" id="bjClearBet">초기화</button>
+          </div>
+          <div class="bjActions">
+            <button class="btn green" id="bjDeal">딜</button>
+            <button class="btn" id="bjHit">히트</button>
+            <button class="btn" id="bjStand">스탠드</button>
+            <button class="btn" id="bjDouble">더블</button>
+            <button class="btn" id="bjSplit">스플릿</button>
+          </div>
+        </div>
+
+        <!-- 룰렛 -->
+        <div class="gameArea" id="game-roulette">
+          <div class="gameTop">
+            <button class="btn sm" data-back>← 루비 룸</button>
+            <div class="gtitle">🎡 룰렛</div>
+            <div class="betDisplay">잔액 <span class="money" id="rCash"></span></div>
+          </div>
+          <div id="rouletteWrap">
+            <div id="wheelBox">
+              <canvas id="rouletteCanvas" width="260" height="260"></canvas>
+              <div class="gameMsg" id="rMsg" style="margin-top:10px">칩을 놓고 스핀.</div>
+              <div id="rouletteHistory"></div>
+            </div>
+            <div id="rouletteBoard">
+              <div class="chipRow">
+                <span class="dim" style="font-size:12px">칩:</span>
+                <button class="chip c10 sel" data-v="10">$10</button>
+                <button class="chip c25" data-v="25">$25</button>
+                <button class="chip c100" data-v="100">$100</button>
+                <button class="chip c500" data-v="500">$500</button>
+                <span class="betDisplay" style="margin-left:6px">베팅합계 <b class="money" id="rTotalBet">$0</b></span>
+              </div>
+              <div id="rBoardMount"></div>
+              <div class="bjActions" style="margin-top:10px">
+                <button class="btn green" id="rSpin">스핀</button>
+                <button class="btn" id="rClear">베팅 취소</button>
+                <button class="btn" id="rRebet">다시 베팅</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 슬롯 -->
+        <div class="gameArea" id="game-slots">
+          <div class="gameTop">
+            <button class="btn sm" data-back>← 루비 룸</button>
+            <div class="gtitle">🎰 럭키 클로버</div>
+            <div class="betDisplay">잔액 <span class="money" id="slCash"></span></div>
+          </div>
+          <div id="slotCab">
+            <div id="slotTitle">✦ LUCKY CLOVER ✦</div>
+            <div id="reels">
+              <div class="reelWin"><div class="reelStrip" id="reel0"></div></div>
+              <div class="reelWin"><div class="reelStrip" id="reel1"></div></div>
+              <div class="reelWin"><div class="reelStrip" id="reel2"></div></div>
+            </div>
+            <div class="gameMsg" id="slMsg">레버를 당겨라.</div>
+            <div class="chipRow" style="justify-content:center">
+              <span class="dim" style="font-size:12px">베팅:</span>
+              <button class="chip c10" data-v="10">$10</button>
+              <button class="chip c25" data-v="25">$25</button>
+              <button class="chip c100" data-v="100">$100</button>
+            </div>
+            <button class="btn big red" id="slotLever">◉ SPIN</button>
+            <div id="payTable"></div>
+          </div>
+        </div>
+
+        <!-- 비디오 포커 -->
+        <div class="gameArea" id="game-vp">
+          <div class="gameTop">
+            <button class="btn sm" data-back>← 루비 룸</button>
+            <div class="gtitle">🃏 잭스 오어 베터</div>
+            <div class="betDisplay">잔액 <span class="money" id="vpCash"></span></div>
+          </div>
+          <div class="felt">
+            <div class="gameMsg" id="vpMsg">베팅 후 딜.</div>
+            <div id="vpHand"></div>
+            <div class="chipRow" style="justify-content:center">
+              <span class="dim" style="font-size:12px">베팅:</span>
+              <button class="chip c10" data-v="10">$10</button>
+              <button class="chip c25" data-v="25">$25</button>
+              <button class="chip c100" data-v="100">$100</button>
+              <span class="betDisplay" style="margin-left:8px">베팅 <b class="money" id="vpBet">$0</b></span>
+            </div>
+            <div class="bjActions" style="justify-content:center">
+              <button class="btn green" id="vpDeal">딜</button>
+              <button class="btn" id="vpDraw">드로우</button>
+            </div>
+          </div>
+          <table id="vpPayTable"></table>
+        </div>
+      </div>
+
+      <!-- 기록 -->
+      <div class="tabpage" id="tab-story">
+        <h2 class="deco">기록</h2>
+        <p class="sub">밤은 모든 것을 기억한다</p>
+        <div class="panel">
+          <h3>이야기의 조각들</h3>
+          <div id="storyLogList"></div>
+        </div>
+      </div>
+
+      <!-- 업적 -->
+      <div class="tabpage" id="tab-achv">
+        <h2 class="deco">업적</h2>
+        <p class="sub">시카고가 당신을 부르는 이름들</p>
+        <div class="panel" id="achvList"></div>
+      </div>
+
+      <!-- 설정 -->
+      <div class="tabpage" id="tab-settings">
+        <h2 class="deco">설정</h2>
+        <p class="sub"></p>
+        <div class="panel">
+          <h3>게임</h3>
+          <div class="rowline"><span class="name">사운드</span><button class="btn sm" id="btnSound">켜짐</button></div>
+          <div class="rowline"><span class="name">수동 저장</span><button class="btn sm" id="btnSave">저장</button></div>
+          <div class="rowline"><span class="name">처음부터 <span class="desc">모든 진행이 사라진다. 되돌릴 수 없다.</span></span><button class="btn sm red" id="btnReset">새 게임</button></div>
+        </div>
+        <div class="panel">
+          <h3>게임 정보</h3>
+          <div style="font-size:13px; line-height:2; color:var(--ink-dim)">
+            <b style="color:var(--gold)">GOLDEN CLOVER — 밤의 제국 1924</b><br>
+            경영 시뮬레이션 × 카지노 × 느와르 스토리<br>
+            매일 밤 카지노를 열어 돈을 벌고, 팔코네 패밀리의 빚을 갚아라.<br>
+            루비 룸에서는 블랙잭·룰렛·슬롯·포커를 직접 플레이할 수 있다.<br>
+            선택은 기록되고, 결말은 하나가 아니다.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 모달 ================= -->
+<div id="modalRoot">
+  <div id="modalBox">
+    <div id="modalKicker"></div>
+    <h1 id="modalTitle"></h1>
+    <div id="modalBody"></div>
+    <div id="modalChoices"></div>
+  </div>
+</div>
+
+<div id="toasts"></div>
+
+<script>
+"use strict";
+/* ============================================================
+   PART 1 — 유틸 / 상태 / 저장 / 오디오
+   ============================================================ */
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const fmt = n => "$" + Math.round(n).toLocaleString("en-US");
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rand = (a, b) => a + Math.random() * (b - a);
+const randInt = (a, b) => Math.floor(rand(a, b + 1));
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+const SAVE_KEY = "goldenCloverSave_v1";
+
+let S = null; // 게임 상태
+
+function newState() {
+  return {
+    ver: 1,
+    day: 1,
+    cash: 2600,
+    escrow: 0, // 진행 중인 베팅의 예치금 — 중단된 라운드는 로드 시 환불
+    debt: 30000,
+    missedPayments: 0,
+    rep: 8,
+    heat: 5,
+    trust: 30,
+    booze: 20,
+    chapter: 0,
+    gameOver: null,
+    // 플로어: 각 테이블 {n: 개수, lv: 레벨}
+    tables: {
+      slots:     { n: 2, lv: 1 },
+      blackjack: { n: 1, lv: 1 },
+      roulette:  { n: 0, lv: 1 },
+      poker:     { n: 0, lv: 1 },
+      baccarat:  { n: 0, lv: 1 },
+      vip:       { n: 0, lv: 1 },
+    },
+    staff: { dealer: 1, guard: 0, bartender: 0, accountant: 0, fixer: 0, singer: 0 },
+    upgrades: { decor: 0, security: 0, marketing: 0, cellar: 0, stage: 0, backroom: 0 },
+    boozeRoute: 0, // 0 없음, 1 이탈리안, 2 캐나다, 3 아일랜드
+    launder: false,        // 돈세탁 수락 여부
+    flags: {},             // 스토리 플래그
+    storyLog: [],
+    achv: {},
+    stats: {
+      totalEarned: 0, totalWages: 0, totalPaid: 0, gambleNet: 0,
+      bjHands: 0, bjWins: 0, spins: 0, slotPulls: 0, vpHands: 0,
+      raids: 0, bribes: 0, nights: 0, biggestWin: 0,
+    },
+    sound: true,
+    seenIntro: false,
+  };
+}
+
+function save() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {}
+}
+function load() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return null;
+    const d = JSON.parse(raw);
+    if (!d || d.ver !== 1) return null;
+    // 새 필드 보정: 기본 상태에 저장본을 덮어써서 누락 키를 방지
+    const base = newState();
+    const merged = Object.assign(base, d);
+    merged.tables = Object.assign(base.tables, d.tables || {});
+    merged.staff = Object.assign(base.staff, d.staff || {});
+    merged.upgrades = Object.assign(base.upgrades, d.upgrades || {});
+    merged.stats = Object.assign(base.stats, d.stats || {});
+    merged.flags = d.flags || {};
+    merged.achv = d.achv || {};
+    merged.storyLog = d.storyLog || [];
+    // 저장 당시 진행 중이던 라운드의 예치금 환불
+    merged.cash += merged.escrow || 0;
+    merged.escrow = 0;
+    return merged;
+  } catch (e) { return null; }
+}
+function hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch (e) { return false; } }
+function wipeSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
+
+/* ---------- 오디오 (WebAudio 절차 SFX) ---------- */
+const AudioSys = (() => {
+  let ctx = null;
+  function ac() {
+    if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+    if (ctx && ctx.state === "suspended") ctx.resume();
+    return ctx;
+  }
+  function tone(freq, dur, type, vol, delay) {
+    if (!S || !S.sound) return;
+    const c = ac(); if (!c) return;
+    const t0 = c.currentTime + (delay || 0);
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = type || "sine"; o.frequency.setValueAtTime(freq, t0);
+    g.gain.setValueAtTime(0, t0);
+    g.gain.linearRampToValueAtTime(vol || .12, t0 + .01);
+    g.gain.exponentialRampToValueAtTime(.0001, t0 + dur);
+    o.connect(g); g.connect(c.destination);
+    o.start(t0); o.stop(t0 + dur + .05);
+  }
+  function noise(dur, vol, delay) {
+    if (!S || !S.sound) return;
+    const c = ac(); if (!c) return;
+    const t0 = c.currentTime + (delay || 0);
+    const len = Math.floor(c.sampleRate * dur);
+    const buf = c.createBuffer(1, len, c.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const src = c.createBufferSource(); src.buffer = buf;
+    const g = c.createGain(); g.gain.value = vol || .08;
+    const f = c.createBiquadFilter(); f.type = "highpass"; f.frequency.value = 1200;
+    src.connect(f); f.connect(g); g.connect(c.destination);
+    src.start(t0);
+  }
+  return {
+    click: () => tone(880, .06, "square", .04),
+    card: () => { noise(.08, .1); tone(220, .05, "triangle", .05, .02); },
+    chip: () => { tone(1300, .05, "sine", .07); tone(1700, .04, "sine", .05, .03); },
+    win: () => { tone(523, .12, "triangle", .1); tone(659, .12, "triangle", .1, .1); tone(784, .2, "triangle", .12, .2); },
+    bigwin: () => { [523,659,784,1047,1319].forEach((f,i)=>tone(f,.18,"triangle",.11,i*.09)); },
+    lose: () => { tone(200, .25, "sawtooth", .06); tone(150, .3, "sawtooth", .05, .12); },
+    coin: () => { tone(1568, .07, "square", .06); tone(2093, .1, "square", .05, .05); },
+    reel: () => tone(rand(300,500), .04, "square", .03),
+    danger: () => { tone(110, .4, "sawtooth", .1); tone(104, .5, "sawtooth", .08, .1); },
+    story: () => { tone(392, .3, "sine", .07); tone(311, .45, "sine", .06, .18); },
+    night: () => { tone(262, .2, "sine", .08); tone(330, .2, "sine", .07, .12); tone(392, .3, "sine", .08, .24); },
+  };
+})();
+
+/* ---------- 토스트 ---------- */
+function toast(msg, kind) {
+  const el = document.createElement("div");
+  el.className = "toast" + (kind ? " " + kind : "");
+  el.innerHTML = msg;
+  $("#toasts").appendChild(el);
+  setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 600); }, 3600);
+}
+
+/* ---------- 스토리 로그 ---------- */
+function logStory(text, isChoice) {
+  S.storyLog.push({ day: S.day, text, choice: !!isChoice });
+  if (S.storyLog.length > 200) S.storyLog.shift();
+}
+
+/* ============================================================
+   PART 2 — 경영: 테이블 / 직원 / 업그레이드 / 밀주 / 하루 진행
+   ============================================================ */
+const TABLE_DEFS = {
+  slots:     { name: "슬롯머신",    icon: "🎰", cost: 400,  seats: 1, income: 34,  max: 12, unlock: () => true,
+               desc: "가장 정직한 사기꾼. 싸고 꾸준하다." },
+  blackjack: { name: "블랙잭 테이블", icon: "🂡", cost: 1000, seats: 5, income: 46,  max: 6,  unlock: () => true,
+               desc: "홀의 심장. 딜러가 있어야 빛난다." },
+  roulette:  { name: "룰렛",        icon: "🎡", cost: 2600, seats: 7, income: 56,  max: 4,  unlock: () => S.rep >= 15,
+               desc: "구슬 소리가 손님을 부른다. (평판 15 필요)" },
+  poker:     { name: "포커 룸",     icon: "🃏", cost: 4200, seats: 6, income: 70,  max: 3,  unlock: () => S.rep >= 25,
+               desc: "진지한 돈이 오가는 곳. (평판 25 필요)" },
+  baccarat:  { name: "바카라",      icon: "🀄", cost: 7500, seats: 6, income: 95,  max: 3,  unlock: () => S.rep >= 40,
+               desc: "상류층의 취향. (평판 40 필요)" },
+  vip:       { name: "VIP 룸",      icon: "👑", cost: 15000, seats: 4, income: 200, max: 2,  unlock: () => S.rep >= 55 && S.upgrades.backroom >= 1,
+               desc: "이름 없는 거물들의 방. (평판 55 + 뒷방 필요)" },
+};
+
+const STAFF_DEFS = {
+  dealer:     { name: "딜러",     icon: "🎩", cost: 150, wage: 22, max: 8,
+                desc: "테이블 수익 +6% / 명. 카드는 손끝에서 산다." },
+  guard:      { name: "경비원",   icon: "🥊", cost: 200, wage: 26, max: 5,
+                desc: "단속·사기꾼 피해 감소. 문 앞의 침묵." },
+  bartender:  { name: "바텐더",   icon: "🍸", cost: 180, wage: 20, max: 3,
+                desc: "위스키 매출 +30% / 명. 잔 속에 비밀을 담는다." },
+  accountant: { name: "회계사",   icon: "📒", cost: 350, wage: 30, max: 2,
+                desc: "매일 주목도 -2 / 명. 숫자를 지우는 마술사." },
+  fixer:      { name: "해결사",   icon: "🕶", cost: 500, wage: 40, max: 2,
+                desc: "이벤트에서 어두운 선택지가 열린다. 문제를 '조용히' 처리." },
+  singer:     { name: "재즈 가수", icon: "🎤", cost: 400, wage: 34, max: 2,
+                desc: "매일 평판 +1, 손님 +6 / 명. (무대 필요)" },
+};
+
+const UPGRADE_DEFS = {
+  decor:     { name: "인테리어", icon: "🕯", base: 800,  max: 5, desc: "구매 즉시 평판 +3, 손님 씀씀이 증가, 수용 인원 +10" },
+  security:  { name: "보안",     icon: "🔒", base: 1000, max: 5, desc: "단속 피해·사기 피해 감소 / Lv" },
+  marketing: { name: "입소문",   icon: "🗞", base: 700,  max: 5, desc: "매일 손님 +8 / Lv. 속삭임이 광고다." },
+  cellar:    { name: "지하 저장고", icon: "🛢", base: 900, max: 3, desc: "위스키 저장 한도 +60 / Lv" },
+  stage:     { name: "무대",     icon: "🎷", base: 1500, max: 2, desc: "구매 즉시 평판 +2, 재즈 가수 고용 가능, 평판 상승 가속" },
+  backroom:  { name: "뒷방",     icon: "🚪", base: 3000, max: 1, desc: "VIP 룸 해금, 어두운 거래의 공간" },
+};
+
+const BOOZE_ROUTES = [
+  { id: 0, name: "공급처 없음", price: 0, cap: 0, heat: 0, desc: "술 없는 카지노는 절반짜리다." },
+  { id: 1, name: "이탈리안 커넥션", price: 9,  cap: 30, heat: 1, cost: 500,
+    desc: "팔코네 조직의 밀주. 무난한 품질, 조직 신뢰 +. 매일 밤 주목도 +1" },
+  { id: 2, name: "캐나다 국경 루트", price: 14, cap: 50, heat: 2, cost: 1500,
+    desc: "진짜 위스키. 손님 씀씀이 +15%. 매일 밤 주목도 +2" },
+  { id: 3, name: "아일랜드 밀조장", price: 6,  cap: 40, heat: 3, cost: 900,
+    desc: "싸구려 문샤인. 저렴하지만 평판에 독. 매일 밤 주목도 +3" },
+];
+
+function tableUpgradeCost(key) {
+  const def = TABLE_DEFS[key], t = S.tables[key];
+  return Math.round(def.cost * 0.8 * t.lv);
+}
+function upgradeCost(key) {
+  return Math.round(UPGRADE_DEFS[key].base * Math.pow(1.55, S.upgrades[key]));
+}
+function totalSeats() {
+  let s = 0;
+  for (const k in S.tables) s += S.tables[k].n * TABLE_DEFS[k].seats;
+  return s;
+}
+function capacity() { return 20 + totalSeats() * 2 + S.upgrades.decor * 10; }
+function dailyWages() {
+  let w = 0;
+  for (const k in S.staff) w += S.staff[k] * STAFF_DEFS[k].wage;
+  return w;
+}
+function boozeCapacity() { return 40 + S.upgrades.cellar * 60; }
+
+function expectedCustomers() {
+  let c = 10 + S.rep * 1.4 + S.upgrades.marketing * 8 + S.staff.singer * 6;
+  if (S.heat >= 70) c *= 0.6;        // 경찰이 어슬렁대면 손님이 준다
+  else if (S.heat >= 50) c *= 0.8;
+  return Math.round(Math.min(c, capacity()));
+}
+function spendPerCustomer() {
+  let sp = 8 + S.upgrades.decor * 1.2;
+  if (S.boozeRoute === 2) sp *= 1.15;
+  return sp;
+}
+
+/* ---------- 하루(밤) 진행 ---------- */
+function openNight() {
+  if (S.gameOver) return;
+  if ($("#modalRoot").classList.contains("on")) return; // 모달 위 Enter 연타 방지
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  AudioSys.night();
+  const rep = { lines: [], income: 0, expense: 0 };
+  S.stats.nights++;
+
+  // 1) 손님
+  const luck = rand(0.82, 1.18);
+  const customers = Math.max(3, Math.round(expectedCustomers() * luck));
+  rep.lines.push(["🚪 손님", customers + "명"]);
+
+  // 2) 테이블 수익
+  const seats = totalSeats();
+  let tableIncome = 0;
+  if (seats > 0) {
+    const fillRatio = Math.min(1, customers / seats);
+    const dealerBonus = 1 + S.staff.dealer * 0.06;
+    for (const k in S.tables) {
+      const t = S.tables[k];
+      if (t.n === 0) continue;
+      const def = TABLE_DEFS[k];
+      const inc = t.n * def.seats * fillRatio * def.income * (1 + (t.lv - 1) * 0.35) * dealerBonus * (spendPerCustomer() / 8);
+      tableIncome += inc;
+    }
+  }
+  tableIncome = Math.round(tableIncome * rand(0.9, 1.12));
+  rep.income += tableIncome;
+  rep.lines.push(["🎲 테이블 수익", "+" + fmt(tableIncome)]);
+
+  // 3) 큰손의 밤 — 가끔 하우스가 크게 잃거나 딴다
+  if (seats > 0 && Math.random() < 0.14) {
+    if (Math.random() < 0.45) {
+      const loss = Math.round(tableIncome * rand(0.5, 1.1) + 100);
+      rep.income -= loss;
+      rep.lines.push(["🎩 큰손이 크게 땄다", "-" + fmt(loss)]);
+    } else {
+      const gain = Math.round(tableIncome * rand(0.4, 0.9) + 100);
+      rep.income += gain;
+      rep.lines.push(["🎩 큰손이 탈탈 털렸다", "+" + fmt(gain)]);
+    }
+  }
+
+  // 4) 위스키
+  if (S.boozeRoute > 0 && S.booze > 0) {
+    const served = Math.min(S.booze, Math.ceil(customers * 0.7));
+    S.booze -= served;
+    let per = 6 * (1 + S.staff.bartender * 0.3);
+    if (S.boozeRoute === 3) per *= 0.7;
+    const boozeIncome = Math.round(served * per);
+    rep.income += boozeIncome;
+    rep.lines.push(["🥃 위스키 매출 (" + served + "잔)", "+" + fmt(boozeIncome)]);
+    if (S.booze === 0) rep.lines.push(["⚠ 위스키가 바닥났다", "평판 -1"]), S.rep = clamp(S.rep - 1, 0, 100);
+    S.heat = clamp(S.heat + BOOZE_ROUTES[S.boozeRoute].heat, 0, 100);
+    if (S.boozeRoute === 3 && Math.random() < 0.25) { S.rep = clamp(S.rep - 1, 0, 100); rep.lines.push(["🤢 문샤인에 손님이 앓아누웠다", "평판 -1"]); }
+  } else if (S.boozeRoute === 0) {
+    rep.lines.push(["🥃 술이 없다", "손님들이 아쉬워한다"]);
+  }
+
+  // 5) 급여
+  const wages = dailyWages();
+  if (wages > 0) {
+    rep.expense += wages;
+    S.stats.totalWages += wages;
+    rep.lines.push(["👥 급여", "-" + fmt(wages)]);
+  }
+
+  // 6) 돈세탁 (스토리 선택 결과)
+  if (S.launder) {
+    const cut = Math.round(120 + S.rep * 2);
+    rep.income += cut;
+    S.heat = clamp(S.heat + 1, 0, 100);
+    rep.lines.push(["🧺 돈세탁 수수료", "+" + fmt(cut) + " (주목도 +1)"]);
+  }
+
+  // 7) 평판/주목도 자연 변화
+  let repGain = 0;
+  if (customers >= capacity() * 0.75) repGain++;
+  if (S.rep < 15 && rep.income - rep.expense > 0) repGain++; // 신장개업 입소문
+  if (S.upgrades.stage >= 1 && Math.random() < 0.5) repGain++;
+  if (S.staff.singer > 0) repGain += S.staff.singer >= 2 ? 2 : 1;
+  if (repGain > 0) { S.rep = clamp(S.rep + repGain, 0, 100); rep.lines.push(["🌟 소문이 퍼진다", "평판 +" + repGain]); }
+  S.heat = clamp(S.heat + 1 - S.staff.accountant * 2, 0, 100);
+
+  // 8) 정산
+  const net = rep.income - rep.expense;
+  S.cash += net;
+  if (rep.income > 0) S.stats.totalEarned += rep.income;
+  rep.lines.push(["— 순이익", (net >= 0 ? "+" : "") + fmt(net)]);
+
+  // 9) 날짜 진행
+  S.day++;
+
+  // 10) 상납일 체크 (7일마다)
+  let tribute = null;
+  if (S.debt > 0 && (S.day - 1) % 7 === 0 && S.day > 1) tribute = weeklyTribute(rep);
+
+  renderDayReport(rep);
+  renderAll();
+  save();
+
+  // 11) 이벤트/스토리 (모달 순차 처리)
+  queueNightFollowups(tribute);
+}
+
+function tributeAmount(day) { return 600 + Math.floor(day / 7) * 25; }
+function weeklyTribute(rep) {
+  const due = Math.min(S.debt, tributeAmount(S.day));
+  return { due };
+}
+
+/* 밤이 끝난 뒤: 상납 → 랜덤 이벤트 → 스토리 순서로 모달 */
+function queueNightFollowups(tribute) {
+  const steps = [];
+  if (tribute) steps.push(() => showTributeModal(tribute.due));
+  const ev = rollEvent();
+  if (ev) steps.push(() => runEvent(ev));
+  steps.push(() => checkStory());
+  steps.push(() => { checkAchievements(); checkGameOver(); });
+  runSteps(steps);
+}
+function runSteps(steps) {
+  const next = () => {
+    const fn = steps.shift();
+    if (!fn) return;
+    const r = fn();
+    if (r === "modal") pendingStep = next; // 모달이 닫힐 때 next 호출
+    else next();
+  };
+  next();
+}
+let pendingStep = null;
+
+/* ---------- 상납 ---------- */
+function showTributeModal(due) {
+  AudioSys.danger();
+  const canPay = S.cash >= due;
+  const choices = [
+    { label: `상납금을 낸다 — ${fmt(due)}`, sub: "빚이 줄어든다. 조직 신뢰 +2",
+      disabled: !canPay, dark: false,
+      fn: () => {
+        S.cash -= due; S.debt = Math.max(0, S.debt - due);
+        S.trust = clamp(S.trust + 2, 0, 100);
+        S.stats.totalPaid += due;
+        toast("💵 상납 완료. 마르코가 말없이 돈을 세고 사라졌다.");
+        logStory(`팔코네에게 ${fmt(due)}을 상납했다. 남은 빚 ${fmt(S.debt)}.`);
+      } },
+    { label: "더 얹어서 낸다 — " + fmt(due * 2), sub: "빚이 크게 줄고 신뢰 +5. 성의는 통한다.",
+      disabled: S.cash < due * 2, dark: false,
+      fn: () => {
+        S.cash -= due * 2; S.debt = Math.max(0, S.debt - due * 2);
+        S.trust = clamp(S.trust + 5, 0, 100);
+        S.stats.totalPaid += due * 2;
+        toast("💵 두 배 상납. 마르코의 눈썹이 아주 살짝 움직였다.");
+        logStory(`상납금의 두 배를 냈다. 남은 빚 ${fmt(S.debt)}.`);
+      } },
+    { label: "이번 주는 못 낸다", sub: "신뢰 -12, 주목도 +5. 세 번 밀리면… 끝이다. (" + S.missedPayments + "/2 경고)",
+      disabled: false, dark: true,
+      fn: () => {
+        S.missedPayments++;
+        S.trust = clamp(S.trust - 12, 0, 100);
+        S.heat = clamp(S.heat + 5, 0, 100);
+        AudioSys.danger();
+        if (S.missedPayments >= 3) {
+          toast("🔫 팔코네의 인내가 끝났다…", "bad");
+          logStory("세 번째로 상납을 어겼다. 골목의 그림자가 길어진다.", true);
+          pendingStep = null; // 남은 밤 체인 중단 — 엔딩만 남는다
+          setTimeout(() => triggerEnding("ruin"), 800);
+        } else {
+          toast(`🚬 마르코: "돈 팔코네는 참을성 있는 분이지. ${3 - S.missedPayments}번 남았어."`, "bad");
+          logStory(`상납을 어겼다. (${S.missedPayments}번째) 마르코의 면도날이 가로등 불빛에 번쩍였다.`, true);
+        }
+      } },
+  ];
+  openModal({
+    kicker: "매주 찾아오는 그림자",
+    title: "상납의 밤",
+    body: `문이 두 번, 짧게 울린다. '면도날' 마르코 리치. 팔코네의 오른팔이 카운터에 팔꿈치를 얹는다.\n\n<span class="quote">"장사는 잘되나, 레오. 돈 팔코네가 안부를 물으시더군. …안부는 숫자로 대답하는 거야."</span>\n\n이번 주 상납금: <b style="color:var(--gold)">${fmt(due)}</b>\n남은 빚: <b style="color:var(--red-bright)">${fmt(S.debt)}</b>`,
+    choices,
+  });
+  return "modal";
+}
+
+/* ---------- 랜덤 이벤트 ---------- */
+function rollEvent() {
+  if (S.gameOver) return null;
+  if (S.day < 3) return null;
+  const pool = [];
+  const add = (ev, w) => { for (let i = 0; i < w; i++) pool.push(ev); };
+
+  // 경찰 단속 — 주목도 비례
+  if (S.heat >= 25) add(EVENTS.raid, S.heat >= 70 ? 6 : S.heat >= 50 ? 4 : 2);
+  add(EVENTS.cheater, 3);
+  add(EVENTS.whale, 3);
+  add(EVENTS.brokenSlot, 2);
+  add(EVENTS.jazzNight, 2);
+  add(EVENTS.rivalSabotage, S.rep >= 20 ? 2 : 0);
+  add(EVENTS.boozeShortage, S.boozeRoute > 0 ? 2 : 0);
+  add(EVENTS.mobFavor, S.trust >= 40 ? 2 : 0);
+  add(EVENTS.informant, S.heat >= 40 ? 2 : 0);
+  add(EVENTS.poorSoul, 2);
+  add(EVENTS.reporter, S.rep >= 30 ? 2 : 0);
+  add(EVENTS.luckyNight, 2);
+
+  if (pool.length === 0) return null;
+  if (Math.random() > 0.42) return null; // 이벤트 없는 밤도 있다
+  return pick(pool);
+}
+
+const EVENTS = {
+  raid: {
+    kicker: "사이렌 없는 방문",
+    title: "경찰 단속",
+    body: () => `문짝이 부서질 듯 울린다. 오코너 반장과 정복 경관 넷.\n\n<span class="quote">"익명의 제보가 있었지. 이 지하에서 '레모네이드'가 아닌 게 팔린다고."</span>\n\n반장의 눈이 슬롯머신 위를 훑는다. 그 눈은 이미 값을 매기고 있다.`,
+    choices: () => {
+      const bribe = 200 + S.heat * 8;
+      const secLv = S.upgrades.security + S.staff.guard;
+      return [
+        { label: `뇌물을 찔러준다 — ${fmt(bribe)}`, sub: "주목도 -20. 오코너는 늘 배가 고프다.",
+          disabled: S.cash < bribe,
+          fn: () => { S.cash -= bribe; S.heat = clamp(S.heat - 20, 0, 100); S.stats.bribes++;
+            toast("🤝 오코너가 모자를 고쳐 쓰고 떠났다. 주목도 -20"); logStory("오코너에게 뇌물을 먹였다. 법은 오늘도 목이 마르다."); } },
+        { label: "버틴다 — 장부는 깨끗하다고 우긴다", sub: `보안(${secLv})이 높으면 피해가 준다. 도박이다.`,
+          fn: () => {
+            S.stats.raids++;
+            const roll = Math.random() + secLv * 0.08;
+            if (roll > 0.75) { S.heat = clamp(S.heat - 8, 0, 100);
+              toast("😮‍💨 아무것도 못 찾았다. 오코너의 구두 소리가 멀어진다.", "good"); logStory("단속을 버텨냈다. 벽 뒤의 술통은 침묵을 지켰다."); }
+            else {
+              const fine = Math.round((300 + S.heat * 10) * Math.max(0.4, 1 - secLv * 0.1));
+              S.cash -= fine; S.rep = clamp(S.rep - 3, 0, 100); S.heat = clamp(S.heat - 10, 0, 100);
+              const lost = Math.min(S.booze, randInt(5, 15)); S.booze -= lost;
+              AudioSys.lose();
+              toast(`🚨 술통 압수 + 벌금 ${fmt(fine)}. 평판 -3`, "bad"); logStory(`단속에 걸렸다. 벌금 ${fmt(fine)}, 위스키 ${lost}병 압수.`); }
+          } },
+        S.staff.fixer > 0 ? { label: "해결사를 부른다", sub: "오코너의 '약점 서류'가 우리 손에 있다. 주목도 -30, 그러나 위험한 적을 만든다.", dark: true,
+          fn: () => { S.heat = clamp(S.heat - 30, 0, 100); S.flags.oconnorEnemy = true;
+            toast("🕶 오코너의 얼굴이 하얗게 질렸다. 주목도 -30", "good"); logStory("오코너를 협박했다. 그의 증오는 이자가 붙는 빚이다.", true); } } : null,
+      ].filter(Boolean);
+    },
+  },
+  cheater: {
+    kicker: "테이블 밑의 손",
+    title: "사기꾼 적발",
+    prep() { EVENTS.cheater._stolen = 180 + randInt(0, 200); },
+    body: () => `블랙잭 테이블. 소매에서 에이스가 한 장 더 나오는 남자. 딜러가 눈짓을 보낸다.\n이미 <b>${fmt(EVENTS.cheater._stolen)}</b> 가량을 쓸어갔다.`,
+    choices: () => {
+      const stolen = EVENTS.cheater._stolen;
+      return [
+        { label: "조용히 내보낸다", sub: "잃은 돈은 포기. 소란은 없다.",
+          fn: () => { S.cash -= Math.round(stolen * 0.5); toast("🚪 사기꾼이 어둠 속으로 사라졌다. -" + fmt(Math.round(stolen * 0.5))); logStory("사기꾼을 조용히 내보냈다."); } },
+        { label: "경비를 시켜 돈을 되찾는다", sub: S.staff.guard > 0 ? "경비원이 뒷골목에서 '대화'한다. 평판 +1" : "경비원이 없다! 몸싸움은 위험하다.",
+          fn: () => {
+            if (S.staff.guard > 0) { S.cash += Math.round(stolen * 0.6); S.rep = clamp(S.rep + 1, 0, 100);
+              toast("🥊 돈을 되찾았다. 홀이 조용히 박수쳤다. +" + fmt(Math.round(stolen * 0.6)), "good"); logStory("경비원이 사기꾼의 주머니를 털어 돌려놨다."); }
+            else if (Math.random() < 0.5) { toast("😤 몸싸움 끝에 돈을 되찾았다.", "good"); S.cash += Math.round(stolen * 0.4); logStory("직접 사기꾼과 몸싸움을 벌였다."); }
+            else { S.rep = clamp(S.rep - 2, 0, 100); S.cash -= stolen; AudioSys.lose();
+              toast("🤕 사기꾼이 테이블을 엎고 도망쳤다. 평판 -2", "bad"); logStory("사기꾼을 놓쳤다. 코트 자락만 남았다."); }
+          } },
+        S.staff.fixer > 0 ? { label: "본보기로 삼는다", sub: "해결사가 처리한다. 다시는 아무도 속이지 않는다. 평판 +2, 주목도 +4", dark: true,
+          fn: () => { S.cash += stolen; S.rep = clamp(S.rep + 2, 0, 100); S.heat = clamp(S.heat + 4, 0, 100);
+            toast("🩸 다음날, 강가에서 카드가 든 모자가 발견됐다. 평판 +2", "bad"); logStory("사기꾼을 본보기로 삼았다. 소문은 경고가 되었다.", true); } } : null,
+      ].filter(Boolean);
+    },
+  },
+  whale: {
+    kicker: "황금 냄새",
+    title: "큰손의 방문",
+    body: () => `모피 코트, 다이아 커프스. 철강 부호 밴더밀 씨가 지팡이를 짚고 들어선다.\n\n<span class="quote">"이 도시에서 제일 운 나쁜 테이블이 어디요? 오늘 밤 운을 시험하고 싶은데."</span>`,
+    choices: () => [
+      { label: "최고급으로 모신다 (위스키 5병 소모)", sub: "하우스가 크게 딸 수도, 잃을 수도 있다.",
+        disabled: S.booze < 5,
+        fn: () => {
+          S.booze -= 5;
+          const swing = Math.random();
+          if (swing < 0.6) { const g = randInt(400, 900) + S.rep * 5; S.cash += g; S.rep = clamp(S.rep + 2, 0, 100); AudioSys.bigwin();
+            toast(`👑 밴더밀이 호탕하게 웃으며 ${fmt(g)}을 잃어줬다. 평판 +2`, "good"); logStory(`큰손 밴더밀이 ${fmt(g)}을 뿌리고 갔다.`); }
+          else { const l = randInt(300, 700); S.cash -= l; S.rep = clamp(S.rep + 1, 0, 100); AudioSys.lose();
+            toast(`💸 밴더밀이 ${fmt(l)}을 따갔다. 그래도 소문은 났다. 평판 +1`, "bad"); logStory(`큰손에게 ${fmt(l)}을 내줬다. 비싼 광고비였다.`); }
+        } },
+      { label: "정중히 거절한다", sub: "위험도, 기회도 없다.",
+        fn: () => { toast("🎩 밴더밀이 어깨를 으쓱하고 루비 룸으로 향했다."); logStory("큰손을 돌려보냈다. 비비안이 좋아하겠지."); } },
+    ],
+  },
+  brokenSlot: {
+    kicker: "기계도 지친다",
+    title: "슬롯머신 고장",
+    body: () => `럭키 클로버 3번기가 레버를 당겨도 침묵한다. 손님이 동전을 두드리며 노려본다.`,
+    choices: () => [
+      { label: "수리공을 부른다 — " + fmt(120), sub: "말끔히 고친다.",
+        disabled: S.cash < 120,
+        fn: () => { S.cash -= 120; toast("🔧 기계가 다시 노래한다."); logStory("슬롯머신을 수리했다."); } },
+      { label: "방치한다", sub: "평판 -2. 고장난 기계는 나쁜 소문이 된다.",
+        fn: () => { S.rep = clamp(S.rep - 2, 0, 100); toast("😒 손님들이 수군댄다. 평판 -2", "bad"); logStory("고장난 슬롯을 방치했다."); } },
+    ],
+  },
+  jazzNight: {
+    kicker: "트럼펫이 우는 밤",
+    title: "떠돌이 재즈 밴드",
+    body: () => `뉴올리언스에서 왔다는 4인조. 트럼펫 케이스가 낡았지만, 연주 몇 소절에 홀의 공기가 바뀐다.\n\n<span class="quote">"하룻밤 무대, 그리고 술 몇 잔이면 됩니다."</span>`,
+    choices: () => [
+      { label: "무대를 내준다 — " + fmt(80), sub: "평판 +3. 오늘 밤 시카고가 이 지하를 기억한다.",
+        disabled: S.cash < 80,
+        fn: () => { S.cash -= 80; S.rep = clamp(S.rep + 3, 0, 100); AudioSys.win();
+          toast("🎺 새벽 두 시, 골목까지 박수가 넘쳤다. 평판 +3", "good"); logStory("떠돌이 밴드의 연주가 클로버의 전설이 됐다."); } },
+      { label: "돌려보낸다", sub: "조용한 밤도 필요하다.",
+        fn: () => { logStory("밴드를 돌려보냈다. 트럼펫 소리가 골목 끝에서 흩어졌다."); toast("🎺 밴드가 다른 골목으로 사라졌다."); } },
+    ],
+  },
+  rivalSabotage: {
+    kicker: "루비색 질투",
+    title: "라이벌의 방해 공작",
+    body: () => `단골들이 하나둘 발길을 끊는다. 알아보니 루비 룸 쪽 사람들이 소문을 퍼뜨리고 있다.\n<span class="quote">"골든 클로버의 주사위엔 납이 들었다더라."</span>`,
+    choices: () => [
+      { label: "무료 음료의 밤으로 맞불", sub: "위스키 10병 소모, 평판 +4",
+        disabled: S.booze < 10,
+        fn: () => { S.booze -= 10; S.rep = clamp(S.rep + 4, 0, 100);
+          toast("🥂 공짜 술 앞에서 소문은 힘을 잃었다. 평판 +4", "good"); logStory("무료 음료의 밤으로 헛소문을 씻어냈다."); } },
+      { label: "무시한다", sub: "평판 -3. 소문은 발이 빠르다.",
+        fn: () => { S.rep = clamp(S.rep - 3, 0, 100); toast("🗞 소문이 신문 가십난까지 갔다. 평판 -3", "bad"); logStory("루비 룸의 소문전에 당했다."); } },
+      S.staff.fixer > 0 ? { label: "같은 방식으로 갚아준다", sub: "해결사가 루비 룸에 '소문'을 심는다. 평판 +2, 비비안과의 관계 악화", dark: true,
+        fn: () => { S.rep = clamp(S.rep + 2, 0, 100); S.flags.vivianAngry = true;
+          toast("🕶 루비 룸의 룰렛이 편향됐다는 기사가 났다.", "good"); logStory("비비안에게 진흙을 되던졌다. 그녀는 잊지 않을 것이다.", true); } } : null,
+    ].filter(Boolean),
+  },
+  boozeShortage: {
+    kicker: "마른 파이프라인",
+    title: "밀주 단속 강화",
+    body: () => `연방 요원들이 부두를 뒤집었다. 이번 주 위스키 공급이 끊겼고, 암시장 가격이 치솟는다.`,
+    choices: () => {
+      const space = Math.max(0, boozeCapacity() - S.booze);
+      const amount = Math.min(15, space);
+      const cost = amount * 20;
+      return [
+      { label: `비싸게라도 산다 — ${fmt(cost)} (위스키 +${amount})`, sub: "술은 흘러야 한다.",
+        disabled: S.cash < cost || amount <= 0,
+        fn: () => { S.cash -= cost; S.booze += amount; toast("🛢 뒷골목 값으로 위스키를 채웠다."); logStory("단속 와중에 웃돈을 주고 술을 구했다."); } },
+      { label: "버틴다", sub: "재고로 버틴다. 바닥나면 평판이 깎인다.",
+        fn: () => { toast("🥃 남은 술을 아껴 따르라고 일렀다."); logStory("공급이 끊겼다. 잔이 얕아졌다."); } },
+      ];
+    },
+  },
+  mobFavor: {
+    kicker: "가족의 부탁",
+    title: "팔코네의 심부름",
+    body: () => `마르코가 봉투 하나를 놓고 간다.\n<span class="quote">"돈 팔코네의 부탁이야. 오늘 밤 이 봉투를 맡아줘. 내용물은… 모르는 게 약이고."</span>`,
+    choices: () => [
+      { label: "맡아준다", sub: "신뢰 +6, 주목도 +6. 가족의 일원이 되어간다.",
+        fn: () => { S.trust = clamp(S.trust + 6, 0, 100); S.heat = clamp(S.heat + 6, 0, 100);
+          toast("🤝 새벽에 봉투가 사라졌다. 신뢰 +6", "good"); logStory("팔코네의 봉투를 하룻밤 맡았다. 안을 열어보지 않았다.", true); } },
+      { label: "거절한다", sub: "신뢰 -5. 그러나 손은 깨끗하다.",
+        fn: () => { S.trust = clamp(S.trust - 5, 0, 100); toast("🚬 마르코가 봉투를 도로 집었다. 신뢰 -5", "bad"); logStory("팔코네의 부탁을 거절했다. 침묵이 길었다.", true); } },
+    ],
+  },
+  informant: {
+    kicker: "속삭임의 값",
+    title: "정보상 에디",
+    body: () => `'속삭이는' 에디가 담배 연기 사이로 나타난다.\n<span class="quote">"경찰 내부에 자네 가게 이름이 적힌 서류가 돌아. …지우는 값은 ${fmt(250)}."</span>`,
+    choices: () => [
+      { label: "돈을 낸다 — " + fmt(250), sub: "주목도 -15",
+        disabled: S.cash < 250,
+        fn: () => { S.cash -= 250; S.heat = clamp(S.heat - 15, 0, 100); toast("🤫 서류가 재떨이에서 재가 됐다. 주목도 -15", "good"); logStory("에디에게 서류 한 장 값을 치렀다."); } },
+      { label: "허풍이라 치부한다", sub: "50% 확률로 진짜다. 주목도 +8",
+        fn: () => { if (Math.random() < 0.5) { S.heat = clamp(S.heat + 8, 0, 100); toast("📄 허풍이 아니었다. 주목도 +8", "bad"); logStory("에디의 경고를 무시했다. 서류는 진짜였다."); }
+          else { toast("😏 역시 허풍이었다."); logStory("에디의 허풍을 간파했다."); } } },
+    ],
+  },
+  poorSoul: {
+    kicker: "바닥까지 잃은 남자",
+    title: "탕진한 손님",
+    body: () => `새벽 세 시. 양복이 구겨진 남자가 마지막 칩을 잃고 테이블에 엎드린다.\n<span class="quote">"집세였소… 애들 밥값이었단 말이오…"</span>\n홀의 시선이 당신에게 모인다.`,
+    choices: () => [
+      { label: "차비를 쥐여 보낸다 — " + fmt(50), sub: "평판 +2. 클로버는 피도 눈물도 있다는 소문.",
+        disabled: S.cash < 50,
+        fn: () => { S.cash -= 50; S.rep = clamp(S.rep + 2, 0, 100); toast("🍀 남자가 연신 고개를 숙이며 사라졌다. 평판 +2", "good"); logStory("탕진한 손님에게 차비를 줬다. 밤에도 온기는 남는다."); } },
+      { label: "규칙은 규칙이다", sub: "도박장은 자선단체가 아니다.",
+        fn: () => { toast("🚪 경비가 남자를 부축해 내보냈다."); logStory("탕진한 남자를 내보냈다. 문이 닫히는 소리가 유난히 컸다.", true); } },
+    ],
+  },
+  reporter: {
+    kicker: "타자기 냄새",
+    title: "트리뷴지 기자",
+    body: () => `트리뷴지의 기자가 수첩을 들고 바에 앉아 있다.\n<span class="quote">"'시카고의 밤문화'라는 기획 기사요. 협조해주면 좋게 써드리지. …아니면 '사실대로' 쓰거나."</span>`,
+    choices: () => [
+      { label: "술과 이야기를 대접한다", sub: "평판 +5, 주목도 +5. 유명세는 양날의 검.",
+        fn: () => { S.rep = clamp(S.rep + 5, 0, 100); S.heat = clamp(S.heat + 5, 0, 100);
+          toast("🗞 '클로버의 밤은 금보다 빛난다' — 기사 제목이다. 평판 +5", "good"); logStory("트리뷴지에 클로버가 실렸다. 좋은 쪽으로."); } },
+      { label: "내쫓는다", sub: "주목도 +3. 기자의 펜은 뒤끝이 길다.",
+        fn: () => { S.heat = clamp(S.heat + 3, 0, 100); toast("🖋 기자가 수첩에 뭔가를 갈겨쓰며 나갔다. 주목도 +3", "bad"); logStory("기자를 내쫓았다. 타자기 소리가 불길하다."); } },
+    ],
+  },
+  luckyNight: {
+    kicker: "클로버의 밤",
+    title: "행운의 밤",
+    body: () => `이상하리만치 하우스가 이기는 밤이 있다. 주사위도, 구슬도, 카드도 전부 클로버 편이다.`,
+    choices: () => [
+      { label: "행운을 주머니에 넣는다", sub: "보너스 수익",
+        fn: () => { const g = randInt(150, 400) + S.rep * 3; S.cash += g; AudioSys.coin();
+          toast(`🍀 오늘 밤의 여신은 클로버였다. +${fmt(g)}`, "good"); logStory(`행운의 밤. ${fmt(g)}이 금고로 흘러들었다.`); } },
+    ],
+  },
+};
+
+function runEvent(ev) {
+  AudioSys.story();
+  if (ev.prep) ev.prep();
+  openModal({
+    kicker: ev.kicker,
+    title: ev.title,
+    body: typeof ev.body === "function" ? ev.body() : ev.body,
+    choices: (typeof ev.choices === "function" ? ev.choices() : ev.choices).map(c => ({
+      ...c,
+      fn: () => { if (c.fn) c.fn(); renderAll(); save(); },
+    })),
+  });
+  return "modal";
+}
+
+/* ---------- 게임오버 체크 ---------- */
+function checkGameOver() {
+  if (S.gameOver) return;
+  if (S.cash < -500) {
+    triggerEnding("broke");
+  } else if (S.heat >= 100) {
+    triggerEnding("busted");
+  }
+}
+
+/* ============================================================
+   PART 3 — 모달 / 스토리(12장) / 엔딩 / 업적
+   ============================================================ */
+function openModal({ kicker, title, body, choices }) {
+  $("#modalKicker").textContent = kicker || "";
+  $("#modalTitle").textContent = title || "";
+  $("#modalBody").innerHTML = body || "";
+  const box = $("#modalChoices");
+  box.innerHTML = "";
+  const list = (choices && choices.length) ? choices : [{ label: "계속", fn: null }];
+  list.forEach(c => {
+    const b = document.createElement("button");
+    b.className = "choiceBtn" + (c.dark ? " dark" : "");
+    b.innerHTML = c.label + (c.sub ? `<span class="csub">${c.sub}</span>` : "");
+    b.disabled = !!c.disabled;
+    b.onclick = () => {
+      AudioSys.click();
+      closeModal();
+      if (c.dark && S) S.stats.darkDeeds = (S.stats.darkDeeds || 0) + 1;
+      if (c.fn) c.fn();
+      if (S) { renderAll(); save(); }
+      if (pendingStep) { const p = pendingStep; pendingStep = null; p(); }
+    };
+    box.appendChild(b);
+  });
+  $("#modalRoot").classList.add("on");
+}
+function closeModal() { $("#modalRoot").classList.remove("on"); }
+
+/* ---------- 스토리 12장 ---------- */
+const STORY = [
+  { // 0. 프롤로그
+    cond: () => true,
+    kicker: "제1장 — 프롤로그",
+    title: "형이 남긴 것",
+    body: () => `1924년, 시카고. 비가 총알처럼 내리는 밤이었다.\n\n형 대니의 장례식에는 여섯 명이 왔다. 넷은 빚쟁이였고, 하나는 형사였고, 마지막 하나는 <b>돈 살바토레 팔코네</b>였다.\n\n<span class="quote">"네 형은 좋은 친구였지. 하지만 좋은 친구도 빚은 남기는 법이야. — 3만 달러. 이제 그 지하실 카지노도, 그 빚도, 전부 네 것이다, 레오."</span>\n\n팔코네가 시가 연기를 뱉으며 떠난 자리, 테이블 위에 열쇠 하나가 남았다. <b>골든 클로버</b>. 형의 카지노. 형의 무덤이 될 뻔했던 곳. 그리고 이제, 당신의 전장이 될 곳.\n\n경찰은 형의 죽음을 '강도 사건'으로 종결했다. 하지만 당신은 안다. 형의 시계도, 지갑도, 그대로였다는 걸.`,
+    choices: () => [
+      { label: "열쇠를 쥔다 — 카지노를 연다", sub: "매주 상납금을 갚아라. 세 번 밀리면 강바닥이 침대가 된다.",
+        fn: () => { logStory("형의 카지노 '골든 클로버'를 물려받았다. 빚 3만 달러와 함께."); } },
+    ],
+  },
+  { // 1. 오코너
+    cond: () => S.day >= 3,
+    kicker: "제2장",
+    title: "법의 목마름",
+    body: () => `개장 사흘째. 정복도 아닌, 사복 차림의 남자가 바 끝에 앉아 물만 마시고 있다. <b>오코너 반장</b>. 이 구역의 법이자, 이 구역의 흥정꾼.\n\n<span class="quote">"네 형하곤 얘기가 잘 통했지. 매달 조용히, 서로 얼굴 붉힐 일 없이. …너도 형만큼 '말이 통하는' 놈이길 바란다."</span>\n\n그가 빈 잔을 뒤집어 놓는다. 잔 밑에 성냥갑. 성냥갑 안엔 숫자가 적힌 쪽지. <b>$150</b>.`,
+    choices: () => [
+      { label: "성냥갑에 돈을 채워준다 — " + fmt(150), sub: "주목도 -10. 이 도시의 규칙을 배운다.",
+        disabled: S.cash < 150,
+        fn: () => { S.cash -= 150; S.heat = clamp(S.heat - 10, 0, 100); S.stats.bribes++;
+          logStory("오코너와 '말이 통하는 사이'가 되었다. 매달은 아니길 빌면서."); } },
+      { label: "빈 잔을 그대로 돌려놓는다", sub: "주목도 +8. 법과 흥정하지 않는다.", dark: false,
+        fn: () => { S.heat = clamp(S.heat + 8, 0, 100); S.flags.oconnorCold = true;
+          logStory("오코너의 성냥갑을 비워서 돌려줬다. 그의 미소가 사라졌다."); } },
+    ],
+  },
+  { // 2. 비비안
+    cond: () => S.rep >= 15,
+    kicker: "제3장",
+    title: "루비 룸의 여왕",
+    body: () => `골든 클로버의 이름이 거리에 돌기 시작할 무렵, 진홍색 봉투가 도착했다. 밀랍 인장엔 루비 문양.\n\n<span class="quote">"소문의 새 주인장께. 강 건너에서 한 잔 사고 싶군요. — 비비안 로크"</span>\n\n<b>루비 룸</b>. 시카고 북부 최대의 지하 카지노. 그리고 비비안 로크 — 남편의 도박 빚 때문에 이 바닥에 들어와, 5년 만에 그 바닥의 여왕이 된 여자.\n\n그녀는 샴페인 잔 너머로 당신을 오래 바라봤다.\n\n<span class="quote">"대니의 동생이군요. …눈매가 닮았어. 언제든 놀러 와요. 내 테이블은 당신에게 열려 있으니. 물론 — 당신 돈에도."</span>`,
+    choices: () => [
+      { label: "잔을 부딪친다", sub: "루비 룸 출입 — 이제 언제든 직접 플레이할 수 있다.",
+        fn: () => { S.flags.metVivian = true;
+          logStory("비비안 로크를 만났다. 그녀가 '대니'라는 이름을 발음하는 방식이 마음에 걸린다."); } },
+    ],
+  },
+  { // 3. 돈세탁 제안
+    cond: () => S.day >= 10,
+    kicker: "제4장",
+    title: "깨끗해지는 돈",
+    body: () => `마르코가 가죽 가방을 테이블에 올린다. 지폐 냄새. 그리고 그 밑에 깔린, 더 어두운 냄새.\n\n<span class="quote">"돈 팔코네의 제안이야. 매주 조직의 돈이 네 카지노를 '통과'한다. 들어올 땐 더러웠다가, 나갈 땐 깨끗해지는 거지. 넌 수수료를 먹고. …물론 장부가 두꺼워지면, 경찰의 코도 길어지겠지만."</span>`,
+    choices: () => [
+      { label: "가방을 받는다", sub: "매일 밤 수수료 수입 +, 주목도 상승. 신뢰 +10", dark: true,
+        fn: () => { S.launder = true; S.trust = clamp(S.trust + 10, 0, 100);
+          logStory("팔코네의 돈세탁을 맡았다. 금고에서 남의 피 냄새가 난다.", true); } },
+      { label: "가방을 밀어 돌려준다", sub: "신뢰 -8. 클로버의 장부는 내 손으로만 쓴다.",
+        fn: () => { S.trust = clamp(S.trust - 8, 0, 100);
+          logStory("돈세탁 제안을 거절했다. 마르코가 웃었다. 좋은 웃음이 아니었다.", true); } },
+    ],
+  },
+  { // 4. 형의 편지
+    cond: () => S.day >= 14,
+    kicker: "제5장",
+    title: "금고 밑바닥의 편지",
+    body: () => `사무실 금고를 정리하다, 바닥 판이 헐거운 것을 발견했다. 그 밑 — 기름종이에 싸인 편지 한 통. 형의 글씨.\n\n<span class="quote">"레오에게. 네가 이걸 읽는다면, 난 계획대로 떠나지 못한 거겠지. 잘 들어. 나는 팔코네의 장부를 봤다. 봐선 안 될 페이지까지. 그리고 나는 떠나려 했어 — '그 사람'과 함께. 클로버를 팔아서라도.\n\n조심해라. 우리 주변의 미소 중 하나는 칼이다. — 대니"</span>\n\n'그 사람'. 형에게 연인이 있었다는 얘기는 들어본 적이 없다.`,
+    choices: () => [
+      { label: "편지를 코트 안주머니에 넣는다", sub: "진실에 한 걸음. 형의 죽음은 강도가 아니었다.",
+        fn: () => { S.flags.foundLetter = true;
+          logStory("형의 편지를 찾았다. '우리 주변의 미소 중 하나는 칼이다.'", true); } },
+    ],
+  },
+  { // 5. 에디의 목격담
+    cond: () => S.rep >= 30 && S.flags.foundLetter,
+    kicker: "제6장",
+    title: "마지막 밤의 목격자",
+    body: () => `'속삭이는' 에디는 돈보다 빚을 좋아한다. 빚진 사람은 언젠가 갚으니까. 오늘 그는 빚을 갚으러 왔다.\n\n<span class="quote">"네 형이 죽던 밤 말이야. …난 부두에 있었어. 대니는 가방 두 개를 들고 있었지. 기차역 방향이었어. 그런데 차 한 대가 골목을 막았고 — 내가 본 건 거기까지야. 아니, 하나 더. 그 차… <b>은색 링컨</b>이었어."</span>\n\n은색 링컨. 시카고에 몇 대 없는 차다. 하나는 팔코네의 것. 그리고 마르코가 그 차의 운전대를 잡는다.`,
+    choices: () => [
+      { label: "에디의 잔을 채워준다", sub: "은색 링컨. 기억해둔다.",
+        fn: () => { S.flags.silverLincoln = true;
+          logStory("형이 죽던 밤, 현장에 팔코네의 은색 링컨이 있었다.", true); } },
+    ],
+  },
+  { // 6. 오코너의 파일
+    cond: () => (S.day >= 21 || S.heat >= 55) && S.flags.silverLincoln,
+    kicker: "제7장",
+    title: "종결된 사건 파일",
+    body: () => `오코너가 혼자 왔다. 술을 시켰다. 처음 있는 일이다.\n\n<span class="quote">"네 형 사건 말이야. 종결시킨 건 나다. 위에서 내려온 지시였지. …파일엔 뭐가 있었냐고? 부검 소견. '강도'치곤 이상하지 — 지갑은 그대로, 총알은 <b>등 뒤에서 한 발</b>. 아는 사람 짓이야."</span>\n\n그가 잔을 비운다.\n\n<span class="quote">"이 얘길 왜 하냐고? …네 형은 내 아들 도박 빚을 세 번 지워줬어. 나도 빚은 갚는다. 이걸로 끝."</span>`,
+    choices: () => [
+      { label: "빈 잔에 한 잔 더 따라준다", sub: "등 뒤에서 한 발. 아는 사람.",
+        fn: () => { S.flags.backShot = true;
+          logStory("형은 등 뒤에서 총을 맞았다. 아는 사람의 짓이다.", true); } },
+    ],
+  },
+  { // 7. 팔코네의 시험
+    cond: () => S.trust >= 50 || S.day >= 26,
+    kicker: "제8장",
+    title: "충성의 무게",
+    body: () => `자정. 마르코가 당신을 도살장 냉동창고로 데려간다. 팔코네가 있다. 그리고 의자에 묶인 남자 — 조직의 회계사였던 자.\n\n<span class="quote">"이 친구가 장부를 연방 검사에게 팔려고 했지." — 팔코네가 장갑을 낀다. — "레오. 넌 이제 우리 사업의 일부야. 일부는 <b>전부</b>를 봐야 해. …남아서 보든가, 나가든가. 그것도 대답이니까."</span>`,
+    choices: () => [
+      { label: "남는다", sub: "신뢰 +15. 그날 밤의 소리를 평생 기억하게 된다.", dark: true,
+        fn: () => { S.trust = clamp(S.trust + 15, 0, 100); S.flags.watchedExecution = true;
+          logStory("냉동창고에 남았다. 이제 팔코네의 세계에서 '바깥'은 없다.", true); } },
+      { label: "등을 돌리고 나간다", sub: "신뢰 -10. 어떤 선은 넘지 않는다.",
+        fn: () => { S.trust = clamp(S.trust - 10, 0, 100);
+          logStory("냉동창고에서 걸어 나왔다. 등 뒤의 침묵이 총구 같았다.", true); } },
+    ],
+  },
+  { // 8. 비비안의 고백
+    cond: () => S.day >= 30 && S.flags.metVivian,
+    kicker: "제9장",
+    title: "루비와 클로버",
+    body: () => `루비 룸의 영업이 끝난 새벽. 비비안이 홀로 피아노 앞에 앉아 있다. 그녀 앞엔 사진 한 장. — 형이다. 웃고 있는, 당신이 기억하는 것보다 젊은 형.\n\n<span class="quote">"눈치챘겠지. '그 사람'은 나야. 대니와 나는 떠나려 했어. 뉴욕으로, 아니면 더 멀리. 대니는 팔코네의 장부 사본을 갖고 있었지. 그건 보험이었는데… 보험이 사형 선고가 됐어."</span>\n\n그녀의 손끝이 건반 하나를 누른다. 낮은 음.\n\n<span class="quote">"레오. 팔코네를 무너뜨릴 방법이 있어. 대니의 사본이 어딘가에 있고, 나는 그게 어디 있는지 알 것 같아. …당신 카지노 안이야."</span>`,
+    choices: () => [
+      { label: "함께 찾자고 한다", sub: "비비안과의 동맹. 제국이든 복수든, 혼자보단 둘이다.",
+        fn: () => { S.flags.vivianAlly = true;
+          logStory("비비안과 손을 잡았다. 형이 사랑했던 여자와, 형의 복수를 모의한다.", true); } },
+      { label: "아직은 믿지 않는다", sub: "'우리 주변의 미소 중 하나는 칼이다.' 그녀일 수도 있다.",
+        fn: () => { S.flags.vivianDoubt = true;
+          logStory("비비안을 완전히 믿지 않기로 했다. 형의 경고가 귓가에 맴돈다.", true); } },
+    ],
+  },
+  { // 9. 진실
+    cond: () => S.debt <= 15000 && S.flags.backShot,
+    kicker: "제10장",
+    title: "벽돌 뒤의 장부",
+    body: () => `지하 저장고. 형이 늘 기대서 담배를 피우던 벽. 헐거운 벽돌 하나.\n\n그 뒤 — 방수포에 싸인 <b>장부 사본</b>. 팔코네 조직의 십 년치 거래. 상원의원의 이름. 판사의 이름. 그리고 마지막 페이지, 형의 글씨로 덧붙인 한 줄.\n\n<span class="quote">"마르코가 눈치챘다. 오늘 밤 떠난다. 이 장부를 찾은 사람에게 — 이건 열쇠이자 관 뚜껑이다. 조심해서 열어라."</span>\n\n마르코가 눈치챘다. 은색 링컨. 등 뒤의 총알. 조각이 맞춰진다. <b>방아쇠를 당긴 건 마르코다.</b> 팔코네의 명령이었는지는 — 아직 모른다.`,
+    choices: () => [
+      { label: "장부를 챙긴다", sub: "이제 무기가 생겼다. 문제는 이 무기가 양날이라는 것.",
+        fn: () => { S.flags.hasLedger = true;
+          logStory("팔코네의 장부 사본을 손에 넣었다. 형을 죽인 건 마르코였다.", true); } },
+    ],
+  },
+  { // 10. 기로
+    cond: () => S.debt <= 6000 && S.flags.hasLedger,
+    kicker: "제11장",
+    title: "세 갈래 길",
+    body: () => `빚이 거의 끝나간다. 장부는 금고 밑에서 숨 쉬고 있다. 밤마다 세 개의 길이 천장에 그려진다.\n\n<b>왕좌</b> — 장부로 팔코네를 밀어내고, 이 도시의 밤을 통째로 삼킨다.\n<b>복수</b> — 마르코를, 그리고 필요하다면 팔코네까지. 형의 값을 피로 받는다.\n<b>새벽 열차</b> — 형이 타지 못한 그 기차를, 대신 탄다. 전부 버리고.\n\n빚을 모두 갚는 날, 팔코네가 직접 올 것이다. 그날이 선택의 날이다.`,
+    choices: () => [
+      { label: "마지막 빚을 향해 간다", sub: "빚 $0 — 그날 밤, 모든 것이 결정된다.",
+        fn: () => { logStory("결전의 밤이 다가온다. 빚을 모두 갚는 날, 선택해야 한다.", true); } },
+    ],
+  },
+  { // 11. 파이널
+    cond: () => S.debt <= 0,
+    kicker: "제12장 — 최후의 밤",
+    title: "빚은 끝났다",
+    body: () => `마지막 지폐 다발이 테이블 위에 놓인다. 팔코네가 직접 왔다. 시가를 물지 않은 그의 입가는, 처음 보는 표정이다.\n\n<span class="quote">"3만 달러. 이자까지, 전부. …대니는 못 한 일을 동생이 해냈군. 이제 넌 자유다, 레오. 그런데 말이야 — 자유라는 건, 이 도시에서 제일 위험한 물건이거든."</span>\n\n그가 손을 내민다. 잡을 것인가, 물어뜯을 것인가, 놓아버릴 것인가.\n\n금고 밑에서 장부가, 홀스터 안에서 리볼버가, 코트 주머니에서 기차표가 — 각자의 온도로 당신을 기다린다.`,
+    choices: () => [
+      { label: "👑 왕좌 — 장부를 꺼내 팔코네 앞에 펼친다", dark: true,
+        sub: (S.trust >= 45 || (S.stats.darkDeeds || 0) >= 3) ? "조직을 접수하고 밤의 왕이 된다." : "(잠김 — 조직 신뢰 45 이상 또는 어두운 선택 3회 필요)",
+        disabled: !(S.trust >= 45 || (S.stats.darkDeeds || 0) >= 3),
+        fn: () => triggerEnding("empire") },
+      { label: "🔫 복수 — 마르코의 이름을 부른다", dark: true,
+        sub: "형의 값을 오늘 밤 피로 받는다.",
+        fn: () => triggerEnding("revenge") },
+      { label: "🚂 새벽 열차 — 악수하고, 돌아서서, 떠난다",
+        sub: S.cash >= 10000 ? "새 삶의 자금은 충분하다." : "(잠김 — 현금 $10,000 이상 필요: 새 삶에도 돈이 든다)",
+        disabled: S.cash < 10000,
+        fn: () => triggerEnding("escape") },
+      { label: "…오늘 밤은 답하지 않는다", sub: "하루 더 생각한다. 팔코네는 기다려줄 것이다. 아마도.",
+        fn: () => { S.chapter--; logStory("팔코네의 손을 잡지도, 뿌리치지도 않았다. 하룻밤의 유예."); } },
+    ],
+  },
+];
+
+function checkStory() {
+  if (S.gameOver) return;
+  const ch = STORY[S.chapter];
+  if (!ch || !ch.cond()) return;
+  const idx = S.chapter;
+  AudioSys.story();
+  // 챕터 진행은 선택을 확정한 순간에만 저장된다 — 모달 도중 이탈해도 다시 볼 수 있다
+  const rawChoices = typeof ch.choices === "function" ? ch.choices() : ch.choices;
+  openModal({
+    kicker: ch.kicker,
+    title: ch.title,
+    body: typeof ch.body === "function" ? ch.body() : ch.body,
+    choices: rawChoices.map(c => ({
+      ...c,
+      fn: () => { S.chapter = idx + 1; if (c.fn) c.fn(); },
+    })),
+  });
+  return "modal";
+}
+
+/* ---------- 엔딩 ---------- */
+const ENDINGS = {
+  empire: {
+    kicker: "ENDING I — 밤의 왕",
+    title: "제국",
+    text: () => `장부가 펼쳐지는 소리는 총성보다 조용했지만, 팔코네의 얼굴에서 피가 빠져나가는 속도는 총상보다 빨랐다.\n\n상원의원의 이름. 판사의 이름. 그리고 조직의 모든 숫자. 일주일 뒤, 돈 살바토레 팔코네는 '건강상의 이유'로 플로리다로 떠났다. 마르코는 떠나지 못했다. 그는 당신이 어떤 이자를 받는지 아는 첫 번째 본보기가 되었다.\n\n골든 클로버는 이제 카지노가 아니다. 시카고의 밤 그 자체다. 사람들은 당신을 '클로버 킹'이라 부른다. 두려움을 담아서.\n\n가끔, 새벽의 홀에 혼자 앉아 있으면 형의 목소리가 들린다.\n<em>"우리 주변의 미소 중 하나는 칼이다."</em>\n\n이제 그 칼은 — 당신의 미소다.`,
+  },
+  revenge: {
+    kicker: "ENDING II — 붉은 청구서",
+    title: "복수",
+    text: () => `"마르코." 당신이 부른 이름에, 면도날의 손이 코트 안으로 움직였다. 그러나 냉동창고에서 배운 게 하나 있다면 — 먼저 움직인 손이 이긴다는 것.\n\n두 발. 형이 맞은 것보다 한 발 더. 얼굴을 보고.\n\n팔코네는 막지 않았다. 늙은 사자는 장부의 존재를 들은 순간, 이것이 '거래'임을 이해했다. 마르코의 목숨과 장부의 침묵. 조직은 당신의 카지노에 다시는 발을 들이지 않는다.\n\n골든 클로버의 불빛은 오늘도 켜진다. 조금 조용해졌고, 조금 깨끗해졌다. 바 뒤 벽에는 사진이 하나 걸렸다. 웃고 있는 대니.\n\n비비안이 가끔 온다. 둘은 형 얘기를 하지 않는다. 할 필요가 없으니까.\n\n빚은 전부 갚았다. 돈으로 갚을 수 있는 것도, 없는 것도.`,
+  },
+  escape: {
+    kicker: "ENDING III — 새벽 열차",
+    title: "탈출",
+    text: () => `팔코네의 손은 차고 건조했다. 악수는 3초. 배웅은 없었다.\n\n금고를 비웠다. 장부는 오코너의 책상에 익명으로 부쳤다 — 그가 빚을 갚았듯, 당신도 갚은 것이다. 클로버의 열쇠는 바텐더에게 던져줬다. "가게는 네 거다. 술은 좀 아껴 따라라."\n\n유니언 역, 새벽 다섯 시 십오 분. 형이 타려던 그 기차.\n\n${S.flags.vivianAlly ? `플랫폼 끝에 진홍색 코트가 서 있었다. 비비안은 아무 말 없이 옆자리 표를 흔들어 보였다.\n\n"대니가 못 간 곳까지," 그녀가 말했다. "둘이서 가면 되겠네."` : `혼자였다. 그러나 창밖으로 시카고의 불빛이 멀어질 때, 이상하게도 외롭지 않았다. 주머니 속 형의 편지가 온기처럼 만져졌다.`}\n\n기차가 움직인다. 시카고가, 팔코네가, 골든 클로버가 — 어둠 속으로 흘러간다.\n\n어디로 가느냐고? 글쎄. 클로버가 자라는 곳이라면 어디든.`,
+  },
+  ruin: {
+    kicker: "GAME OVER — 세 번째 경고는 없다",
+    title: "강바닥의 침대",
+    text: () => `세 번. 팔코네가 참아준 횟수다. 그리고 이 도시에서 그건 기록적인 인내였다.\n\n마지막으로 본 것은 은색 링컨의 전조등이었다. 마르코는 미안해하지 않았다. 그는 일을 할 뿐이다. 형에게 그랬듯이.\n\n시카고 강은 많은 것을 삼킨다. 밀주 통, 장부, 그리고 약속을 지키지 못한 사람들.\n\n골든 클로버의 간판은 한 달 뒤 내려졌다. 그 자리엔 팔코네의 새 세탁소가 들어섰다. 진짜 세탁소는 아니지만.\n\n<em>— 빚은 갚으라고 있는 것이다. 이 도시에서는, 목숨보다 먼저.</em>`,
+  },
+  broke: {
+    kicker: "GAME OVER — 빈 금고",
+    title: "파산",
+    text: () => `금고가 비었다. 급여일에 딜러들이 하나둘 코트를 챙겼고, 바텐더는 마지막 위스키 병을 들고 사라졌다.\n\n채권자들은 하이에나보다 코가 밝다. 카지노의 집기가 실려 나가는 데 반나절, 팔코네가 '위로'차 방문하는 데 하루가 걸렸다.\n\n<span class="quote">"빈털터리에게 빚을 받는 방법은 두 가지지. 노동, 아니면…"</span>\n\n당신은 이제 팔코네의 부두에서 술통을 나른다. 밤마다, 강 건너 골든 클로버였던 건물의 불빛을 보면서.\n\n<em>— 도박장의 첫 번째 규칙: 하우스는 파산하지 않는다. 파산했다면, 그건 하우스가 아니었던 것이다.</em>`,
+  },
+  busted: {
+    kicker: "GAME OVER — 연방의 손님",
+    title: "일제 단속",
+    text: () => `그날 밤의 손님들은 술을 시키지 않았다. 배지를 보였다.\n\n연방 금주국. 오코너 같은 흥정은 통하지 않는 부류. 도끼가 술통을 쪼개는 소리가 새벽까지 이어졌고, 신문은 1면에 당신의 얼굴을 실었다. <b>"클로버 소탕 — 지하 제국의 몰락"</b>\n\n재판은 짧았다. 팔코네의 변호사는 오지 않았다. 조직은 시끄러운 이름을 좋아하지 않으니까.\n\n쿡 카운티 교도소의 창은 좁지만, 밤하늘은 보인다. 당신은 가끔 그 창가에서 카드를 섞는다. 습관은 형기보다 길다.\n\n<em>— 주목도를 관리하라. 시카고의 밤은 눈에 띄는 자를 먼저 삼킨다.</em>`,
+  },
+};
+
+function triggerEnding(type) {
+  if (S.gameOver) return;
+  S.gameOver = type;
+  save();
+  showEnding(type);
+}
+function showEnding(type) {
+  const e = ENDINGS[type];
+  if (!e) return;
+  pendingStep = null; // 진행 중이던 밤 후속 체인 폐기
+  closeModal();
+  AudioSys.story();
+  $("#endKicker").textContent = e.kicker;
+  $("#endTitle").textContent = e.title;
+  $("#endText").innerHTML = (typeof e.text === "function" ? e.text() : e.text).replace(/\n/g, "<br>");
+  $("#endStats").innerHTML =
+    `${S.day - 1}일의 밤 · 총수익 ${fmt(S.stats.totalEarned)} · 상납 ${fmt(S.stats.totalPaid)} · ` +
+    `도박 손익 ${S.stats.gambleNet >= 0 ? "+" : ""}${fmt(S.stats.gambleNet)} · 어두운 선택 ${S.stats.darkDeeds || 0}회 · ` +
+    `업적 ${Object.keys(S.achv).length}/${ACHV.length}`;
+  $("#endScreen").classList.add("on");
+}
+
+/* ---------- 업적 ---------- */
+const ACHV = [
+  { id: "firstNight", icon: "🌙", name: "개장", desc: "첫 밤을 열었다", test: () => S.stats.nights >= 1 },
+  { id: "firstPay", icon: "💵", name: "첫 상납", desc: "팔코네에게 처음으로 돈을 보냈다", test: () => S.stats.totalPaid > 0 },
+  { id: "rep25", icon: "🌟", name: "골목의 소문", desc: "평판 25 달성", test: () => S.rep >= 25 },
+  { id: "rep60", icon: "✨", name: "시카고의 이름", desc: "평판 60 달성", test: () => S.rep >= 60 },
+  { id: "rich1", icon: "💰", name: "첫 금고", desc: "현금 $10,000 보유", test: () => S.cash >= 10000 },
+  { id: "rich2", icon: "🏦", name: "지하 은행", desc: "현금 $50,000 보유", test: () => S.cash >= 50000 },
+  { id: "halfDebt", icon: "⚖", name: "반환점", desc: "빚을 $15,000 이하로", test: () => S.debt <= 15000 },
+  { id: "freeMan", icon: "🕊", name: "자유의 몸", desc: "빚을 전부 갚았다", test: () => S.debt <= 0 },
+  { id: "boozeKing", icon: "🥃", name: "밀주업자", desc: "밀수 루트 개설", test: () => S.boozeRoute > 0 },
+  { id: "fullFloor", icon: "🏛", name: "풀 하우스", desc: "모든 종류의 테이블 보유", test: () => Object.keys(S.tables).every(k => S.tables[k].n > 0) },
+  { id: "fullStaff", icon: "👥", name: "완전 고용", desc: "모든 직종을 고용", test: () => Object.keys(S.staff).every(k => S.staff[k] > 0) },
+  { id: "survivor", icon: "📅", name: "한 달의 밤", desc: "30일차 도달", test: () => S.day >= 30 },
+  { id: "briber", icon: "🤝", name: "기름칠의 달인", desc: "뇌물 5회", test: () => S.stats.bribes >= 5 },
+  { id: "blackjack", icon: "🂡", name: "블랙잭!", desc: "내추럴 블랙잭 달성", test: () => !!S.flags.gotBlackjack },
+  { id: "jackpot", icon: "🎰", name: "잭팟", desc: "슬롯 777 달성", test: () => !!S.flags.gotJackpot },
+  { id: "straight35", icon: "🎯", name: "35배의 짜릿함", desc: "룰렛 숫자 단일 베팅 적중", test: () => !!S.flags.gotStraight },
+  { id: "royal", icon: "👑", name: "로열 플러시", desc: "비디오 포커 로열 플러시", test: () => !!S.flags.gotRoyal },
+  { id: "gambler", icon: "🎲", name: "타짜", desc: "루비 룸 누적 수익 +$2,000", test: () => S.stats.gambleNet >= 2000 },
+  { id: "fish", icon: "🐟", name: "봉", desc: "루비 룸 누적 손실 -$2,000 (비비안이 웃는다)", test: () => S.stats.gambleNet <= -2000 },
+  { id: "darkPath", icon: "🩸", name: "어둠의 길", desc: "어두운 선택 3회", test: () => (S.stats.darkDeeds || 0) >= 3 },
+  { id: "bigWin", icon: "💎", name: "한 방", desc: "루비 룸 단판 $1,000 이상 승리", test: () => S.stats.biggestWin >= 1000 },
+];
+
+function checkAchievements() {
+  ACHV.forEach(a => {
+    if (!S.achv[a.id] && a.test()) {
+      S.achv[a.id] = S.day;
+      AudioSys.win();
+      toast(`⭐ 업적 달성 — <b>${a.name}</b><br><span style="color:var(--ink-faint)">${a.desc}</span>`, "good");
+    }
+  });
+}
+
+/* ============================================================
+   PART 4 — 루비 룸: 카드 유틸 + 블랙잭
+   ============================================================ */
+const SUITS = ["♠", "♥", "♦", "♣"];
+const RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
+function makeDeck() {
+  const d = [];
+  for (const s of SUITS) for (const r of RANKS) d.push({ r, s });
+  return d;
+}
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+function cardEl(card, faceDown) {
+  const d = document.createElement("div");
+  if (faceDown) { d.className = "pcard back"; return d; }
+  const red = card.s === "♥" || card.s === "♦";
+  d.className = "pcard" + (red ? " redsuit" : "");
+  d.innerHTML = `<div>${card.r}${card.s}</div><div class="mid">${card.s}</div><div class="bot">${card.r}${card.s}</div>`;
+  return d;
+}
+/* 도박 손익 기록 (delta = 순수 손익) */
+function addGamble(delta) {
+  S.stats.gambleNet += delta;
+  if (delta > S.stats.biggestWin) S.stats.biggestWin = delta;
+}
+/* 베팅 예치: 라운드 도중 저장/이탈해도 로드 시 환불되도록 escrow에 기록 */
+function stake(n) { S.cash -= n; S.escrow = (S.escrow || 0) + n; }
+function unstake(n) { S.escrow = Math.max(0, (S.escrow || 0) - n); }
+
+/* ---------- 블랙잭 ---------- */
+const BJ = {
+  shoe: [], bet: 0, phase: "bet", // bet | play | done
+  hands: [], active: 0, dealer: [], hideHole: true,
+};
+function bjShoeCheck() {
+  if (BJ.shoe.length < 60) {
+    BJ.shoe = [];
+    for (let i = 0; i < 6; i++) BJ.shoe.push(...makeDeck());
+    shuffle(BJ.shoe);
+    toast("🂠 딜러가 새 슈를 섞는다. (6덱)");
+  }
+}
+function bjDraw() { return BJ.shoe.pop(); }
+function handValue(cards) {
+  let total = 0, aces = 0;
+  for (const c of cards) {
+    if (c.r === "A") { total += 11; aces++; }
+    else if (["K", "Q", "J"].includes(c.r)) total += 10;
+    else total += parseInt(c.r, 10);
+  }
+  while (total > 21 && aces > 0) { total -= 10; aces--; }
+  return total;
+}
+function isSoft(cards) {
+  let total = 0, aces = 0;
+  for (const c of cards) {
+    if (c.r === "A") { total += 11; aces++; }
+    else if (["K", "Q", "J"].includes(c.r)) total += 10;
+    else total += parseInt(c.r, 10);
+  }
+  while (total > 21 && aces > 0) { total -= 10; aces--; }
+  return aces > 0;
+}
+function isBlackjack(cards) { return cards.length === 2 && handValue(cards) === 21; }
+
+function bjSetMsg(txt, cls) {
+  const m = $("#bjMsg");
+  m.textContent = txt;
+  m.className = "gameMsg" + (cls ? " " + cls : "");
+}
+function bjAddChip(v) {
+  if (BJ.phase === "done") bjReset(); // 라운드 종료 후 칩 클릭 = 새 라운드 준비
+  if (BJ.phase !== "bet") return;
+  if (S.cash < BJ.bet + v) { toast("💸 잔액이 부족하다.", "bad"); return; }
+  BJ.bet += v;
+  AudioSys.chip();
+  bjRender();
+}
+function bjDealStart() {
+  if (BJ.phase !== "bet" || BJ.bet <= 0) { bjSetMsg("먼저 베팅해라."); return; }
+  if (S.cash < BJ.bet) { toast("💸 잔액이 부족하다.", "bad"); return; }
+  bjShoeCheck();
+  stake(BJ.bet);
+  S.stats.bjHands++;
+  BJ.hands = [{ cards: [bjDraw()], bet: BJ.bet, done: false, doubled: false, fromSplit: false }];
+  BJ.dealer = [bjDraw()];
+  BJ.hands[0].cards.push(bjDraw());
+  BJ.dealer.push(bjDraw());
+  BJ.hideHole = true;
+  BJ.active = 0;
+  BJ.phase = "play";
+  AudioSys.card();
+
+  // 내추럴 체크
+  const playerBJ = isBlackjack(BJ.hands[0].cards);
+  const dealerBJ = isBlackjack(BJ.dealer);
+  if (playerBJ || dealerBJ) {
+    BJ.hideHole = false;
+    BJ.phase = "done";
+    unstake(BJ.bet);
+    if (playerBJ && dealerBJ) {
+      S.cash += BJ.bet; // 푸시
+      bjSetMsg("둘 다 블랙잭 — 푸시.", "");
+    } else if (playerBJ) {
+      const winTotal = BJ.bet + Math.floor(BJ.bet * 1.5);
+      S.cash += winTotal;
+      addGamble(Math.floor(BJ.bet * 1.5));
+      S.stats.bjWins++;
+      S.flags.gotBlackjack = true;
+      AudioSys.bigwin();
+      bjSetMsg(`블랙잭! ${fmt(Math.floor(BJ.bet * 1.5))} 획득 (3:2)`, "win");
+    } else {
+      addGamble(-BJ.bet);
+      AudioSys.lose();
+      bjSetMsg("딜러 블랙잭. 베팅을 잃었다.", "lose");
+    }
+    afterGambleRound();
+  } else {
+    bjSetMsg("당신의 차례. 히트 또는 스탠드.");
+  }
+  bjRender();
+}
+function bjCurrentHand() { return BJ.hands[BJ.active]; }
+function bjHit() {
+  if (BJ.phase !== "play") return;
+  const h = bjCurrentHand();
+  h.cards.push(bjDraw());
+  AudioSys.card();
+  const v = handValue(h.cards);
+  if (v > 21) { h.done = true; h.busted = true; bjNextHand(); }
+  else if (v === 21) { h.done = true; bjNextHand(); }
+  bjRender();
+}
+function bjStand() {
+  if (BJ.phase !== "play") return;
+  bjCurrentHand().done = true;
+  bjNextHand();
+  bjRender();
+}
+function bjDouble() {
+  if (BJ.phase !== "play") return;
+  const h = bjCurrentHand();
+  if (h.cards.length !== 2 || S.cash < h.bet) return;
+  stake(h.bet);
+  h.bet *= 2;
+  h.doubled = true;
+  h.cards.push(bjDraw());
+  AudioSys.card();
+  if (handValue(h.cards) > 21) h.busted = true;
+  h.done = true;
+  bjNextHand();
+  bjRender();
+}
+function bjCanSplit() {
+  const h = bjCurrentHand();
+  if (!h || BJ.hands.length >= 2 || h.cards.length !== 2) return false;
+  const v = c => (["K", "Q", "J", "10"].includes(c.r) ? 10 : c.r === "A" ? 11 : parseInt(c.r, 10));
+  return v(h.cards[0]) === v(h.cards[1]) && S.cash >= h.bet;
+}
+function bjSplit() {
+  if (BJ.phase !== "play" || !bjCanSplit()) return;
+  const h = bjCurrentHand();
+  stake(h.bet);
+  const c2 = h.cards.pop();
+  const h2 = { cards: [c2], bet: h.bet, done: false, doubled: false, fromSplit: true };
+  h.fromSplit = true;
+  h.cards.push(bjDraw());
+  h2.cards.push(bjDraw());
+  BJ.hands.push(h2);
+  AudioSys.card();
+  // 에이스 스플릿: 각 한 장만 받고 종료
+  if (h.cards[0].r === "A") {
+    h.done = true; h2.done = true;
+    bjNextHand();
+  }
+  bjRender();
+}
+function bjNextHand() {
+  while (BJ.active < BJ.hands.length && BJ.hands[BJ.active].done) BJ.active++;
+  if (BJ.active >= BJ.hands.length) bjDealerPlay();
+  else bjSetMsg(BJ.hands.length > 1 ? `핸드 ${BJ.active + 1} 플레이 중.` : "당신의 차례.");
+}
+function bjDealerPlay() {
+  BJ.hideHole = false;
+  // 전 핸드가 버스트면 딜러는 뽑지 않는다
+  const allBust = BJ.hands.every(h => h.busted);
+  if (!allBust) {
+    while (handValue(BJ.dealer) < 17) { BJ.dealer.push(bjDraw()); }
+  }
+  BJ.phase = "done";
+  unstake(BJ.hands.reduce((a, h) => a + h.bet, 0));
+  const dv = handValue(BJ.dealer);
+  let net = 0, msgs = [];
+  BJ.hands.forEach((h, i) => {
+    const pv = handValue(h.cards);
+    const tag = BJ.hands.length > 1 ? `핸드${i + 1}: ` : "";
+    if (h.busted) { net -= h.bet; msgs.push(tag + "버스트"); }
+    else if (dv > 21) { S.cash += h.bet * 2; net += h.bet; msgs.push(tag + "딜러 버스트 — 승리"); }
+    else if (pv > dv) { S.cash += h.bet * 2; net += h.bet; msgs.push(tag + "승리"); }
+    else if (pv === dv) { S.cash += h.bet; msgs.push(tag + "푸시"); }
+    else { net -= h.bet; msgs.push(tag + "패배"); }
+  });
+  addGamble(net);
+  if (net > 0) { S.stats.bjWins++; AudioSys.win(); bjSetMsg(msgs.join(" · ") + ` — +${fmt(net)}`, "win"); }
+  else if (net < 0) { AudioSys.lose(); bjSetMsg(msgs.join(" · ") + ` — ${fmt(net)}`, "lose"); }
+  else bjSetMsg(msgs.join(" · "), "");
+  afterGambleRound();
+  bjRender();
+}
+function bjRender() {
+  $("#bjCash").textContent = fmt(S.cash);
+  $("#bjBet").textContent = fmt(BJ.bet);
+  // 딜러
+  const dh = $("#bjDealerHand");
+  dh.innerHTML = "";
+  BJ.dealer.forEach((c, i) => dh.appendChild(cardEl(c, i === 1 && BJ.hideHole)));
+  const ds = $("#bjDealerScore");
+  if (BJ.dealer.length && !BJ.hideHole) { ds.style.display = ""; ds.textContent = handValue(BJ.dealer); }
+  else if (BJ.dealer.length) { ds.style.display = ""; ds.textContent = "?"; }
+  else ds.style.display = "none";
+  // 플레이어
+  const ph = $("#bjPlayerHands");
+  ph.innerHTML = "";
+  BJ.hands.forEach((h, i) => {
+    const wrap = document.createElement("div");
+    const isActive = BJ.phase === "play" && i === BJ.active;
+    wrap.innerHTML = `<div class="handLabel">${BJ.hands.length > 1 ? "핸드 " + (i + 1) : "당신"} — 베팅 ${fmt(h.bet)}${isActive ? " ◀" : ""}<span class="handScore">${h.cards.length ? handValue(h.cards) + (h.busted ? " 버스트" : "") : ""}</span></div>`;
+    const row = document.createElement("div");
+    row.className = "handRow";
+    if (isActive) row.style.outline = "1px dashed rgba(255,233,160,.5)";
+    h.cards.forEach(c => row.appendChild(cardEl(c)));
+    wrap.appendChild(row);
+    ph.appendChild(wrap);
+  });
+  if (!BJ.hands.length) ph.innerHTML = `<div class="handLabel">당신</div><div class="handRow"></div>`;
+  // 버튼 상태
+  const inPlay = BJ.phase === "play";
+  const h = inPlay ? bjCurrentHand() : null;
+  $("#bjDeal").disabled = inPlay;
+  $("#bjHit").disabled = !inPlay;
+  $("#bjStand").disabled = !inPlay;
+  $("#bjDouble").disabled = !inPlay || !h || h.cards.length !== 2 || S.cash < h.bet;
+  $("#bjSplit").disabled = !inPlay || !bjCanSplit();
+  $("#bjClearBet").disabled = BJ.phase === "play";
+  $$("#bjChips .chip").forEach(b => b.disabled = BJ.phase === "play");
+  if (BJ.phase === "done") { $("#bjDeal").disabled = false; }
+}
+function bjReset() {
+  if (BJ.phase === "done") { BJ.hands = []; BJ.dealer = []; BJ.phase = "bet"; BJ.hideHole = true; }
+}
+
+/* 도박 라운드 종료 공통 처리 */
+function afterGambleRound() {
+  checkAchievements();
+  renderAll(); // 상점 버튼 활성화 상태도 새 잔액 기준으로 갱신
+  save();
+  if (S.cash <= 0 && S.debt > 0) toast("🥀 비비안: \"외상은 안 돼요, 클로버 씨. 여긴 당신 가게가 아니거든.\"", "bad");
+  checkGameOver();
+}
+
+/* ============================================================
+   PART 5 — 룰렛 / 슬롯 / 비디오 포커
+   ============================================================ */
+/* ---------- 룰렛 ---------- */
+const WHEEL = [0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26];
+const RED_SET = new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
+const R = { chip: 10, bets: {}, lastBets: null, spinning: false, rot: 0, history: [] };
+
+function rTotal() { return Object.values(R.bets).reduce((a, b) => a + b, 0); }
+function rSetMsg(txt, cls) { const m = $("#rMsg"); m.textContent = txt; m.className = "gameMsg" + (cls ? " " + cls : ""); }
+
+function buildRouletteBoard() {
+  const mount = $("#rBoardMount");
+  const rows = [[], [], []];
+  for (let col = 0; col < 12; col++) {
+    rows[0].push(col * 3 + 3); // 3,6,...,36
+    rows[1].push(col * 3 + 2);
+    rows[2].push(col * 3 + 1);
+  }
+  let html = `<table class="rTable"><tbody>`;
+  const colKeys = ["c3", "c2", "c1"];
+  rows.forEach((row, ri) => {
+    html += "<tr>";
+    if (ri === 0) html += `<td class="zero" rowspan="3" data-bet="n0" style="width:30px">0</td>`;
+    row.forEach(n => {
+      html += `<td class="rnum ${RED_SET.has(n) ? "red" : "black"}" data-bet="n${n}">${n}</td>`;
+    });
+    html += `<td class="outside" data-bet="${colKeys[ri]}" style="width:34px">2:1</td>`;
+    html += "</tr>";
+  });
+  html += `<tr><td></td><td class="outside" colspan="4" data-bet="d1">1st 12</td><td class="outside" colspan="4" data-bet="d2">2nd 12</td><td class="outside" colspan="4" data-bet="d3">3rd 12</td><td></td></tr>`;
+  html += `<tr><td></td><td class="outside" colspan="2" data-bet="low">1–18</td><td class="outside" colspan="2" data-bet="even">짝</td><td class="outside" colspan="2" data-bet="red" style="background:#8c1f2b55">RED</td><td class="outside" colspan="2" data-bet="black" style="background:#00000066">BLACK</td><td class="outside" colspan="2" data-bet="odd">홀</td><td class="outside" colspan="2" data-bet="high">19–36</td><td></td></tr>`;
+  html += "</tbody></table>";
+  mount.innerHTML = html;
+  mount.querySelectorAll("[data-bet]").forEach(td => {
+    td.addEventListener("click", () => rPlaceBet(td.dataset.bet));
+  });
+}
+function rPlaceBet(key) {
+  if (R.spinning || S.gameOver) return;
+  if (rTotal() + R.chip > S.cash) { toast("💸 잔액이 부족하다.", "bad"); return; }
+  R.bets[key] = (R.bets[key] || 0) + R.chip;
+  AudioSys.chip();
+  rRenderBets();
+}
+function rClearBets() {
+  if (R.spinning) return;
+  R.bets = {};
+  rRenderBets();
+}
+function rRebet() {
+  if (R.spinning || !R.lastBets) return;
+  const total = Object.values(R.lastBets).reduce((a, b) => a + b, 0);
+  if (total > S.cash) { toast("💸 잔액이 부족하다.", "bad"); return; }
+  R.bets = { ...R.lastBets };
+  AudioSys.chip();
+  rRenderBets();
+}
+function rRenderBets() {
+  $("#rTotalBet").textContent = fmt(rTotal());
+  $("#rCash").textContent = fmt(S.cash);
+  $$("#rBoardMount [data-bet]").forEach(td => {
+    const old = td.querySelector(".betchip");
+    if (old) old.remove();
+    const amt = R.bets[td.dataset.bet];
+    if (amt) {
+      const c = document.createElement("span");
+      c.className = "betchip";
+      c.textContent = amt >= 1000 ? Math.round(amt / 100) / 10 + "k" : amt;
+      td.appendChild(c);
+    }
+  });
+}
+function rNumColor(n) { return n === 0 ? "#1e5c38" : RED_SET.has(n) ? "#8c1f2b" : "#17130e"; }
+
+function drawWheel(rot, ballAngle) {
+  const cv = $("#rouletteCanvas"), ctx = cv.getContext("2d");
+  const cx = 130, cy = 130, rOut = 122, rIn = 66;
+  const seg = Math.PI * 2 / 37;
+  ctx.clearRect(0, 0, 260, 260);
+  // 세그먼트
+  for (let i = 0; i < 37; i++) {
+    const a0 = rot + i * seg, a1 = a0 + seg;
+    const n = WHEEL[i];
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, rOut, a0, a1);
+    ctx.closePath();
+    ctx.fillStyle = rNumColor(n);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(212,175,55,.45)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    // 숫자
+    const mid = a0 + seg / 2;
+    ctx.save();
+    ctx.translate(cx + Math.cos(mid) * 108, cy + Math.sin(mid) * 108);
+    ctx.rotate(mid + Math.PI / 2);
+    ctx.fillStyle = "#e8dcc0";
+    ctx.font = "bold 10px Georgia";
+    ctx.textAlign = "center";
+    ctx.fillText(n, 0, 3);
+    ctx.restore();
+  }
+  // 중앙
+  const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, rIn);
+  grad.addColorStop(0, "#3a2c12");
+  grad.addColorStop(1, "#171006");
+  ctx.beginPath(); ctx.arc(cx, cy, rIn, 0, Math.PI * 2); ctx.fillStyle = grad; ctx.fill();
+  ctx.strokeStyle = "#d4af37"; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = "#d4af37"; ctx.font = "16px Georgia"; ctx.textAlign = "center";
+  ctx.fillText("✦", cx, cy + 6);
+  // 볼
+  if (ballAngle !== undefined) {
+    ctx.beginPath();
+    ctx.arc(cx + Math.cos(ballAngle) * (rOut - 12), cy + Math.sin(ballAngle) * (rOut - 12), 6, 0, Math.PI * 2);
+    ctx.fillStyle = "#f5f0e0";
+    ctx.shadowColor = "#000"; ctx.shadowBlur = 4;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+  // 포인터 (상단)
+  ctx.beginPath();
+  ctx.moveTo(cx - 8, 2); ctx.lineTo(cx + 8, 2); ctx.lineTo(cx, 18);
+  ctx.closePath();
+  ctx.fillStyle = "#d4af37";
+  ctx.fill();
+}
+function rSpin() {
+  if (R.spinning || S.gameOver) return;
+  const total = rTotal();
+  if (total <= 0) { rSetMsg("칩을 먼저 놓아라."); return; }
+  if (total > S.cash) { toast("💸 잔액이 부족하다.", "bad"); return; }
+  stake(total);
+  S.stats.spins++;
+  R.lastBets = { ...R.bets };
+  R.spinning = true;
+  rSetMsg("구슬이 구른다…");
+  renderTopbar();
+
+  const result = randInt(0, 36);
+  const idx = WHEEL.indexOf(result);
+  const seg = Math.PI * 2 / 37;
+  const segCenter = idx * seg + seg / 2;
+  // 당첨 세그먼트가 상단(-π/2)에 오도록
+  const desired = -Math.PI / 2 - segCenter;
+  const curMod = ((R.rot % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+  const desMod = ((desired % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+  const delta = (desMod - curMod + Math.PI * 2) % (Math.PI * 2);
+  const target = R.rot + Math.PI * 2 * 5 + delta;
+  const startRot = R.rot;
+  const dur = 3400;
+  let t0 = null;
+  const ease = t => 1 - Math.pow(1 - t, 3);
+  function frame(ts) {
+    if (!t0) t0 = ts;
+    const p = Math.min(1, (ts - t0) / dur);
+    const e = ease(p);
+    R.rot = startRot + (target - startRot) * e;
+    // 볼은 반대 방향으로 돌다가 상단에 안착
+    const ballStart = -Math.PI / 2;
+    const ball = ballStart - (1 - e) * Math.PI * 2 * 3;
+    drawWheel(R.rot, ball);
+    if (Math.random() < 0.3 && p < 0.85) AudioSys.reel();
+    if (p < 1) requestAnimationFrame(frame);
+    else rSettle(result);
+  }
+  requestAnimationFrame(frame);
+}
+function rPayout(key, n) {
+  // 반환: 순수 배당 배수 (0 = 패배), 승리 시 반환액 = 베팅 × (배수 + 1)
+  if (key === "n" + n) return 35;
+  if (n === 0) return 0;
+  switch (key) {
+    case "red": return RED_SET.has(n) ? 1 : 0;
+    case "black": return !RED_SET.has(n) ? 1 : 0;
+    case "odd": return n % 2 === 1 ? 1 : 0;
+    case "even": return n % 2 === 0 ? 1 : 0;
+    case "low": return n <= 18 ? 1 : 0;
+    case "high": return n >= 19 ? 1 : 0;
+    case "d1": return n <= 12 ? 2 : 0;
+    case "d2": return n >= 13 && n <= 24 ? 2 : 0;
+    case "d3": return n >= 25 ? 2 : 0;
+    case "c1": return n % 3 === 1 ? 2 : 0;
+    case "c2": return n % 3 === 2 ? 2 : 0;
+    case "c3": return n % 3 === 0 ? 2 : 0;
+  }
+  return 0;
+}
+function rSettle(n) {
+  R.spinning = false;
+  let ret = 0, total = 0;
+  for (const key in R.bets) {
+    const amt = R.bets[key];
+    total += amt;
+    const mult = rPayout(key, n);
+    if (mult > 0) {
+      ret += amt * (mult + 1);
+      if (mult === 35) S.flags.gotStraight = true;
+    }
+  }
+  unstake(total);
+  S.cash += ret;
+  const net = ret - total;
+  addGamble(net);
+  const colName = n === 0 ? "그린" : RED_SET.has(n) ? "레드" : "블랙";
+  if (net > 0) { AudioSys.bigwin(); rSetMsg(`${n} ${colName}! +${fmt(net)}`, "win"); }
+  else if (net === 0 && ret > 0) { rSetMsg(`${n} ${colName} — 본전.`, ""); }
+  else { AudioSys.lose(); rSetMsg(`${n} ${colName} — ${fmt(net)}`, "lose"); }
+  R.history.unshift(n);
+  if (R.history.length > 12) R.history.pop();
+  $("#rouletteHistory").innerHTML = R.history.map(x =>
+    `<span style="background:${rNumColor(x)}">${x}</span>`).join("");
+  R.bets = {};
+  rRenderBets();
+  afterGambleRound();
+}
+
+/* ---------- 슬롯 ---------- */
+const SLOT_SYMBOLS = [
+  { ch: "🍒", w: 8 }, { ch: "🍀", w: 7 }, { ch: "🔔", w: 6 },
+  { ch: "🥃", w: 5 }, { ch: "💎", w: 4 }, { ch: "7️⃣", w: 2 },
+];
+const SLOT_PAYS = [
+  { test: s => s[0] === "7️⃣" && s[1] === "7️⃣" && s[2] === "7️⃣", mult: 50, label: "7️⃣ 7️⃣ 7️⃣ — 50배 (잭팟!)" },
+  { test: s => s[0] === "💎" && s[1] === "💎" && s[2] === "💎", mult: 20, label: "💎 💎 💎 — 20배" },
+  { test: s => s[0] === "🥃" && s[1] === "🥃" && s[2] === "🥃", mult: 12, label: "🥃 🥃 🥃 — 12배" },
+  { test: s => s[0] === "🔔" && s[1] === "🔔" && s[2] === "🔔", mult: 8, label: "🔔 🔔 🔔 — 8배" },
+  { test: s => s[0] === "🍀" && s[1] === "🍀" && s[2] === "🍀", mult: 6, label: "🍀 🍀 🍀 — 6배" },
+  { test: s => s[0] === "🍒" && s[1] === "🍒" && s[2] === "🍒", mult: 4, label: "🍒 🍒 🍒 — 4배" },
+  { test: s => s.filter(x => x === "🍒").length === 2, mult: 2, label: "🍒 × 2 — 2배" },
+  { test: s => s.filter(x => x === "🍒").length === 1, mult: 1, label: "🍒 × 1 — 1배 (본전)" },
+];
+const SL = { bet: 10, staked: 0, spinning: false };
+function slotWeightedPick() {
+  const pool = [];
+  SLOT_SYMBOLS.forEach(s => { for (let i = 0; i < s.w; i++) pool.push(s.ch); });
+  return pick(pool);
+}
+function slSetMsg(txt, cls) { const m = $("#slMsg"); m.textContent = txt; m.className = "gameMsg" + (cls ? " " + cls : ""); }
+function slotSpin() {
+  if (SL.spinning || S.gameOver) return;
+  if (S.cash < SL.bet) { toast("💸 잔액이 부족하다.", "bad"); return; }
+  SL.staked = SL.bet; // 스핀 시점 스냅샷 — 회전 중 베팅 변경 무효
+  stake(SL.staked);
+  S.stats.slotPulls++;
+  SL.spinning = true;
+  renderTopbar();
+  slSetMsg("릴이 돈다…");
+  const finals = [slotWeightedPick(), slotWeightedPick(), slotWeightedPick()];
+  let doneCount = 0;
+  [0, 1, 2].forEach(i => {
+    spinReel(i, finals[i], 1400 + i * 420, () => {
+      doneCount++;
+      if (doneCount === 3) slotSettle(finals);
+    });
+  });
+}
+function spinReel(i, finalSym, dur, onDone) {
+  const strip = $("#reel" + i);
+  const cellH = 96;
+  const N = 18 + i * 4;
+  const cells = [];
+  for (let k = 0; k < N - 1; k++) cells.push(slotWeightedPick());
+  cells.push(finalSym);
+  strip.innerHTML = cells.map(c => `<div class="reelCell">${c}</div>`).join("");
+  const dist = (N - 1) * cellH;
+  let t0 = null;
+  let lastTick = -1;
+  const ease = t => 1 - Math.pow(1 - t, 2.6);
+  function frame(ts) {
+    if (!t0) t0 = ts;
+    const p = Math.min(1, (ts - t0) / dur);
+    const e = ease(p);
+    strip.style.transform = `translateY(${-dist * e}px)`;
+    const cellIdx = Math.floor(dist * e / cellH);
+    if (cellIdx !== lastTick) { lastTick = cellIdx; AudioSys.reel(); }
+    if (p < 1) requestAnimationFrame(frame);
+    else onDone();
+  }
+  // 시작 위치 초기화
+  strip.style.transform = "translateY(0)";
+  requestAnimationFrame(frame);
+}
+function slotSettle(finals) {
+  SL.spinning = false;
+  unstake(SL.staked);
+  const hit = SLOT_PAYS.find(p => p.test(finals));
+  if (hit) {
+    const payout = SL.staked * hit.mult;
+    const net = payout - SL.staked;
+    S.cash += payout;
+    addGamble(net);
+    if (hit.mult >= 50) { S.flags.gotJackpot = true; AudioSys.bigwin(); slSetMsg(`🎉 잭팟!!! +${fmt(net)}`, "win"); }
+    else if (net > 0) { AudioSys.win(); slSetMsg(`${finals.join(" ")} — +${fmt(net)}`, "win"); }
+    else { slSetMsg(`${finals.join(" ")} — 본전.`, ""); }
+  } else {
+    addGamble(-SL.staked);
+    AudioSys.lose();
+    slSetMsg(`${finals.join(" ")} — 꽝. -${fmt(SL.staked)}`, "lose");
+  }
+  $("#slCash").textContent = fmt(S.cash);
+  afterGambleRound();
+}
+function renderPayTable() {
+  $("#payTable").innerHTML = SLOT_PAYS.map(p => `<div>${p.label}</div>`).join("");
+}
+
+/* ---------- 비디오 포커 (잭스 오어 베터) ---------- */
+const VP_PAYS = [
+  { key: "royal", name: "로열 플러시", mult: 250 },
+  { key: "sflush", name: "스트레이트 플러시", mult: 50 },
+  { key: "quads", name: "포카드", mult: 25 },
+  { key: "full", name: "풀 하우스", mult: 9 },
+  { key: "flush", name: "플러시", mult: 6 },
+  { key: "straight", name: "스트레이트", mult: 4 },
+  { key: "trips", name: "트리플", mult: 3 },
+  { key: "twopair", name: "투 페어", mult: 2 },
+  { key: "jacks", name: "잭 이상 원페어", mult: 1 },
+];
+const VP = { bet: 0, phase: "bet", hand: [], held: [false, false, false, false, false], deck: [], fresh: true };
+function vpSetMsg(txt, cls) { const m = $("#vpMsg"); m.textContent = txt; m.className = "gameMsg" + (cls ? " " + cls : ""); }
+function rankVal(r) { return r === "A" ? 14 : r === "K" ? 13 : r === "Q" ? 12 : r === "J" ? 11 : parseInt(r, 10); }
+function vpEvaluate(hand) {
+  const vals = hand.map(c => rankVal(c.r)).sort((a, b) => a - b);
+  const suits = hand.map(c => c.s);
+  const flush = suits.every(s => s === suits[0]);
+  const counts = {};
+  vals.forEach(v => counts[v] = (counts[v] || 0) + 1);
+  const groups = Object.values(counts).sort((a, b) => b - a);
+  const uniq = Object.keys(counts).map(Number).sort((a, b) => a - b);
+  let straight = false, royal = false;
+  if (uniq.length === 5) {
+    if (uniq[4] - uniq[0] === 4) straight = true;
+    if (uniq.join(",") === "2,3,4,5,14") straight = true; // A-2-3-4-5
+    if (uniq.join(",") === "10,11,12,13,14") royal = true;
+  }
+  if (flush && royal) return "royal";
+  if (flush && straight) return "sflush";
+  if (groups[0] === 4) return "quads";
+  if (groups[0] === 3 && groups[1] === 2) return "full";
+  if (flush) return "flush";
+  if (straight) return "straight";
+  if (groups[0] === 3) return "trips";
+  if (groups[0] === 2 && groups[1] === 2) return "twopair";
+  if (groups[0] === 2) {
+    const pairVal = Number(Object.keys(counts).find(v => counts[v] === 2));
+    if (pairVal >= 11 || pairVal === 14) return "jacks";
+  }
+  return null;
+}
+function vpAddChip(v) {
+  if (VP.phase === "draw") return;
+  if (VP.phase === "done" || VP.fresh) { VP.bet = 0; VP.phase = "bet"; VP.fresh = false; }
+  if (S.cash < VP.bet + v) { toast("💸 잔액이 부족하다.", "bad"); return; }
+  VP.bet += v;
+  AudioSys.chip();
+  vpRender();
+}
+function vpDeal() {
+  if (VP.phase === "draw") return;
+  if (VP.bet <= 0) { vpSetMsg("먼저 베팅해라."); return; }
+  if (S.cash < VP.bet) { toast("💸 잔액이 부족하다.", "bad"); return; }
+  stake(VP.bet);
+  S.stats.vpHands++;
+  VP.deck = shuffle(makeDeck());
+  VP.hand = [VP.deck.pop(), VP.deck.pop(), VP.deck.pop(), VP.deck.pop(), VP.deck.pop()];
+  VP.held = [false, false, false, false, false];
+  VP.phase = "draw";
+  AudioSys.card();
+  const pre = vpEvaluate(VP.hand);
+  vpSetMsg(pre ? `${VP_PAYS.find(p => p.key === pre).name} — 지킬 카드를 골라라.` : "지킬 카드를 골라라.");
+  vpRender();
+}
+function vpToggleHold(i) {
+  if (VP.phase !== "draw") return;
+  VP.held[i] = !VP.held[i];
+  AudioSys.click();
+  vpRender();
+}
+function vpDrawCards() {
+  if (VP.phase !== "draw") return;
+  for (let i = 0; i < 5; i++) if (!VP.held[i]) VP.hand[i] = VP.deck.pop();
+  AudioSys.card();
+  VP.phase = "done";
+  VP.fresh = true;
+  unstake(VP.bet);
+  const res = vpEvaluate(VP.hand);
+  if (res) {
+    const pay = VP_PAYS.find(p => p.key === res);
+    const payout = VP.bet * pay.mult; // 배수 1 = 본전 반환
+    S.cash += payout;
+    const net = payout - VP.bet;
+    addGamble(net);
+    if (res === "royal") { S.flags.gotRoyal = true; AudioSys.bigwin(); }
+    else if (net > 0) AudioSys.win();
+    vpSetMsg(`${pay.name}! ${net > 0 ? "+" + fmt(net) : "본전."}`, net > 0 ? "win" : "");
+  } else {
+    addGamble(-VP.bet);
+    AudioSys.lose();
+    vpSetMsg(`꽝. -${fmt(VP.bet)}`, "lose");
+  }
+  vpRender(res);
+  afterGambleRound();
+}
+function vpRender(hitKey) {
+  $("#vpCash").textContent = fmt(S.cash);
+  $("#vpBet").textContent = fmt(VP.bet);
+  const mount = $("#vpHand");
+  mount.innerHTML = "";
+  if (VP.hand.length === 0) {
+    for (let i = 0; i < 5; i++) {
+      const slot = document.createElement("div");
+      slot.className = "vpSlot";
+      slot.appendChild(cardEl(null, true));
+      mount.appendChild(slot);
+    }
+  } else {
+    VP.hand.forEach((c, i) => {
+      const slot = document.createElement("div");
+      slot.className = "vpSlot" + (VP.held[i] ? " held" : "");
+      slot.appendChild(cardEl(c));
+      const tag = document.createElement("div");
+      tag.className = "holdTag";
+      tag.textContent = "HOLD";
+      slot.appendChild(tag);
+      slot.onclick = () => vpToggleHold(i);
+      mount.appendChild(slot);
+    });
+  }
+  $("#vpDeal").disabled = VP.phase === "draw";
+  $("#vpDraw").disabled = VP.phase !== "draw";
+  // 페이테이블
+  $("#vpPayTable").innerHTML = VP_PAYS.map(p =>
+    `<tr class="${hitKey === p.key ? "hit" : ""}"><td>${p.name}</td><td>× ${p.mult}</td></tr>`).join("");
+}
+
+/* ============================================================
+   PART 6 — UI 렌더링 / 탭 / 상점 / 초기화
+   ============================================================ */
+function renderTopbar() {
+  if (!S) return;
+  const tributeIn = S.debt > 0 ? (7 - (S.day % 7)) % 7 : null;
+  $("#stDay").textContent = S.day + "일차" + (tributeIn === null ? "" : tributeIn === 0 ? " · 오늘 밤 상납" : " · 상납 D-" + tributeIn);
+  $("#stCash").textContent = fmt(S.cash);
+  $("#stCash").className = S.cash < 0 ? "red" : "gold";
+  $("#stDebt").textContent = fmt(S.debt);
+  $("#stRep").textContent = S.rep;
+  $("#stHeat").textContent = S.heat;
+  $("#stHeat").className = S.heat >= 70 ? "red" : S.heat >= 45 ? "warn" : "";
+  $("#stTrust").textContent = S.trust;
+  $("#stBooze").textContent = S.booze + "병";
+  $("#barRep").style.width = S.rep + "%";
+  $("#barHeat").style.width = S.heat + "%";
+  $("#barTrust").style.width = S.trust + "%";
+}
+
+function renderHall() {
+  const cust = expectedCustomers();
+  const seats = totalSeats();
+  const wages = dailyWages();
+  $("#hallSummary").innerHTML =
+    `<div class="rowline"><span class="name">예상 손님</span><span class="val">약 ${cust}명 / 수용 ${capacity()}명</span></div>` +
+    `<div class="rowline"><span class="name">테이블 좌석</span><span class="val">${seats}석</span></div>` +
+    `<div class="rowline"><span class="name">위스키 재고</span><span class="val">${S.booze}병 ${S.boozeRoute === 0 ? '<span class="neg">(공급처 없음)</span>' : ""}</span></div>` +
+    `<div class="rowline"><span class="name">오늘 급여</span><span class="val">${fmt(wages)}</span></div>` +
+    (S.launder ? `<div class="rowline"><span class="name">돈세탁 수수료</span><span class="val pos">가동 중</span></div>` : "") +
+    (S.heat >= 50 ? `<div class="rowline"><span class="name neg">⚠ 경찰 주목도 높음</span><span class="val neg">손님 감소·단속 위험</span></div>` : "");
+  // 플로어
+  const fg = $("#floorGrid");
+  fg.innerHTML = "";
+  for (const k in TABLE_DEFS) {
+    const def = TABLE_DEFS[k], t = S.tables[k];
+    const el = document.createElement("div");
+    el.className = "tableCard" + (t.n > 0 ? " owned" : "");
+    el.innerHTML = `<div class="cnt">${t.n}/${def.max}</div><div class="ticon">${def.icon}</div>
+      <div class="tname">${def.name}</div>
+      <div class="tinfo">${t.n > 0 ? `Lv.${t.lv} · ${def.seats}석 × ${t.n}` : (def.unlock() ? "미설치" : "🔒 잠김")}</div>`;
+    fg.appendChild(el);
+  }
+  $("#floorCap").textContent = `— 수용 인원 ${capacity()}명`;
+}
+
+function renderDayReport(rep) {
+  $("#dayReport").innerHTML = rep.lines.map(l =>
+    `<div class="rep-row"><span>${l[0]}</span><span class="${String(l[1]).startsWith("+") ? "pos" : String(l[1]).startsWith("-") ? "neg" : "dim"}">${l[1]}</span></div>`).join("");
+}
+
+function renderBuild() {
+  const bt = $("#buildTables");
+  bt.innerHTML = "";
+  for (const k in TABLE_DEFS) {
+    const def = TABLE_DEFS[k], t = S.tables[k];
+    const unlocked = def.unlock();
+    const row = document.createElement("div");
+    row.className = "rowline";
+    const upCost = tableUpgradeCost(k);
+    row.innerHTML = `<span class="name">${def.icon} ${def.name} <b class="dim">${t.n}/${def.max}</b>${t.n > 0 ? ` <span class="lv">Lv.${t.lv}</span>` : ""}<span class="desc">${def.desc} · 좌석 ${def.seats} · 기본수익 ${def.income}</span></span>
+      <span style="display:flex;gap:6px;flex-shrink:0">
+        <button class="btn sm" data-buy="${k}" ${!unlocked || t.n >= def.max || S.cash < def.cost ? "disabled" : ""}>설치 ${fmt(def.cost)}</button>
+        <button class="btn sm" data-up="${k}" ${t.n === 0 || t.lv >= 5 || S.cash < upCost ? "disabled" : ""}>${t.lv >= 5 ? "MAX" : "강화 " + fmt(upCost)}</button>
+      </span>`;
+    bt.appendChild(row);
+  }
+  bt.querySelectorAll("[data-buy]").forEach(b => b.onclick = () => {
+    const k = b.dataset.buy, def = TABLE_DEFS[k];
+    if (!def.unlock() || S.tables[k].n >= def.max || S.cash < def.cost) return;
+    S.cash -= def.cost; S.tables[k].n++;
+    AudioSys.coin(); toast(`${def.icon} ${def.name} 설치 완료.`);
+    checkAchievements(); renderAll(); save();
+  });
+  bt.querySelectorAll("[data-up]").forEach(b => b.onclick = () => {
+    const k = b.dataset.up, cost = tableUpgradeCost(k);
+    if (S.tables[k].n === 0 || S.tables[k].lv >= 5 || S.cash < cost) return;
+    S.cash -= cost; S.tables[k].lv++;
+    AudioSys.coin(); toast(`${TABLE_DEFS[k].icon} ${TABLE_DEFS[k].name} Lv.${S.tables[k].lv} 강화.`);
+    renderAll(); save();
+  });
+
+  const bu = $("#buildUpgrades");
+  bu.innerHTML = "";
+  for (const k in UPGRADE_DEFS) {
+    const def = UPGRADE_DEFS[k], lv = S.upgrades[k];
+    const cost = upgradeCost(k);
+    const row = document.createElement("div");
+    row.className = "rowline";
+    row.innerHTML = `<span class="name">${def.icon} ${def.name} <span class="lv">Lv.${lv}/${def.max}</span><span class="desc">${def.desc}</span></span>
+      <button class="btn sm" data-upg="${k}" ${lv >= def.max || S.cash < cost ? "disabled" : ""}>${lv >= def.max ? "MAX" : fmt(cost)}</button>`;
+    bu.appendChild(row);
+  }
+  bu.querySelectorAll("[data-upg]").forEach(b => b.onclick = () => {
+    const k = b.dataset.upg, cost = upgradeCost(k);
+    if (S.upgrades[k] >= UPGRADE_DEFS[k].max || S.cash < cost) return;
+    S.cash -= cost; S.upgrades[k]++;
+    if (k === "decor") { S.rep = clamp(S.rep + 3, 0, 100); toast("🕯 새 벨벳과 샹들리에 — 평판 +3"); }
+    if (k === "stage") { S.rep = clamp(S.rep + 2, 0, 100); toast("🎷 무대가 생겼다 — 평판 +2"); }
+    AudioSys.coin(); toast(`${UPGRADE_DEFS[k].icon} ${UPGRADE_DEFS[k].name} Lv.${S.upgrades[k]}.`);
+    renderAll(); save();
+  });
+}
+
+function renderStaff() {
+  const el = $("#staffList");
+  el.innerHTML = "";
+  for (const k in STAFF_DEFS) {
+    const def = STAFF_DEFS[k], n = S.staff[k];
+    const stageLock = k === "singer" && S.upgrades.stage === 0;
+    const row = document.createElement("div");
+    row.className = "rowline";
+    row.innerHTML = `<span class="name">${def.icon} ${def.name} <b class="dim">${n}/${def.max}</b><span class="desc">${def.desc} · 일급 ${fmt(def.wage)}</span></span>
+      <span style="display:flex;gap:6px;flex-shrink:0">
+        <button class="btn sm" data-hire="${k}" ${n >= def.max || S.cash < def.cost || stageLock ? "disabled" : ""}>${stageLock ? "무대 필요" : "고용 " + fmt(def.cost)}</button>
+        <button class="btn sm red" data-fire="${k}" ${n === 0 ? "disabled" : ""}>해고</button>
+      </span>`;
+    el.appendChild(row);
+  }
+  el.querySelectorAll("[data-hire]").forEach(b => b.onclick = () => {
+    const k = b.dataset.hire, def = STAFF_DEFS[k];
+    if (S.staff[k] >= def.max || S.cash < def.cost) return;
+    if (k === "singer" && S.upgrades.stage === 0) return;
+    S.cash -= def.cost; S.staff[k]++;
+    AudioSys.coin(); toast(`${def.icon} ${def.name}을(를) 고용했다.`);
+    checkAchievements(); renderAll(); save();
+  });
+  el.querySelectorAll("[data-fire]").forEach(b => b.onclick = () => {
+    const k = b.dataset.fire;
+    if (S.staff[k] === 0) return;
+    S.staff[k]--;
+    toast(`${STAFF_DEFS[k].icon} ${STAFF_DEFS[k].name} 한 명이 코트를 챙겨 떠났다.`);
+    renderAll(); save();
+  });
+  $("#staffWage").textContent = `— 일급 합계 ${fmt(dailyWages())}`;
+}
+
+function renderBooze() {
+  const route = BOOZE_ROUTES[S.boozeRoute];
+  const cap = boozeCapacity();
+  const p = $("#boozePanel");
+  const canBuy = S.boozeRoute > 0;
+  p.innerHTML =
+    `<div class="rowline"><span class="name">재고</span><span class="val">${S.booze} / ${cap}병</span></div>` +
+    `<div class="rowline"><span class="name">현재 공급처</span><span class="val">${route.name}</span></div>` +
+    (canBuy ? `<div class="rowline"><span class="name">병당 단가</span><span class="val">${fmt(route.price)}</span></div>` : "") +
+    `<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+      <button class="btn sm" id="buyBooze10" ${!canBuy || S.cash < route.price * 10 || S.booze + 10 > cap ? "disabled" : ""}>+10병 ${canBuy ? fmt(route.price * 10) : ""}</button>
+      <button class="btn sm" id="buyBooze30" ${!canBuy || S.cash < route.price * 30 || S.booze + 30 > cap ? "disabled" : ""}>+30병 ${canBuy ? fmt(route.price * 30) : ""}</button>
+    </div>
+    <div class="dim" style="font-size:12px;margin-top:10px;line-height:1.7">손님 한 명이 밤마다 위스키를 찾는다. 술이 마르면 평판이 마른다.<br>모든 밀수는 경찰 주목도를 올린다 — 회계사가 지운다.</div>`;
+  const b10 = $("#buyBooze10"), b30 = $("#buyBooze30");
+  if (b10) b10.onclick = () => { if (S.cash >= route.price * 10 && S.booze + 10 <= cap) { S.cash -= route.price * 10; S.booze += 10; AudioSys.coin(); renderAll(); save(); } };
+  if (b30) b30.onclick = () => { if (S.cash >= route.price * 30 && S.booze + 30 <= cap) { S.cash -= route.price * 30; S.booze += 30; AudioSys.coin(); renderAll(); save(); } };
+
+  const r = $("#boozeRoutes");
+  r.innerHTML = "";
+  BOOZE_ROUTES.slice(1).forEach(rt => {
+    const row = document.createElement("div");
+    row.className = "rowline";
+    const active = S.boozeRoute === rt.id;
+    row.innerHTML = `<span class="name">${rt.name}${active ? ' <span class="pos">— 계약 중</span>' : ""}<span class="desc">${rt.desc} · 병당 ${fmt(rt.price)}</span></span>
+      <button class="btn sm" data-route="${rt.id}" ${active || S.cash < rt.cost ? "disabled" : ""}>${active ? "사용 중" : "계약 " + fmt(rt.cost)}</button>`;
+    r.appendChild(row);
+  });
+  r.querySelectorAll("[data-route]").forEach(b => b.onclick = () => {
+    const id = Number(b.dataset.route), rt = BOOZE_ROUTES[id];
+    if (S.boozeRoute === id || S.cash < rt.cost) return;
+    S.cash -= rt.cost;
+    S.boozeRoute = id;
+    if (id === 1) { S.trust = clamp(S.trust + 3, 0, 100); toast("🤝 팔코네의 술을 받기로 했다. 신뢰 +3"); }
+    else toast(`🛢 ${rt.name}과 계약했다.`);
+    logStory(`밀수 루트 변경 — ${rt.name}.`);
+    checkAchievements(); renderAll(); save();
+  });
+}
+
+const CHAPTER_HINTS = [
+  "", "3일째 밤이 지나면, 법이 목을 축이러 온다.",
+  "평판 15 — 강 건너에서 진홍색 봉투가 올 것이다.",
+  "10일차 — 마르코가 가죽 가방을 들고 온다.",
+  "14일차 — 금고를 정리해볼 때가 됐다.",
+  "평판 30 — 에디가 빚을 갚으러 온다.",
+  "21일차 혹은 주목도 55 — 반장이 혼자 술을 시킨다.",
+  "신뢰 50 혹은 26일차 — 자정의 호출을 기다려라.",
+  "30일차 — 루비 룸의 피아노가 당신을 부른다.",
+  "빚 $15,000 이하 — 저장고의 헐거운 벽돌.",
+  "빚 $6,000 이하 — 세 갈래 길이 보이기 시작한다.",
+  "빚 $0 — 최후의 밤. 팔코네가 직접 온다.",
+  "모든 이야기가 끝났다.",
+];
+
+function renderMob() {
+  const tributeIn = (7 - (S.day % 7)) % 7;
+  const nextDue = Math.min(S.debt, tributeAmount(S.day + tributeIn + 1));
+  const d = $("#debtPanel");
+  d.innerHTML =
+    `<div class="rowline"><span class="name">남은 빚</span><span class="val neg" style="font-size:17px">${fmt(S.debt)}</span></div>` +
+    (S.debt > 0 ? `<div class="rowline"><span class="name">다음 상납</span><span class="val">${tributeIn === 0 ? "오늘 밤" : "D-" + tributeIn} · 약 ${fmt(nextDue)}</span></div>` : "") +
+    `<div class="rowline"><span class="name">밀린 횟수</span><span class="val ${S.missedPayments > 0 ? "neg" : ""}">${S.missedPayments} / 3 ${S.missedPayments > 0 ? "⚠" : ""}</span></div>` +
+    (S.debt > 0 ? `<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+      <button class="btn sm" data-pay="500" ${S.cash < 500 ? "disabled" : ""}>중도 상환 $500</button>
+      <button class="btn sm" data-pay="2000" ${S.cash < 2000 ? "disabled" : ""}>$2,000</button>
+      <button class="btn sm" data-pay="all" ${S.cash < S.debt ? "disabled" : ""}>전액 상환 ${fmt(S.debt)}</button>
+    </div>
+    <div class="dim" style="font-size:12px;margin-top:10px">중도 상환은 신뢰를 올린다. 팔코네는 성실한 채무자를 아낀다.</div>`
+    : `<div class="pos" style="margin-top:10px">빚은 끝났다. 이제 선택만 남았다.</div>`);
+  d.querySelectorAll("[data-pay]").forEach(b => b.onclick = () => {
+    const v = b.dataset.pay === "all" ? S.debt : Number(b.dataset.pay);
+    const amt = Math.min(v, S.debt);
+    if (S.cash < amt || amt <= 0) return;
+    S.cash -= amt;
+    S.debt -= amt;
+    S.trust = clamp(S.trust + Math.max(1, Math.round(amt / 800)), 0, 100);
+    S.stats.totalPaid += amt;
+    AudioSys.coin();
+    toast(`💵 ${fmt(amt)} 중도 상환. 남은 빚 ${fmt(S.debt)}`);
+    logStory(`빚 ${fmt(amt)}을 중도 상환했다.`);
+    checkAchievements(); renderAll(); save();
+    checkStory();
+  });
+
+  const trustDesc = S.trust >= 70 ? "팔코네가 당신을 '가족'이라 부른다." :
+    S.trust >= 45 ? "마르코가 고개를 끄덕이며 지나간다." :
+    S.trust >= 20 ? "조직은 당신을 지켜보고 있다. 조용히." :
+    "복도에서 마르코와 눈이 마주치면, 그는 면도날을 꺼내 손톱을 다듬는다.";
+  $("#mobPanel").innerHTML =
+    `<div class="rowline"><span class="name">조직 신뢰</span><span class="val">${S.trust}/100</span></div>` +
+    `<div style="font-size:13px;color:var(--ink-dim);line-height:1.8;margin:8px 0">${trustDesc}</div>` +
+    `<div class="rowline"><span class="name">돈세탁</span><span class="val">${S.launder ? '<span class="warn" style="color:#e0a030">가동 중</span>' : "안 함"}</span></div>` +
+    `<div class="rowline"><span class="name">이야기 진행</span><span class="val">${Math.min(S.chapter, 12)}/12장</span></div>` +
+    `<div style="font-size:12.5px;color:var(--ink-faint);font-style:italic;margin-top:10px;line-height:1.7">📌 ${CHAPTER_HINTS[Math.min(S.chapter, 12)]}</div>`;
+}
+
+function renderStoryLog() {
+  const el = $("#storyLogList");
+  if (!S.storyLog.length) { el.innerHTML = '<span class="dim">아직 기록이 없다. 밤이 이야기를 만들 것이다.</span>'; return; }
+  el.innerHTML = S.storyLog.slice().reverse().map(e =>
+    `<div class="logEntry${e.choice ? " choice" : ""}"><span class="when">${e.day}일차</span><br>${e.text}</div>`).join("");
+}
+
+function renderAchv() {
+  $("#achvList").innerHTML = ACHV.map(a => {
+    const got = !!S.achv[a.id];
+    return `<div class="achv${got ? " got" : ""}"><span class="aicon">${got ? a.icon : "🔒"}</span>
+      <span><span class="aname">${a.name}</span> <span class="adesc">— ${a.desc}${got ? ` (${S.achv[a.id]}일차)` : ""}</span></span></div>`;
+  }).join("");
+}
+
+function renderAll() {
+  if (!S) return;
+  renderTopbar();
+  renderHall();
+  renderBuild();
+  renderStaff();
+  renderBooze();
+  renderMob();
+  renderStoryLog();
+  renderAchv();
+  $("#btnSound").textContent = S.sound ? "켜짐" : "꺼짐";
+  $("#bjCash").textContent = fmt(S.cash);
+  $("#rCash").textContent = fmt(S.cash);
+  $("#slCash").textContent = fmt(S.cash);
+  $("#vpCash").textContent = fmt(S.cash);
+  $("#btnOpenNight").disabled = !!S.gameOver;
+}
+
+/* ---------- 탭 / 게임 화면 전환 ---------- */
+function switchTab(name) {
+  $$("#nav button[data-tab]").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
+  $$(".tabpage").forEach(p => p.classList.toggle("on", p.id === "tab-" + name));
+  if (name === "ruby") showGameSelect();
+  renderAll(); // 탭 진입 시 항상 최신 상태
+}
+function showGameSelect() {
+  $("#gameSelect").style.display = "";
+  $$(".gameArea").forEach(g => g.classList.remove("on"));
+}
+function openGame(key) {
+  $("#gameSelect").style.display = "none";
+  $$(".gameArea").forEach(g => g.classList.toggle("on", g.id === "game-" + key));
+  if (key === "bj") bjRender();
+  if (key === "roulette") { drawWheel(R.rot, -Math.PI / 2); rRenderBets(); }
+  if (key === "slots") { $("#slCash").textContent = fmt(S.cash); slSetMsg(`베팅 ${fmt(SL.bet)} — 레버를 당겨라.`); }
+  if (key === "vp") vpRender();
+}
+
+/* ---------- 이벤트 바인딩 ---------- */
+function bindUI() {
+  $$("#nav button[data-tab]").forEach(b => b.onclick = () => { AudioSys.click(); switchTab(b.dataset.tab); });
+  $$(".gameCard").forEach(c => c.onclick = () => { AudioSys.click(); openGame(c.dataset.game); });
+  $$("[data-back]").forEach(b => b.onclick = () => { AudioSys.click(); showGameSelect(); });
+
+  $("#btnOpenNight").onclick = () => openNight();
+
+  // 블랙잭
+  $$("#bjChips .chip").forEach(b => b.onclick = () => bjAddChip(Number(b.dataset.v)));
+  $("#bjClearBet").onclick = () => { if (BJ.phase !== "play") { bjReset(); BJ.bet = 0; bjRender(); } };
+  $("#bjDeal").onclick = () => { bjReset(); bjDealStart(); };
+  $("#bjHit").onclick = bjHit;
+  $("#bjStand").onclick = bjStand;
+  $("#bjDouble").onclick = bjDouble;
+  $("#bjSplit").onclick = bjSplit;
+
+  // 룰렛
+  $$("#game-roulette .chip").forEach(b => b.onclick = () => {
+    R.chip = Number(b.dataset.v);
+    $$("#game-roulette .chip").forEach(x => x.classList.toggle("sel", x === b));
+    AudioSys.click();
+  });
+  $("#rSpin").onclick = rSpin;
+  $("#rClear").onclick = rClearBets;
+  $("#rRebet").onclick = rRebet;
+
+  // 슬롯
+  $$("#game-slots .chip").forEach(b => b.onclick = () => {
+    SL.bet = Number(b.dataset.v);
+    AudioSys.chip();
+    slSetMsg(`베팅 ${fmt(SL.bet)} — 레버를 당겨라.`);
+  });
+  $("#slotLever").onclick = slotSpin;
+
+  // 비디오 포커
+  $$("#game-vp .chip").forEach(b => b.onclick = () => vpAddChip(Number(b.dataset.v)));
+  $("#vpDeal").onclick = vpDeal;
+  $("#vpDraw").onclick = vpDrawCards;
+
+  // 설정
+  $("#btnSound").onclick = () => { S.sound = !S.sound; $("#btnSound").textContent = S.sound ? "켜짐" : "꺼짐"; AudioSys.click(); save(); };
+  $("#btnSave").onclick = () => { save(); toast("💾 저장 완료."); };
+  $("#btnReset").onclick = () => {
+    openModal({
+      kicker: "경고", title: "처음부터 시작할까?",
+      body: "모든 진행 — 돈, 빚, 이야기, 업적 — 이 사라진다.\n시카고의 밤은 되감기지 않는다.",
+      choices: [
+        { label: "새 게임을 시작한다", dark: true, fn: () => { wipeSave(); startGame(true); } },
+        { label: "취소", fn: null },
+      ],
+    });
+  };
+  $("#btnEndRestart").onclick = () => { wipeSave(); $("#endScreen").classList.remove("on"); startGame(true); };
+
+  // 타이틀
+  $("#btnNewGame").onclick = () => {
+    if (hasSave()) {
+      openModal({
+        kicker: "확인", title: "저장된 밤이 있다",
+        body: "새로 시작하면 기존 저장이 사라진다.",
+        choices: [
+          { label: "새로 시작한다", dark: true, fn: () => { wipeSave(); startGame(true); } },
+          { label: "취소", fn: null },
+        ],
+      });
+      // 모달은 앱 위에 뜨므로 타이틀에서도 보이게 임시 처리
+      $("#modalRoot").style.zIndex = "1500";
+      return;
+    }
+    startGame(true);
+  };
+  $("#btnContinue").onclick = () => startGame(false);
+}
+
+/* ---------- 시작 ---------- */
+function startGame(fresh) {
+  $("#modalRoot").style.zIndex = "";
+  pendingStep = null;
+  closeModal();
+  S = fresh ? newState() : (load() || newState());
+  $("#titleScreen").style.display = "none";
+  $("#app").classList.add("on");
+  $("#endScreen").classList.remove("on");
+  buildRouletteBoard();
+  renderPayTable();
+  drawWheel(0, -Math.PI / 2);
+  // 게임 상태 초기화
+  BJ.shoe = []; BJ.hands = []; BJ.dealer = []; BJ.bet = 0; BJ.phase = "bet";
+  R.bets = {}; R.history = []; R.lastBets = null;
+  VP.hand = []; VP.bet = 0; VP.phase = "bet"; VP.fresh = true;
+  bjRender(); vpRender(); rRenderBets();
+  $("#rouletteHistory").innerHTML = "";
+  $("#dayReport").innerHTML = '<span class="dim">아직 영업 전이다. 첫 밤을 열어라.</span>';
+  switchTab("hall");
+  renderAll();
+  save();
+  if (S.gameOver) { showEnding(S.gameOver); return; }
+  if (S.chapter === 0) checkStory(); // 프롤로그
+}
+
+window.addEventListener("load", () => {
+  bindUI();
+  if (hasSave()) $("#btnContinue").style.display = "";
+});
+window.addEventListener("beforeunload", () => { if (S) save(); });
+</script>
+</body>
+</html>

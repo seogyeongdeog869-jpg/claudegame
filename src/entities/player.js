@@ -123,6 +123,12 @@ JJK.Player = class {
       pos.y = ground;
       this.vy = 0;
       this.grounded = true;
+    } else if (this.grounded && this.vy <= 0 && pos.y - ground < 0.4) {
+      // 완만한 내리막: 지면에 붙여 유지 (점프 입력 씹힘 방지)
+      pos.y = ground;
+      this.vy = 0;
+    } else {
+      this.grounded = false; // 절벽/능선에서 떨어지는 중 — 공중 점프 방지
     }
 
     // ----- 모델 회전 (이동 방향 바라보기) -----

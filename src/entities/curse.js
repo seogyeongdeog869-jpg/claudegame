@@ -75,12 +75,15 @@ JJK.Curse = class {
   update(dt, player, ctx) {
     const pos = this.group.position;
 
-    // ----- 죽음 연출: 쪼그라들며 소멸 -----
+    // ----- 죽음 연출: 막타 넉백으로 밀려나며 쪼그라들어 소멸 -----
     if (this.state === 'dead') {
       this.deathTimer -= dt;
       const t = Math.max(0.01, this.deathTimer / 0.5);
       this.group.scale.setScalar(t);
       this.group.rotation.y += dt * 10;
+      pos.addScaledVector(this.knockback, dt);
+      this.knockback.multiplyScalar(Math.pow(0.01, dt));
+      pos.y = this.world.getHeight(pos.x, pos.z);
       return;
     }
 
@@ -164,6 +167,13 @@ JJK.Curse = class {
 
   dispose() {
     this.scene.remove(this.group);
+    // 스폰/디스폰이 잦으므로 GPU 리소스를 반드시 해제해야 메모리가 새지 않는다
+    this.group.traverse((obj) => {
+      if (obj.isMesh) {
+        obj.geometry.dispose();
+        obj.material.dispose();
+      }
+    });
   }
 };
 

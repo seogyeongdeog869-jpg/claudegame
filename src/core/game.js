@@ -125,9 +125,10 @@ JJK.Game = class {
       this.cameraCtl.update(dt, this.player.position);
       this.hud.update(dt, this);
 
-      // 사망 처리
+      // 사망 처리 — 영역전개도 함께 붕괴시킨다 (안 하면 부활 후에도 켜진 채 남음)
       if (this.player.dead && !this.deathHandled) {
         this.deathHandled = true;
+        this.techniques._closeDomain();
         document.exitPointerLock();
       }
     }

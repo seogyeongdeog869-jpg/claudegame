@@ -77,7 +77,22 @@ JJK.World = class {
       colors[i * 3] = col.r; colors[i * 3 + 1] = col.g; colors[i * 3 + 2] = col.b;
     }
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    geo.computeVertexNormals();
+
+    // 법선은 높이 함수의 기울기로 직접 계산한다.
+    // (computeVertexNormals는 청크 단위로만 평균해서 경계마다 조명 이음새가 생김)
+    const normals = new Float32Array(pos.count * 3);
+    const eps = size / c.CHUNK_SEGMENTS;
+    for (let i = 0; i < pos.count; i++) {
+      const wx = originX + size / 2 + pos.getX(i);
+      const wz = originZ + size / 2 + pos.getZ(i);
+      const dhx = this.getHeight(wx + eps, wz) - this.getHeight(wx - eps, wz);
+      const dhz = this.getHeight(wx, wz + eps) - this.getHeight(wx, wz - eps);
+      const inv = 1 / Math.hypot(dhx, 2 * eps, dhz);
+      normals[i * 3] = -dhx * inv;
+      normals[i * 3 + 1] = 2 * eps * inv;
+      normals[i * 3 + 2] = -dhz * inv;
+    }
+    geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
 
     const terrain = new THREE.Mesh(geo, this.terrainMat);
     terrain.position.set(originX + size / 2, 0, originZ + size / 2);

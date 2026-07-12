@@ -20,9 +20,26 @@
   .bar .fill { position: absolute; inset: 0; transform-origin: left; transition: transform .12s linear; }
   #hp-fill { background: linear-gradient(90deg, #d32f2f, #ff6659); }
   #ce-fill { background: linear-gradient(90deg, #1a3fd4, #58c8ff); }
+  #mastery-bar { height: 8px; }
+  #mastery-fill { background: linear-gradient(90deg, #b8860b, #ffd166); }
+  #mastery-label { font-size: 10px; color: #ffe08a; text-shadow: 0 1px 2px #000; margin-bottom: 4px; }
   .bar .label { position: absolute; inset: 0; font-size: 10px; line-height: 14px; padding-left: 6px; text-shadow: 0 1px 2px #000; }
   #grade-line { font-size: 12px; color: #ddd; text-shadow: 0 1px 2px #000; margin-top: 2px; }
   #currency { font-size: 13px; color: #ffe08a; text-shadow: 0 0 6px rgba(255,180,40,.6), 0 1px 2px #000; margin-top: 4px; font-weight: bold; }
+
+  /* ---------- 스킬바 (하단 중앙) ---------- */
+  #skill-bar { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; }
+  .skill-slot { position: relative; width: 84px; height: 58px; border-radius: 10px; overflow: hidden;
+    background: rgba(8,6,18,.72); border: 1px solid rgba(150,130,220,.4); text-align: center; }
+  .skill-slot .ss-key { position: absolute; top: 3px; left: 6px; font-size: 11px; font-weight: bold; color: #9fd4ff; text-shadow: 0 1px 2px #000; }
+  .skill-slot .ss-name { position: absolute; bottom: 6px; left: 4px; right: 4px; font-size: 10px; color: #e8e2ff; text-shadow: 0 1px 2px #000;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .skill-slot .ss-cd { position: absolute; inset: 0; background: rgba(0,0,0,.65); transform-origin: bottom; transform: scaleY(0); }
+  .skill-slot .ss-lock { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(0,0,0,.6); font-size: 11px; color: #8a80a8; font-weight: bold; }
+  .skill-slot.locked { border-color: rgba(120,120,140,.3); filter: grayscale(.6); }
+  .skill-slot.noce { border-color: rgba(220,80,80,.5); }
+  .skill-slot.active { border-color: #c77dff; box-shadow: 0 0 14px rgba(180,90,255,.6); }
 
   #minimap { position: absolute; top: 18px; right: 18px; border: 1px solid rgba(255,255,255,.3); border-radius: 50%; background: rgba(0,0,0,.5); }
 
@@ -110,12 +127,23 @@
 
   .inv-skill-list { display: flex; flex-direction: column; gap: 6px; }
   .inv-skill { display: flex; align-items: center; gap: 10px; font-size: 13px; background: rgba(255,255,255,.04); padding: 8px 12px; border-radius: 8px; }
-  .is-dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
-  .is-name { font-weight: bold; width: 90px; flex: none; }
-  .is-lv { color: #ffd166; width: 44px; flex: none; }
+  .inv-skill.dim { opacity: .45; }
+  .is-key { flex: none; width: 20px; height: 20px; line-height: 20px; text-align: center; border: 1px solid #9fd4ff; border-radius: 5px; color: #9fd4ff; font-size: 11px; font-weight: bold; }
+  .is-name { font-weight: bold; min-width: 130px; flex: none; }
+  .is-lv { color: #ffd166; width: 48px; flex: none; font-size: 11px; }
   .is-desc { color: #bdb4d4; }
   .inv-empty { font-size: 13px; color: #9a8fc0; padding: 8px; }
   .inv-summary { font-size: 12px; color: #c8bce6; margin-top: 14px; padding: 10px 12px; background: rgba(0,0,0,.25); border-radius: 8px; }
+
+  /* 장비 목록 */
+  .inv-eq-list { display: flex; flex-direction: column; gap: 5px; max-height: 220px; overflow-y: auto; }
+  .inv-eq { display: flex; align-items: center; gap: 8px; font-size: 12px; background: rgba(255,255,255,.04); padding: 6px 10px; border-radius: 8px; }
+  .inv-eq.on { background: rgba(255,209,102,.1); border: 1px solid rgba(255,209,102,.4); }
+  .ie-tag { font-weight: bold; flex: none; }
+  .ie-name { font-weight: bold; min-width: 120px; flex: none; }
+  .ie-slot { color: #9fd4ff; flex: none; width: 34px; }
+  .ie-stats { color: #bdb4d4; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mbtn.tiny { padding: 4px 10px; font-size: 11px; border-radius: 7px; flex: none; }
 
   /* 레어도 테두리 */
   .r3 { border-color: #5b9bd5 !important; }
@@ -157,9 +185,12 @@
     <div id="player-name">무명의 주술사</div>
     <div class="bar"><div class="fill" id="hp-fill"></div><div class="label" id="hp-label">HP</div></div>
     <div class="bar"><div class="fill" id="ce-fill"></div><div class="label" id="ce-label">주력</div></div>
+    <div class="bar" id="mastery-bar"><div class="fill" id="mastery-fill"></div></div>
+    <div id="mastery-label">숙련도 Lv.1</div>
     <div id="grade-line">4급 주술사 | 제령 0</div>
     <div id="currency">◈ 주력 결정 0</div>
   </div>
+  <div id="skill-bar"></div>
   <canvas id="minimap" width="150" height="150"></canvas>
   <div id="crosshair"></div>
   <div id="boss-bar">
@@ -169,8 +200,8 @@
   <div id="notice"></div>
   <div id="interact-prompt"></div>
   <div id="controls">
-    <b>WASD</b> 이동 &nbsp; <b>마우스</b> 시점 &nbsp; <b>Space</b> 점프 &nbsp; <b>Shift</b> 대시<br>
-    <b>좌클릭</b> 타격 &nbsp; <b>E</b> 주력탄 &nbsp; <b>Q</b> 영역전개 &nbsp; <b>R</b> 반전술식 &nbsp; <b>F</b> 대화·상점 &nbsp; <b>Esc</b> 정지
+    <b>WASD</b> 이동 &nbsp; <b>마우스</b> 시점 &nbsp; <b>Space</b> 점프 &nbsp; <b>Shift</b> 대시 &nbsp; <b>좌클릭</b> 주먹<br>
+    <b>1·2·3</b> 고유 술식 &nbsp; <b>Q</b> 영역전개 &nbsp; <b>R</b> 반전술식 &nbsp; <b>F</b> 대화·상점 &nbsp; <b>Esc</b> 정지
   </div>
   <div id="vignette"></div>
 </div>
@@ -193,10 +224,11 @@
 <script src="src/core/utils.js"></script>
 <script src="src/core/input.js"></script>
 <script src="src/data/characters.js"></script>
-<script src="src/data/skills.js"></script>
+<script src="src/data/equipment.js"></script>
 <script src="src/data/bosses.js"></script>
 <script src="src/systems/progress.js"></script>
 <script src="src/systems/gacha.js"></script>
+<script src="src/systems/loot.js"></script>
 <script src="src/world/environment.js"></script>
 <script src="src/world/world.js"></script>
 <script src="src/entities/npc.js"></script>

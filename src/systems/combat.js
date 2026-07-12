@@ -37,7 +37,7 @@ JJK.Combat = class {
 
     const origin = player.position;
     let hitAny = false;
-    const bfChance = C.BLACK_FLASH_CHANCE + M.blackFlashAdd;
+    const bfChance = C.BLACK_FLASH_CHANCE + M.blackFlashAdd + player.buffBfAdd();
 
     for (const target of this.game.hittableTargets()) {
       if (target.state === 'dead') continue;
@@ -50,7 +50,7 @@ JJK.Combat = class {
       hitAny = true;
 
       const isBlackFlash = Math.random() < bfChance;
-      let damage = C.MELEE_DAMAGE[step] * M.dmgMult;
+      let damage = C.MELEE_DAMAGE[step] * M.dmgMult * player.buffDmgMult();
       if (isBlackFlash) damage *= C.BLACK_FLASH_MULT;
       damage = Math.round(damage);
 

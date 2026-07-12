@@ -1,16 +1,14 @@
 // ============================================================
-//  ui/menu.js — 대화 / 가챠(계약·술식) / 인벤토리 UI
-//  메뉴가 열리면 포인터 락을 풀어 커서로 조작하고 게임은 일시정지된다.
-//  닫으면 다시 포인터 락을 요청해 플레이로 복귀한다.
+//  ui/menu.js — 대화 / 뽑기(동료·주구상자) / 인벤토리(동료·장비)
+//  메뉴가 열리면 포인터 락을 풀고 게임은 일시정지, 닫으면 복귀.
 // ============================================================
 JJK.Menu = class {
   constructor(game) {
     this.game = game;
     this.root = document.getElementById('menu-root');
-    this.mode = null;         // null | 'dialogue' | 'gacha' | 'inventory'
+    this.mode = null;
     this.revealEl = null;
 
-    // Esc: 리빌 스킵 → 메뉴 닫기
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Escape' && this.isOpen()) {
         e.preventDefault();
@@ -52,9 +50,9 @@ JJK.Menu = class {
     this._open('dialogue');
     const lines = npc.def.lines.map((l) => '<p>' + l + '</p>').join('');
     let actionBtn = '';
-    if (npc.action === 'gacha_char') actionBtn = '<button class="mbtn primary" data-act="gacha_char">계약 뽑기 열기</button>';
-    else if (npc.action === 'gacha_skill') actionBtn = '<button class="mbtn primary" data-act="gacha_skill">술식 뽑기 열기</button>';
-    else if (npc.action === 'inventory') actionBtn = '<button class="mbtn primary" data-act="inventory">동료·술식 관리</button>';
+    if (npc.action === 'gacha_char') actionBtn = '<button class="mbtn primary" data-act="gacha_char">동료 계약 열기</button>';
+    else if (npc.action === 'gacha_equip') actionBtn = '<button class="mbtn primary" data-act="gacha_equip">주구 상자 열기</button>';
+    else if (npc.action === 'inventory') actionBtn = '<button class="mbtn primary" data-act="inventory">동료·장비 관리</button>';
 
     this._show(
       '<div class="dlg-name">' + npc.name + '</div>' +
@@ -68,36 +66,39 @@ JJK.Menu = class {
         const a = b.getAttribute('data-act');
         if (a === 'close') this.close();
         else if (a === 'gacha_char') this.openGacha('char');
-        else if (a === 'gacha_skill') this.openGacha('skill');
+        else if (a === 'gacha_equip') this.openGacha('equip');
         else if (a === 'inventory') this.openInventory();
       };
     });
   }
 
   // ============================================================
-  //  가챠 (계약 / 술식)
+  //  뽑기 (동료 계약 / 주구 상자)
   // ============================================================
   openGacha(banner) {
     this._open('gacha');
     const isChar = banner === 'char';
     const g = this.game.gacha;
-    const rates = '특급 ' + (g.RATES[5] * 100) + '% · 준특급 ' + (g.RATES[4] * 100) + '% · 하급 ' + (g.RATES[3] * 100) + '%';
+    const cost = g.COST[banner];
+    const rates = '특급 ' + (g.RATES[5] * 100) + '% · 준특급 ' + (g.RATES[4] * 100) + '% · 1급 ' + Math.round(g.RATES[3] * 100) + '%';
 
     this._show(
       '<div class="menu-head">' +
         '<div class="tabs">' +
           '<button class="tab ' + (isChar ? 'on' : '') + '" data-banner="char">동료 계약</button>' +
-          '<button class="tab ' + (!isChar ? 'on' : '') + '" data-banner="skill">술식 뽑기</button>' +
+          '<button class="tab ' + (!isChar ? 'on' : '') + '" data-banner="equip">주구 상자</button>' +
         '</div>' + this._crystalBar() +
       '</div>' +
       '<div class="gacha-banner">' +
-        '<div class="gb-title">' + (isChar ? '주술사 계약' : '술식 습득') + '</div>' +
-        '<div class="gb-sub">' + (isChar ? '새로운 동료와 계약해 전투에 투입하세요.' : '익히면 영구히 강해지는 패시브 술식.') + '</div>' +
+        '<div class="gb-title">' + (isChar ? '주술사 계약' : '주구(장비) 상자') + '</div>' +
+        '<div class="gb-sub">' + (isChar
+          ? '고유 술식과 영역전개를 지닌 주술사와 계약한다. 중복 시 결정 환급 + 숙련도 XP.'
+          : '무기·의복·부적이 무작위로 나온다. 장비는 저주 사냥으로도 드랍된다.') + '</div>' +
         '<div class="gb-rates">' + rates + '</div>' +
       '</div>' +
       '<div class="menu-actions">' +
-        '<button class="mbtn" data-pull="1">1회 · ' + g.COST_SINGLE + '</button>' +
-        '<button class="mbtn primary" data-pull="10">10연 · ' + g.COST_MULTI + '</button>' +
+        '<button class="mbtn" data-pull="1">1회 · ' + cost.single + '</button>' +
+        '<button class="mbtn primary" data-pull="10">10연 · ' + cost.multi + '</button>' +
         '<button class="mbtn" data-act="inv">보유 목록</button>' +
         '<button class="mbtn" data-act="close">닫기</button>' +
       '</div>' +
@@ -121,24 +122,28 @@ JJK.Menu = class {
       if (hint) hint.textContent = res.reason;
       return;
     }
-    this.game.applyLoadout(false); // 스킬 획득 등 반영
+    this.game.applyLoadout(false);
     this._showReveal(res.results, banner);
   }
 
   _showReveal(results, banner) {
     const cards = results.map((r, i) => {
       const rar = JJK.RARITY[r.rarity];
-      const color = banner === 'char'
-        ? '#' + (r.item.colors.aura).toString(16).padStart(6, '0')
-        : '#' + (r.item.icon).toString(16).padStart(6, '0');
-      let sub;
-      if (banner === 'char') sub = r.isNew ? 'NEW' : ('중복 +' + r.refund);
-      else sub = r.maxed ? ('MAX +' + r.refund) : (r.isNew ? 'NEW' : ('Lv.' + r.level));
+      let color, name, sub;
+      if (banner === 'char') {
+        color = '#' + r.item.colors.aura.toString(16).padStart(6, '0');
+        name = r.item.name;
+        sub = r.isNew ? 'NEW!' : ('중복 +' + r.refund + '◈ +XP');
+      } else {
+        color = '#' + this.game.loot.RARITY_COLOR[r.rarity].toString(16).padStart(6, '0');
+        name = r.item.name;
+        sub = r.full ? ('가방 가득 +' + r.refund + '◈') : JJK.EQUIP_SLOT_NAME[r.item.slot];
+      }
       return '<div class="gacha-card r' + r.rarity + '" style="animation-delay:' + (i * 0.12) + 's">' +
         '<div class="gc-glow" style="box-shadow:0 0 24px ' + rar.glow + '"></div>' +
         '<div class="gc-icon" style="background:' + color + '"></div>' +
         '<div class="gc-tag" style="color:' + rar.color + '">' + rar.tag + '</div>' +
-        '<div class="gc-name">' + r.item.name + '</div>' +
+        '<div class="gc-name">' + name + '</div>' +
         '<div class="gc-sub">' + sub + '</div>' +
       '</div>';
     }).join('');
@@ -148,8 +153,7 @@ JJK.Menu = class {
 
     const el = document.createElement('div');
     el.className = 'gacha-reveal';
-    el.innerHTML = flash +
-      '<div class="reveal-grid">' + cards + '</div>' +
+    el.innerHTML = flash + '<div class="reveal-grid">' + cards + '</div>' +
       '<button class="mbtn primary reveal-ok">확인</button>';
     this.root.appendChild(el);
     this.revealEl = el;
@@ -158,7 +162,6 @@ JJK.Menu = class {
 
   _clearReveal() {
     if (this.revealEl) { this.revealEl.remove(); this.revealEl = null; }
-    // 현재 가챠 화면의 재화 표시 갱신
     if (this.mode === 'gacha') {
       const tag = this.root.querySelector('.crystal-tag b');
       if (tag) tag.textContent = this.game.progress.crystals;
@@ -166,57 +169,75 @@ JJK.Menu = class {
   }
 
   // ============================================================
-  //  인벤토리 (동료 / 술식 / 장착)
+  //  인벤토리 (동료 + 장비)
   // ============================================================
   openInventory() {
     this._open('inventory');
     const prog = this.game.progress;
 
-    // 캐릭터 카드
+    // ----- 동료 카드 (숙련도/스킬 해금 표시) -----
     const charCards = JJK.CHARACTERS.map((c) => {
       const owned = prog.hasChar(c.id);
       const equipped = prog.equippedChar === c.id;
       const rar = JJK.RARITY[c.rarity];
       const aura = '#' + c.colors.aura.toString(16).padStart(6, '0');
+      const lv = prog.masteryLv(c.id);
       return '<div class="inv-char r' + c.rarity + (owned ? '' : ' locked') + (equipped ? ' equipped' : '') + '" ' +
-        (owned ? 'data-equip="' + c.id + '"' : '') + '>' +
+        (owned ? 'data-char="' + c.id + '"' : '') + '>' +
         '<div class="ic-icon" style="background:' + aura + '"></div>' +
-        '<div class="ic-tag" style="color:' + rar.color + '">' + rar.tag + '</div>' +
+        '<div class="ic-tag" style="color:' + rar.color + '">' + rar.tag + (owned ? ' · Lv.' + lv : '') + '</div>' +
         '<div class="ic-name">' + (owned ? c.name : '???') + '</div>' +
         '<div class="ic-sub">' + (equipped ? '장착 중' : (owned ? c.title : '미보유')) + '</div>' +
       '</div>';
     }).join('');
 
-    // 스킬 목록
-    const ownedSkillIds = Object.keys(prog.ownedSkills);
-    const skillRows = ownedSkillIds.length === 0
-      ? '<div class="inv-empty">아직 익힌 술식이 없습니다. 술식상에서 뽑아보세요.</div>'
-      : ownedSkillIds.map((id) => {
-          const s = JJK.getSkill(id); if (!s) return '';
-          const lv = prog.ownedSkills[id];
-          const rar = JJK.RARITY[s.rarity];
-          const color = '#' + s.icon.toString(16).padStart(6, '0');
-          return '<div class="inv-skill">' +
-            '<span class="is-dot" style="background:' + color + '"></span>' +
-            '<span class="is-name" style="color:' + rar.color + '">' + s.name + '</span>' +
-            '<span class="is-lv">Lv.' + lv + '</span>' +
-            '<span class="is-desc">' + s.desc + '</span>' +
+    // ----- 선택된 캐릭터 상세 (장착 중인 캐릭터) -----
+    const cur = JJK.getCharacter(prog.equippedChar);
+    const curLv = prog.masteryLv(cur.id);
+    const needLv = [JJK.UNLOCK_LV.s1, JJK.UNLOCK_LV.s2, JJK.UNLOCK_LV.s3];
+    const skillRows = cur.skills.map((s, i) => {
+      const ok = curLv >= needLv[i];
+      return '<div class="inv-skill' + (ok ? '' : ' dim') + '">' +
+        '<span class="is-key">' + (i + 1) + '</span>' +
+        '<span class="is-name">' + s.name + '</span>' +
+        '<span class="is-lv">' + (ok ? '해금' : 'Lv.' + needLv[i]) + '</span>' +
+        '<span class="is-desc">' + s.desc + '</span></div>';
+    }).join('') +
+    '<div class="inv-skill' + (curLv >= JJK.UNLOCK_LV.domain ? '' : ' dim') + '">' +
+      '<span class="is-key">Q</span><span class="is-name">' + cur.domain.name + '</span>' +
+      '<span class="is-lv">' + (curLv >= JJK.UNLOCK_LV.domain ? '해금' : 'Lv.' + JJK.UNLOCK_LV.domain) + '</span>' +
+      '<span class="is-desc">전용 영역전개</span></div>';
+
+    // ----- 장비 목록 -----
+    const eqRows = prog.inventory.length === 0
+      ? '<div class="inv-empty">보유 장비가 없습니다. 저주를 사냥하거나 주구 상자를 열어보세요.</div>'
+      : prog.inventory.map((it) => {
+          const rar = JJK.RARITY[it.rarity];
+          const isEq = prog.equipped[it.slot] === it.uid;
+          return '<div class="inv-eq' + (isEq ? ' on' : '') + '">' +
+            '<span class="ie-tag" style="color:' + rar.color + '">[' + rar.tag + ']</span>' +
+            '<span class="ie-name">' + it.name + '</span>' +
+            '<span class="ie-slot">' + JJK.EQUIP_SLOT_NAME[it.slot] + '</span>' +
+            '<span class="ie-stats">' + JJK.equipStatText(it) + '</span>' +
+            '<button class="mbtn tiny" data-eq="' + it.uid + '">' + (isEq ? '해제' : '장착') + '</button>' +
+            '<button class="mbtn tiny" data-sell="' + it.uid + '">분해 +' + JJK.EQUIP_RARITY[it.rarity].sell + '</button>' +
           '</div>';
         }).join('');
 
-    const cur = JJK.getCharacter(prog.equippedChar);
     const m = prog.mods;
     const summary =
-      '장착: <b>' + cur.name + '</b> · ' +
-      'HP ×' + m.hpMult.toFixed(2) + ' · 주력 ×' + m.ceMult.toFixed(2) +
-      ' · 속도 ×' + m.speedMult.toFixed(2) + ' · 근접 ×' + m.dmgMult.toFixed(2);
+      '장착: <b>' + cur.name + '</b> (숙련도 Lv.' + curLv + ') · HP ×' + m.hpMult.toFixed(2) +
+      ' · 주력 ×' + m.ceMult.toFixed(2) + ' · 근접 ×' + m.dmgMult.toFixed(2) +
+      ' · 스킬 ×' + m.skillPowerMult.toFixed(2) + ' · 받는 피해 ×' + m.dmgTakenMult.toFixed(2);
 
     this._show(
-      '<div class="menu-head"><div class="tabs"><button class="tab on">동료 · 술식 관리</button></div>' + this._crystalBar() + '</div>' +
-      '<div class="inv-section-title">동료 (' + Object.keys(prog.ownedChars).length + '/' + JJK.CHARACTERS.length + ')</div>' +
+      '<div class="menu-head"><div class="tabs"><button class="tab on">동료 · 장비 관리</button></div>' + this._crystalBar() + '</div>' +
+      '<div class="inv-section-title">동료 (' + Object.keys(prog.ownedChars).length + '/' + JJK.CHARACTERS.length + ') — 클릭해서 장착</div>' +
       '<div class="inv-char-grid">' + charCards + '</div>' +
-      '<div class="inv-section-title">술식</div>' +
+      '<div class="inv-section-title">' + cur.name + '의 술식 (숙련도로 해금)</div>' +
       '<div class="inv-skill-list">' + skillRows + '</div>' +
+      '<div class="inv-section-title">장비 (' + prog.inventory.length + '/' + prog.INV_CAP + ')</div>' +
+      '<div class="inv-eq-list">' + eqRows + '</div>' +
       '<div class="inv-summary">' + summary + '</div>' +
       '<div class="menu-actions">' +
         '<button class="mbtn" data-act="reset">기록 초기화</button>' +
@@ -224,11 +245,30 @@ JJK.Menu = class {
       '</div>'
     );
 
-    this.root.querySelectorAll('[data-equip]').forEach((el) => {
+    this.root.querySelectorAll('[data-char]').forEach((el) => {
       el.onclick = () => {
-        prog.equipChar(el.getAttribute('data-equip'));
-        this.game.applyLoadout(true); // 모델까지 교체
-        this.openInventory();          // 새로고침
+        prog.equipChar(el.getAttribute('data-char'));
+        this.game.applyLoadout(true);
+        this.openInventory();
+      };
+    });
+    this.root.querySelectorAll('[data-eq]').forEach((el) => {
+      el.onclick = () => {
+        const uid = el.getAttribute('data-eq');
+        const item = prog.getItem(uid);
+        if (item) {
+          if (prog.equipped[item.slot] === uid) prog.unequipSlot(item.slot);
+          else prog.equipItem(uid);
+          this.game.applyLoadout(false);
+          this.openInventory();
+        }
+      };
+    });
+    this.root.querySelectorAll('[data-sell]').forEach((el) => {
+      el.onclick = () => {
+        prog.sellItem(el.getAttribute('data-sell'));
+        this.game.applyLoadout(false);
+        this.openInventory();
       };
     });
     this.root.querySelector('[data-act="close"]').onclick = () => this.close();

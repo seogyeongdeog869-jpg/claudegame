@@ -1,6 +1,6 @@
 // ============================================================
 //  game.js — 게임 본체: 초기화, 메인 루프, 시스템 연결
-//  갱신 순서: 환경→월드→마을→플레이어→전투→술식→저주→보스→이펙트→카메라→HUD
+//  갱신 순서: 환경→월드→마을→플레이어→전투→스킬→저주→보스→드랍→이펙트→카메라→HUD
 // ============================================================
 JJK.Game = class {
   constructor() {
@@ -26,6 +26,7 @@ JJK.Game = class {
     this.village = new JJK.Village(this.scene, this.world);
     this.hud = new JJK.HUD();
     this.bosses = new JJK.BossManager(this.scene, this.world, this);
+    this.loot = new JJK.LootManager(this.scene, this.world, this);
     this.combat = new JJK.Combat(this);
     this.techniques = new JJK.Techniques(this);
     this.menu = new JJK.Menu(this);
@@ -50,7 +51,7 @@ JJK.Game = class {
         this.overlay.classList.add('hidden');
         this.clock.getDelta();
       } else {
-        if (this.menu.isOpen()) return; // 메뉴 중엔 일시정지 오버레이를 띄우지 않음
+        if (this.menu.isOpen()) return;
         this._showOverlay(
           this.player.dead ? '패배 …' : '일시정지',
           this.player.dead ? '저주에 잠식당했다. 클릭하여 부활' : '클릭하여 계속'
@@ -64,7 +65,6 @@ JJK.Game = class {
       this.renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
-    // 장착 캐릭터의 능력치 반영(모델은 이미 생성됨) + 첫 월드 로드
     this.applyLoadout(false);
     this.world.update(this.player.position);
 
@@ -86,34 +86,74 @@ JJK.Game = class {
     return list;
   }
 
-  // 장착 정보(캐릭터/스킬)를 플레이어와 HUD에 반영
+  // 장착 캐릭터/장비를 플레이어·HUD에 반영
   applyLoadout(rebuildModel) {
     const char = JJK.getCharacter(this.progress.equippedChar);
-    if (rebuildModel) this.player.applyCharacter(char);
+    if (rebuildModel) {
+      this.player.applyCharacter(char);
+      this.techniques.onCharacterChange();
+    }
     this.player.applyMods(this.progress.mods);
     const nameEl = document.getElementById('player-name');
     if (nameEl) nameEl.textContent = char.name + ' · ' + char.title;
+    this.hud.buildSkillBar(this);
   }
 
   hitStop(duration) { this.hitStopTimer = Math.max(this.hitStopTimer, duration); }
 
-  // 저주 제령 보상 (주력 결정 + 주력 회복 + 연출)
+  // ----- 숙련도 획득 (+레벨업 알림) -----
+  _gainMastery(xp) {
+    const res = this.progress.addMastery(this.progress.equippedChar, xp);
+    if (res) {
+      const msg = res.unlockName
+        ? '숙련도 Lv.' + res.level + ' — ' + res.unlockName + ' 해금!'
+        : '숙련도 Lv.' + res.level + ' 달성!';
+      this.hud.showNotice(msg);
+      this.effects.burst(this.player.position.clone().add(new THREE.Vector3(0, 1.5, 0)),
+        { count: 24, color: 0xffe08a, speed: 8, life: 0.8, gravity: -3 });
+      this.hud.buildSkillBar(this);
+    }
+  }
+
+  // ----- 저주 제령 보상: 결정 + 숙련도 + 장비 드랍 -----
   onCurseKilled(curse) {
     this.player.kills += 1;
     this.player.ce = Math.min(this.player.maxCe, this.player.ce + curse.spec.ce);
-    const reward = [6, 14, 30][curse.gradeIndex] || 6;
-    this.progress.addCrystals(reward);
+    this.progress.addCrystals([6, 14, 30][curse.gradeIndex] || 6);
+    this._gainMastery(curse.gradeIndex + 1);
+
+    // 장비 드랍: 등급이 높을수록 잘 나온다
+    const dropChance = [0.06, 0.13, 0.22][curse.gradeIndex] || 0.06;
+    if (Math.random() < dropChance) {
+      const r = Math.random();
+      const rarity = r < 0.05 ? 5 : (r < 0.3 ? 4 : 3);
+      this.loot.spawnDrop(curse.position, rarity);
+    }
+
     const at = curse.position.clone().add(new THREE.Vector3(0, 1, 0));
     this.effects.burst(at, { count: 20, color: 0xffffff, speed: 9, life: 0.6 });
     this.effects.burst(at, { count: 12, color: curse.spec.color, speed: 6, life: 0.8 });
   }
 
-  // 보스 격파 보상
+  // ----- 보스 격파: 대량 보상 + 확정 드랍 + 반전술식 해금 -----
   onBossKilled(boss) {
     this.player.kills += 1;
     this.progress.addCrystals(boss.def.reward);
     this.progress.markBossDefeated(boss.def.id);
     this.bosses.markDefeated(boss.def.id);
+    this._gainMastery(25);
+
+    // 확정 장비 드랍 (왕은 특급 확정)
+    const rarity = boss.def.id === 'onigami' ? 5 : (Math.random() < 0.4 ? 5 : 4);
+    this.loot.spawnDrop(boss.position, rarity);
+
+    // 첫 보스 격파 → 반전술식 비전서
+    if (!this.progress.reverseUnlocked) {
+      this.progress.unlockReverse();
+      this.hud.buildSkillBar(this); // R 슬롯 잠금 해제 반영
+      setTimeout(() => this.hud.showNotice('비전서 습득 — 반전술식 해금! (R 홀드로 회복)'), 2000);
+    }
+
     this.hud.showNotice(boss.name + ' 격파! · 주력 결정 +' + boss.def.reward);
     const at = boss.position.clone().add(new THREE.Vector3(0, boss.def.scale, 0));
     this.effects.burst(at, { count: 60, color: 0xffffff, speed: 16, life: 1.0 });
@@ -144,10 +184,10 @@ JJK.Game = class {
         onPlayerHit: () => { this.hud.flashDamage(); this.cameraCtl.shake(0.5); },
       });
       this.bosses.update(dt, this.player);
+      this.loot.update(dt, this.player);
       this.effects.update(dt);
       this.cameraCtl.update(dt, this.player.position);
 
-      // NPC 상호작용
       this._nearNpc = this.village.nearest(this.player.position, 4.5);
       if (this._nearNpc && this.input.wasPressed('KeyF')) {
         this.menu.openDialogue(this._nearNpc);

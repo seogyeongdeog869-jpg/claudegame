@@ -23,6 +23,7 @@ JJK.Curse = class {
     this.deathTimer = 0;       // 죽음 연출 시간
     this.bobPhase = Math.random() * Math.PI * 2;
     this.slowFactor = 1;       // 영역전개 등 외부에서 걸어주는 슬로우
+    this.stunTimer = 0;        // 언령/무량공처 등으로 정지된 시간
 
     this._buildModel();
     this.group.position.set(x, world.getHeight(x, z), z);
@@ -95,6 +96,16 @@ JJK.Curse = class {
     }
 
     if (this.attackCooldown > 0) this.attackCooldown -= dt;
+
+    // ----- 스턴: 정지 상태 (움직임/공격 불가) -----
+    if (this.stunTimer > 0) {
+      this.stunTimer -= dt;
+      pos.addScaledVector(this.knockback, dt);
+      this.knockback.multiplyScalar(Math.pow(0.01, dt));
+      pos.y = this.world.getHeight(pos.x, pos.z);
+      this.slowFactor = 1;
+      return;
+    }
 
     const toPlayer = new THREE.Vector3().subVectors(player.position, pos);
     const dist = toPlayer.length();

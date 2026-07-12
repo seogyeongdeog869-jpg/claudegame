@@ -23,6 +23,8 @@ JJK.Boss = class {
 
     this.contactCd = 0;
     this.actionTimer = 2.0;      // 첫 패턴까지 여유
+    this.slowFactor = 1;         // 영역전개 슬로우
+    this.stunTimer = 0;          // 스턴(정지)
     this.charging = false;
     this.chargeTimer = 0;
     this.chargeDir = new THREE.Vector3();
@@ -162,18 +164,27 @@ JJK.Boss = class {
     this.bob += dt * 3;
     if (this.contactCd > 0) this.contactCd -= dt;
 
+    // ----- 스턴: 정지 (무량공처 등) -----
+    if (this.stunTimer > 0) {
+      this.stunTimer -= dt;
+      pos.y = this.world.getHeight(pos.x, pos.z) + Math.sin(this.bob) * 0.05;
+      this.slowFactor = 1;
+      return;
+    }
+
     const to = new THREE.Vector3().subVectors(player.position, pos); to.y = 0;
     const dist = to.length();
     if (dist > 0.001) to.normalize();
     this.group.rotation.y = Math.atan2(to.x, to.z);
 
-    // ----- 이동 / 돌진 -----
+    // ----- 이동 / 돌진 (영역전개 슬로우 반영) -----
+    const spd = this.def.moveSpeed * this.slowFactor;
     if (this.charging) {
       this.chargeTimer -= dt;
-      pos.addScaledVector(this.chargeDir, this.def.moveSpeed * 3 * dt);
+      pos.addScaledVector(this.chargeDir, spd * 3 * dt);
       if (this.chargeTimer <= 0) this.charging = false;
     } else if (!player.dead && dist > this.def.scale * 0.9 + 2.2) {
-      pos.addScaledVector(to, this.def.moveSpeed * dt);
+      pos.addScaledVector(to, spd * dt);
     }
 
     // ----- 접촉 데미지 -----
@@ -192,6 +203,9 @@ JJK.Boss = class {
 
     // ----- 지형 부착 + 둥실 -----
     pos.y = this.world.getHeight(pos.x, pos.z) + Math.sin(this.bob) * 0.1;
+
+    // 슬로우는 1프레임짜리 — 영역전개가 매 프레임 다시 걸어준다
+    this.slowFactor = 1;
   }
 
   _doPattern(name, player, mgr, dir, dist) {

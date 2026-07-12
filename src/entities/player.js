@@ -1,7 +1,7 @@
 // ============================================================
 //  player.js — 플레이어 (주술사)
-//  이동/점프/대시 + 절차 애니메이션. 장착 캐릭터에 따라 외형과
-//  능력치 배율(mods)이 바뀐다. applyCharacter(외형) / applyMods(수치).
+//  장착 캐릭터에 따라 외형/능력치가 바뀐다.
+//  기본 공격은 주먹질(좌클릭)뿐이고, 고유 스킬은 숙련도로 해금된다.
 // ============================================================
 JJK.Player = class {
   constructor(scene, world, charDef) {
@@ -9,11 +9,10 @@ JJK.Player = class {
     this.world = world;
     const P = JJK.CONFIG.PLAYER;
 
-    // 능력치 배율 (기본값 = 항등)
+    // 능력치 배율 (progress.recompute 결과가 들어옴)
     this.mods = {
       hpMult: 1, ceMult: 1, speedMult: 1, dmgMult: 1, ceRegenMult: 1,
-      dashCdMult: 1, blackFlashAdd: 0, lifesteal: 0, boltCountAdd: 0,
-      boltDmgMult: 1, domainRadiusMult: 1, domainDpsMult: 1, healMult: 1,
+      blackFlashAdd: 0, lifesteal: 0, skillPowerMult: 1, dmgTakenMult: 1, healMult: 1,
     };
 
     this.maxHp = P.MAX_HP; this.hp = P.MAX_HP;
@@ -32,12 +31,21 @@ JJK.Player = class {
     this.walkCycle = 0;
     this.invulnTimer = 0;
 
+    // 일시 버프 (buff 스킬)
+    this.buff = null; // { timer, dmgMult, bfAdd, speedMult }
+
     this.group = null;
-    this.applyCharacter(charDef || JJK.getCharacter('hayato'));
+    this.applyCharacter(charDef || JJK.getCharacter('yuji'));
     this.group.position.set(0, world.getHeight(0, 0), 0);
   }
 
   get position() { return this.group.position; }
+
+  // ----- 버프 -----
+  setBuff(b) { this.buff = { timer: b.duration, dmgMult: b.dmgMult || 1, bfAdd: b.bfAdd || 0, speedMult: b.speedMult || 1 }; }
+  buffDmgMult() { return this.buff ? this.buff.dmgMult : 1; }
+  buffBfAdd() { return this.buff ? this.buff.bfAdd : 0; }
+  buffSpeedMult() { return this.buff ? this.buff.speedMult : 1; }
 
   // ----- 장착 캐릭터 외형 적용 (모델 재생성) -----
   applyCharacter(def) {
@@ -54,13 +62,11 @@ JJK.Player = class {
         }
       });
     }
-
     this._buildModel(def);
     if (keepPos) { this.group.position.copy(keepPos); this.group.rotation.y = keepRot; }
     this.scene.add(this.group);
   }
 
-  // ----- 능력치 배율 적용 -----
   applyMods(mods) {
     this.mods = mods;
     const P = JJK.CONFIG.PLAYER;
@@ -70,7 +76,7 @@ JJK.Player = class {
     this.ce = Math.min(this.ce, this.maxCe);
   }
 
-  // ----- 캐릭터별 외형 조립 -----
+  // ----- 캐릭터별 외형 -----
   _buildModel(def) {
     this.group = new THREE.Group();
     const col = def.colors;
@@ -79,8 +85,7 @@ JJK.Player = class {
     const hairMat = new THREE.MeshLambertMaterial({ color: col.hair });
     const accentMat = new THREE.MeshLambertMaterial({ color: col.aura, emissive: col.aura, emissiveIntensity: 0.3 });
 
-    // 5급은 의상이 은은히 빛난다
-    if (def.rarity >= 5) { uniformMat.emissive = new THREE.Color(col.aura); uniformMat.emissiveIntensity = 0.12; }
+    if (def.rarity >= 5) { uniformMat.emissive = new THREE.Color(col.aura); uniformMat.emissiveIntensity = 0.1; }
 
     const body = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.0, 0.4), uniformMat);
     body.position.y = 1.25;
@@ -88,10 +93,8 @@ JJK.Player = class {
     head.position.y = 2.0;
     this.group.add(body, head);
 
-    // ----- 머리 스타일 -----
     this._buildHair(def.hairStyle, hairMat, uniformMat);
 
-    // 팔다리 (어깨/골반 축 회전)
     const armGeo = new THREE.BoxGeometry(0.2, 0.75, 0.2); armGeo.translate(0, -0.32, 0);
     this.armL = new THREE.Mesh(armGeo, uniformMat); this.armL.position.set(-0.46, 1.68, 0);
     this.armR = new THREE.Mesh(armGeo, uniformMat); this.armR.position.set(0.46, 1.68, 0);
@@ -100,10 +103,9 @@ JJK.Player = class {
     this.legR = new THREE.Mesh(legGeo, uniformMat); this.legR.position.set(0.18, 0.78, 0);
     this.group.add(this.armL, this.armR, this.legL, this.legR);
 
-    // ----- 액세서리 -----
-    this._buildAccessory(def.accessory, accentMat, hairMat, skinMat);
+    this._buildAccessory(def.accessory, accentMat, hairMat);
 
-    // ----- 오라 (등급이 높을수록 뚜렷) -----
+    // 오라 링 (SR 이상)
     this.aura = null;
     if (def.rarity >= 4) {
       const ring = new THREE.Mesh(
@@ -115,7 +117,6 @@ JJK.Player = class {
       this.group.add(ring);
     }
 
-    // 그림자
     const shadow = new THREE.Mesh(
       new THREE.CircleGeometry(0.55, 16),
       new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35 })
@@ -130,8 +131,8 @@ JJK.Player = class {
       case 'spiky':
         for (let i = 0; i < 5; i++) {
           const spike = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.28, 4), hairMat);
-          spike.position.set((i - 2) * 0.11, 2.3, (Math.random() - 0.5) * 0.2);
-          spike.rotation.z = (Math.random() - 0.5) * 0.5;
+          spike.position.set((i - 2) * 0.11, 2.3, ((i * 37) % 10 - 5) * 0.03);
+          spike.rotation.z = ((i * 53) % 10 - 5) * 0.06;
           add(spike);
         }
         break;
@@ -149,23 +150,12 @@ JJK.Player = class {
         const cap = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.4, 0.56), hairMat); cap.position.y = 2.12; add(cap);
         break;
       }
-      case 'long': {
-        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.24, 0.52), hairMat); cap.position.y = 2.24; add(cap);
-        const back = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.7, 0.12), hairMat);
-        back.position.set(0, 1.75, -0.26); add(back);
-        break;
-      }
-      case 'bun': {
-        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.2, 0.5), hairMat); cap.position.y = 2.24; add(cap);
-        const bun = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), hairMat); bun.position.y = 2.5; add(bun);
-        break;
-      }
-      case 'hood': {
-        const hood = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.6, 6), uniformMat);
-        hood.position.y = 2.35; add(hood);
-        const shade = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.1),
-          new THREE.MeshBasicMaterial({ color: 0x000000 }));
-        shade.position.set(0, 2.0, 0.2); add(shade);
+      case 'ears': { // 판다 귀
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 0.5), hairMat); cap.position.y = 2.26; add(cap);
+        for (const sx of [-1, 1]) {
+          const ear = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), hairMat);
+          ear.position.set(sx * 0.24, 2.38, 0); add(ear);
+        }
         break;
       }
       default: {
@@ -174,38 +164,45 @@ JJK.Player = class {
     }
   }
 
-  _buildAccessory(acc, accentMat, hairMat, skinMat) {
+  _buildAccessory(acc, accentMat, hairMat) {
     const add = (m) => this.group.add(m);
     switch (acc) {
+      case 'blindfold': { // 고죠 안대
+        const band = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.14, 0.5),
+          new THREE.MeshLambertMaterial({ color: 0x0a0a10 }));
+        band.position.y = 2.05; add(band);
+        break;
+      }
       case 'katana': {
         const sheath = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.5, 0.14), accentMat);
         sheath.position.set(-0.2, 1.4, -0.28); sheath.rotation.z = 0.35; add(sheath);
         break;
       }
-      case 'staff': {
-        const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.8, 6), hairMat);
-        staff.position.set(0.62, 1.3, 0.1); add(staff);
-        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), accentMat);
-        orb.position.set(0.62, 2.2, 0.1); add(orb);
+      case 'spear': {
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.2, 6), hairMat);
+        pole.position.set(0.62, 1.5, -0.1); pole.rotation.z = 0.15; add(pole);
+        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.4, 6), accentMat);
+        tip.position.set(0.78, 2.65, -0.1); add(tip);
         break;
       }
-      case 'glasses': {
-        const g = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.08, 0.05),
-          new THREE.MeshBasicMaterial({ color: 0x223344 }));
-        g.position.set(0, 2.0, 0.24); add(g);
+      case 'hammer': {
+        const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.8, 6), hairMat);
+        handle.position.set(-0.55, 1.1, 0.1); add(handle);
+        const headM = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.18, 0.18), accentMat);
+        headM.position.set(-0.55, 1.55, 0.1); add(headM);
         break;
       }
-      case 'cloak': {
-        const cloak = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.2, 0.08),
-          new THREE.MeshLambertMaterial({ color: 0x0e0e18 }));
-        cloak.position.set(0, 1.2, -0.26); add(cloak);
+      case 'collar': { // 이누마키 옷깃
+        const collar = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.28, 0.5),
+          new THREE.MeshLambertMaterial({ color: 0xf0f0f4 }));
+        collar.position.y = 1.78; add(collar);
         break;
       }
-      case 'aura_king': {
-        // 어깨 견장 + 강한 오라는 _buildModel의 ring이 담당
-        for (const sx of [-1, 1]) {
-          const ep = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.5), accentMat);
-          ep.position.set(sx * 0.5, 1.72, 0); add(ep);
+      case 'tattoo': { // 스쿠나 문신 느낌의 라인
+        for (const sy of [1.95, 2.1]) {
+          const line = new THREE.Mesh(new THREE.BoxGeometry(0.47, 0.03, 0.47),
+            new THREE.MeshBasicMaterial({ color: 0x441111 }));
+          line.position.y = sy; add(line);
         }
         break;
       }
@@ -218,6 +215,12 @@ JJK.Player = class {
     const M = this.mods;
     const pos = this.group.position;
 
+    // 버프 타이머
+    if (this.buff) {
+      this.buff.timer -= dt;
+      if (this.buff.timer <= 0) this.buff = null;
+    }
+
     this.ce = Math.min(this.maxCe, this.ce + P.CE_REGEN * M.ceRegenMult * dt);
     if (this.invulnTimer > 0) this.invulnTimer -= dt;
     if (this.dashCooldown > 0) this.dashCooldown -= dt;
@@ -227,18 +230,16 @@ JJK.Player = class {
     const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
     const wish = new THREE.Vector3().addScaledVector(fwd, axis.z).addScaledVector(right, axis.x);
 
-    // 대시
     if (input.wasPressed('ShiftLeft') && this.dashCooldown <= 0 && this.ce >= P.DASH_COST) {
       this.ce -= P.DASH_COST;
       this.dashTimer = 0.18;
-      this.dashCooldown = P.DASH_COOLDOWN * M.dashCdMult;
+      this.dashCooldown = P.DASH_COOLDOWN;
       this.dashDir.copy(wish.lengthSq() > 0 ? wish : fwd).normalize();
       effects.burst(pos.clone().add(new THREE.Vector3(0, 1, 0)),
         { count: 10, color: this.charDef.colors.aura, speed: 5, life: 0.4, gravity: 0 });
     }
 
-    // 수평 이동
-    const moveSpeed = P.MOVE_SPEED * M.speedMult;
+    const moveSpeed = P.MOVE_SPEED * M.speedMult * this.buffSpeedMult();
     if (this.dashTimer > 0) {
       this.dashTimer -= dt;
       this.moveVel.copy(this.dashDir).multiplyScalar(P.DASH_SPEED);
@@ -249,7 +250,6 @@ JJK.Player = class {
     pos.x += this.moveVel.x * dt;
     pos.z += this.moveVel.z * dt;
 
-    // 점프 / 중력 / 지형
     const ground = this.world.getHeight(pos.x, pos.z);
     if (input.wasPressed('Space') && this.grounded) {
       this.vy = P.JUMP_POWER;
@@ -265,7 +265,6 @@ JJK.Player = class {
       this.grounded = false;
     }
 
-    // 모델 회전
     const speed = Math.hypot(this.moveVel.x, this.moveVel.z);
     if (speed > 0.5) {
       const targetYaw = Math.atan2(this.moveVel.x, this.moveVel.z);
@@ -296,12 +295,17 @@ JJK.Player = class {
       this.legR.rotation.x = -0.3;
     }
 
-    if (this.aura) this.aura.rotation.z += dt * 1.5; // 오라 회전
+    if (this.aura) {
+      this.aura.rotation.z += dt * 1.5;
+      // 버프 중엔 오라가 커진다
+      const s = this.buff ? 1.5 : 1;
+      this.aura.scale.setScalar(s);
+    }
   }
 
   takeDamage(amount) {
     if (this.dead || this.invulnTimer > 0) return false;
-    this.hp -= amount;
+    this.hp -= amount * this.mods.dmgTakenMult; // 피해 감소 반영
     this.invulnTimer = 0.5;
     if (this.hp <= 0) { this.hp = 0; this.dead = true; }
     return true;
@@ -311,6 +315,7 @@ JJK.Player = class {
     this.dead = false;
     this.hp = this.maxHp;
     this.ce = this.maxCe * 0.6;
+    this.buff = null;
     this.group.position.set(0, this.world.getHeight(0, 0), 0);
     this.moveVel.set(0, 0, 0);
     this.vy = 0;

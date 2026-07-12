@@ -35,6 +35,7 @@ const Mobile = (() => {
       else UI.openPanel('inv');
     });
     bindBtn('mbtn-pause', () => { game.openPause(); });
+    bindBtn('mbtn-full', () => { game.toggleFullscreen(); });
   }
   function bindBtn(id, down, up){
     const el = document.getElementById(id);
@@ -91,24 +92,29 @@ const Mobile = (() => {
         document.getElementById('joy-knob').style.transform = '';
       } else if (lookTouch && t.identifier === lookTouch.id){
         const held = game.tGlobal - lookTouch.t0;
-        if (lookTouch.mining){
-          game.breakHeld = false; // 채굴 종료
+        if (lookTouch.mining || lookTouch.attacked){
+          game.breakHeld = false; // 채굴/공격 종료
         } else if (held < LONG_PRESS && lookTouch.moved < TAP_MOVE){
-          game.tapInteract(); // 짧은 탭 = 설치/사용
+          if (!game.tapAttack()) game.tapInteract(); // 짧은 탭 = 몹 공격 우선, 아니면 설치/사용
         }
         lookTouch = null;
       }
     }
   }
-  // 매 프레임: 길게 누르면 채굴 시작
+  // 매 프레임: 길게 누르는 동안 — 몹 조준 시 연속 공격, 아니면 채굴
   function tick(){
-    if (!lookTouch || lookTouch.mining) return;
-    if (game.tGlobal - lookTouch.t0 >= LONG_PRESS && lookTouch.moved < TAP_MOVE){
+    if (!lookTouch) return;
+    if (game.tGlobal - lookTouch.t0 < LONG_PRESS || lookTouch.moved >= TAP_MOVE) return;
+    if (game.tapAttack()){ // 몹이 조준선에 있으면 공격 (내부 쿨다운 0.35초)
+      lookTouch.attacked = true;
+      game.breakHeld = false;
+      game.mining = null;
+      return;
+    }
+    if (!lookTouch.mining){
       lookTouch.mining = true;
       if (game.mode === 'creative') game.tapBreak();
       else game.breakHeld = true;
-    } else if (lookTouch.mining && game.mode === 'creative'){
-      // 크리에이티브 연속 파괴는 tapBreak 내부 타이머로 처리
     }
   }
   return { init, tick, IS_TOUCH };

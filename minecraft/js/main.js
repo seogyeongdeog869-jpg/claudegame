@@ -314,6 +314,29 @@
   game.closeUI = closeUI;
   game.openPause = openPause;
   game.tapInteract = interact;
+  // 모바일: 조준선에 몹이 있으면 공격 (성공 시 true)
+  game.tapAttack = () => {
+    if (game.player.dead) return false;
+    const e = game.player.eyePos(), d = game.player.lookDir();
+    const mob = raycastMob(game, e.x, e.y, e.z, d.x, d.y, d.z, 3.5);
+    if (!mob) return false;
+    attackMob(game, mob);
+    return true;
+  };
+  // 전체화면 전환 (모바일 버튼 + 일시정지 메뉴)
+  game.toggleFullscreen = () => {
+    const doc = document, el = doc.documentElement;
+    if (doc.fullscreenElement || doc.webkitFullscreenElement){
+      (doc.exitFullscreen || doc.webkitExitFullscreen).call(doc);
+    } else {
+      const rq = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (!rq){ UI.toast('이 브라우저는 전체화면을 지원하지 않아요'); return; }
+      Promise.resolve(rq.call(el)).then(() => {
+        if (screen.orientation && screen.orientation.lock && Mobile.IS_TOUCH)
+          screen.orientation.lock('landscape').catch(() => {});
+      }).catch(() => UI.toast('전체화면 전환에 실패했어요'));
+    }
+  };
   game.tapBreak = () => {
     creativeBreak();
     clearInterval(creativeBreakTimer);
@@ -442,6 +465,7 @@
     });
     $('btn-continue').addEventListener('click', () => { Sound.unlock(); if (!loadGame()) newWorld(); });
     $('btn-resume').addEventListener('click', closePause);
+    $('btn-full').addEventListener('click', () => game.toggleFullscreen());
     $('btn-spawn').addEventListener('click', () => {
       const p = game.player, s = p.spawnPoint;
       if (s){ p.pos = { x: s.x, y: s.y, z: s.z }; p.vel = { x: 0, y: 0, z: 0 }; p.fallDist = 0; }

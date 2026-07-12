@@ -161,6 +161,7 @@
   #mbtn-sneak { right: 116px; bottom: 96px; }
   #mbtn-inv { right: 16px; top: 14px; width: 52px; height: 52px; font-size: 20px; }
   #mbtn-pause { right: 78px; top: 14px; width: 52px; height: 52px; font-size: 20px; }
+  #mbtn-full { right: 140px; top: 14px; width: 52px; height: 52px; font-size: 20px; }
 
   #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
     color: #fff; font-size: 22px; background: #1a1208; z-index: 20; letter-spacing: 2px; }
@@ -204,6 +205,7 @@
 <div id="overlay-pause" class="overlay dirt-bg hidden">
   <h1>일시 정지</h1>
   <button id="btn-resume">게임으로 돌아가기</button>
+  <button id="btn-full">⛶ 전체화면 전환</button>
   <div class="opts">
     <label>렌더 거리
       <select id="opt-dist">
@@ -250,6 +252,7 @@
   <div id="mbtn-sneak" class="mbtn">🐢</div>
   <div id="mbtn-inv" class="mbtn">🎒</div>
   <div id="mbtn-pause" class="mbtn">⏸</div>
+  <div id="mbtn-full" class="mbtn">⛶</div>
 </div>
 
 <div id="overlay-panel" class="overlay hidden">

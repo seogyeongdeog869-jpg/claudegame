@@ -262,6 +262,22 @@ void main(){ gl_FragColor = vec4(vColor * uAmbient, 1.0); }`;
     return crackVbos[stage];
   }
 
+  // ── 아바타용 단위 큐브 (위치만) ──
+  let _avatarVbo = null;
+  function avatarVbo(){
+    if (_avatarVbo) return _avatarVbo;
+    const v = [];
+    for (let f = 0; f < 6; f++)
+      for (const i of QUAD_ORDER){
+        const c = FACES[f].c[i];
+        v.push(c[0], c[1], c[2]);
+      }
+    _avatarVbo = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, _avatarVbo);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+    return _avatarVbo;
+  }
+
   // ── 드롭 아이템 메시 캐시 ──
   const dropMeshes = new Map();
   function dropMesh(id){
@@ -484,6 +500,59 @@ void main(){ gl_FragColor = vec4(vColor * uAmbient, 1.0); }`;
       }
       gl.uniformMatrix4fv(progWorld.u.uMVP, false, mvp);
       gl.disable(gl.BLEND);
+    }
+
+    // --- 점화된 TNT (점멸하며 낙하) ---
+    if (game.tnts && game.tnts.length){
+      gl.useProgram(progWorld.p);
+      gl.uniform3f(progWorld.u.uOrigin, 0, 0, 0);
+      gl.uniform1f(progWorld.u.uAlphaTest, 0.5);
+      gl.uniform2f(progWorld.u.uUVOff, 0, 0);
+      const T = mat4Identity();
+      for (const t of game.tnts){
+        const m = dropMesh(B.TNT);
+        const blink = Math.sin(t.fuse * 12) > 0 ? 1.06 : 1.0; // 점멸 팽창
+        let M = mat4Identity();
+        M = mat4Translate(M, M, t.x, t.y, t.z);
+        const Sm = mat4Identity(); Sm[0] = Sm[5] = Sm[10] = blink;
+        M = mat4Mul(M, M, Sm);
+        M = mat4Translate(M, M, -0.5, 0, -0.5);
+        gl.uniformMatrix4fv(progWorld.u.uMVP, false, mat4Mul(T, mvp, M));
+        gl.bindBuffer(gl.ARRAY_BUFFER, m.vbo);
+        bindWorldAttribs(progWorld);
+        gl.drawArrays(gl.TRIANGLES, 0, m.n);
+      }
+      gl.uniformMatrix4fv(progWorld.u.uMVP, false, mvp);
+    }
+
+    // --- 원격 플레이어 (멀티플레이) ---
+    if (game.remotePlayers && game.remotePlayers.size){
+      gl.useProgram(progColor.p);
+      gl.uniform3f(progColor.u.uOrigin, 0, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, avatarVbo());
+      gl.enableVertexAttribArray(progColor.a.aPos);
+      gl.vertexAttribPointer(progColor.a.aPos, 3, gl.FLOAT, false, 0, 0);
+      const T2 = mat4Identity();
+      // 부위: [x폭, y높이, z폭, y오프셋, r, g, b]
+      const parts = [
+        [0.5, 0.5, 0.5, 1.4, 0.87, 0.68, 0.55],   // 머리
+        [0.55, 0.75, 0.3, 0.7, 0.2, 0.65, 0.75],  // 몸통
+        [0.24, 0.7, 0.24, 0.0, 0.25, 0.3, 0.55],  // 다리
+      ];
+      for (const rp of game.remotePlayers.values()){
+        for (const [sx, sy, sz, oy, r, g, b] of parts){
+          let M = mat4Identity();
+          M = mat4Translate(M, M, rp.x, rp.y + oy, rp.z);
+          M = mat4RotateY(M, M, -rp.yaw);
+          const Sm = mat4Identity(); Sm[0] = sx; Sm[5] = sy; Sm[10] = sz;
+          M = mat4Mul(M, M, Sm);
+          M = mat4Translate(M, M, -0.5, 0, -0.5);
+          gl.uniformMatrix4fv(progColor.u.uMVP, false, mat4Mul(T2, mvp, M));
+          gl.uniform4f(progColor.u.uColor, r, g, b, 1);
+          gl.drawArrays(gl.TRIANGLES, 0, 36);
+        }
+      }
+      gl.uniformMatrix4fv(progColor.u.uMVP, false, mvp);
     }
 
     // --- 채굴 크랙 오버레이 ---

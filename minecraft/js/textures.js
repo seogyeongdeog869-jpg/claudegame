@@ -293,6 +293,146 @@ function buildAtlas(){
   metalBlock('gold_block', [250, 216, 78], [200, 160, 40]);
   metalBlock('diamond_block', [110, 226, 220], [70, 175, 170]);
 
+  // ── 확장 블록 타일 ──
+  tile('sandstone', (put, r) => {
+    blotch(put, r, [216, 203, 155], 6, 6);
+    for (let x = 0; x < 16; x++){ put(x, 0, vary([228, 216, 170], 5, r)); put(x, 15, vary([196, 182, 134], 5, r)); }
+    for (let i = 0; i < 3; i++){ const y = 4 + r()*9|0; for (let j = 0, x = r()*10|0; j < 4; j++) put(x+j, y, vary([198, 184, 138], 6, r)); }
+  });
+  tile('obsidian', (put, r) => {
+    blotch(put, r, [24, 18, 38], 10, 8);
+    for (let i = 0; i < 5; i++) put(r()*16|0, r()*16|0, vary([80, 60, 130], 20, r));
+  });
+  tile('ice', (put, r) => {
+    blotch(put, r, [155, 195, 245], 6, 5);
+    for (let i = 0; i < 4; i++){ // 흰 균열
+      let x = r()*12|0, y = r()*16|0;
+      for (let j = 0, len = 3 + r()*4; j < len; j++){ put(x, y, vary([215, 235, 252], 8, r)); x++; if (r() < 0.4) y += r() < 0.5 ? 1 : -1; }
+    }
+  });
+  tile('clay', (put, r) => blotch(put, r, [158, 164, 176], 6, 8));
+  tile('pumpkin_side', (put, r) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++){
+      const rib = (x % 5) === 0 ? 0.82 : 1; // 골
+      put(x, y, vary(shade([226, 138, 32], rib * (y === 0 || y === 15 ? 0.85 : 1)), 8, r));
+    }
+  });
+  tile('pumpkin_top', (put, r) => {
+    blotch(put, r, [208, 126, 28], 8, 7);
+    for (let y = 6; y <= 9; y++) for (let x = 6; x <= 9; x++) put(x, y, vary([94, 118, 42], 8, r)); // 꼭지
+  });
+  tile('jack_face', (put, r) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++)
+      put(x, y, vary(shade([226, 138, 32], (x % 5) === 0 ? 0.82 : 1), 8, r));
+    const G = [255, 220, 90]; // 빛나는 얼굴
+    put(4, 5, G); put(5, 5, G); put(10, 5, G); put(11, 5, G); // 눈
+    put(7, 8, G); put(8, 8, G); // 코
+    for (let x = 4; x <= 11; x++) put(x, 11, G); // 입
+    put(5, 10, G); put(10, 10, G); put(7, 12, G); put(8, 12, G);
+  });
+  tile('cactus_side', (put, r) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++){
+      const edge = x === 0 || x === 15;
+      put(x, y, vary(edge ? [40, 92, 28] : (x % 4 === 2 ? [58, 128, 40] : [74, 152, 52]), 8, r));
+    }
+    for (let i = 0; i < 6; i++) put(2 + r()*12|0, r()*16|0, [220, 230, 190]); // 가시
+  });
+  tile('cactus_top', (put, r) => blotch(put, r, [74, 152, 52], 8, 8));
+  function mushTile(name, cap){
+    tile(name, (put, r) => {
+      for (let y = 8; y <= 15; y++) put(7, y, vary([222, 214, 194], 8, r)); // 대
+      put(8, 10, [222, 214, 194]);
+      for (let y = 3; y <= 7; y++) for (let x = 3; x <= 12; x++){
+        const d = Math.abs(x - 7.5) + (y - 5) * 1.4;
+        if (d < 6) put(x, y, vary(cap, 10, r));
+      }
+      put(5, 4, [240, 240, 235]); put(9, 5, [240, 240, 235]); // 반점
+    });
+  }
+  mushTile('mush_r', [200, 46, 40]);
+  mushTile('mush_b', [148, 110, 76]);
+  tile('bookshelf', (put, r) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++)
+      put(x, y, vary(WOOD, 6, r));
+    for (const row of [2, 9]){ // 책 두 줄
+      for (let x = 2; x < 14; x++){
+        const col = [[178, 60, 54], [70, 110, 170], [96, 150, 70], [190, 160, 60], [140, 90, 150]][(x / 2 | 0) % 5];
+        for (let y = row; y < row + 5; y++) put(x, y, vary(col, 10, r));
+        if (x % 3 === 0) for (let y = row; y < row + 5; y++) put(x, y, shade(col, 0.75));
+      }
+    }
+  });
+  tile('tnt_side', (put, r) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++){
+      let c = [196, 50, 40]; // 빨간 몸통
+      if (y < 3 || y > 12) c = [150, 40, 32];
+      if (y >= 6 && y <= 9) c = [235, 230, 220]; // 흰 띠
+      put(x, y, vary(c, 8, r));
+    }
+    // TNT 글자
+    const px = [[3,7],[4,7],[5,7],[4,8],[7,7],[7,8],[9,7],[8,8],[11,7],[12,7],[13,7],[12,8]];
+    for (const [x, y] of px) put(x, y, [30, 30, 30]);
+  });
+  tile('tnt_top', (put, r) => {
+    blotch(put, r, [170, 44, 36], 6, 8);
+    for (let y = 5; y <= 10; y++) for (let x = 5; x <= 10; x++) put(x, y, vary([222, 200, 160], 8, r));
+    put(7, 7, [60, 50, 40]); put(8, 7, [60, 50, 40]); put(7, 8, [60, 50, 40]); put(8, 8, [60, 50, 40]); // 심지
+  });
+  tile('bed_top', (put, r) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++){
+      let c = [172, 48, 48]; // 이불
+      if (y < 5) c = [235, 235, 235]; // 베개
+      if (y === 5) c = [140, 36, 36];
+      put(x, y, vary(c, 7, r));
+    }
+  });
+  tile('bed_side', (put, r) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++)
+      put(x, y, y < 8 ? vary([172, 48, 48], 7, r) : vary(WOOD, 6, r));
+  });
+  tile('ladder', (put, r) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) put(x, y, [0, 0, 0], 0);
+    for (const x of [2, 3, 12, 13]) for (let y = 0; y < 16; y++) put(x, y, vary([146, 116, 70], 8, r)); // 세로대
+    for (const y of [2, 3, 9, 10]) for (let x = 4; x < 12; x++) put(x, y, vary([170, 138, 86], 8, r)); // 가로대
+  });
+  tile('farmland', (put, r) => {
+    blotch(put, r, [110, 76, 50], 8, 10);
+    for (const x of [2, 6, 10, 14]) for (let y = 0; y < 16; y++) put(x, y, vary([76, 50, 32], 8, r)); // 고랑
+  });
+  function wheatTile(name, hgt, col){
+    tile(name, (put, r) => {
+      for (let i = 0; i < 9; i++){
+        const x = 1 + i * 1.7 | 0;
+        for (let y = 15; y >= 16 - hgt; y--){
+          put(x, y, vary(col, 12, r));
+          if (name === 'wheat2' && y < 8) put(x + (r() < 0.5 ? 1 : 0), y, vary([210, 180, 90], 10, r)); // 이삭
+        }
+      }
+    });
+  }
+  wheatTile('wheat0', 5, [88, 160, 60]);
+  wheatTile('wheat1', 10, [110, 160, 62]);
+  wheatTile('wheat2', 14, [180, 165, 80]);
+  ore('lapis_ore', [38, 78, 190], [90, 130, 235]);
+  ore('redstone_ore', [200, 30, 24], [255, 90, 80]);
+  metalBlock('lapis_block', [42, 82, 196], [28, 58, 150]);
+  metalBlock('redstone_block', [190, 34, 26], [130, 20, 16]);
+  const WOOL_COLS = {
+    wool_white: [232, 232, 232], wool_black: [42, 42, 46], wool_red: [176, 46, 46],
+    wool_orange: [222, 128, 40], wool_yellow: [226, 200, 60], wool_green: [80, 148, 60],
+    wool_blue: [58, 90, 178], wool_purple: [136, 70, 180],
+  };
+  for (const name of Object.keys(WOOL_COLS)){
+    const c = WOOL_COLS[name];
+    tile(name, (put, r) => { // 양털: 꼬불꼬불한 결
+      blotch(put, r, c, 6, 8);
+      for (let i = 0; i < 6; i++){
+        let x = r()*14|0, y = r()*14|0;
+        for (let j = 0; j < 5; j++){ put(x, y, shade(c, 0.85)); x += r() < 0.6 ? 1 : 0; y += r() < 0.4 ? 1 : 0; }
+      }
+    });
+  }
+
   // ── 파괴 크랙 5단계 (검은 균열, 알파) ──
   for (let s = 0; s < 5; s++){
     tile('crack' + s, (put, r) => {
@@ -358,6 +498,78 @@ function buildAtlas(){
       put(bx, by - 1, [90, 160, 60]);
     }
   });
+  tile('i_clay', (put, r) => {
+    for (let y = 6; y <= 12; y++) for (let x = 5; x <= 11; x++)
+      if (Math.hypot(x - 8, y - 9) < 3.4) put(x, y, vary([158, 164, 176], 8, r));
+  });
+  tile('i_brick', (put, r) => {
+    for (let y = 6; y <= 10; y++) for (let x = 4; x <= 12; x++)
+      put(x, y, vary(y === 6 ? [180, 90, 74] : [148, 66, 54], 8, r));
+  });
+  tile('i_string', (put, r) => {
+    let x = 3, y = 3;
+    for (let i = 0; i < 18; i++){
+      put(x, y, vary([230, 228, 220], 8, r));
+      x += r() < 0.7 ? 1 : 0; y += r() < 0.55 ? 1 : (r() < 0.3 ? -1 : 0);
+      x = clamp(x, 1, 14); y = clamp(y, 1, 14);
+    }
+  });
+  tile('i_wheat', (put, r) => {
+    for (let i = 0; i < 3; i++){
+      const x = 5 + i * 3;
+      for (let y = 4; y <= 14; y++) put(x, y, vary([160, 140, 60], 8, r));
+      for (let y = 4; y <= 8; y++){ put(x - 1, y, vary([210, 180, 90], 8, r)); put(x + 1, y, vary([210, 180, 90], 8, r)); }
+    }
+  });
+  tile('i_seeds', (put, r) => {
+    for (let i = 0; i < 8; i++){
+      const x = 3 + r()*10|0, y = 5 + r()*7|0;
+      put(x, y, vary([120, 170, 80], 10, r)); put(x, y + 1, vary([90, 140, 60], 10, r));
+    }
+  });
+  tile('i_bread', (put, r) => {
+    for (let y = 5; y <= 11; y++) for (let x = 3; x <= 13; x++){
+      const d = Math.abs(y - 8) + Math.max(0, Math.abs(x - 8) - 3);
+      if (d < 4) put(x, y, vary(y < 7 ? [206, 152, 88] : [176, 120, 62], 8, r));
+    }
+  });
+  tile('i_gapple', (put, r) => {
+    for (let y = 5; y <= 12; y++) for (let x = 4; x <= 11; x++){
+      const d = Math.hypot(x - 7.5, y - 8.5);
+      if (d < 3.8) put(x, y, vary([248, 214, 70], 10, r));
+    }
+    put(7, 4, [110, 84, 50]); put(8, 3, [70, 140, 50]);
+    put(6, 6, [255, 245, 180]);
+  });
+  function bucketIcon(name, fill){
+    tile(name, (put, r) => {
+      for (let y = 6; y <= 13; y++){
+        const w = 6 - (y - 6) * 0.35 | 0;
+        for (let x = 8 - w; x <= 7 + w; x++) put(x, y, vary([176, 176, 184], 8, r));
+      }
+      for (let x = 3; x <= 12; x++) put(x, 5, [130, 130, 138]); // 테두리
+      put(3, 4, [130, 130, 138]); put(12, 4, [130, 130, 138]);
+      if (fill) for (let x = 5; x <= 10; x++) for (let y = 6; y <= 7; y++) put(x, y, vary(fill, 10, r));
+    });
+  }
+  bucketIcon('i_bucket', null);
+  bucketIcon('i_bucket_w', [60, 110, 220]);
+  bucketIcon('i_bucket_l', [235, 105, 20]);
+  tile('i_shears', (put, r) => {
+    for (let i = 0; i < 6; i++){ put(4 + i, 4 + i, [190, 190, 198]); put(10 - i, 4 + i, [170, 170, 178]); }
+    put(4, 11, [150, 60, 50]); put(5, 12, [150, 60, 50]); put(10, 11, [150, 60, 50]); put(9, 12, [150, 60, 50]); // 손잡이
+  });
+  lumpIcon('i_lapis', [42, 82, 196], [110, 150, 240]);
+  tile('i_redstone', (put, r) => {
+    for (let i = 0; i < 12; i++) put(3 + r()*10|0, 6 + r()*7|0, vary([210, 30, 24], 14, r));
+  });
+  tile('i_cooked_mush', (put, r) => {
+    for (let y = 5; y <= 9; y++) for (let x = 4; x <= 11; x++){
+      const d = Math.abs(x - 7.5) + (y - 6) * 1.3;
+      if (d < 5.5) put(x, y, vary([170, 110, 60], 10, r));
+    }
+    for (let y = 10; y <= 13; y++) put(7, y, vary([200, 180, 150], 8, r));
+  });
   // 도구 아이콘: 재질 색으로 머리를, 막대로 손잡이를 그린다
   const MAT_COL = { wood: [162, 131, 79], stone: [130, 130, 130], iron: [222, 222, 222], gold: [250, 216, 78], diamond: [110, 226, 220] };
   function handle(put, r){
@@ -381,6 +593,16 @@ function buildAtlas(){
       handle(put, r);
       for (let y = 1; y <= 5; y++) for (let x = 10; x <= 13; x++)
         if (Math.abs(x - 11.5) + Math.abs(y - 3) < 3.4) put(x, y, vary(y > 3 ? shade(C, 0.8) : C, 8, r));
+    });
+    tile(`t_sword_${m}`, (put, r) => {
+      for (let i = 0; i < 9; i++){ put(5 + i, 11 - i, vary(C, 8, r)); put(6 + i, 11 - i, vary(shade(C, 0.8), 8, r)); } // 날
+      put(4, 12, [110, 86, 52]); put(5, 13, [110, 86, 52]); // 손잡이
+      put(3, 11, [146, 116, 70]); put(5, 11, [146, 116, 70]); put(4, 10, [146, 116, 70]); // 가드
+    });
+    tile(`t_hoe_${m}`, (put, r) => {
+      handle(put, r);
+      for (let x = 8; x <= 12; x++) put(x, 3, vary(C, 8, r)); // 날
+      put(12, 4, vary(shade(C, 0.8), 8, r)); put(12, 5, vary(shade(C, 0.8), 8, r));
     });
   }
 

@@ -80,9 +80,12 @@ class World {
       for (let y = 0; y <= h; y++){
         let b = B.STONE;
         if (y >= h - 2) b = sandy ? B.SAND : B.DIRT;
+        if (sandy && y >= h - 4 && y < h - 2) b = B.SANDSTONE; // 모래 아래 사암
         if (y === h){
-          if (h < SEA) b = hash2(wx, wz, this.seed ^ 7) < 0.65 ? B.SAND : B.GRAVEL; // 바다 바닥
-          else if (!sandy) b = snowy ? B.SNOWY_GRASS : B.GRASS;
+          if (h < SEA){
+            const fr = hash2(wx, wz, this.seed ^ 7);
+            b = fr < 0.6 ? B.SAND : fr < 0.85 ? B.GRAVEL : B.CLAY; // 바다 바닥 (점토 포함)
+          } else if (!sandy) b = snowy ? B.SNOWY_GRASS : B.GRASS;
         }
         if (y <= 2 && hash3(wx, y, wz, this.seed) < (y === 0 ? 2 : y === 1 ? 0.45 : 0.15)){
           b = B.BEDROCK;
@@ -91,9 +94,11 @@ class World {
           const cr = hash3(wx >> 1, y >> 1, wz >> 1, this.seed ^ 0xabc);
           if (hash3(wx, y, wz, this.seed ^ 0xdef) < 0.8){
             if (cr < 0.0012 && y < 14) b = B.DIAMOND_ORE;
-            else if (cr < 0.0030 && y < 24) b = B.GOLD_ORE;
-            else if (cr < 0.0085 && y < 44) b = B.IRON_ORE;
-            else if (cr < 0.0200) b = B.COAL_ORE;
+            else if (cr < 0.0022 && y < 20) b = B.REDSTONE_ORE;
+            else if (cr < 0.0040 && y < 24) b = B.GOLD_ORE;
+            else if (cr < 0.0055 && y < 32) b = B.LAPIS_ORE;
+            else if (cr < 0.0105 && y < 44) b = B.IRON_ORE;
+            else if (cr < 0.0220) b = B.COAL_ORE;
           }
         }
         d[base + y] = b;
@@ -119,14 +124,28 @@ class World {
         if (carve) d[base + y] = y <= 10 ? B.LAVA : B.AIR; // 용암 지대
       }
 
-      // 물 채우기
-      if (h < SEA) for (let y = h + 1; y <= SEA; y++) d[base + y] = B.WATER;
+      // 물 채우기 (설원은 수면이 얼음)
+      if (h < SEA){
+        for (let y = h + 1; y <= SEA; y++) d[base + y] = B.WATER;
+        if (snowy || hash2(wx, wz, this.seed ^ 0xF1) < fbm2(this.nForest, wx * 0.005 - 300, wz * 0.005 + 300, 2) - 0.42)
+          d[base + SEA] = B.ICE;
+      }
 
-      // 지표 장식 (풀/꽃)
+      // 지표 장식 (풀/꽃/호박/선인장)
       if (d[base + h] === B.GRASS && h + 1 < WORLD_H){
         const r = hash2(wx, wz, this.seed ^ 0x8f);
         if (r < 0.10) d[base + h + 1] = B.TALLGRASS;
         else if (r < 0.113) d[base + h + 1] = hash2(wx, wz, this.seed ^ 0x90) < 0.5 ? B.DANDELION : B.ROSE;
+        else if (r < 0.1145) d[base + h + 1] = B.PUMPKIN;
+      }
+      if (d[base + h] === B.SAND && h > SEA && hash2(wx, wz, this.seed ^ 0xCA) < 0.004){
+        const ch2 = 1 + (hash2(wx, wz, this.seed ^ 0xCB) * 3 | 0); // 선인장 1~3칸
+        for (let y = 1; y <= ch2 && h + y < WORLD_H; y++) d[base + h + y] = B.CACTUS;
+      }
+      // 동굴 버섯
+      for (let y = 6; y < h - 6; y++){
+        if (d[base + y] === B.AIR && d[base + y - 1] === B.STONE && hash3(wx, y, wz, this.seed ^ 0x517) < 0.02)
+          d[base + y] = hash3(wx, y, wz, this.seed ^ 0x518) < 0.5 ? B.MUSHROOM_R : B.MUSHROOM_B;
       }
     }
 
@@ -200,6 +219,8 @@ class World {
       const n = this.chunks.get(this.key(cx + dx, cz + dz));
       if (n) n.dirty = true;
     }
+    LIQ.wake(this, wx, wy, wz); // 인접 액체 깨우기
+    if (this.onBlockChange) this.onBlockChange(wx, wy, wz, id); // 멀티플레이 브로드캐스트
   }
 
   // 묘목 → 나무 (런타임, 편집으로 기록됨)
@@ -228,8 +249,8 @@ class World {
   }
 }
 
-// 복셀 광선 추적 (Amanatides & Woo) — 물/용암/공기는 통과
-function raycast(world, ox, oy, oz, dx, dy, dz, maxDist){
+// 복셀 광선 추적 (Amanatides & Woo) — 물/용암/공기는 통과 (hitLiquid=true면 액체에서 멈춤)
+function raycast(world, ox, oy, oz, dx, dy, dz, maxDist, hitLiquid){
   let x = Math.floor(ox), y = Math.floor(oy), z = Math.floor(oz);
   const stepX = dx > 0 ? 1 : -1, stepY = dy > 0 ? 1 : -1, stepZ = dz > 0 ? 1 : -1;
   const tdx = dx !== 0 ? Math.abs(1 / dx) : Infinity;
@@ -241,7 +262,7 @@ function raycast(world, ox, oy, oz, dx, dy, dz, maxDist){
   let nx = 0, ny = 0, nz = 0;
   for (let i = 0; i < 256; i++){
     const b = world.getBlock(x, y, z);
-    if (b !== B.AIR && b !== B.WATER && b !== B.LAVA) return { x, y, z, id: b, nx, ny, nz };
+    if (b !== B.AIR && (hitLiquid || !BLOCKS[b].liquid)) return { x, y, z, id: b, nx, ny, nz };
     if (tx < ty && tx < tz){
       if (tx > maxDist) break;
       x += stepX; tx += tdx; nx = -stepX; ny = 0; nz = 0;

@@ -2,7 +2,10 @@
 // ===== 아이템 (블록이 아닌 것들: id 100+) =====
 const IT = {
   STICK: 100, COAL: 101, CHARCOAL: 102, IRON_INGOT: 103, GOLD_INGOT: 104,
-  DIAMOND: 105, APPLE: 106, BERRY: 107,
+  DIAMOND: 105, APPLE: 106, BERRY: 107, CLAY_BALL: 108, BRICK: 109,
+  STRING: 160, WHEAT: 161, SEEDS: 162, BREAD: 163, GOLDEN_APPLE: 164,
+  BUCKET: 165, WATER_BUCKET: 166, LAVA_BUCKET: 167, SHEARS: 168,
+  LAPIS: 169, REDSTONE: 170, COOKED_MUSH: 171,
 };
 const ITEMS = []; // id → def
 function defItem(id, name, tile, opt){
@@ -16,6 +19,20 @@ defItem(IT.GOLD_INGOT, '금괴', 'i_gold');
 defItem(IT.DIAMOND, '다이아몬드', 'i_diamond');
 defItem(IT.APPLE, '사과', 'i_apple', { food: 4 });
 defItem(IT.BERRY, '달콤한 열매', 'i_berry', { food: 2 });
+defItem(IT.CLAY_BALL, '점토 덩이', 'i_clay');
+defItem(IT.BRICK, '벽돌 조각', 'i_brick');
+defItem(IT.STRING, '실', 'i_string');
+defItem(IT.WHEAT, '밀', 'i_wheat');
+defItem(IT.SEEDS, '씨앗', 'i_seeds');
+defItem(IT.BREAD, '빵', 'i_bread', { food: 5 });
+defItem(IT.GOLDEN_APPLE, '황금 사과', 'i_gapple', { food: 8, heal: 6 });
+defItem(IT.BUCKET, '양동이', 'i_bucket', { stack: 1 });
+defItem(IT.WATER_BUCKET, '물 양동이', 'i_bucket_w', { stack: 1 });
+defItem(IT.LAVA_BUCKET, '용암 양동이', 'i_bucket_l', { stack: 1 });
+defItem(IT.SHEARS, '가위', 'i_shears', { stack: 1, tool: { cls: 'shears', tier: 1, speed: 6, dur: 238 } });
+defItem(IT.LAPIS, '청금석', 'i_lapis');
+defItem(IT.REDSTONE, '레드스톤 가루', 'i_redstone');
+defItem(IT.COOKED_MUSH, '구운 버섯', 'i_cooked_mush', { food: 3 });
 
 // 도구: 재질 × 종류 를 절차 생성. id = 110 + 종류*10 + 재질
 const TOOL_MATS = [
@@ -29,6 +46,8 @@ const TOOL_KINDS = [
   { key: 'pick', name: '곡괭이' },
   { key: 'axe', name: '도끼' },
   { key: 'shovel', name: '삽' },
+  { key: 'sword', name: '검' },
+  { key: 'hoe', name: '괭이' },
 ];
 TOOL_KINDS.forEach((kind, k) => TOOL_MATS.forEach((m, i) => {
   defItem(110 + k * 10 + i, m.name + ' ' + kind.name, `t_${kind.key}_${m.key}`, {
@@ -46,13 +65,25 @@ function stackOf(id){ return id < 100 ? 64 : ITEMS[id].stack; }
 // ===== 블록 드롭 (survival) =====
 BLOCKS[B.COAL_ORE].drop = IT.COAL;
 BLOCKS[B.DIAMOND_ORE].drop = IT.DIAMOND;
+BLOCKS[B.CLAY].drop = () => [[IT.CLAY_BALL, 4]];
+BLOCKS[B.LAPIS_ORE].drop = () => [[IT.LAPIS, 4 + (Math.random() * 4 | 0)]];
+BLOCKS[B.REDSTONE_ORE].drop = () => [[IT.REDSTONE, 4 + (Math.random() * 2 | 0)]];
 BLOCKS[B.LEAVES].drop = () => {
   const r = Math.random();
   if (r < 0.08) return [[B.SAPLING, 1]];
   if (r < 0.13) return [[IT.APPLE, 1]];
   return [];
 };
-BLOCKS[B.TALLGRASS].drop = () => Math.random() < 0.25 ? [[IT.BERRY, 1]] : [];
+BLOCKS[B.TALLGRASS].drop = () => {
+  const r = Math.random();
+  if (r < 0.2) return [[IT.SEEDS, 1]];
+  if (r < 0.4) return [[IT.BERRY, 1]];
+  if (r < 0.5) return [[IT.STRING, 1]];
+  return [];
+};
+BLOCKS[B.WHEAT0].drop = () => [[IT.SEEDS, 1]];
+BLOCKS[B.WHEAT1].drop = () => [[IT.SEEDS, 1]];
+BLOCKS[B.WHEAT2].drop = () => [[IT.WHEAT, 1], [IT.SEEDS, 1 + (Math.random() * 2 | 0)]];
 
 // ===== 채굴 시간 =====
 // 반환: 초 단위. Infinity = 부술 수 없음
@@ -76,6 +107,10 @@ function willDrop(blockId, heldItem){
 // 드롭 목록 계산 → [[id, count], ...]
 function dropsOf(blockId, heldItem){
   const b = BLOCKS[blockId];
+  // 가위: 잎/풀을 원형 그대로 수집
+  const tool = heldItem && heldItem.id >= 100 ? ITEMS[heldItem.id].tool : null;
+  if (tool && tool.cls === 'shears' && (blockId === B.LEAVES || blockId === B.TALLGRASS))
+    return [[blockId, 1]];
   if (!willDrop(blockId, heldItem)) return [];
   if (b.drop === null) return [];
   if (typeof b.drop === 'function') return b.drop();
@@ -93,13 +128,33 @@ recipe(B.FURNACE, 1, { shape: ['CCC', 'C C', 'CCC'], key: { C: [B.COBBLE] } });
 recipe(B.CHEST, 1, { shape: ['PPP', 'P P', 'PPP'], key: { P: [B.PLANKS] } });
 recipe(B.TORCH, 4, { shape: ['C', 'S'], key: { C: [IT.COAL, IT.CHARCOAL], S: [IT.STICK] } });
 recipe(B.STONE_BRICK, 4, { shape: ['SS', 'SS'], key: { S: [B.STONE] } });
-recipe(B.BRICK, 1, { shape: ['CC', 'CC'], key: { C: [B.COBBLE] } }); // 간이 벽돌
+recipe(B.SANDSTONE, 1, { shape: ['SS', 'SS'], key: { S: [B.SAND] } });
+recipe(B.BRICK, 1, { shape: ['BB', 'BB'], key: { B: [IT.BRICK] } });
 for (const m of TOOL_MATS){
   const M = [m.ingredient()], S = [IT.STICK];
   recipe(toolId('pick', m.key), 1, { shape: ['MMM', ' S ', ' S '], key: { M, S } });
   recipe(toolId('axe', m.key), 1, { shape: ['MM', 'MS', ' S'], key: { M, S }, mirror: true });
   recipe(toolId('shovel', m.key), 1, { shape: ['M', 'S', 'S'], key: { M, S } });
+  recipe(toolId('sword', m.key), 1, { shape: ['M', 'M', 'S'], key: { M, S } });
+  recipe(toolId('hoe', m.key), 1, { shape: ['MM', ' S', ' S'], key: { M, S }, mirror: true });
 }
+recipe(IT.SHEARS, 1, { shape: [' I', 'I '], key: { I: [IT.IRON_INGOT] }, mirror: true });
+recipe(IT.BUCKET, 1, { shape: ['I I', ' I '], key: { I: [IT.IRON_INGOT] } });
+recipe(IT.BREAD, 1, { shape: ['WWW'], key: { W: [IT.WHEAT] } });
+recipe(IT.GOLDEN_APPLE, 1, { shape: ['GGG', 'GAG', 'GGG'], key: { G: [IT.GOLD_INGOT], A: [IT.APPLE] } });
+recipe(B.WOOL_WHITE, 1, { shape: ['SS', 'SS'], key: { S: [IT.STRING] } });
+recipe(B.BED, 1, { shape: ['WWW', 'PPP'], key: { W: [B.WOOL_WHITE, B.WOOL_BLACK, B.WOOL_RED, B.WOOL_ORANGE, B.WOOL_YELLOW, B.WOOL_GREEN, B.WOOL_BLUE, B.WOOL_PURPLE], P: [B.PLANKS] } });
+recipe(B.LADDER, 3, { shape: ['S S', 'SSS', 'S S'], key: { S: [IT.STICK] } });
+recipe(B.SLAB_OAK, 6, { shape: ['PPP'], key: { P: [B.PLANKS] } });
+recipe(B.SLAB_STONE, 6, { shape: ['PPP'], key: { P: [B.STONE] } });
+recipe(B.SLAB_COBBLE, 6, { shape: ['PPP'], key: { P: [B.COBBLE] } });
+recipe(B.BOOKSHELF, 1, { shape: ['PPP', 'WWW', 'PPP'], key: { P: [B.PLANKS], W: [IT.WHEAT] } });
+recipe(B.TNT, 1, { shape: ['SCS', 'CSC', 'SCS'], key: { S: [B.SAND], C: [IT.COAL, IT.CHARCOAL] } }); // 화약 대신 석탄
+recipe(B.JACK_O_LANTERN, 1, { shape: ['P', 'T'], key: { P: [B.PUMPKIN], T: [B.TORCH] } });
+recipe(B.LAPIS_BLOCK, 1, { shape: ['LLL', 'LLL', 'LLL'], key: { L: [IT.LAPIS] } });
+recipe(B.REDSTONE_BLOCK, 1, { shape: ['RRR', 'RRR', 'RRR'], key: { R: [IT.REDSTONE] } });
+recipe(IT.LAPIS, 9, { ing: [B.LAPIS_BLOCK] });
+recipe(IT.REDSTONE, 9, { ing: [B.REDSTONE_BLOCK] });
 recipe(B.IRON_BLOCK, 1, { shape: ['III', 'III', 'III'], key: { I: [IT.IRON_INGOT] } });
 recipe(B.GOLD_BLOCK, 1, { shape: ['III', 'III', 'III'], key: { I: [IT.GOLD_INGOT] } });
 recipe(B.DIAMOND_BLOCK, 1, { shape: ['III', 'III', 'III'], key: { I: [IT.DIAMOND] } });
@@ -154,10 +209,13 @@ const SMELT = new Map([
   [B.SAND, B.GLASS],
   [B.COBBLE, B.STONE],
   [B.LOG, IT.CHARCOAL],
+  [IT.CLAY_BALL, IT.BRICK],
+  [B.MUSHROOM_R, IT.COOKED_MUSH],
+  [B.MUSHROOM_B, IT.COOKED_MUSH],
 ]);
 const FUEL = new Map([ // 연소 시간(초)
-  [IT.COAL, 80], [IT.CHARCOAL, 80],
-  [B.LOG, 15], [B.PLANKS, 15], [B.CRAFTING_TABLE, 15], [B.CHEST, 15],
-  [IT.STICK, 5], [B.SAPLING, 5],
+  [IT.COAL, 80], [IT.CHARCOAL, 80], [IT.LAVA_BUCKET, 200],
+  [B.LOG, 15], [B.PLANKS, 15], [B.CRAFTING_TABLE, 15], [B.CHEST, 15], [B.BOOKSHELF, 15],
+  [IT.STICK, 5], [B.SAPLING, 5], [B.SLAB_OAK, 8], [B.LADDER, 8],
 ]);
 const SMELT_TIME = 10; // 아이템당 초

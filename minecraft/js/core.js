@@ -180,6 +180,16 @@ const B = {
   TORCH: 23, CRAFTING_TABLE: 24, FURNACE: 25, FURNACE_LIT: 26, CHEST: 27,
   LAVA: 28, SAPLING: 29, IRON_BLOCK: 30, GOLD_BLOCK: 31, DIAMOND_BLOCK: 32,
   STONE_BRICK: 33,
+  // 흐르는 액체 (레벨별 id)
+  WATER_F1: 34, WATER_F2: 35, WATER_F3: 36, WATER_F4: 37, WATER_F5: 38, WATER_F6: 39, WATER_F7: 40,
+  LAVA_F1: 41, LAVA_F2: 42, LAVA_F3: 43,
+  SANDSTONE: 44, OBSIDIAN: 45, ICE: 46, CLAY: 47, PUMPKIN: 48, JACK_O_LANTERN: 49,
+  CACTUS: 50, MUSHROOM_R: 51, MUSHROOM_B: 52, BOOKSHELF: 53, TNT: 54, BED: 55,
+  LADDER: 56, SLAB_OAK: 57, SLAB_STONE: 58, SLAB_COBBLE: 59,
+  FARMLAND: 60, WHEAT0: 61, WHEAT1: 62, WHEAT2: 63,
+  LAPIS_ORE: 64, LAPIS_BLOCK: 65, REDSTONE_ORE: 66, REDSTONE_BLOCK: 67,
+  WOOL_WHITE: 68, WOOL_BLACK: 69, WOOL_RED: 70, WOOL_ORANGE: 71,
+  WOOL_YELLOW: 72, WOOL_GREEN: 73, WOOL_BLUE: 74, WOOL_PURPLE: 75,
 };
 const BLOCKS = [];
 function defBlock(id, name, tiles, opt){
@@ -193,6 +203,11 @@ function defBlock(id, name, tiles, opt){
     drop: undefined,  // undefined=자기 자신, null=없음, 숫자=해당 id, 함수=동적
     light: 0,         // 발광 레벨 (0~14)
     interactive: false, // 우클릭 시 UI가 열리는 블록
+    boxH: 1,          // 충돌 상자 높이 (반블록 = 0.5)
+    fam: null,        // 액체 계열 'w'|'l'
+    flowLvl: 0,       // 액체 레벨 (소스=8)
+    ladder: false, slippery: false, touchDamage: 0,
+    becomes: 0,       // 부수면 이 블록으로 변함 (얼음 → 물)
     tileIdx: null,    // [top, side, bottom] — 아틀라스 생성 후 채움
   }, opt || {});
   d.occludes = d.opaque || id === B.LEAVES; // 잎도 AO에 기여
@@ -209,7 +224,7 @@ defBlock(B.LOG, '참나무 원목', ['log_top', 'log_side', 'log_top'], { mat: '
 defBlock(B.LEAVES, '참나무 잎', ['leaves', 'leaves', 'leaves'], { opaque: false, cullSame: true, mat: 'leaf', hardness: 0.2 });
 defBlock(B.PLANKS, '참나무 판자', ['planks', 'planks', 'planks'], { mat: 'wood', hardness: 2, tool: 'axe' });
 defBlock(B.GLASS, '유리', ['glass', 'glass', 'glass'], { opaque: false, cullSame: true, mat: 'glass', hardness: 0.3, drop: null });
-defBlock(B.WATER, '물', ['water0', 'water0', 'water0'], { solid: false, opaque: false, liquid: true, cullSame: true, replaceable: true, mat: 'water', hardness: -1 });
+defBlock(B.WATER, '물', ['water0', 'water0', 'water0'], { solid: false, opaque: false, liquid: true, cullSame: true, replaceable: true, mat: 'water', hardness: -1, fam: 'w', flowLvl: 8 });
 defBlock(B.SNOWY_GRASS, '눈 덮인 잔디', ['snow', 'snow_side', 'dirt'], { mat: 'snow', inPalette: false, hardness: 0.6, tool: 'shovel', drop: B.DIRT });
 defBlock(B.COAL_ORE, '석탄 광석', ['coal_ore', 'coal_ore', 'coal_ore'], { hardness: 3, tool: 'pick', minTier: 1 });
 defBlock(B.IRON_ORE, '철 광석', ['iron_ore', 'iron_ore', 'iron_ore'], { hardness: 3, tool: 'pick', minTier: 2 });
@@ -226,17 +241,60 @@ defBlock(B.CRAFTING_TABLE, '제작대', ['table_top', 'table_side', 'planks'], {
 defBlock(B.FURNACE, '화로', ['furnace_top', 'furnace_side', 'furnace_top'], { hardness: 3.5, tool: 'pick', minTier: 1, interactive: true });
 defBlock(B.FURNACE_LIT, '화로(가동)', ['furnace_top', 'furnace_lit', 'furnace_top'], { hardness: 3.5, tool: 'pick', minTier: 1, interactive: true, light: 13, drop: B.FURNACE, inPalette: false });
 defBlock(B.CHEST, '상자', ['chest_top', 'chest_side', 'chest_top'], { mat: 'wood', hardness: 2.5, tool: 'axe', interactive: true });
-defBlock(B.LAVA, '용암', ['lava0', 'lava0', 'lava0'], { solid: false, opaque: false, liquid: true, cullSame: true, replaceable: true, mat: 'water', hardness: -1, light: 13 });
+defBlock(B.LAVA, '용암', ['lava0', 'lava0', 'lava0'], { solid: false, opaque: false, liquid: true, cullSame: true, replaceable: true, mat: 'water', hardness: -1, light: 13, fam: 'l', flowLvl: 8 });
 defBlock(B.SAPLING, '참나무 묘목', ['sapling', 'sapling', 'sapling'], { solid: false, opaque: false, cross: true, mat: 'grass', hardness: 0 });
 defBlock(B.IRON_BLOCK, '철 블록', ['iron_block', 'iron_block', 'iron_block'], { hardness: 5, tool: 'pick', minTier: 2 });
 defBlock(B.GOLD_BLOCK, '금 블록', ['gold_block', 'gold_block', 'gold_block'], { hardness: 5, tool: 'pick', minTier: 3 });
 defBlock(B.DIAMOND_BLOCK, '다이아몬드 블록', ['diamond_block', 'diamond_block', 'diamond_block'], { hardness: 5, tool: 'pick', minTier: 3 });
 defBlock(B.STONE_BRICK, '석재 벽돌', ['stone_brick', 'stone_brick', 'stone_brick'], { hardness: 1.5, tool: 'pick', minTier: 1 });
+// 흐르는 액체 (설치 불가, 시뮬레이션 전용)
+for (let l = 1; l <= 7; l++)
+  defBlock(B.WATER_F1 + l - 1, '물(흐름)', ['water0', 'water0', 'water0'],
+    { solid: false, opaque: false, liquid: true, replaceable: true, mat: 'water', hardness: -1, fam: 'w', flowLvl: l, inPalette: false, drop: null });
+for (let l = 1; l <= 3; l++)
+  defBlock(B.LAVA_F1 + l - 1, '용암(흐름)', ['lava0', 'lava0', 'lava0'],
+    { solid: false, opaque: false, liquid: true, replaceable: true, mat: 'water', hardness: -1, light: 11, fam: 'l', flowLvl: l * 2, inPalette: false, drop: null });
+defBlock(B.SANDSTONE, '사암', ['sandstone_top', 'sandstone', 'sandstone_top'], { hardness: 0.8, tool: 'pick', minTier: 1, mat: 'sand' });
+defBlock(B.OBSIDIAN, '흑요석', ['obsidian', 'obsidian', 'obsidian'], { hardness: 15, tool: 'pick', minTier: 4 });
+defBlock(B.ICE, '얼음', ['ice', 'ice', 'ice'], { hardness: 0.5, tool: 'pick', drop: null, becomes: B.WATER, slippery: true, mat: 'glass' });
+defBlock(B.CLAY, '점토', ['clay', 'clay', 'clay'], { hardness: 0.6, tool: 'shovel', mat: 'dirt' });
+defBlock(B.PUMPKIN, '호박', ['pumpkin_top', 'pumpkin_side', 'pumpkin_top'], { hardness: 1, tool: 'axe', mat: 'wood' });
+defBlock(B.JACK_O_LANTERN, '잭오랜턴', ['pumpkin_top', 'jack_face', 'pumpkin_top'], { hardness: 1, tool: 'axe', mat: 'wood', light: 14 });
+defBlock(B.CACTUS, '선인장', ['cactus_top', 'cactus_side', 'cactus_top'], { hardness: 0.4, mat: 'leaf', touchDamage: 1 });
+defBlock(B.MUSHROOM_R, '빨간 버섯', ['mush_r', 'mush_r', 'mush_r'], { solid: false, opaque: false, cross: true, mat: 'grass', hardness: 0 });
+defBlock(B.MUSHROOM_B, '갈색 버섯', ['mush_b', 'mush_b', 'mush_b'], { solid: false, opaque: false, cross: true, mat: 'grass', hardness: 0 });
+defBlock(B.BOOKSHELF, '책장', ['planks', 'bookshelf', 'planks'], { hardness: 1.5, tool: 'axe', mat: 'wood' });
+defBlock(B.TNT, 'TNT', ['tnt_top', 'tnt_side', 'tnt_top'], { hardness: 0.1, mat: 'grass' });
+defBlock(B.BED, '침대', ['bed_top', 'bed_side', 'planks'], { hardness: 0.3, mat: 'wood', boxH: 0.5, opaque: false });
+defBlock(B.LADDER, '사다리', ['ladder', 'ladder', 'ladder'], { solid: false, opaque: false, ladder: true, mat: 'wood', hardness: 0.4, tool: 'axe' });
+defBlock(B.SLAB_OAK, '참나무 반블록', ['planks', 'planks', 'planks'], { hardness: 2, tool: 'axe', mat: 'wood', boxH: 0.5, opaque: false });
+defBlock(B.SLAB_STONE, '돌 반블록', ['stone', 'stone', 'stone'], { hardness: 2, tool: 'pick', minTier: 1, boxH: 0.5, opaque: false });
+defBlock(B.SLAB_COBBLE, '조약돌 반블록', ['cobble', 'cobble', 'cobble'], { hardness: 2, tool: 'pick', minTier: 1, boxH: 0.5, opaque: false });
+defBlock(B.FARMLAND, '경작지', ['farmland', 'dirt', 'dirt'], { hardness: 0.6, tool: 'shovel', drop: B.DIRT, mat: 'dirt', inPalette: false });
+defBlock(B.WHEAT0, '밀(새싹)', ['wheat0', 'wheat0', 'wheat0'], { solid: false, opaque: false, cross: true, hardness: 0, mat: 'grass', inPalette: false });
+defBlock(B.WHEAT1, '밀(성장)', ['wheat1', 'wheat1', 'wheat1'], { solid: false, opaque: false, cross: true, hardness: 0, mat: 'grass', inPalette: false });
+defBlock(B.WHEAT2, '밀(다 자람)', ['wheat2', 'wheat2', 'wheat2'], { solid: false, opaque: false, cross: true, hardness: 0, mat: 'grass', inPalette: false });
+defBlock(B.LAPIS_ORE, '청금석 광석', ['lapis_ore', 'lapis_ore', 'lapis_ore'], { hardness: 3, tool: 'pick', minTier: 2 });
+defBlock(B.LAPIS_BLOCK, '청금석 블록', ['lapis_block', 'lapis_block', 'lapis_block'], { hardness: 3, tool: 'pick', minTier: 2 });
+defBlock(B.REDSTONE_ORE, '레드스톤 광석', ['redstone_ore', 'redstone_ore', 'redstone_ore'], { hardness: 3, tool: 'pick', minTier: 3 });
+defBlock(B.REDSTONE_BLOCK, '레드스톤 블록', ['redstone_block', 'redstone_block', 'redstone_block'], { hardness: 3, tool: 'pick', minTier: 1 });
+const WOOL_DEFS = [
+  [B.WOOL_WHITE, '하얀 양털', 'wool_white'], [B.WOOL_BLACK, '검은 양털', 'wool_black'],
+  [B.WOOL_RED, '빨간 양털', 'wool_red'], [B.WOOL_ORANGE, '주황 양털', 'wool_orange'],
+  [B.WOOL_YELLOW, '노란 양털', 'wool_yellow'], [B.WOOL_GREEN, '초록 양털', 'wool_green'],
+  [B.WOOL_BLUE, '파란 양털', 'wool_blue'], [B.WOOL_PURPLE, '보라 양털', 'wool_purple'],
+];
+for (const [id, name, tile] of WOOL_DEFS)
+  defBlock(id, name, [tile, tile, tile], { hardness: 0.8, mat: 'snow' });
 
 // 크리에이티브 팔레트 순서
 const PALETTE = [
-  B.GRASS, B.DIRT, B.STONE, B.COBBLE, B.STONE_BRICK, B.PLANKS, B.LOG, B.LEAVES, B.SAPLING,
-  B.SAND, B.GRAVEL, B.GLASS, B.BRICK, B.SNOW, B.TORCH, B.CRAFTING_TABLE, B.FURNACE, B.CHEST,
-  B.COAL_ORE, B.IRON_ORE, B.GOLD_ORE, B.DIAMOND_ORE, B.IRON_BLOCK, B.GOLD_BLOCK, B.DIAMOND_BLOCK,
-  B.TALLGRASS, B.DANDELION, B.ROSE, B.WATER, B.LAVA, B.BEDROCK,
+  B.GRASS, B.DIRT, B.FARMLAND, B.STONE, B.COBBLE, B.STONE_BRICK, B.SANDSTONE, B.OBSIDIAN, B.BEDROCK,
+  B.PLANKS, B.LOG, B.LEAVES, B.SAPLING, B.SLAB_OAK, B.SLAB_STONE, B.SLAB_COBBLE, B.LADDER, B.BOOKSHELF,
+  B.SAND, B.GRAVEL, B.CLAY, B.GLASS, B.ICE, B.BRICK, B.SNOW, B.PUMPKIN, B.JACK_O_LANTERN,
+  B.TORCH, B.CRAFTING_TABLE, B.FURNACE, B.CHEST, B.BED, B.TNT, B.CACTUS, B.MUSHROOM_R, B.MUSHROOM_B,
+  B.COAL_ORE, B.IRON_ORE, B.GOLD_ORE, B.DIAMOND_ORE, B.LAPIS_ORE, B.REDSTONE_ORE,
+  B.IRON_BLOCK, B.GOLD_BLOCK, B.DIAMOND_BLOCK, B.LAPIS_BLOCK, B.REDSTONE_BLOCK,
+  B.WOOL_WHITE, B.WOOL_BLACK, B.WOOL_RED, B.WOOL_ORANGE, B.WOOL_YELLOW, B.WOOL_GREEN, B.WOOL_BLUE, B.WOOL_PURPLE,
+  B.TALLGRASS, B.DANDELION, B.ROSE, B.WATER, B.LAVA,
 ];

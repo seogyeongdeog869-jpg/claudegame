@@ -117,7 +117,7 @@ function buildChunkMesh(world, ch){
         const col = CIDX(gx & 15, gz & 15, 0);
         for (let y = WORLD_H - 1; y >= 0; y--){
           const b = c.data[col + y];
-          if (BLOCKS[b].occludes || b === B.WATER){ H = y; break; }
+          if (BLOCKS[b].occludes || BLOCKS[b].fam === 'w'){ H = y; break; }
         }
       }
       hm[gx * 48 + gz] = H;
@@ -159,22 +159,87 @@ function buildChunkMesh(world, ch){
     }
   }
 
+  // 액체: 레벨에 따른 높이, 같은 계열은 높이 차 밴드만 그림
+  function liquidH(fam, id, wx, y, wz){
+    if (BLOCKS[id].fam !== fam) return 0;
+    if (BLOCKS[sample(wx, y + 1, wz)].fam === fam) return 1; // 위에 이어지면 가득
+    return BLOCKS[id].flowLvl / 9 + 0.02;
+  }
   function emitLiquid(id, x, y, z, wx, wz){
-    const def = BLOCKS[id];
-    const h1 = sample(wx, y + 1, wz) === id ? 1 : 0.88; // 수면은 살짝 낮게
+    const def = BLOCKS[id], fam = def.fam;
+    const h1 = liquidH(fam, id, wx, y, wz);
     const tile = def.tileIdx[0], tx = tile & 15, ty = tile >> 4;
-    const lava = id === B.LAVA;
+    const lava = fam === 'l';
     for (let f = 0; f < 6; f++){
       const face = FACES[f], n = face.n;
       const nid = sample(wx + n[0], y + n[1], wz + n[2]);
-      if (nid === id || BLOCKS[nid].opaque) continue;
+      const nFam = BLOCKS[nid].fam;
+      let y0 = 0, y1 = h1; // 옆면의 세로 범위
+      if (f < 2 || f > 3){ // 옆면
+        if (nFam === fam){
+          const nh = liquidH(fam, nid, wx + n[0], y, wz + n[2]);
+          if (nh >= h1) continue;
+          y0 = nh; // 높이 차 밴드만
+        } else if (BLOCKS[nid].opaque) continue;
+      } else if (f === 2){ // 윗면
+        if (nFam === fam) continue;
+      } else { // 아랫면
+        if (nFam === fam || BLOCKS[nid].opaque) continue;
+      }
       const sky = lava ? 1 : FACE_SHADE[f] * skyLight(wx + n[0], y + n[1], wz + n[2]);
-      const blk = lava ? 1 : blockLight(wx + n[0], y + n[1], wz + n[2]); // 용암은 자체 발광
+      const blk = lava ? 1 : blockLight(wx + n[0], y + n[1], wz + n[2]);
       for (const i of QUAD_ORDER){
         const c = face.c[i];
-        _push(W, x + c[0], y + c[1] * h1, z + c[2], (tx + c[3]) / 16, (ty + 1 - c[4]) / 16, sky, blk);
+        const vy = f === 2 ? h1 : f === 3 ? 0 : (c[1] ? y1 : y0);
+        const vv = f >= 2 && f <= 3 ? c[4] : (c[1] ? y1 : y0); // 옆면 v는 높이에 맞춤
+        _push(W, x + c[0], y + vy, z + c[2], (tx + c[3]) / 16, (ty + 1 - vv) / 16, sky, blk);
       }
     }
+  }
+
+  // 부분 높이 상자 (반블록/침대)
+  function emitBox(x, y, z, def, wx, wz, bh){
+    for (let f = 0; f < 6; f++){
+      const face = FACES[f], n = face.n;
+      if (f !== 2){ // 윗면은 bh<1이라 항상 노출
+        const nid = sample(wx + n[0], y + n[1], wz + n[2]);
+        if (BLOCKS[nid].opaque) continue;
+      }
+      const tile = f === 2 ? def.tileIdx[0] : f === 3 ? def.tileIdx[2] : def.tileIdx[1];
+      const tx = tile & 15, ty = tile >> 4;
+      const sky = FACE_SHADE[f] * skyLight(wx + n[0], y + n[1], wz + n[2]);
+      const blk = blockLight(wx + n[0], y + n[1], wz + n[2]);
+      for (const i of QUAD_ORDER){
+        const c = face.c[i];
+        const vy = c[1] ? bh : 0;
+        const vv = (f === 2 || f === 3) ? c[4] : c[4] * bh; // 옆면 텍스처 아래쪽 절반
+        _push(O, x + c[0], y + vy, z + c[2], (tx + c[3]) / 16, (ty + 1 - vv) / 16, sky, blk);
+      }
+    }
+  }
+
+  // 사다리: 인접한 벽면에 붙는 평면
+  function emitLadder(x, y, z, def, wx, wz){
+    const tile = def.tileIdx[1], tx = tile & 15, ty = tile >> 4;
+    let f = 5; // 붙을 벽 방향 기본 -z
+    for (let i = 0; i < 4; i++){
+      const d = [0, 1, 4, 5][i];
+      const n = FACES[d].n;
+      if (BLOCKS[sample(wx + n[0], y, wz + n[2])].solid){ f = d; break; }
+    }
+    const n = FACES[f].n, off = 0.06;
+    const cx0 = x + (n[0] === 1 ? 1 - off : n[0] === -1 ? off : 0);
+    const cz0 = z + (n[2] === 1 ? 1 - off : n[2] === -1 ? off : 0);
+    const sky = skyLight(wx, y, wz), blk = blockLight(wx, y, wz);
+    const horiz = n[0] !== 0; // 벽이 x방향 → 면은 z축으로 펼침
+    const v = horiz
+      ? [[cx0, y, z, 0, 0], [cx0, y, z + 1, 1, 0], [cx0, y + 1, z + 1, 1, 1], [cx0, y + 1, z, 0, 1]]
+      : [[x, y, cz0, 0, 0], [x + 1, y, cz0, 1, 0], [x + 1, y + 1, cz0, 1, 1], [x, y + 1, cz0, 0, 1]];
+    for (const ord of [QUAD_ORDER, REV_ORDER])
+      for (const i of ord){
+        const c = v[i];
+        _push(O, c[0], c[1], c[2], (tx + c[3]) / 16, (ty + 1 - c[4]) / 16, sky, blk);
+      }
   }
 
   function emitCross(x, y, z, def, wx, wz){
@@ -229,8 +294,10 @@ function buildChunkMesh(world, ch){
       if (id === B.AIR) continue;
       const def = BLOCKS[id];
       if (def.torchModel){ emitTorch(x, y, z, def); continue; }
+      if (def.ladder){ emitLadder(x, y, z, def, wx, wz); continue; }
       if (def.cross){ emitCross(x, y, z, def, wx, wz); continue; }
       if (def.liquid){ emitLiquid(id, x, y, z, wx, wz); continue; }
+      if (def.boxH < 1){ emitBox(x, y, z, def, wx, wz, def.boxH); continue; }
       for (let f = 0; f < 6; f++){
         const n = FACES[f].n;
         const nid = sample(wx + n[0], y + n[1], wz + n[2]);

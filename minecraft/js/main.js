@@ -12,16 +12,17 @@
     state: 'menu',     // menu | loading | playing
     paused: false,
     uiOpen: false,
+    chatOpen: false,
     target: null,      // 조준 중인 블록
     heldId: 0,
     swing: 0, swingTimer: 0, bobPhase: 0,
     eyeInWater: false, eyeInLava: false,
     locked: false,
     showDebug: false,
-    // 서바이벌 상태
-    drops: [],
+    // 서바이벌/월드 상태
+    drops: [], tnts: [], crops: [], saplings: [],
     blockEnts: new Map(),
-    saplings: [],
+    remotePlayers: new Map(),
     cursorItem: null,
     craft2: new Array(4).fill(null),
     craft3: new Array(9).fill(null),
@@ -29,6 +30,8 @@
     mining: null,
     breakHeld: false,
     deathShown: false,
+    suppressNet: false,
+    openEntKey: null,
   };
   let placeTimer = null, creativeBreakTimer = null;
   let genOffsets = [], genRadius = -1;
@@ -41,16 +44,18 @@
   // ===== 월드 시작/저장 =====
   function newWorld(seed, mode){
     game.world = new World(seed === undefined ? (Math.random() * 0x7fffffff) | 0 : seed);
+    game.world.onBlockChange = (x, y, z, id) => { if (!game.suppressNet) Net.queueBlock(x, y, z, id); };
     game.player = new Player(game.world);
     game.player.spawn();
     game.mode = mode || 'survival';
     game.time = 0.3;
-    game.drops = [];
+    game.drops = []; game.tnts = []; game.crops = []; game.saplings = [];
     game.blockEnts = new Map();
-    game.saplings = [];
+    game.remotePlayers.clear();
     game.cursorItem = null;
     game.mining = null;
     game.deathShown = false;
+    LIQ.clear();
     if (game.mode === 'creative'){
       PALETTE.slice(0, 9).forEach((id, i) => { game.player.inv[i] = { id, count: 1 }; });
     }
@@ -60,8 +65,16 @@
     UI.show('overlay-death', false);
     UI.show('loading', true);
   }
+  // 멀티플레이 게스트: 호스트가 보낸 월드로 시작
+  game.applyInit = m => {
+    newWorld(m.seed, m.mode);
+    game.time = m.time;
+    for (const [ck, arr] of m.edits || []) game.world.edits.set(ck, new Map(arr));
+    for (const [k, e] of m.ents || []) game.blockEnts.set(k, e);
+    UI.show('overlay-mp', false);
+  };
   function saveGame(){
-    if (!game.world || game.state !== 'playing') return;
+    if (!game.world || game.state !== 'playing' || Net.isGuest()) return;
     try {
       const p = game.player;
       const edits = [];
@@ -72,7 +85,7 @@
         health: p.health, hunger: p.hunger, air: p.air, spawn: p.spawnPoint,
         inv: p.inv, sel: p.sel, edits,
         ents: [...game.blockEnts],
-        saplings: game.saplings,
+        saplings: game.saplings, crops: game.crops,
       }));
     } catch (e) { /* 저장 공간 부족 등은 무시 */ }
   }
@@ -92,6 +105,7 @@
     for (const [ck, arr] of s.edits || []) game.world.edits.set(ck, new Map(arr));
     for (const [k, e] of s.ents || []) game.blockEnts.set(k, e);
     game.saplings = s.saplings || [];
+    game.crops = s.crops || [];
     return true;
   }
 
@@ -99,7 +113,7 @@
   function updateChunks(budgetMs){
     const w = game.world, p = game.player;
     const R = CFG.renderDist;
-    if (genRadius !== R){ // 가까운 순서의 오프셋 목록
+    if (genRadius !== R){
       genRadius = R;
       genOffsets = [];
       for (let dx = -R - 1; dx <= R + 1; dx++)
@@ -112,8 +126,7 @@
     for (const [dx, dz] of genOffsets){
       if (performance.now() - t0 > budgetMs){ allDone = false; break; }
       const cx = pcx + dx, cz = pcz + dz;
-      const k = w.key(cx, cz);
-      let ch = w.chunks.get(k);
+      let ch = w.chunks.get(w.key(cx, cz));
       if (!ch){
         w.ensureChunk(cx, cz);
         allDone = false;
@@ -126,7 +139,6 @@
         allDone = false;
       }
     }
-    // 멀어진 청크 정리
     for (const [k, ch] of w.chunks){
       if (Math.max(Math.abs(ch.cx - pcx), Math.abs(ch.cz - pcz)) > R + 2){
         Renderer.deleteChunkMesh(ch);
@@ -151,23 +163,26 @@
     const t = game.target, p = game.player;
     if (!t || game.state !== 'playing' || p.dead) return;
     const held = p.inv[p.sel];
-    if (!held || held.id >= 100) return; // 블록만 설치 가능
+    if (!held || held.id >= 100) return;
     const id = held.id, def = BLOCKS[id];
-    // 대상 자체가 교체 가능(풀 등)하면 그 자리에, 아니면 조준한 면 옆에
     let x = t.x, y = t.y, z = t.z;
     if (!BLOCKS[t.id].replaceable){ x += t.nx; y += t.ny; z += t.nz; }
     const cur = game.world.getBlock(x, y, z);
     if (!BLOCKS[cur].replaceable) return;
     if (y < 0 || y >= WORLD_H) return;
     const below = game.world.getBlock(x, y - 1, z);
-    // 꽃/풀/묘목은 흙 위, 횃불은 단단한 블록 위
-    if (def.cross && below !== B.GRASS && below !== B.DIRT && below !== B.SNOWY_GRASS) return;
-    if (def.torchModel && !BLOCKS[below].solid) return;
-    // 단단한 블록은 몸과 겹치면 설치 불가
+    if (def.cross && !BLOCKS[below].solid) return;       // 풀/꽃/묘목은 블록 위에만
+    if (def.torchModel && !BLOCKS[below].solid) return;   // 횃불도 받침 필요
+    if (def.ladder){ // 사다리는 옆에 벽이 있어야 함
+      let ok = false;
+      for (const [dx, dz] of [[1,0],[-1,0],[0,1],[0,-1]])
+        if (BLOCKS[game.world.getBlock(x + dx, y, z + dz)].solid) ok = true;
+      if (!ok) return;
+    }
     if (def.solid){
       const hf = p.half;
       if (x + 1 > p.pos.x - hf && x < p.pos.x + hf &&
-          y + 1 > p.pos.y && y < p.pos.y + p.height &&
+          y + def.boxH > p.pos.y && y < p.pos.y + p.height &&
           z + 1 > p.pos.z - hf && z < p.pos.z + hf) return;
     }
     game.world.setBlock(x, y, z, id);
@@ -177,16 +192,53 @@
     game.swing = 1;
     UI.refreshHotbar();
   }
-  function interact(){ // 우클릭
+  function interact(){ // 우클릭 / 모바일 탭
     const t = game.target, p = game.player;
-    if (!t || p.dead) return;
-    const def = BLOCKS[t.id];
-    if (def.interactive && !p.sneaking){
-      if (t.id === B.CRAFTING_TABLE) UI.openPanel('table');
-      else if (t.id === B.FURNACE || t.id === B.FURNACE_LIT)
-        UI.openPanel('furnace', getBlockEnt(game, t.x, t.y, t.z, 'furnace'));
-      else if (t.id === B.CHEST)
-        UI.openPanel('chest', getBlockEnt(game, t.x, t.y, t.z, 'chest'));
+    if (p.dead) return;
+    const held = p.inv[p.sel];
+    const toolOf = it => it && it.id >= 100 ? ITEMS[it.id].tool : null;
+    // 양동이
+    if (held && (held.id === IT.BUCKET || held.id === IT.WATER_BUCKET || held.id === IT.LAVA_BUCKET)){
+      if (useBucket(game)) return;
+    }
+    if (!t){ tryEat(game); return; }
+    if (!p.sneaking){
+      if (BLOCKS[t.id].interactive){
+        const key = t.x + ',' + t.y + ',' + t.z;
+        game.openEntKey = null;
+        if (t.id === B.CRAFTING_TABLE) UI.openPanel('table');
+        else if (t.id === B.FURNACE || t.id === B.FURNACE_LIT){
+          game.openEntKey = key;
+          UI.openPanel('furnace', getBlockEnt(game, t.x, t.y, t.z, 'furnace'));
+        } else if (t.id === B.CHEST){
+          game.openEntKey = key;
+          UI.openPanel('chest', getBlockEnt(game, t.x, t.y, t.z, 'chest'));
+        }
+        return;
+      }
+      if (t.id === B.TNT){
+        igniteTNT(game, t.x, t.y, t.z);
+        Net.send({ t: 'tnt', x: t.x, y: t.y, z: t.z });
+        return;
+      }
+      if (t.id === B.BED){ trySleep(game, t.x, t.y, t.z); return; }
+    }
+    // 괭이질 → 경작지
+    const tool = toolOf(held);
+    if (tool && tool.cls === 'hoe' && (t.id === B.GRASS || t.id === B.DIRT) &&
+        game.world.getBlock(t.x, t.y + 1, t.z) === B.AIR){
+      game.world.setBlock(t.x, t.y, t.z, B.FARMLAND);
+      Sound.dig('dirt');
+      if (game.mode === 'survival') damageTool(game);
+      return;
+    }
+    // 씨앗 심기
+    if (held && held.id === IT.SEEDS && t.id === B.FARMLAND &&
+        game.world.getBlock(t.x, t.y + 1, t.z) === B.AIR){
+      game.world.setBlock(t.x, t.y + 1, t.z, B.WHEAT0);
+      game.crops.push({ x: t.x, y: t.y + 1, z: t.z, t: 40 + Math.random() * 40 });
+      if (game.mode === 'survival') p.consumeHeld(1);
+      UI.refreshHotbar();
       return;
     }
     if (tryEat(game)) return;
@@ -208,7 +260,7 @@
   }
 
   // ===== 메뉴/포인터락 =====
-  function lockPointer(){ if (!TEST) canvas.requestPointerLock(); }
+  function lockPointer(){ if (!TEST && !Mobile.IS_TOUCH) canvas.requestPointerLock(); }
   function openPause(){
     game.paused = true;
     UI.show('overlay-pause', true);
@@ -217,19 +269,35 @@
   function closePause(){
     game.paused = false;
     UI.show('overlay-pause', false);
+    UI.show('overlay-mp', false);
     lockPointer();
   }
   function closeUI(){
+    // 열려 있던 화로/상자 내용 동기화
+    if (game.openEntKey && Net.connected()){
+      const ent = game.blockEnts.get(game.openEntKey);
+      if (ent) Net.send({ t: 'ent', key: game.openEntKey, ent });
+    }
+    game.openEntKey = null;
     UI.closePanel(false);
     lockPointer();
   }
+  game.closeUI = closeUI;
+  game.openPause = openPause;
+  game.tapInteract = interact;
+  game.tapBreak = () => {
+    creativeBreak();
+    clearInterval(creativeBreakTimer);
+    creativeBreakTimer = setInterval(creativeBreak, 280);
+    setTimeout(() => clearInterval(creativeBreakTimer), 3000);
+  };
 
   document.addEventListener('pointerlockchange', () => {
     game.locked = document.pointerLockElement === canvas;
     if (!game.locked){
       game.breakHeld = false;
       clearInterval(placeTimer); clearInterval(creativeBreakTimer);
-      if (game.state === 'playing' && !game.uiOpen && !game.player.dead && !TEST) openPause();
+      if (game.state === 'playing' && !game.uiOpen && !game.chatOpen && !game.player.dead && !TEST && !Mobile.IS_TOUCH) openPause();
     }
   });
 
@@ -237,6 +305,21 @@
   document.addEventListener('keydown', e => {
     if (game.state !== 'playing') return;
     const p = game.player;
+    if (game.chatOpen){
+      if (e.code === 'Enter'){
+        const inp = $('chat-input');
+        if (inp.value.trim()) Net.sendChat(inp.value.trim());
+        inp.value = '';
+        game.chatOpen = false;
+        UI.show('chat-input', false);
+        lockPointer();
+      } else if (e.code === 'Escape'){
+        game.chatOpen = false;
+        UI.show('chat-input', false);
+        lockPointer();
+      }
+      return;
+    }
     if (e.code === 'F3'){ e.preventDefault(); game.showDebug = !game.showDebug; UI.show('debug', game.showDebug); return; }
     if (game.uiOpen){
       if (e.code === 'KeyE' || e.code === 'Escape'){ e.preventDefault(); closeUI(); }
@@ -249,6 +332,13 @@
     if (e.code === 'KeyF' && game.mode === 'creative'){ p.flying = !p.flying; p.vel.y = 0; }
     if (e.code === 'KeyE'){ e.preventDefault(); UI.openPanel('inv'); }
     if (e.code === 'KeyQ') tossHeld(game);
+    if (e.code === 'KeyT' && Net.connected()){
+      e.preventDefault();
+      game.chatOpen = true;
+      UI.show('chat-input', true);
+      $('chat-input').focus();
+      if (document.pointerLockElement) document.exitPointerLock();
+    }
     if (/^Digit[1-9]$/.test(e.code)){
       p.sel = +e.code[5] - 1;
       UI.refreshHotbar();
@@ -266,6 +356,7 @@
     p.pitch = clamp(p.pitch - e.movementY * CFG.mouseSens, -1.55, 1.55);
   });
   canvas.addEventListener('mousedown', e => {
+    if (Mobile.IS_TOUCH) return;
     if (game.state !== 'playing' || game.paused || game.uiOpen || game.player.dead) return;
     if (!game.locked && !TEST){ lockPointer(); return; }
     e.preventDefault();
@@ -303,9 +394,7 @@
 
   // ===== 메뉴 버튼 =====
   function bindMenu(){
-    $('btn-new').addEventListener('click', () => {
-      $('new-options').classList.toggle('hidden');
-    });
+    $('btn-new').addEventListener('click', () => $('new-options').classList.toggle('hidden'));
     $('btn-create').addEventListener('click', () => {
       Sound.unlock();
       localStorage.removeItem(SAVE_KEY);
@@ -348,6 +437,37 @@
     $('opt-sound').addEventListener('change', e => { CFG.sound = e.target.checked; });
     $('opt-sens').addEventListener('input', e => { CFG.mouseSens = 0.0024 * (+e.target.value / 100); });
     if (!localStorage.getItem(SAVE_KEY)) $('btn-continue').classList.add('hidden');
+
+    // ── 멀티플레이 ──
+    const setName = () => Net.setName($('mp-name').value.trim() || '플레이어');
+    $('btn-mp-pause').addEventListener('click', () => UI.show('overlay-mp', true));
+    $('btn-mp-join').addEventListener('click', () => UI.show('overlay-mp', true));
+    $('btn-mp-close').addEventListener('click', () => UI.show('overlay-mp', false));
+    $('btn-mp-host').addEventListener('click', async () => {
+      setName();
+      if (game.state === 'menu'){ UI.toast('먼저 월드에 들어간 뒤 일시정지 메뉴에서 여세요'); return; }
+      $('mp-code-out').value = '생성 중…';
+      $('mp-code-out').value = await Net.hostCreateOffer();
+      $('mp-status').textContent = '① 위 초대 코드를 친구에게 보내고, ② 친구의 응답 코드를 아래에 붙여넣으세요.';
+    });
+    $('btn-mp-accept').addEventListener('click', async () => {
+      try {
+        await Net.hostAcceptAnswer($('mp-code-in').value);
+        $('mp-status').textContent = '연결 중…';
+      } catch (e) { $('mp-status').textContent = '코드가 올바르지 않아요: ' + e.message; }
+    });
+    $('btn-mp-guest').addEventListener('click', async () => {
+      setName();
+      try {
+        $('mp-code-out').value = await Net.guestJoin($('mp-code-in').value);
+        $('mp-status').textContent = '응답 코드를 호스트에게 보내세요. 호스트가 수락하면 자동으로 시작됩니다.';
+      } catch (e) { $('mp-status').textContent = '코드가 올바르지 않아요: ' + e.message; }
+    });
+    $('btn-mp-copy').addEventListener('click', () => {
+      $('mp-code-out').select();
+      document.execCommand('copy');
+      UI.toast('복사했습니다');
+    });
   }
 
   // ===== 메인 루프 =====
@@ -378,14 +498,12 @@
       return;
     }
 
-    // 플레이 중
     const p = game.player;
-    const active = !game.paused && !game.uiOpen && !p.dead;
+    const active = !game.paused && !game.uiOpen && !game.chatOpen && !p.dead;
     const prevHealth = p.health;
     if (active){
       game.tGlobal += dt;
       game.time = (game.time + dt / DAY_LEN) % 1;
-      // 물리 서브스텝 (프레임 드랍 시 안정성)
       let rem = dt;
       while (rem > 0){
         const step = Math.min(rem, 1 / 60);
@@ -394,20 +512,24 @@
       }
       game.swing = Math.max(0, game.swing - dt * 3.5);
       game.target = rayTarget();
+      Mobile.tick();
       updateMining(game, dt);
       Renderer.updateParticles(dt, game.world);
     }
     // 시간이 흐르는 시스템 (UI가 열려 있어도 진행)
     if (!game.paused && !p.dead){
       updateDrops(game, dt);
+      updateTNTs(game, dt);
       tickBlockEnts(game, dt);
       tickSaplings(game, dt);
+      tickCrops(game, dt);
+      if (!Net.isGuest()) LIQ.tick(game, game.tGlobal); // 액체는 호스트/솔로만
+      Net.tick(dt);
     }
     if (p.health < prevHealth) hurtFlash = 0.35;
     hurtFlash = Math.max(0, hurtFlash - dt);
     $('hurt').style.opacity = hurtFlash > 0 ? (hurtFlash * 1.4).toFixed(2) : 0;
 
-    // 사망 처리
     if (p.dead && !game.deathShown){
       game.deathShown = true;
       game.breakHeld = false;
@@ -436,7 +558,7 @@
       const dirs = ['남(+Z)', '서(-X)', '북(-Z)', '동(+X)'];
       const dir = dirs[Math.round(((p.yaw % (Math.PI * 2)) + Math.PI * 2) / (Math.PI / 2)) % 4];
       UI.setDebug(
-        `FPS ${fps} | 시드 ${game.world.seed} | ${game.mode}\n` +
+        `FPS ${fps} | 시드 ${game.world.seed} | ${game.mode}${Net.connected() ? ' | 멀티(' + (Net.isHost() ? '호스트' : '게스트') + ')' : ''}\n` +
         `XYZ ${pos.x.toFixed(1)} / ${pos.y.toFixed(1)} / ${pos.z.toFixed(1)} | ${dir}\n` +
         `청크 ${Renderer.stats.chunks}/${game.world.chunks.size} | 정점 ${(Renderer.stats.verts / 1000).toFixed(0)}k | 드롭 ${game.drops.length}\n` +
         `시각 ${(game.time * 24).toFixed(1)}시 | ${p.flying ? '비행' : p.onGround ? '지상' : '공중'}`
@@ -451,6 +573,8 @@
   buildAtlas();
   Renderer.init(canvas);
   UI.init(game);
+  Net.init(game);
+  Mobile.init(game);
   bindMenu();
   window.addEventListener('beforeunload', saveGame);
   if (TEST){
@@ -461,7 +585,7 @@
       placeBlock, interact, rayTarget, updateChunks, creativeBreak,
       destroyBlock: (x, y, z) => destroyBlock(game, x, y, z, true),
       give: (id, n) => { game.player.addItem(id, n || 1); UI.refreshHotbar(); },
-      openPanel: UI.openPanel, saveGame, loadGame,
+      openPanel: UI.openPanel, saveGame, loadGame, explode: (x, y, z) => explode(game, x, y, z, 4.2),
     };
   }
   requestAnimationFrame(frame);

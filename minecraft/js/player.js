@@ -110,10 +110,12 @@ class Player {
       for (let by = Math.floor(minY); by <= Math.floor(maxY); by++)
         for (let bz = Math.floor(minZ); bz <= Math.floor(maxZ); bz++){
           if (!this.solidAt(bx, by, bz)) continue;
-          if (bx + 1 <= minX || bx >= maxX || by + 1 <= minY || by >= maxY || bz + 1 <= minZ || bz >= maxZ) continue;
+          const bDef = BLOCKS[this.world.getBlock(bx, by, bz)];
+          const bh = bDef ? bDef.boxH : 1; // 반블록 높이
+          if (bx + 1 <= minX || bx >= maxX || by + bh <= minY || by >= maxY || bz + 1 <= minZ || bz >= maxZ) continue;
           hit = true;
           if (axis === 'y'){
-            if (d < 0){ this.pos.y = Math.max(this.pos.y, by + 1); this.onGround = true; }
+            if (d < 0){ this.pos.y = Math.max(this.pos.y, by + bh); this.onGround = true; }
             else this.pos.y = Math.min(this.pos.y, by - h - 0.001);
           } else if (axis === 'x'){
             if (d < 0) this.pos.x = Math.max(this.pos.x, bx + 1 + hf + 0.001);
@@ -129,13 +131,14 @@ class Player {
 
   updateMedium(){
     const w = this.world, p = this.pos;
-    const at = y => w.getBlock(Math.floor(p.x), Math.floor(y), Math.floor(p.z));
+    const at = y => BLOCKS[w.getBlock(Math.floor(p.x), Math.floor(y), Math.floor(p.z))];
     const low = at(p.y + 0.3), high = at(p.y + 1.1);
-    this.inWater = low === B.WATER || high === B.WATER;
-    this.inLava = low === B.LAVA || high === B.LAVA;
+    this.inWater = low.fam === 'w' || high.fam === 'w';
+    this.inLava = low.fam === 'l' || high.fam === 'l';
+    this.onLadder = low.ladder || high.ladder;
     const eyeB = at(this.eyePos().y);
-    this.eyeInWater = eyeB === B.WATER;
-    this.eyeInLava = eyeB === B.LAVA;
+    this.eyeInWater = eyeB.fam === 'w';
+    this.eyeInLava = eyeB.fam === 'l';
   }
 
   pressSpace(now, mode){
@@ -171,8 +174,13 @@ class Player {
     if (k.KeyS){ mx -= fx; mz -= fz; }
     if (k.KeyA){ mx -= rx; mz -= rz; }
     if (k.KeyD){ mx += rx; mz += rz; }
-    const ml = Math.hypot(mx, mz);
-    if (ml > 0){ mx /= ml; mz /= ml; }
+    if (this.touchMove){ // 모바일 조이스틱 (jx=우, jy=전)
+      mx += fx * this.touchMove.jy + rx * this.touchMove.jx;
+      mz += fz * this.touchMove.jy + rz * this.touchMove.jx;
+      if (Math.hypot(this.touchMove.jx, this.touchMove.jy) > 0.92) this.sprinting = true;
+    }
+    let ml = Math.hypot(mx, mz);
+    if (ml > 1){ mx /= ml; mz /= ml; ml = 1; }
 
     let speed = this.flying ? 10.9 : 4.32;
     if (this.sprinting) speed *= 1.3;
@@ -180,7 +188,10 @@ class Player {
     if (this.inWater && !this.flying) speed *= 0.55;
     if (this.inLava) speed *= 0.3;
 
-    const acc = this.flying ? 7 : this.onGround ? 13 : this.inWater ? 4 : 2.3;
+    // 얼음 위에서는 미끄러짐
+    const below = BLOCKS[this.world.getBlock(Math.floor(this.pos.x), Math.floor(this.pos.y - 0.5), Math.floor(this.pos.z))];
+    const onIce = this.onGround && below && below.slippery;
+    const acc = this.flying ? 7 : onIce ? 2.2 : this.onGround ? 13 : this.inWater ? 4 : 2.3;
     const t = 1 - Math.exp(-acc * dt);
     this.vel.x += (mx * speed - this.vel.x) * t;
     this.vel.z += (mz * speed - this.vel.z) * t;
@@ -189,6 +200,10 @@ class Player {
     if (this.flying){
       const target = (k.Space ? 9 : 0) + (this.sneaking ? -9 : 0);
       this.vel.y += (target - this.vel.y) * (1 - Math.exp(-9 * dt));
+    } else if (this.onLadder){
+      const target = (k.KeyW || k.Space || (this.touchMove && this.touchMove.jy > 0.3)) ? 2.6 : this.sneaking ? -2.6 : -1.4;
+      this.vel.y += (target - this.vel.y) * (1 - Math.exp(-14 * dt));
+      this.fallDist = 0;
     } else if (this.inLava){
       const target = k.Space ? 2.2 : -1.4;
       this.vel.y += (target - this.vel.y) * (1 - Math.exp(-4 * dt));
@@ -248,6 +263,17 @@ class Player {
         this.hurtCooldown = Math.max(this.hurtCooldown, 0.45);
         this.fallDist = 0;
       }
+      // 선인장 접촉 피해
+      const hf2 = this.half + 0.08;
+      outer:
+      for (let bx = Math.floor(this.pos.x - hf2); bx <= Math.floor(this.pos.x + hf2); bx++)
+        for (let by = Math.floor(this.pos.y - 0.1); by <= Math.floor(this.pos.y + this.height); by++)
+          for (let bz = Math.floor(this.pos.z - hf2); bz <= Math.floor(this.pos.z + hf2); bz++){
+            if (BLOCKS[this.world.getBlock(bx, by, bz)].touchDamage){
+              this.damage(1);
+              break outer;
+            }
+          }
       // 피로 → 허기
       this.exhaust += dt * (this.sprinting ? 0.12 : 0.008);
       if (this.exhaust >= 4){ this.exhaust = 0; this.hunger = Math.max(0, this.hunger - 1); }

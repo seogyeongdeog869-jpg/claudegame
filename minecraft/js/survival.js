@@ -59,12 +59,117 @@ function destroyBlock(game, x, y, z, withDrops){
     game.blockEnts.delete(x + ',' + y + ',' + z);
   }
   if (withDrops) for (const [did, n] of dropsOf(id, game.player.heldItem())) spawnDrop(game, x, y, z, did, n);
-  w.setBlock(x, y, z, B.AIR);
+  w.setBlock(x, y, z, def.becomes || B.AIR); // 얼음 → 물
   Renderer.spawnBurst(x, y, z, def.tileIdx[1]);
   Sound.dig(def.mat);
-  // 위에 얹힌 풀/꽃/횃불도 떨어뜨림
+  // 위에 얹힌 풀/꽃/횃불/사다리도 떨어뜨림
   const above = w.getBlock(x, y + 1, z);
   if (BLOCKS[above].cross || BLOCKS[above].torchModel) destroyBlock(game, x, y + 1, z, withDrops);
+}
+
+// ── TNT ──
+function igniteTNT(game, x, y, z, fuse){
+  game.world.setBlock(x, y, z, B.AIR);
+  game.tnts.push({ x: x + 0.5, y, z: z + 0.5, vy: 0, fuse: fuse || 4, phase: Math.random() });
+  Sound.fizz();
+}
+function updateTNTs(game, dt){
+  for (let i = game.tnts.length - 1; i >= 0; i--){
+    const t = game.tnts[i];
+    t.fuse -= dt;
+    t.vy -= 20 * dt;
+    const ny = t.y + t.vy * dt;
+    if (BLOCKS[game.world.getBlock(Math.floor(t.x), Math.floor(ny), Math.floor(t.z))].solid) t.vy = 0;
+    else t.y = ny;
+    if (t.fuse <= 0){
+      game.tnts.splice(i, 1);
+      explode(game, t.x, t.y + 0.5, t.z, 4.2);
+    }
+  }
+}
+function explode(game, cx, cy, cz, radius){
+  const w = game.world, R = Math.ceil(radius);
+  for (let dx = -R; dx <= R; dx++) for (let dy = -R; dy <= R; dy++) for (let dz = -R; dz <= R; dz++){
+    const dist = Math.hypot(dx, dy, dz);
+    if (dist > radius) continue;
+    const x = Math.floor(cx) + dx, y = Math.floor(cy) + dy, z = Math.floor(cz) + dz;
+    const id = w.getBlock(x, y, z);
+    const def = BLOCKS[id];
+    if (id === B.AIR || def.liquid || id === B.BEDROCK || id === B.OBSIDIAN) continue;
+    if (id === B.TNT){ igniteTNT(game, x, y, z, 0.4 + Math.random() * 0.6); continue; } // 연쇄 폭발
+    const ent = game.blockEnts.get(x + ',' + y + ',' + z);
+    if (ent){
+      const items = ent.type === 'chest' ? ent.slots : [ent.input, ent.fuel, ent.output];
+      for (const it of items) if (it) spawnDrop(game, x, y, z, it.id, it.count);
+      game.blockEnts.delete(x + ',' + y + ',' + z);
+    }
+    if (game.mode === 'survival' && Math.random() < 0.3)
+      for (const [did, n] of dropsOf(id, null)) spawnDrop(game, x, y, z, did, n);
+    w.setBlock(x, y, z, B.AIR);
+  }
+  // 플레이어 피해 (거리 감쇠)
+  const p = game.player;
+  const d = Math.hypot(p.pos.x - cx, p.pos.y + 0.9 - cy, p.pos.z - cz);
+  if (d < radius * 2 && game.mode === 'survival'){
+    p.hurtCooldown = 0;
+    p.damage(Math.round(18 * (1 - d / (radius * 2))));
+  }
+  for (let i = 0; i < 5; i++)
+    Renderer.spawnBurst(cx - 0.5 + (Math.random() - 0.5) * 3, cy - 0.5 + Math.random() * 2, cz - 0.5 + (Math.random() - 0.5) * 3, TILE.tnt_side);
+  Sound.explode();
+}
+
+// ── 침대 ──
+function trySleep(game, x, y, z){
+  const a = (game.time - 0.25) * Math.PI * 2;
+  const sunY = Math.sin(a);
+  if (sunY > -0.05){ UI.toast('밤에만 잘 수 있어요'); return; }
+  game.time = 0.3;
+  game.player.spawnPoint = { x: x + 0.5, y: y + 1, z: z + 0.5 };
+  UI.toast('푹 잤습니다! 스폰 지점이 설정됐어요');
+  if (typeof Net !== 'undefined') Net.send({ t: 'time', time: game.time });
+}
+
+// ── 농사 ──
+function tickCrops(game, dt){
+  for (let i = game.crops.length - 1; i >= 0; i--){
+    const c = game.crops[i];
+    c.t -= dt;
+    if (c.t > 0) continue;
+    const cur = game.world.getBlock(c.x, c.y, c.z);
+    if (cur === B.WHEAT0){ game.world.setBlock(c.x, c.y, c.z, B.WHEAT1); c.t = 40 + Math.random() * 40; }
+    else if (cur === B.WHEAT1){ game.world.setBlock(c.x, c.y, c.z, B.WHEAT2); game.crops.splice(i, 1); }
+    else game.crops.splice(i, 1);
+  }
+}
+
+// ── 양동이 ──
+function useBucket(game){
+  const p = game.player, held = p.inv[p.sel];
+  if (!held) return false;
+  const e = p.eyePos(), d = p.lookDir();
+  if (held.id === IT.BUCKET){
+    const t = raycast(game.world, e.x, e.y, e.z, d.x, d.y, d.z, 5, true); // 액체 조준
+    if (!t || !BLOCKS[t.id].liquid || BLOCKS[t.id].flowLvl !== 8) return false;
+    game.world.setBlock(t.x, t.y, t.z, B.AIR);
+    p.inv[p.sel] = { id: BLOCKS[t.id].fam === 'w' ? IT.WATER_BUCKET : IT.LAVA_BUCKET, count: 1 };
+    Sound.splash();
+    UI.refreshHotbar();
+    return true;
+  }
+  if (held.id === IT.WATER_BUCKET || held.id === IT.LAVA_BUCKET){
+    const t = game.target;
+    if (!t) return false;
+    let x = t.x, y = t.y, z = t.z;
+    if (!BLOCKS[t.id].replaceable){ x += t.nx; y += t.ny; z += t.nz; }
+    if (!BLOCKS[game.world.getBlock(x, y, z)].replaceable) return false;
+    game.world.setBlock(x, y, z, held.id === IT.WATER_BUCKET ? B.WATER : B.LAVA);
+    p.inv[p.sel] = { id: IT.BUCKET, count: 1 };
+    Sound.splash();
+    UI.refreshHotbar();
+    return true;
+  }
+  return false;
 }
 
 // ── 채굴 (꾹 눌러 부수기) ──

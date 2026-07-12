@@ -67,5 +67,11 @@ const Sound = (() => {
     click(){ ping(760, 0.05, 0.2); },
     toolBreak(){ ping(1500, 0.3, 0.4); thud('stone', 0.15, 0.6, 1.8); },
     fizz(){ thud('sand', 0.5, 0.6, 2.2); },
+    explode(){
+      thud('dirt', 0.9, 1.6, 0.28);
+      thud('stone', 0.5, 1.2, 0.5);
+      ping(90, 0.6, 0.5);
+    },
+    chat(){ ping(1050, 0.06, 0.15); },
   };
 })();

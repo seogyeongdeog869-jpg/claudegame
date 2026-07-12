@@ -2,1025 +2,956 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>PC방 키우기 — 네온 갓성비 타이쿤</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>네온피시방 — 빌런 소탕 타이쿤</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🕹️</text></svg>">
 <style>
 :root{
-  --bg:#06060d; --panel:#0e1020; --panel2:#141833; --line:#232a55;
-  --neon:#00e5ff; --neon2:#ff2fb0; --neon3:#b14bff; --gold:#ffcf3f; --good:#3dffb0;
-  --txt:#eaf2ff; --dim:#8b96c9;
+  --bg:#080a16; --panel:#12152a; --panel2:#1a1f3c; --panel3:#252c52; --line:#2c3560;
+  --txt:#eaf0ff; --dim:#8b95c7;
+  --cyan:#22e0ff; --cyan2:#12b6e0; --mag:#ff3ea8; --mag2:#d81f86;
+  --purple:#a465ff; --gold:#ffcf3f; --gold2:#f2a41d; --red:#ff5566; --good:#38f0a6;
+  --rad:14px; --hud-h:56px; --quest-h:50px;
 }
-*{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%;background:var(--bg);color:var(--txt);
-  font-family:-apple-system,"Segoe UI",Roboto,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
-  overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation}
-#app{position:fixed;inset:0;display:flex;flex-direction:column}
-
-/* ===== canvas floor ===== */
-#stage{position:relative;flex:1 1 auto;min-height:0;overflow:hidden;
-  background:radial-gradient(120% 90% at 50% 0%,#101636 0%,#08080f 60%,#050509 100%)}
-#floor{position:absolute;inset:0;width:100%;height:100%;display:block}
-.scanlines{position:absolute;inset:0;pointer-events:none;opacity:.10;
-  background:repeating-linear-gradient(0deg,#000 0 2px,transparent 2px 4px);mix-blend-mode:overlay}
-.vignette{position:absolute;inset:0;pointer-events:none;
-  box-shadow:inset 0 0 180px rgba(0,0,0,.85)}
-
-/* ===== top HUD ===== */
-#hud{position:absolute;top:0;left:0;right:0;padding:10px 12px;display:flex;
-  gap:10px;align-items:flex-start;pointer-events:none;z-index:5}
-.money{flex:1 1 auto;min-width:0}
-.money .amt{font-size:30px;font-weight:900;letter-spacing:.5px;line-height:1;
-  text-shadow:0 0 18px rgba(255,207,63,.55),0 2px 0 #000;color:var(--gold);
-  display:flex;align-items:baseline;gap:4px}
-.money .amt .won{font-size:17px;color:#ffe9a8}
-.money .sub{font-size:12.5px;color:var(--dim);margin-top:3px;text-shadow:0 1px 2px #000}
-.money .sub b{color:var(--good)}
-.chips{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end;max-width:52%}
-.chip{background:rgba(14,16,32,.72);border:1px solid var(--line);border-radius:11px;
-  padding:5px 9px;font-size:11.5px;backdrop-filter:blur(6px);text-align:center;line-height:1.25}
-.chip b{display:block;font-size:14px;font-weight:800}
-.chip .k{color:var(--dim);font-size:10px}
-.chip.lv b{color:var(--neon)} .chip.pop b{color:var(--neon2)} .chip.star b{color:var(--gold)}
-
-/* rush banner */
-#rush{position:absolute;top:62px;left:50%;transform:translateX(-50%) translateY(-30px);
-  z-index:6;opacity:0;transition:.35s cubic-bezier(.2,1.6,.4,1);pointer-events:none;
-  background:linear-gradient(90deg,var(--neon2),var(--neon3));padding:7px 16px;border-radius:20px;
-  font-weight:900;font-size:13.5px;box-shadow:0 6px 26px rgba(255,47,176,.5);white-space:nowrap}
-#rush.on{opacity:1;transform:translateX(-50%) translateY(0)}
-#rush b{color:#fff}
-
-/* ===== serve button ===== */
-#serve{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:6;
-  width:116px;height:116px;border-radius:50%;border:none;cursor:pointer;
-  background:radial-gradient(circle at 38% 32%,#33f0ff,#0aa 55%,#046 100%);
-  box-shadow:0 0 0 5px rgba(0,229,255,.18),0 10px 34px rgba(0,229,255,.45),inset 0 -8px 18px rgba(0,0,0,.5);
-  color:#022;font-weight:900;font-size:14px;text-shadow:0 1px 0 rgba(255,255,255,.4);
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.1}
-#serve:active{transform:translateX(-50%) scale(.92)}
-#serve .ic{font-size:28px}
-#serve .cd{font-size:11px;color:#034;font-weight:800}
-#combo{position:absolute;left:50%;bottom:138px;transform:translateX(-50%) scale(.4);z-index:6;
-  font-weight:900;font-size:32px;color:var(--gold);opacity:0;pointer-events:none;
-  text-shadow:0 0 18px #ff8a00,0 3px 0 #000;transition:transform .12s cubic-bezier(.2,2,.4,1),opacity .3s}
-
-/* ===== bottom panel ===== */
-#panel{flex:0 0 auto;background:linear-gradient(180deg,#0c0e1e,#080a15);
-  border-top:1px solid var(--line);box-shadow:0 -14px 40px rgba(0,0,0,.6);z-index:7;
-  display:flex;flex-direction:column;max-height:47vh}
-#tabs{display:flex;gap:0;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
-#tabs::-webkit-scrollbar{display:none}
-.tab{flex:1 0 auto;min-width:60px;padding:9px 6px 8px;text-align:center;cursor:pointer;
-  font-size:11.5px;color:var(--dim);position:relative;white-space:nowrap;transition:.15s}
-.tab .ic{display:block;font-size:19px;margin-bottom:2px;filter:grayscale(.4)}
-.tab.on{color:var(--txt)}
-.tab.on .ic{filter:none}
-.tab.on::after{content:"";position:absolute;left:14%;right:14%;bottom:0;height:3px;border-radius:3px;
-  background:linear-gradient(90deg,var(--neon),var(--neon3));box-shadow:0 0 12px var(--neon)}
-.tab .badge{position:absolute;top:4px;right:calc(50% - 20px);min-width:15px;height:15px;border-radius:9px;
-  background:var(--neon2);color:#fff;font-size:10px;font-weight:800;line-height:15px;padding:0 3px;
-  box-shadow:0 0 10px var(--neon2);display:none}
-.tab .badge.on{display:block}
-#list{overflow-y:auto;overflow-x:hidden;padding:9px 10px calc(9px + env(safe-area-inset-bottom));
-  -webkit-overflow-scrolling:touch}
-#list::-webkit-scrollbar{width:6px}
-#list::-webkit-scrollbar-thumb{background:var(--line);border-radius:3px}
-
-/* item card */
-.item{display:flex;align-items:center;gap:11px;background:var(--panel);border:1px solid var(--line);
-  border-radius:14px;padding:10px 11px;margin-bottom:8px;position:relative;overflow:hidden;
-  transition:transform .07s,border-color .2s}
-.item:active{transform:scale(.985)}
-.item.buyable{border-color:rgba(61,255,176,.45);box-shadow:0 0 0 1px rgba(61,255,176,.12)}
-.item.max{opacity:.62}
-.item .emo{width:44px;height:44px;flex:0 0 44px;border-radius:11px;display:flex;align-items:center;
-  justify-content:center;font-size:24px;background:radial-gradient(circle at 40% 30%,#1c2247,#0c1024);
-  border:1px solid var(--line)}
-.item .mid{flex:1 1 auto;min-width:0}
-.item .nm{font-size:14px;font-weight:800;display:flex;align-items:center;gap:6px}
-.item .nm .lvpill{font-size:10.5px;font-weight:800;color:#04121b;background:var(--neon);
-  border-radius:7px;padding:1px 6px}
-.item .ds{font-size:11.5px;color:var(--dim);margin-top:2px;line-height:1.35}
-.item .ef{font-size:11.5px;color:var(--good);margin-top:3px;font-weight:700}
-.item .buy{flex:0 0 auto;min-width:94px;text-align:center;border-radius:11px;padding:9px 8px;
-  font-weight:900;font-size:12.5px;border:1px solid var(--line);cursor:pointer;line-height:1.15;
-  background:linear-gradient(180deg,#1a2048,#10142e);color:var(--txt)}
-.item.buyable .buy{background:linear-gradient(180deg,#12c98a,#0a8f63);border-color:#0d5;color:#022;
-  box-shadow:0 4px 16px rgba(61,255,176,.35)}
-.item .buy .c{display:block;font-size:11px;opacity:.92;font-weight:700}
-.item .buy.locked{background:#141833;color:var(--dim)}
-.item .buy.maxed{background:#101430;color:var(--gold)}
-.item .fill{position:absolute;left:0;bottom:0;height:3px;background:linear-gradient(90deg,var(--neon),var(--neon3));
-  transition:width .3s}
-
-.hd{font-size:12px;color:var(--dim);margin:2px 2px 9px;line-height:1.5}
-.hd b{color:var(--txt)}
-.buyamt{display:flex;gap:6px;margin-bottom:9px}
-.buyamt .b{flex:1;text-align:center;padding:6px;border-radius:9px;border:1px solid var(--line);
-  font-size:12px;font-weight:800;color:var(--dim);cursor:pointer;background:var(--panel)}
-.buyamt .b.on{color:#022;background:var(--neon);border-color:var(--neon)}
-
-/* prestige */
-.prestige-box{text-align:center;padding:6px 4px 10px}
-.prestige-box .big{font-size:14px;color:var(--dim);margin-bottom:4px}
-.prestige-box .gain{font-size:38px;font-weight:900;color:var(--gold);
-  text-shadow:0 0 24px rgba(255,207,63,.5);line-height:1}
-.prestige-box .gain small{font-size:15px}
-.prestige-box .note{font-size:11.5px;color:var(--dim);margin:8px 0 12px;line-height:1.55}
-.bigbtn{width:100%;padding:14px;border-radius:14px;border:none;font-weight:900;font-size:15px;cursor:pointer;
-  background:linear-gradient(90deg,var(--neon3),var(--neon2));color:#fff;
-  box-shadow:0 8px 26px rgba(177,75,255,.45)}
-.bigbtn:disabled{background:#1a1e3a;color:var(--dim);box-shadow:none}
-
-/* achievements */
-.ach{display:flex;gap:10px;align-items:center;padding:9px 10px;border-radius:12px;margin-bottom:7px;
-  background:var(--panel);border:1px solid var(--line)}
-.ach.got{border-color:rgba(255,207,63,.4);background:linear-gradient(180deg,#151530,#0e1020)}
-.ach .m{width:38px;height:38px;flex:0 0 38px;border-radius:10px;display:flex;align-items:center;
-  justify-content:center;font-size:21px;background:#0c1024;filter:grayscale(1) opacity(.45)}
-.ach.got .m{filter:none;background:radial-gradient(circle at 40% 30%,#3a2f10,#1a1405)}
-.ach .t{font-size:13px;font-weight:800}
-.ach .d{font-size:11px;color:var(--dim);margin-top:1px}
-.ach.got .t{color:var(--gold)}
-
-/* ===== toast / achievement pop ===== */
-#toasts{position:absolute;top:64px;left:0;right:0;display:flex;flex-direction:column;align-items:center;
-  gap:6px;z-index:9;pointer-events:none}
-.toast{background:linear-gradient(90deg,#1a1330,#241640);border:1px solid var(--gold);
-  border-radius:13px;padding:9px 15px 9px 12px;display:flex;align-items:center;gap:10px;
-  box-shadow:0 8px 30px rgba(0,0,0,.6),0 0 22px rgba(255,207,63,.25);
-  animation:toastIn .45s cubic-bezier(.2,1.6,.4,1) both;max-width:88%}
-.toast .em{font-size:24px}
-.toast .tt{font-size:12.5px;font-weight:900;color:var(--gold)}
-.toast .td{font-size:11px;color:var(--dim)}
-@keyframes toastIn{from{opacity:0;transform:translateY(-16px) scale(.8)}to{opacity:1;transform:none}}
-.toast.out{animation:toastOut .4s ease forwards}
-@keyframes toastOut{to{opacity:0;transform:translateY(-12px) scale(.9)}}
-
-/* ===== modal ===== */
-.modal{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;
-  background:rgba(3,4,10,.82);backdrop-filter:blur(5px);padding:22px;animation:fade .3s both}
-@keyframes fade{from{opacity:0}to{opacity:1}}
-.card{width:100%;max-width:360px;background:linear-gradient(180deg,#12142c,#0a0c18);
-  border:1px solid var(--line);border-radius:22px;padding:24px 20px;text-align:center;
-  box-shadow:0 24px 80px rgba(0,0,0,.7);animation:pop .4s cubic-bezier(.2,1.5,.4,1) both}
-@keyframes pop{from{opacity:0;transform:scale(.8) translateY(20px)}to{opacity:1;transform:none}}
-.card h2{margin:0 0 6px;font-size:22px;font-weight:900}
-.card .em{font-size:52px;margin-bottom:6px;filter:drop-shadow(0 4px 14px rgba(0,229,255,.5))}
-.card p{color:var(--dim);font-size:13px;line-height:1.6;margin:6px 0 16px}
-.card .earn{font-size:34px;font-weight:900;color:var(--gold);text-shadow:0 0 22px rgba(255,207,63,.5);margin:6px 0}
-
-/* ===== title ===== */
-#title{position:absolute;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;
-  justify-content:center;text-align:center;padding:26px;
-  background:radial-gradient(120% 80% at 50% 30%,#141a44,#07070f 70%)}
-#title .logo{font-size:12px;letter-spacing:4px;color:var(--neon);font-weight:800;margin-bottom:6px}
-#title h1{font-size:44px;font-weight:900;margin:0;line-height:1.05;
-  background:linear-gradient(90deg,#00e5ff,#b14bff,#ff2fb0);-webkit-background-clip:text;
-  background-clip:text;color:transparent;text-shadow:0 0 40px rgba(177,75,255,.35);
-  animation:hue 6s linear infinite}
-@keyframes hue{to{filter:hue-rotate(360deg)}}
-#title .sub{color:var(--dim);font-size:13.5px;margin:14px 0 30px;line-height:1.7;max-width:300px}
-#title .start{padding:16px 46px;border-radius:40px;border:none;font-weight:900;font-size:18px;cursor:pointer;
-  color:#021;background:linear-gradient(90deg,#00e5ff,#3dffb0);
-  box-shadow:0 10px 40px rgba(0,229,255,.5);animation:breathe 1.8s ease-in-out infinite}
-@keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
-#title .cont{margin-top:14px;font-size:12.5px;color:var(--dim);text-decoration:underline;cursor:pointer;
-  background:none;border:none}
-#title .neon-pcs{font-size:60px;margin-bottom:8px;filter:drop-shadow(0 0 26px rgba(0,229,255,.6))}
-
+  font-family:'Pretendard','Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic',sans-serif;
+  overflow:hidden;user-select:none;touch-action:manipulation}
+button{font-family:inherit;color:inherit}
 .hidden{display:none!important}
+#app{display:flex;flex-direction:column;height:100%}
+
+/* HUD */
+#hud{height:var(--hud-h);flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:0 12px;
+  background:linear-gradient(180deg,#141834,#0e1124);border-bottom:1px solid var(--line);z-index:20}
+#brand{display:flex;align-items:center;gap:7px;font-size:16px;letter-spacing:-.5px;white-space:nowrap}
+#brand .logo{font-size:23px;filter:drop-shadow(0 2px 6px rgba(34,224,255,.5))}
+#brand b{font-weight:800} #brand i{font-style:normal;color:var(--cyan);font-weight:900}
+.hud-item{display:flex;align-items:center;gap:6px;background:var(--panel2);border:1px solid var(--line);
+  padding:5px 11px;border-radius:11px;font-size:13.5px;white-space:nowrap}
+.hud-item b{font-weight:800}
+#hudMoney b{color:var(--gold);font-size:15.5px;font-variant-numeric:tabular-nums}
+#hudMoney.pulse{animation:moneyPulse .35s ease}
+@keyframes moneyPulse{0%{transform:scale(1)}35%{transform:scale(1.09)}100%{transform:scale(1)}}
+#hudLevel{gap:8px} #hudLevel .lv b{color:var(--cyan)}
+.xpbar{position:relative;width:120px;height:13px;background:#0e1224;border-radius:7px;overflow:hidden;border:1px solid var(--line)}
+.xpbar i{position:absolute;inset:0;width:0%;background:linear-gradient(90deg,var(--cyan2),var(--cyan));transition:width .25s;border-radius:7px}
+.xpbar em{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:9px;font-style:normal;color:#fff;text-shadow:0 1px 2px #000;font-variant-numeric:tabular-nums}
+#hudClock span,#hudClock b{font-variant-numeric:tabular-nums}
+#hudRep b{color:var(--gold)}
+#muteBtn{margin-left:auto;width:36px;height:36px;border-radius:10px;font-size:16px;background:var(--panel2);border:1px solid var(--line);cursor:pointer}
+#muteBtn:active{transform:scale(.93)}
+
+/* Quest */
+#questBar{height:var(--quest-h);flex:0 0 auto;display:flex;align-items:center;gap:11px;padding:0 12px;
+  background:linear-gradient(90deg,#161a34,#12152a 60%,#161a34);border-bottom:1px solid var(--line);z-index:19}
+#questBar .qico{font-size:21px}
+#questBar .qbody{flex:1;min-width:0}
+#questText{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#questText small{color:var(--dim);font-weight:500;margin-left:7px}
+.qprog{position:relative;height:8px;margin-top:4px;background:#0e1224;border-radius:5px;overflow:hidden;border:1px solid var(--line)}
+.qprog i{position:absolute;inset:0;width:0%;background:linear-gradient(90deg,#6a4bff,var(--purple));transition:width .3s}
+.qprog em{position:absolute;right:6px;top:-1px;font-size:8px;font-style:normal;color:#cfd6ea;line-height:8px}
+#questClaim{padding:7px 14px;border-radius:10px;border:none;cursor:pointer;font-weight:800;font-size:12.5px;
+  background:linear-gradient(180deg,var(--gold),var(--gold2));color:#3a2c00;animation:claimGlow 1.1s ease infinite}
+@keyframes claimGlow{0%,100%{box-shadow:0 0 6px rgba(255,207,63,.4);transform:scale(1)}50%{box-shadow:0 0 20px rgba(255,207,63,.85);transform:scale(1.05)}}
+#questClaim:active{transform:scale(.94)}
+
+/* Main layout */
+#main{flex:1;display:flex;min-height:0}
+#stageWrap{position:relative;flex:1;min-width:0;display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(ellipse at 50% 25%,#141a38 0%,#0a0c1a 72%);padding:10px}
+#game{width:100%;max-width:calc((100vh - var(--hud-h) - var(--quest-h) - 20px) * 16 / 9);max-height:100%;
+  aspect-ratio:16/9;border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,.55),0 0 0 1px var(--line);
+  cursor:crosshair;display:block;touch-action:none}
+#stageWrap.fever #game{animation:feverGlow .5s linear infinite}
+@keyframes feverGlow{0%{box-shadow:0 0 26px rgba(255,62,168,.7),0 0 0 2px rgba(255,62,168,.9)}
+  50%{box-shadow:0 0 26px rgba(34,224,255,.7),0 0 0 2px rgba(34,224,255,.9)}
+  100%{box-shadow:0 0 26px rgba(164,101,255,.7),0 0 0 2px rgba(164,101,255,.9)}}
+#comboPop{position:absolute;top:15%;right:6%;font-size:42px;font-weight:900;color:var(--gold);
+  text-shadow:0 0 16px rgba(255,160,40,.8),0 3px 0 rgba(0,0,0,.55);pointer-events:none;opacity:0;transform:scale(.5);
+  transition:opacity .15s;letter-spacing:-1px}
+#comboPop.show{opacity:1;animation:comboBounce .18s cubic-bezier(.2,2.4,.4,1) forwards}
+#comboPop.mega{color:#ff7ad9;font-size:54px;text-shadow:0 0 24px rgba(255,90,220,.9),0 4px 0 rgba(0,0,0,.55)}
+@keyframes comboBounce{0%{transform:scale(1.5)}100%{transform:scale(1)}}
+#comboPop small{display:block;font-size:14px;letter-spacing:2px;color:#fff;text-shadow:0 2px 4px #000}
+#eventBanner{position:absolute;top:12px;left:50%;transform:translateX(-50%);padding:8px 20px;border-radius:999px;
+  background:linear-gradient(90deg,rgba(255,62,168,.94),rgba(164,101,255,.94));color:#fff;font-weight:800;font-size:14px;
+  box-shadow:0 6px 22px rgba(255,62,168,.4);display:flex;align-items:center;gap:9px;white-space:nowrap;
+  animation:bannerIn .45s cubic-bezier(.2,1.6,.4,1);z-index:5;pointer-events:none}
+#eventBanner em{font-style:normal;font-variant-numeric:tabular-nums;background:rgba(0,0,0,.25);padding:2px 8px;border-radius:99px;font-size:12px}
+@keyframes bannerIn{from{transform:translate(-50%,-60px)}to{transform:translate(-50%,0)}}
+#hint{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);background:rgba(10,12,24,.9);
+  border:1px solid rgba(34,224,255,.55);color:#d7f6ff;padding:9px 18px;border-radius:999px;font-size:13.5px;font-weight:600;
+  white-space:nowrap;pointer-events:none;z-index:5;animation:hintFloat 1.6s ease-in-out infinite;box-shadow:0 4px 20px rgba(0,0,0,.5)}
+@keyframes hintFloat{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,-7px)}}
+#dangerVig{position:absolute;inset:0;pointer-events:none;border-radius:16px;box-shadow:inset 0 0 60px rgba(255,60,80,0);transition:box-shadow .4s;z-index:4}
+#dangerVig.on{box-shadow:inset 0 0 70px rgba(255,60,80,.5)}
+
+/* Side */
+#side{width:392px;flex:0 0 auto;display:flex;flex-direction:column;background:var(--panel);border-left:1px solid var(--line);min-height:0}
+#tabs{display:flex;flex:0 0 auto;border-bottom:1px solid var(--line)}
+#tabs button{position:relative;flex:1;padding:8px 2px 6px;border:none;cursor:pointer;background:transparent;color:var(--dim);
+  font-size:18px;display:flex;flex-direction:column;align-items:center;gap:2px;border-bottom:3px solid transparent;transition:all .15s}
+#tabs button span{font-size:10.5px;font-weight:700}
+#tabs button.active{color:var(--cyan);border-bottom-color:var(--cyan);background:rgba(34,224,255,.06)}
+#tabs button:active{transform:scale(.95)}
+.badge{position:absolute;top:3px;right:12%;min-width:16px;height:16px;padding:0 4px;border-radius:99px;background:var(--red);
+  color:#fff;font-size:10px;font-weight:800;font-style:normal;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(255,85,102,.5)}
+#tabContent{flex:1;overflow-y:auto;padding:11px;min-height:0;scrollbar-width:thin;scrollbar-color:var(--panel3) transparent}
+#tabContent::-webkit-scrollbar{width:7px} #tabContent::-webkit-scrollbar-thumb{background:var(--panel3);border-radius:4px}
+
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:var(--rad);padding:11px;margin-bottom:9px;position:relative;overflow:hidden}
+.card.locked{opacity:.5;filter:saturate(.4)}
+.card h4{margin:0 0 5px;font-size:14px;display:flex;align-items:center;gap:8px}
+.card h4 .lvtag{margin-left:auto;font-size:11px;color:var(--cyan);background:rgba(34,224,255,.12);padding:2px 8px;border-radius:99px;font-weight:800}
+.card .desc{font-size:11.5px;color:var(--dim);line-height:1.5;margin-bottom:7px}
+.card .eff{font-size:12px;color:var(--good);font-weight:700;margin-bottom:8px}
+.card .fillbar{position:absolute;left:0;bottom:0;height:3px;background:linear-gradient(90deg,var(--cyan),var(--purple));transition:width .3s}
+.sectionTitle{font-size:12px;font-weight:800;color:var(--dim);margin:14px 2px 8px;letter-spacing:.5px;display:flex;align-items:center;gap:6px}
+.sectionTitle:first-child{margin-top:2px}
+.hd{font-size:11.5px;color:var(--dim);line-height:1.5;margin:0 2px 9px}
+.hd b{color:var(--txt)}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 13px;border:none;border-radius:11px;cursor:pointer;
+  font-weight:800;font-size:12.5px;line-height:1;background:linear-gradient(180deg,var(--cyan),var(--cyan2));color:#032330;
+  box-shadow:0 3px 0 rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.35);transition:transform .07s,filter .15s;white-space:nowrap}
+.btn:active{transform:translateY(2px) scale(.98);box-shadow:0 1px 0 rgba(0,0,0,.3)}
+.btn[disabled]{background:#2a3252!important;color:#6b7499!important;cursor:not-allowed;box-shadow:none;transform:none}
+.btn.gold{background:linear-gradient(180deg,var(--gold),var(--gold2));color:#3a2c00}
+.btn.mag{background:linear-gradient(180deg,var(--mag),var(--mag2));color:#fff}
+.btn.purple{background:linear-gradient(180deg,#b884ff,#8a4bff);color:#fff}
+.btn.ghost{background:var(--panel3);color:var(--txt);box-shadow:none;border:1px solid var(--line)}
+.btn.wide{width:100%} .btn .sub{font-weight:600;font-size:10.5px;opacity:.85}
+.rowBtns{display:flex;gap:8px} .rowBtns .btn{flex:1}
+.qtyChips{display:flex;gap:6px;margin-bottom:10px}
+.qtyChips button{flex:1;padding:7px 0;border-radius:10px;border:1px solid var(--line);cursor:pointer;background:var(--panel2);color:var(--dim);font-weight:800;font-size:12px}
+.qtyChips button.on{background:rgba(34,224,255,.15);border-color:var(--cyan);color:var(--cyan)}
+
+/* stat/ach */
+.statGrid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:6px}
+.statBox{background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:9px 11px}
+.statBox .k{font-size:10px;color:var(--dim);font-weight:700} .statBox .v{font-size:14px;font-weight:800;margin-top:3px;font-variant-numeric:tabular-nums}
+.achGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.achBox{background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:9px 6px;text-align:center}
+.achBox.done{border-color:rgba(255,207,63,.5);background:linear-gradient(180deg,rgba(255,207,63,.1),var(--panel2))}
+.achBox .aicon{font-size:20px} .achBox .aname{font-size:10px;font-weight:800;margin-top:4px}
+.achBox .atier{font-size:9px;color:var(--gold);margin-top:2px;letter-spacing:1px} .achBox .aprog{font-size:8.5px;color:var(--dim);margin-top:2px}
+.storeCard{background:linear-gradient(160deg,#3a2f14,#241d0d);border:1px solid rgba(255,207,63,.45)}
+.storeCard h4{color:var(--gold)}
+.prestigeCard{background:linear-gradient(160deg,#2b2350,#1d1a33);border:1px solid rgba(164,101,255,.4)}
+.prestigeCard h4{color:var(--purple)} .starCount{font-size:12.5px;color:var(--gold);font-weight:800;margin-bottom:8px}
+
+/* toasts / modal / lvup */
+#toasts{position:fixed;left:14px;bottom:14px;z-index:60;display:flex;flex-direction:column-reverse;gap:7px;pointer-events:none}
+.toast{display:flex;align-items:center;gap:9px;background:rgba(16,20,38,.95);border:1px solid var(--line);border-left:4px solid var(--cyan);
+  padding:9px 15px;border-radius:12px;font-size:12.5px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.5);
+  animation:toastIn .3s cubic-bezier(.2,1.4,.4,1);max-width:320px}
+.toast.gold{border-left-color:var(--gold)} .toast.red{border-left-color:var(--red)} .toast.mag{border-left-color:var(--mag)} .toast.purple{border-left-color:var(--purple)}
+.toast.out{animation:toastOut .3s ease forwards}
+@keyframes toastIn{from{transform:translateX(-110%);opacity:0}to{transform:translateX(0);opacity:1}}
+@keyframes toastOut{to{transform:translateX(-110%);opacity:0}}
+#modalRoot{position:fixed;inset:0;z-index:70;background:rgba(4,6,14,.74);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:20px}
+.modal{width:min(420px,94vw);max-height:86vh;overflow-y:auto;background:linear-gradient(180deg,#1c2140,#141830);border:1px solid var(--panel3);
+  border-radius:20px;padding:22px;box-shadow:0 24px 70px rgba(0,0,0,.6);animation:modalIn .28s cubic-bezier(.2,1.5,.4,1);text-align:center}
+@keyframes modalIn{from{transform:scale(.82) translateY(24px);opacity:0}to{transform:scale(1) translateY(0);opacity:1}}
+.modal h3{margin:0 0 4px;font-size:19px;display:flex;align-items:center;justify-content:center;gap:8px}
+.modal .em{font-size:52px;margin-bottom:4px;filter:drop-shadow(0 4px 14px rgba(34,224,255,.5))}
+.modal .msub{font-size:12.5px;color:var(--dim);margin-bottom:14px;line-height:1.55}
+.modal .earn{font-size:32px;font-weight:900;color:var(--gold);text-shadow:0 0 22px rgba(255,207,63,.5);margin:6px 0}
+.modal .mbtns{display:flex;gap:9px;margin-top:14px} .modal .mbtns .btn{flex:1;padding:12px}
+.lvup{position:fixed;inset:0;z-index:65;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:radial-gradient(ellipse at center,rgba(34,224,255,.16),transparent 65%);animation:lvupFade 2.6s ease forwards}
+.lvup .big{font-size:60px;font-weight:900;letter-spacing:-2px;background:linear-gradient(180deg,#fff,var(--cyan));
+  -webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 24px rgba(34,224,255,.75));animation:lvupPop .5s cubic-bezier(.2,2.2,.4,1)}
+.lvup .unlocks{margin-top:8px;text-align:center;font-size:14px;font-weight:700;line-height:1.9;text-shadow:0 2px 8px #000}
+.lvup .unlocks span{background:rgba(8,10,20,.85);padding:4px 13px;border-radius:99px;display:inline-block;margin:2px;border:1px solid rgba(34,224,255,.4)}
+.lvup.store{background:radial-gradient(ellipse at center,rgba(255,207,63,.18),transparent 65%)}
+.lvup.store .big{background:linear-gradient(180deg,#fff,var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 24px rgba(255,207,63,.8))}
+@keyframes lvupPop{from{transform:scale(.3)}to{transform:scale(1)}}
+@keyframes lvupFade{0%{opacity:0}8%{opacity:1}80%{opacity:1}100%{opacity:0}}
+
+/* action button */
+#actBtn{position:absolute;right:14px;bottom:14px;z-index:6;width:80px;height:80px;border-radius:50%;border:none;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(180deg,var(--mag),var(--mag2));color:#fff;
+  font-size:28px;line-height:1;box-shadow:0 6px 18px rgba(0,0,0,.45),inset 0 2px 0 rgba(255,255,255,.4);user-select:none;touch-action:manipulation}
+#actBtn em{font-style:normal;font-size:11px;font-weight:900;margin-top:2px}
+#actBtn:active{transform:scale(.9)}
+#actBtn.hot{animation:actHot .7s ease infinite}
+@keyframes actHot{0%,100%{box-shadow:0 6px 18px rgba(0,0,0,.45),0 0 0 0 rgba(255,62,168,.6)}50%{box-shadow:0 6px 22px rgba(0,0,0,.45),0 0 0 14px rgba(255,62,168,0)}}
+
+/* title */
+#title{position:absolute;inset:0;z-index:80;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:26px;
+  background:radial-gradient(120% 80% at 50% 30%,#161c40,#080a16 72%)}
+#title .neon{font-size:64px;margin-bottom:6px;filter:drop-shadow(0 0 28px rgba(34,224,255,.6))}
+#title .logo{font-size:12px;letter-spacing:4px;color:var(--cyan);font-weight:800;margin-bottom:6px}
+#title h1{font-size:40px;font-weight:900;margin:0;line-height:1.05;background:linear-gradient(90deg,#22e0ff,#a465ff,#ff3ea8);
+  -webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 34px rgba(164,101,255,.35));animation:hue 6s linear infinite}
+@keyframes hue{to{filter:hue-rotate(360deg) drop-shadow(0 0 34px rgba(164,101,255,.35))}}
+#title .sub{color:var(--dim);font-size:13px;margin:14px 0 28px;line-height:1.7;max-width:320px}
+#title .start{padding:15px 44px;border-radius:40px;border:none;font-weight:900;font-size:18px;cursor:pointer;color:#032330;
+  background:linear-gradient(90deg,#22e0ff,#38f0a6);box-shadow:0 10px 40px rgba(34,224,255,.5);animation:breathe 1.8s ease-in-out infinite}
+@keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+#title .cont{margin-top:13px;font-size:12.5px;color:var(--dim);text-decoration:underline;cursor:pointer;background:none;border:none}
+
+@media (max-width:900px){
+  #main{flex-direction:column}
+  #stageWrap{flex:0 0 auto;padding:6px;max-height:44vh}
+  #game{max-width:100%;max-height:44vh;border-radius:10px}
+  #side{width:100%;flex:1;border-left:none;border-top:1px solid var(--line)}
+  #hud{height:auto;min-height:48px;flex-wrap:wrap;gap:6px;padding:6px 8px}
+  #brand b,#brand i{display:none}
+  .hud-item{padding:4px 8px;font-size:11.5px;border-radius:9px} #hudMoney b{font-size:13.5px}
+  .xpbar{width:66px} #hudLevel{gap:6px} #muteBtn{width:32px;height:32px;font-size:14px}
+  #questBar{height:auto;min-height:44px;padding:6px 10px} #questText{font-size:12px;white-space:normal}
+  #comboPop{font-size:32px;right:4%} #eventBanner{font-size:12px;padding:6px 13px}
+  #hint{font-size:12px;padding:8px 13px;bottom:8px;max-width:88%;white-space:normal;text-align:center}
+  #tabs button{font-size:17px;padding:9px 2px 7px} #tabs button span{font-size:10px}
+  #actBtn{width:72px;height:72px;font-size:25px}
+  #toasts{left:8px;bottom:8px} .toast{font-size:11.5px;padding:8px 12px;max-width:74vw}
+}
+@media (max-width:560px){ #title h1{font-size:32px} #title .neon{font-size:52px} }
 </style>
 </head>
 <body>
 <div id="app">
-  <div id="stage">
-    <canvas id="floor"></canvas>
-    <div class="scanlines"></div>
-    <div class="vignette"></div>
-
-    <div id="hud">
-      <div class="money">
-        <div class="amt"><span id="money">0</span><span class="won">원</span></div>
-        <div class="sub"><b id="ips">0</b> 원/초 · 손님 <span id="occ">0/0</span></div>
-      </div>
-      <div class="chips">
-        <div class="chip lv"><span class="k">지점 Lv</span><b id="c-lv">1</b></div>
-        <div class="chip pop"><span class="k">인기도</span><b id="c-pop">0</b></div>
-        <div class="chip star"><span class="k">별점 ★</span><b id="c-star">0</b></div>
-      </div>
+  <header id="hud">
+    <div id="brand"><span class="logo">🕹️</span><b>네온<i>피시방</i></b></div>
+    <div class="hud-item" id="hudMoney"><span>💰</span><b id="money">0원</b></div>
+    <div class="hud-item" id="hudLevel"><span class="lv">Lv.<b id="level">1</b></span><div class="xpbar"><i id="xpfill"></i><em id="xptxt"></em></div></div>
+    <div class="hud-item" id="hudClock"><span id="clockIco">🌙</span><b id="dayLabel">1일차</b><span id="timeLabel">18:00</span></div>
+    <div class="hud-item" id="hudRep" title="평판"><span>⭐</span><b id="repLabel">50</b></div>
+    <button id="muteBtn" title="소리">🔊</button>
+  </header>
+  <div id="questBar">
+    <span class="qico" id="questIcon">📋</span>
+    <div class="qbody"><div id="questText">불러오는 중…</div><div class="qprog"><i id="questFill"></i><em id="questCnt"></em></div></div>
+    <button id="questClaim" class="hidden">보상 받기 ✨</button>
+  </div>
+  <main id="main">
+    <div id="stageWrap">
+      <canvas id="game" width="1280" height="720"></canvas>
+      <div id="dangerVig"></div>
+      <div id="comboPop"></div>
+      <div id="eventBanner" class="hidden"></div>
+      <div id="hint" class="hidden"></div>
+      <button id="actBtn" aria-label="빌런 처리">🚨<em>처리</em></button>
     </div>
-
-    <div id="rush">🔥 러시아워!</div>
-
-    <div id="combo"></div>
-    <button id="serve">
-      <span class="ic">🧑‍🍳</span>
-      <span>서빙!</span>
-      <span class="cd" id="serve-v">+0</span>
-    </button>
-  </div>
-
-  <div id="panel">
-    <div id="tabs"></div>
-    <div id="list"></div>
-  </div>
-
+    <aside id="side">
+      <nav id="tabs">
+        <button data-tab="seat" class="active">🪑<span>좌석</span></button>
+        <button data-tab="shop">🍜<span>매점</span></button>
+        <button data-tab="staff">👥<span>알바</span><i id="badgeStaff" class="badge hidden"></i></button>
+        <button data-tab="up">⬆️<span>강화</span></button>
+        <button data-tab="info">📊<span>정보</span></button>
+      </nav>
+      <section id="tabContent"></section>
+    </aside>
+  </main>
   <div id="toasts"></div>
+  <div id="modalRoot" class="hidden"></div>
 </div>
 
-<!-- title -->
 <div id="title">
-  <div class="neon-pcs">🖥️</div>
-  <div class="logo">NEON PC-BANG TYCOON</div>
-  <h1>PC방 키우기</h1>
-  <div class="sub">동네 구석 5평 PC방을 전국 프랜차이즈로.<br>좌석을 깔고, 사양을 올리고, 라면을 팔아라.<br>도파민 미치는 갓성비 경영 시작!</div>
+  <div class="neon">🕹️</div>
+  <div class="logo">NEON PC-BANG · VILLAIN PATROL</div>
+  <h1>네온피시방</h1>
+  <div class="sub">좌석을 깔고 사양을 올려 돈을 번다.<br>그런데… <b style="color:#ff3ea8">빌런</b>이 몰려온다!<br>진상·먹튀·담배·해커·좀도둑을 <b style="color:#22e0ff">탭해서 처리</b>하고<br>콤보를 터뜨려 전설의 사장님이 되자.</div>
   <button class="start" id="startBtn">🚀 개업하기</button>
   <button class="cont hidden" id="contBtn">이어서 하기</button>
 </div>
 
-<!-- modal mount -->
-<div id="modalMount"></div>
-
 <script>
-"use strict";
-/* =========================================================================
-   PC방 키우기 — 단일 파일 네온 타이쿤
-   설계 원칙: 모든 수익은 게임 루프로 벌어야 함. 랜덤 공짜 대량 지급 없음.
-   ========================================================================= */
-
-/* ---------- 유틸 ---------- */
-const $ = s => document.querySelector(s);
-const clamp=(v,a,b)=>v<a?a:v>b?b:v;
-const lerp=(a,b,t)=>a+(b-a)*t;
-const rnd=(a,b)=>a+Math.random()*(b-a);
-const pick=a=>a[Math.floor(Math.random()*a.length)];
-const now=()=>performance.now();
-
-// 한국식 숫자 포맷 (만/억/조/경/해). 1e8 미만은 정확한 콤마표기, 이상은 상위단위+하위 4자리그룹.
+'use strict';
+/* =======================================================================
+   네온피시방 — 빌런 소탕 타이쿤 (단일 파일)
+   원칙: 모든 수익은 게임 루프로 획득. 랜덤 공짜 대량 지급(행운 잭팟) 없음.
+   퀘스트/업적 보상은 목표 달성으로 '벌어서' 받는 것.
+   ======================================================================= */
+const $=s=>document.querySelector(s), $$=s=>document.querySelectorAll(s);
+const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t;
+const rand=(a,b)=>a+Math.random()*(b-a), randi=(a,b)=>Math.floor(rand(a,b+1)), pick=a=>a[Math.floor(Math.random()*a.length)];
+const pad2=n=>(n<10?'0':'')+n, now=()=>performance.now();
 const UNITS=[[1e20,'해'],[1e16,'경'],[1e12,'조'],[1e8,'억'],[1e4,'만']];
-function fmt(n){
-  n=Math.floor(n);
-  if(n<0) n=0;
-  if(n<1e8) return n.toLocaleString('en-US');
-  for(let i=0;i<UNITS.length-1;i++){ // 억(1e8) 이상만 상위단위로. 만은 하위그룹 라벨로만 사용
-    const [v,u]=UNITS[i];
-    if(n>=v){
-      const big=Math.floor(n/v);
-      const sub=UNITS[i+1];                    // 바로 아래 단위 (해→경, 경→조, 조→억, 억→만)
-      const rem=Math.floor((n%v)/sub[0]);
-      return big.toLocaleString()+u+(rem>0? ' '+rem.toLocaleString()+sub[1] : '');
-    }
-  }
-  return n.toLocaleString();
-}
-function fmtShort(n){ // 버튼용 짧은 표기
-  n=Math.floor(n);
-  if(n<10000) return n.toLocaleString();
-  for(const [v,u] of UNITS){ if(n>=v){ const x=n/v; return (x>=100?Math.round(x):x.toFixed(1).replace(/\.0$/,''))+u; } }
-  return n.toLocaleString();
-}
+function fmt(n){n=Math.floor(n);if(n<0)n=0;if(n<1e8)return n.toLocaleString('en-US');
+  for(let i=0;i<UNITS.length-1;i++){const[v,u]=UNITS[i];if(n>=v){const b=Math.floor(n/v),s=UNITS[i+1],r=Math.floor((n%v)/s[0]);return b.toLocaleString()+u+(r>0?' '+r.toLocaleString()+s[1]:'');}}return n.toLocaleString();}
+function fmtMoney(n){return fmt(n)+'원';}
+function fmtShort(n){n=Math.floor(n);if(n<10000)return n.toLocaleString();for(const[v,u]of UNITS){if(n>=v){const x=n/v;return(x>=100?Math.round(x):x.toFixed(1).replace(/\.0$/,''))+u;}}return n.toLocaleString();}
 
-/* ---------- 오디오 (WebAudio 신스, 외부파일 X) ---------- */
-const Audio_={ ctx:null, master:null, on:true,
-  init(){ if(this.ctx) return; try{
-    this.ctx=new (window.AudioContext||window.webkitAudioContext)();
-    this.master=this.ctx.createGain(); this.master.gain.value=.45; this.master.connect(this.ctx.destination);
-  }catch(e){ this.on=false; } },
-  resume(){ if(this.ctx&&this.ctx.state==='suspended') this.ctx.resume(); },
-  blip(freq,dur,type='sine',vol=.3,slide=0){
-    if(!this.on||!this.ctx) return;
-    const t=this.ctx.currentTime, o=this.ctx.createOscillator(), g=this.ctx.createGain();
-    o.type=type; o.frequency.setValueAtTime(freq,t);
-    if(slide) o.frequency.exponentialRampToValueAtTime(Math.max(30,freq+slide),t+dur);
-    g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(vol,t+.008);
-    g.gain.exponentialRampToValueAtTime(.0001,t+dur);
-    o.connect(g); g.connect(this.master); o.start(t); o.stop(t+dur+.02);
-  },
-  coin(){ this.blip(880,.07,'square',.16,240); setTimeout(()=>this.blip(1320,.09,'square',.12,180),40); },
-  click(){ this.blip(520,.05,'triangle',.16,120); },
-  serve(c){ const base=440+Math.min(c,20)*28; this.blip(base,.08,'square',.19,220); },
-  buy(){ this.blip(300,.06,'sawtooth',.13,180); setTimeout(()=>this.blip(600,.1,'triangle',.15,300),50); },
-  level(){ [523,659,784,1047].forEach((f,i)=>setTimeout(()=>this.blip(f,.16,'triangle',.18,60),i*70)); },
-  prestige(){ [392,523,659,784,1047,1319].forEach((f,i)=>setTimeout(()=>this.blip(f,.25,'sawtooth',.15,40),i*90)); },
-  ach(){ this.blip(1047,.1,'square',.15,200); setTimeout(()=>this.blip(1568,.14,'square',.13,300),80); },
-  rush(){ [660,660,880].forEach((f,i)=>setTimeout(()=>this.blip(f,.14,'sawtooth',.18,80),i*90)); },
+/* ---------- 오디오 ---------- */
+const AU={ctx:null,master:null,on:true,
+  init(){if(this.ctx)return;try{this.ctx=new(window.AudioContext||window.webkitAudioContext)();this.master=this.ctx.createGain();this.master.gain.value=.4;this.master.connect(this.ctx.destination);}catch(e){this.on=false;}},
+  resume(){if(this.ctx&&this.ctx.state==='suspended')this.ctx.resume();},
+  blip(f,d,t='sine',v=.3,sl=0){if(!this.on||!this.ctx||this.master.gain.value===0)return;const c=this.ctx,tt=c.currentTime,o=c.createOscillator(),g=c.createGain();o.type=t;o.frequency.setValueAtTime(f,tt);if(sl)o.frequency.exponentialRampToValueAtTime(Math.max(30,f+sl),tt+d);g.gain.setValueAtTime(0,tt);g.gain.linearRampToValueAtTime(v,tt+.008);g.gain.exponentialRampToValueAtTime(.0001,tt+d);o.connect(g);g.connect(this.master);o.start(tt);o.stop(tt+d+.02);},
+  coin(){this.blip(880,.07,'square',.16,240);setTimeout(()=>this.blip(1320,.09,'square',.12,180),40);},
+  hit(c){this.blip(300+Math.min(c,20)*30,.08,'sawtooth',.2,-120);this.blip(120,.1,'square',.14,-40);},
+  click(){this.blip(520,.05,'triangle',.14,120);},
+  buy(){this.blip(300,.06,'sawtooth',.13,180);setTimeout(()=>this.blip(600,.1,'triangle',.14,300),50);},
+  quest(){[660,880,1174].forEach((f,i)=>setTimeout(()=>this.blip(f,.14,'square',.16,120),i*70));},
+  level(){[523,659,784,1047].forEach((f,i)=>setTimeout(()=>this.blip(f,.16,'triangle',.18,60),i*70));},
+  bad(){this.blip(200,.18,'sawtooth',.18,-90);setTimeout(()=>this.blip(150,.2,'square',.14,-50),90);},
+  event(){[440,440,660].forEach((f,i)=>setTimeout(()=>this.blip(f,.14,'sawtooth',.17,80),i*90));},
+  prestige(){[392,523,659,784,1047,1319].forEach((f,i)=>setTimeout(()=>this.blip(f,.24,'sawtooth',.15,40),i*90));},
 };
 
-/* =========================================================================
-   설계 데이터 (경제/콘텐츠)
-   밸런스: 비용은 지수, 수익은 곱연산 스택. 무한 공짜돈 루프 없음.
-   ========================================================================= */
-
-// PC 사양 티어 (전 좌석 공통) — 좌석당 기본 수익 배수
-const SPEC_TIERS=[
-  {nm:'오피스용 똥컴',       emo:'🖥️', mult:1,    desc:'롤도 버벅이는 전설의 좌석',   cost:0},
-  {nm:'보급형 조립PC',       emo:'💻', mult:2.4,  desc:'그래도 롤은 돌아감',         cost:2200},
-  {nm:'게이밍 PC',           emo:'🕹️', mult:6,    desc:'옵치 프레임 방어 성공',      cost:38000},
-  {nm:'하이엔드 게이밍',     emo:'⚡', mult:16,   desc:'배그 울트라 옵션 무빙',      cost:520000},
-  {nm:'RGB 풀튜닝 갓좌석',   emo:'🌈', mult:44,   desc:'앉기만 해도 실력 상승',      cost:7.2e6},
-  {nm:'커브드 4K 프리미엄',  emo:'🖼️', mult:120,  desc:'입 벌어지는 몰입감',         cost:9.8e7},
-  {nm:'e스포츠 경기용',      emo:'🏆', mult:320,  desc:'프로팀도 탐내는 세팅',       cost:1.3e9},
-  {nm:'양자컴퓨터 좌석',     emo:'🛸', mult:900,  desc:'로딩이 이미 끝나있음',       cost:1.8e10},
-  {nm:'꿈의 갓-PC',          emo:'👑', mult:2600, desc:'존재 자체가 사기캐',         cost:2.6e11},
+/* =======================================================================
+   데이터
+   ======================================================================= */
+// PC 사양 (전 좌석 공통) — 좌석당 수익 배수
+const SPECS=[
+  {nm:'주워온 사무용PC', emo:'🖥️', mult:1,    desc:'롤 로비에서 이미 팬 이륙', cost:0,     unlock:1},
+  {nm:'보급형 조립PC',   emo:'💻', mult:2.6,  desc:'옵션 다 내리면 롤은 됨',   cost:9000,  unlock:1},
+  {nm:'게이밍 PC',       emo:'🕹️', mult:7,    desc:'옵치 프레임 방어 성공',    cost:75000, unlock:3},
+  {nm:'하이엔드 게이밍', emo:'⚡', mult:19,   desc:'배그 울트라 무빙',         cost:6.5e5, unlock:6},
+  {nm:'RGB 풀튜닝 갓좌석',emo:'🌈', mult:52,   desc:'앉기만 해도 티어 상승',    cost:6.5e6, unlock:9},
+  {nm:'커브드 4K존',     emo:'🖼️', mult:140,  desc:'입 벌어지는 몰입감',       cost:7.5e7, unlock:13},
+  {nm:'e스포츠 경기석',  emo:'🏆', mult:380,  desc:'프로팀도 탐내는 세팅',     cost:9e8,   unlock:17},
+  {nm:'양자컴퓨터석',    emo:'🛸', mult:1050, desc:'로딩이 이미 끝나있음',     cost:1.2e10,unlock:22},
+  {nm:'꿈의 갓-PC',      emo:'👑', mult:3000, desc:'존재 자체가 사기캐',       cost:1.6e11,unlock:28},
 ];
-
-// 시설 업그레이드. cost = base * rate^lvl
-// eff: 'inc'(매출%↑) 'pop'(인기도↑) 'auto'(자동화) 'off'(오프라인효율)
-const FACILITIES=[
-  {id:'ramyeon', nm:'라면 조리대',    emo:'🍜', base:1500,   rate:1.16, eff:'inc', per:0.08, max:200, desc:'"치즈라면 곱빼기요!" 야식 매출 폭발'},
-  {id:'drink',   nm:'음료 냉장고',    emo:'🥤', base:4200,   rate:1.17, eff:'inc', per:0.11, max:200, desc:'제로콜라·에너지드링크 무한리필 각'},
-  {id:'snack',   nm:'과자·핫바 코너', emo:'🌭', base:22000,  rate:1.18, eff:'inc', per:0.15, max:200, desc:'출출할 때 못 참지'},
-  {id:'counter', nm:'무인 키오스크',  emo:'🖲️', base:9000,   rate:1.20, eff:'auto',per:0.9,  max:60,  desc:'알바 없이도 착석·결제 자동화'},
-  {id:'aircon',  nm:'시스템 에어컨',  emo:'❄️', base:60000,  rate:1.19, eff:'pop', per:6,    max:120, desc:'쾌적한 온도 = 오래 앉는 손님'},
-  {id:'gaming',  nm:'게이밍 기어존',  emo:'🎧', base:180000, rate:1.21, eff:'inc', per:0.22, max:150, desc:'커세어 키보드·헤드셋 대여 수익'},
-  {id:'vip',     nm:'프리미엄 VIP존', emo:'💎', base:1.5e6,  rate:1.23, eff:'inc', per:0.4,  max:150, desc:'리클라이너+개인룸, 시간당 요금 2배'},
-  {id:'pro',     nm:'프로 부트캠프존', emo:'🥇', base:2.2e7,  rate:1.25, eff:'inc', per:0.7,  max:120, desc:'대회 연습생 상주, 지점 명성↑'},
+// 매점/시설 (매출 배수 / 인기도)
+const SHOP=[
+  {id:'ramyeon',nm:'라면 조리대', emo:'🍜',base:2500, rate:1.16,eff:'inc',per:0.09,max:200,unlock:1,desc:'"치즈라면 곱빼기요!" 야식 매출'},
+  {id:'drink',  nm:'음료 냉장고', emo:'🥤',base:7000, rate:1.17,eff:'inc',per:0.12,max:200,unlock:2,desc:'제로콜라·에너지드링크 무한'},
+  {id:'snack',  nm:'과자·핫바',   emo:'🌭',base:30000,rate:1.18,eff:'inc',per:0.16,max:200,unlock:4,desc:'출출할 때 못 참지'},
+  {id:'gear',   nm:'게이밍 기어존',emo:'🎧',base:2.2e5,rate:1.21,eff:'inc',per:0.24,max:150,unlock:7,desc:'키보드·헤드셋 대여 수익'},
+  {id:'aircon', nm:'시스템 에어컨',emo:'❄️',base:9e4,  rate:1.19,eff:'pop',per:7,   max:120,unlock:5,desc:'쾌적 = 오래 앉는 손님'},
+  {id:'vip',    nm:'프리미엄 VIP존',emo:'💎',base:2e6, rate:1.23,eff:'inc',per:0.42,max:150,unlock:12,desc:'리클라이너+개인룸, 요금 2배'},
 ];
-
-// 홍보 (인기도 ↑)
-const MARKETING=[
-  {id:'flyer',  nm:'전단지 알바',       emo:'📄', base:800,   rate:1.15, eff:'pop', per:3,   max:100, desc:'"오픈기념 1시간 500원!"'},
-  {id:'sns',    nm:'SNS 인증샷 이벤트', emo:'📸', base:15000,  rate:1.18, eff:'pop', per:14,  max:100, desc:'RGB 좌석 인스타 각'},
-  {id:'stream', nm:'스트리머 초청',     emo:'🎥', base:4e5,    rate:1.22, eff:'pop', per:70,  max:80,  desc:'방송 켜고 6시간 광고 효과'},
-  {id:'esports',nm:'동네 대회 개최',    emo:'🏟️', base:9e6,    rate:1.25, eff:'pop', per:320, max:80,  desc:'상금은 스폰서가 냄(공짜 아님)'},
+// 홍보 (인기도)
+const PROMO=[
+  {id:'flyer', nm:'전단지 알바',   emo:'📄',base:1500, rate:1.15,eff:'pop',per:4,  max:100,unlock:1,desc:'"오픈기념 1시간 500원!"'},
+  {id:'sns',   nm:'SNS 인증샷',    emo:'📸',base:22000,rate:1.18,eff:'pop',per:16, max:100,unlock:4,desc:'RGB 좌석 인스타 각'},
+  {id:'stream',nm:'스트리머 초청', emo:'🎥',base:5e5,  rate:1.22,eff:'pop',per:80, max:80, unlock:10,desc:'방송 광고 효과 폭발'},
 ];
-
-// 알바/직원
+// 알바 (자동화)
 const STAFF=[
-  {id:'part',   nm:'알바생',       emo:'🧑‍🔧', base:5000,  rate:1.19, eff:'auto', per:1.4,  max:50, desc:'카운터 자동 응대'},
-  {id:'clean',  nm:'청소 이모',    emo:'🧹', base:45000,   rate:1.20, eff:'inc',  per:0.13, max:80, desc:'깨끗한 매장 = 재방문↑'},
-  {id:'manager',nm:'점장',         emo:'🧑‍💼', base:9e5,   rate:1.24, eff:'off',  per:0.05, max:40, desc:'오프라인 수익 효율↑'},
-  {id:'chef',   nm:'주방 이모님',  emo:'👩‍🍳', base:1.2e7, rate:1.26, eff:'inc',  per:0.3,  max:60, desc:'전설의 김치볶음밥, 매출 폭등'},
+  {id:'counter',nm:'카운터 알바', emo:'🧑‍💼',unlock:2, hire:45000, upBase:28000,upMult:1.55,maxLv:15,
+    eff:l=>`착석 속도 +${(l*10)}% · 매출 +${(l*2)}%`, desc:'자동 응대로 손님이 빨리 착석'},
+  {id:'clean',  nm:'청소 이모',   emo:'🧹', unlock:6, hire:120000,upBase:60000,upMult:1.55,maxLv:15,
+    eff:l=>`매출 +${(l*4)}% · 평판 회복↑`, desc:'깨끗한 매장 = 재방문·평판'},
+  {id:'security',nm:'경비원',     emo:'💂', unlock:8, hire:260000,upBase:140000,upMult:1.6,maxLv:12,
+    eff:l=>`${Math.max(2.5,9-0.55*l).toFixed(1)}초마다 빌런 1명 자동 처리`, desc:'빌런을 알아서 잡아줍니다(콤보는 직접!)'},
+  {id:'manager',nm:'점장',        emo:'🧑‍🔧',unlock:14,hire:1.4e6, upBase:7e5,  upMult:1.6, maxLv:12,
+    eff:l=>`오프라인 효율 +${25+5*l}% · 전역 +${l*3}%`, desc:'없을 땐 자동, 오프라인 수익↑'},
+];
+// 강화 업그레이드
+const UPS=[
+  {id:'ppl', icon:'⚡',nm:'전기세 절감',   unlock:2, base:12000, mult:1.6, max:20,info:l=>`전역 수익 +${5*l}%`},
+  {id:'tip', icon:'💸',nm:'벌금 정책 강화', unlock:1, base:8000,  mult:1.58,max:20,info:l=>`빌런 처리 보상 +${10*l}%`},
+  {id:'shield',icon:'🛡️',nm:'출입 통제기',  unlock:5, base:30000, mult:1.62,max:15,info:l=>`빌런 난동 속도 -${4*l}% (시간 벌어줌)`},
+  {id:'combo',icon:'🔥',nm:'콤보 유지력',   unlock:4, base:20000, mult:1.6, max:12,info:l=>`콤보 유지시간 +${0.25*l}초`},
+  {id:'pos', icon:'🖲️',nm:'무인 키오스크',  unlock:3, base:16000, mult:1.6, max:15,info:l=>`착석 손님 소비 +${4*l}%`},
+  {id:'cctv',icon:'📹',nm:'CCTV 보안',      unlock:9, base:55000, mult:1.65,max:10,info:l=>`평판 획득 +${6*l}% · 빌런 보상 +${4*l}%`},
+];
+const upById=id=>UPS.find(u=>u.id===id);
+const upCost=(u,l)=>Math.floor(u.base*Math.pow(u.mult,l));
+
+// 빌런 (탭해서 처리)
+const VILLAINS=[
+  {id:'smoker',nm:'담배 빌런',   emo:'🚬',trouble:7, unlock:1, rep:10, steal:0,    aura:'#8a8a8a',desc:'실내 흡연으로 평판 급락'},
+  {id:'dine',  nm:'먹튀범',     emo:'💸',trouble:6, unlock:1, rep:6,  steal:0.5,  aura:'#ffcf3f',desc:'계산 안 하고 튀려는 손님'},
+  {id:'karen', nm:'진상 손님',  emo:'😡',trouble:8, unlock:3, rep:14, steal:0,    aura:'#ff5566',desc:'고성방가로 주변 손님이 도망'},
+  {id:'hacker',nm:'바이러스 유포',emo:'🦠',trouble:7, unlock:6, rep:8,  steal:0.3,  aura:'#a465ff',desc:'PC 감염 — 좌석 일시 마비'},
+  {id:'thief', nm:'좀도둑',     emo:'🥷',trouble:5, unlock:4, rep:5,  steal:0.9,  aura:'#22e0ff',desc:'카운터 현금을 노림'},
+  {id:'drunk', nm:'취객',       emo:'🍺',trouble:9, unlock:9, rep:12, steal:0.2,  aura:'#ff9040',desc:'꽈당… 기물 파손 위험'},
+];
+const vilById=id=>VILLAINS.find(v=>v.id===id);
+
+// 이벤트
+const EVENTS=[
+  {id:'rush',   nm:'🔥 러시아워!',    desc:'손님 폭증',        dur:30,spawn:2.4,x:1},
+  {id:'newgame',nm:'🎮 신작 출시!',   desc:'수익 2배',         dur:34,spawn:1.6,x:2},
+  {id:'lck',    nm:'🏆 롤드컵 결승!', desc:'만석 + 수익 2.5배',dur:28,spawn:2.2,x:2.5},
+  {id:'exam',   nm:'🎓 종강 파티',    desc:'대학생 몰림 x2',   dur:32,spawn:2,  x:1.8},
+  {id:'raid',   nm:'🚨 빌런 습격!',   desc:'빌런이 몰려온다!', dur:26,spawn:1,  x:1,vil:3},
 ];
 
-// 도전과제
+// 가게 등급 (돈으로 승급)
+const GRADES=['무허가 방구석PC','동네 피시방','상가 피시방','역세권 피시방','프랜차이즈 가맹점','플래그십 피시존','메가 게이밍센터','e스포츠 아레나','랜드마크 피시방','피시방 제국'];
+const GRADE_COST=[0,25000,120000,600000,3e6,1.6e7,9e7,5e8,3e9,2e10];
+function gradeName(lv){return GRADES[clamp(lv-1,0,GRADES.length-1)];}
+
+// 퀘스트 (순차)
+const QUESTS=[
+  {icon:'🪑',nm:'좌석 6개 확보',   reward:4000,  hint:'🪑 [좌석] 탭에서 좌석을 늘려보세요!',p:s=>[s.seats,6]},
+  {icon:'🚨',nm:'빌런 3명 처리',   reward:5000,  hint:'🚨 빌런을 탭하거나 처리 버튼으로 쫓아내세요!',p:s=>[s.stats.vilHandled,3]},
+  {icon:'⚡',nm:'콤보 5 달성',     reward:5000,  hint:'⚡ 빌런을 빠르게 연속 처리하면 콤보!',p:s=>[s.stats.bestCombo,5]},
+  {icon:'⬆️',nm:'강화 1회 구매',   reward:5000,  hint:'⬆️ [강화] 탭에서 업그레이드를 사보세요!',p:s=>[s.stats.upsBought,1]},
+  {icon:'🆙',nm:'레벨 4 달성',     reward:7000,  p:s=>[s.level,4]},
+  {icon:'🍜',nm:'매점 시설 5레벨', reward:8000,  hint:'🍜 [매점] 탭에서 시설을 강화!',p:s=>[s.stats.shopLv,5]},
+  {icon:'🧑‍💼',nm:'카운터 알바 고용',reward:12000, hint:'👥 [알바] 탭에서 고용하면 자동 응대!',p:s=>[s.staff.counter.n,1]},
+  {icon:'🏬',nm:'가게 등급 2 승급',reward:12000, hint:'🏬 [정보] 탭 위에서 돈으로 승급!',p:s=>[s.storeLv,2]},
+  {icon:'🚨',nm:'빌런 25명 처리',  reward:14000, p:s=>[s.stats.vilHandled,25]},
+  {icon:'💂',nm:'경비원 고용',     reward:20000, hint:'👥 경비원은 빌런을 자동 처리!',p:s=>[s.staff.security.n,1]},
+  {icon:'🆙',nm:'레벨 9 달성',     reward:22000, p:s=>[s.level,9]},
+  {icon:'⚡',nm:'콤보 15 달성',    reward:18000, p:s=>[s.stats.bestCombo,15]},
+  {icon:'⭐',nm:'평판 80 달성',    reward:20000, hint:'⭐ 빌런을 빨리 처리하면 평판이 올라요',p:s=>[Math.floor(s.rep),80]},
+  {icon:'💰',nm:'보유금 50만원',   reward:25000, p:s=>[Math.floor(s.money),500000]},
+  {icon:'🌈',nm:'RGB 갓좌석 도달', reward:40000, hint:'🪑 사양을 계속 올리면!',p:s=>[s.spec,4]},
+  {icon:'🆙',nm:'레벨 14 달성',    reward:45000, p:s=>[s.level,14]},
+  {icon:'🚨',nm:'빌런 150명 처리', reward:60000, p:s=>[s.stats.vilHandled,150]},
+  {icon:'🏬',nm:'가게 등급 5 승급',reward:80000, p:s=>[s.storeLv,5]},
+  {icon:'⚡',nm:'콤보 30 달성',    reward:70000, p:s=>[s.stats.bestCombo,30]},
+  {icon:'💰',nm:'보유금 1,000만원',reward:150000,p:s=>[Math.floor(s.money),1e7]},
+  {icon:'🆙',nm:'레벨 22 달성',    reward:250000,hint:'👑 레벨 22부터 프랜차이즈 확장!',p:s=>[s.level,22]},
+  {icon:'🎏',nm:'프랜차이즈 1회',  reward:400000,p:s=>[s.franchise,1]},
+  {icon:'🆙',nm:'레벨 30 달성',    reward:1.2e6, p:s=>[s.level,30]},
+  {icon:'👑',nm:'레벨 45 — 전설',  reward:1e7,   p:s=>[s.level,45]},
+];
+// 업적
 const ACHS=[
-  {id:'seat5',   nm:'5평 사장님',      d:'좌석 5개 확보',        emo:'🪑', chk:(g)=>g.seats>=5},
-  {id:'seat15',  nm:'중형 PC방',       d:'좌석 15개 확보',       emo:'🏢', chk:(g)=>g.seats>=15},
-  {id:'seat30',  nm:'대형 매장',       d:'좌석 30개 확보',       emo:'🏬', chk:(g)=>g.seats>=30},
-  {id:'seat50',  nm:'PC방 백화점',     d:'좌석 50개 확보',       emo:'🏙️', chk:(g)=>g.seats>=50},
-  {id:'spec3',   nm:'게이밍 입문',     d:'게이밍 PC 사양 도달',  emo:'🕹️', chk:(g)=>g.spec>=2},
-  {id:'spec5',   nm:'RGB 신봉자',      d:'RGB 풀튜닝 좌석 도달', emo:'🌈', chk:(g)=>g.spec>=4},
-  {id:'spec8',   nm:'갓-PC 완성',      d:'꿈의 갓-PC 도달',      emo:'👑', chk:(g)=>g.spec>=8},
-  {id:'earn1e6', nm:'첫 백만장자',     d:'누적 100만원 달성',    emo:'💵', chk:(g)=>g.total>=1e6},
-  {id:'earn1e9', nm:'억소리 사장',     d:'누적 10억 달성',       emo:'💰', chk:(g)=>g.total>=1e9},
-  {id:'earn1e12',nm:'조단위 재벌',     d:'누적 1조 달성',        emo:'🏦', chk:(g)=>g.total>=1e12},
-  {id:'ips1e4',  nm:'초당 만원',       d:'초당 수익 1만원',      emo:'📈', chk:(g,s)=>s.ips>=1e4},
-  {id:'ips1e7',  nm:'돈복사 공장',     d:'초당 수익 1천만원',    emo:'🖨️', chk:(g,s)=>s.ips>=1e7},
-  {id:'combo20', nm:'서빙의 신',       d:'콤보 20 달성',         emo:'🔥', chk:(g)=>g.maxCombo>=20},
-  {id:'combo50', nm:'손이 안보임',     d:'콤보 50 달성',         emo:'⚡', chk:(g)=>g.maxCombo>=50},
-  {id:'full',    nm:'만석 신화',       d:'8석 이상 만석 달성',   emo:'🈵', chk:(g,s)=>g.seats>=8&&s.occ>=g.seats},
-  {id:'rush5',   nm:'러시아워 마스터', d:'러시아워 5회 경험',    emo:'🌊', chk:(g)=>g.rushCount>=5},
-  {id:'fac50',   nm:'풀옵션 매장',     d:'시설 누적 50레벨',     emo:'🛠️', chk:(g)=>facTotalLevels()>=50},
-  {id:'pop1000', nm:'동네 명물',       d:'인기도 1000 달성',     emo:'⭐', chk:(g,s)=>s.popCap>=1000},
-  {id:'fr1',     nm:'2호점 오픈',      d:'프랜차이즈 1회',       emo:'🎏', chk:(g)=>g.franchise>=1},
-  {id:'fr5',     nm:'전국 체인',       d:'프랜차이즈 5회',       emo:'🗺️', chk:(g)=>g.franchise>=5},
-  {id:'star50',  nm:'별점 수집가',     d:'별점 50개 보유',       emo:'✨', chk:(g)=>g.stars>=50},
-  {id:'click100',nm:'서빙 100회',      d:'서빙 100회',           emo:'🍽️', chk:(g)=>g.clicks>=100},
+  {id:'vil',  nm:'빌런 헌터',  icon:'🚨',stat:s=>s.stats.vilHandled,tiers:[[10,4000],[100,40000],[1000,400000],[8000,4e6]]},
+  {id:'combo',nm:'처리의 신',  icon:'⚡',stat:s=>s.stats.bestCombo, tiers:[[10,4000],[25,25000],[50,150000],[100,1500000]]},
+  {id:'earn', nm:'매출 신화',  icon:'💰',stat:s=>s.stats.earned,    tiers:[[1e5,5000],[1e6,50000],[1e8,500000],[1e10,5e6]]},
+  {id:'seat', nm:'좌석 왕국',  icon:'🪑',stat:s=>s.seats,           tiers:[[10,8000],[25,60000],[50,400000],[80,3e6]]},
+  {id:'level',nm:'초고속 승진',icon:'🆙',stat:s=>s.level,           tiers:[[5,5000],[15,60000],[30,600000],[45,6e6]]},
+  {id:'store',nm:'점포 확장왕',icon:'🏬',stat:s=>s.storeLv,         tiers:[[3,15000],[6,120000],[9,900000]]},
+  {id:'day',  nm:'철야 점주',  icon:'🌙',stat:s=>s.day,             tiers:[[5,15000],[15,150000],[40,1.5e6]]},
+  {id:'star', nm:'별점 수집가',icon:'✨',stat:s=>s.stars,           tiers:[[5,20000],[25,200000],[80,2e6]]},
 ];
+const TIER_MARK=['Ⅰ','Ⅱ','Ⅲ','Ⅳ','Ⅴ'];
 
-// 러시아워 이벤트 (일시적 배수. 공짜 현금 아님)
-const RUSH_EVENTS=[
-  {nm:'신작 게임 출시!',        x:2.5, t:22, emo:'🎮'},
-  {nm:'롤드컵 결승 파티!',      x:3,   t:20, emo:'🏆'},
-  {nm:'주말 심야 러시',         x:2,   t:26, emo:'🌙'},
-  {nm:'기말고사 끝! 대학생 몰림', x:2.4, t:22, emo:'🎓'},
-  {nm:'PC방 리뷰 유튜브 떡상',   x:3.5, t:16, emo:'📹'},
-];
-
-// 손님 타입 (비주얼 + 소비성향)
-const CUST_TYPES=[
-  {nm:'롤유저',        hair:'#4da3ff', spend:1.0},
-  {nm:'배그유저',      hair:'#ffcf3f', spend:1.15},
-  {nm:'롤체유저',      hair:'#b14bff', spend:1.1},
-  {nm:'과제하는 대학생', hair:'#3dffb0', spend:0.9},
-  {nm:'초딩 단체',     hair:'#ff7ac4', spend:0.8},
-  {nm:'프로 지망생',   hair:'#ff5b5b', spend:1.3},
-  {nm:'직장인 회식후', hair:'#7fe0ff', spend:1.25},
-];
-
-/* =========================================================================
-   게임 상태
-   ========================================================================= */
-const SAVE_KEY='pcbang_tycoon_v1';
-let G=null;
-function freshState(){
-  return {
-    money:5000, total:0, totalRun:0,
-    seats:2, spec:0,
-    fac:{}, mkt:{}, staff:{},
-    stars:0, franchise:0,
-    achGot:{},
-    clicks:0, maxCombo:0, rushCount:0,
-    lastTick:Date.now(), lastSave:Date.now(),
-    startedAt:Date.now(),
-  };
+/* =======================================================================
+   상태
+   ======================================================================= */
+const SAVE_KEY='neon_pcbang_v1';
+let S=null;
+function fresh(){return{
+  money:20000,total:0,totalRun:0,xp:0,level:1,rep:50,
+  seats:4,spec:0,storeLv:1,
+  shop:{},promo:{},up:{},
+  staff:{counter:{n:0,lv:0},clean:{n:0,lv:0},security:{n:0,lv:0},manager:{n:0,lv:0}},
+  stars:0,franchise:0,
+  day:1,tmin:18*60, // 게임 시간(분): 18:00 시작
+  questIdx:0,questDone:false,
+  ach:{},
+  stats:{earned:0,vilHandled:0,bestCombo:0,upsBought:0,shopLv:0,served:0},
+  lastTick:Date.now(),muted:false,
+};}
+// 파생
+const D={ips:0,occ:0,popCap:0,perSeat:0,incMult:1,evX:1,autoV:0};
+function specMult(){return SPECS[Math.min(S.spec,SPECS.length-1)].mult;}
+function lvOf(m,id){return(m&&m[id])||0;}
+function shopTotal(){let t=0;for(const f of SHOP)t+=lvOf(S.shop,f.id);return t;}
+function popCap(){let p=3;for(const m of PROMO)p+=lvOf(S.promo,m.id)*m.per;p+=lvOf(S.shop,'aircon')*7;p+=S.stars*1.5;p*=(1+S.franchise*0.15)*(1+(S.storeLv-1)*0.06);return Math.floor(p);}
+function perSeat(){
+  let inc=1;for(const f of SHOP){if(f.eff==='inc')inc+=lvOf(S.shop,f.id)*f.per;}
+  inc+=S.staff.clean.n?S.staff.clean.lv*0.04:0;
+  inc+=S.staff.counter.n?S.staff.counter.lv*0.02:0;
+  inc+=lvOf(S.up,'pos')*0.04;
+  const upPpl=1+lvOf(S.up,'ppl')*0.05;
+  const star=1+S.stars*0.03, fr=Math.pow(1.6,S.franchise), grade=1+(S.storeLv-1)*0.12;
+  const mgr=S.staff.manager.n?1+S.staff.manager.lv*0.03:1;
+  const repF=0.5+S.rep/100*0.9; // 평판 0→0.5배, 100→1.4배
+  return 1.0*specMult()*inc*upPpl*star*fr*grade*mgr*repF;
 }
-
-/* 파생 스탯 */
-const S={ ips:0, occ:0, popCap:0, incomePerCust:0, autoLvl:0, offMult:1, rushX:1 };
-
-function specMult(){ return SPEC_TIERS[Math.min(G.spec,SPEC_TIERS.length-1)].mult; }
-function lvOf(map,id){ return (map&&map[id])||0; }  // null-safe: 구버전/손상 세이브 방어
-function facTotalLevels(){ let t=0; for(const f of FACILITIES) t+=lvOf(G.fac,f.id); return t; }
-
-// 인기도(손님 수용/도착)
-function popCapacity(){
-  let p=2;
-  for(const m of MARKETING) p+=lvOf(G.mkt,m.id)*m.per;
-  p+=lvOf(G.fac,'aircon')*6;
-  p+=lvOf(G.fac,'pro')*4;
-  p+=G.stars*1.5;
-  p*=(1+G.franchise*0.15);
-  return Math.floor(p);
-}
-// 좌석당 수익(원/초)
-function perSeatIncome(){
-  const SEAT_BASE=1.0;
-  let incMult=1;
-  for(const f of FACILITIES){ if(f.eff==='inc') incMult+=lvOf(G.fac,f.id)*f.per; }
-  incMult+=lvOf(G.staff,'clean')*0.13;
-  incMult+=lvOf(G.staff,'chef')*0.3;
-  const starMult=1+G.stars*0.03;
-  const frMult=Math.pow(1.5,G.franchise);
-  return SEAT_BASE*specMult()*incMult*starMult*frMult;
-}
-function autoLevel(){ return lvOf(G.fac,'counter')*0.9 + lvOf(G.staff,'part')*1.4; }
-
 function recompute(){
-  S.popCap=popCapacity();
-  S.occ=Math.min(customers.length, G.seats);
-  S.incomePerCust=perSeatIncome();
-  S.autoLvl=autoLevel();
-  S.offMult=1+lvOf(G.staff,'manager')*0.05;
-  let sumSpend=0; for(const c of customers) if(c.state!=='leave') sumSpend+=c.spend;
-  S.ips=sumSpend*S.incomePerCust*S.rushX;
+  D.popCap=popCap();D.perSeat=perSeat();
+  let seated=0,spend=0;for(const c of customers){if(c.kind==='cust'&&c.state==='play'){seated++;spend+=c.spend;}}
+  D.occ=seated;D.ips=spend*D.perSeat*D.evX;
 }
-function branchLevel(){ return 1+Math.floor((G.seats-2)/2)+G.spec+Math.floor(facTotalLevels()/3); }
+function branchLevel(){return S.level;}
+function xpForLevel(l){return Math.floor(80*Math.pow(1.28,l-1));}
+function addXP(v){S.xp+=v;let up=false;while(S.xp>=xpForLevel(S.level)){S.xp-=xpForLevel(S.level);S.level++;up=true;onLevelUp();}if(up)refreshHUD();}
 
-/* =========================================================================
-   비용
-   ========================================================================= */
-function seatCost(from){ return Math.floor(120*Math.pow(1.17, from-2)*Math.pow(1.6,G.franchise)); }
-function specCost(){ const t=G.spec+1; return t<SPEC_TIERS.length? Math.floor(SPEC_TIERS[t].cost*Math.pow(1.35,G.franchise)):Infinity; }
-function upCost(def,lvl){ return Math.floor(def.base*Math.pow(def.rate,lvl)*Math.pow(1.4,G.franchise)); }
+/* 비용 */
+function seatCost(from){return Math.floor(2000*Math.pow(1.15,from-4)*Math.pow(1.7,S.franchise));}
+function specCost(){const t=S.spec+1;return t<SPECS.length?Math.floor(SPECS[t].cost*Math.pow(1.4,S.franchise)):Infinity;}
+function facCost(def,l){return Math.floor(def.base*Math.pow(def.rate,l)*Math.pow(1.45,S.franchise));}
 
-/* =========================================================================
-   손님 시뮬레이션
-   ========================================================================= */
-let customers=[];
-let seatSlots=[];
-function targetOcc(){ return Math.min(G.seats, S.popCap); }
-function spawnCustomer(seatIdx){
-  const t=pick(CUST_TYPES);
-  const life=rnd(9,20)*(1+lvOf(G.fac,'aircon')*0.02);
-  const pInt=rnd(1.7,2.6);
-  customers.push({seat:seatIdx, type:t, spend:t.spend, life, maxlife:life,
-    bob:Math.random()*6.28, state:'enter', anim:0, pulse:pInt, pulseMax:pInt, flash:0});
-}
-function freeSeat(){
-  const used=new Set(); for(const c of customers) used.add(c.seat);
-  for(let i=0;i<G.seats;i++) if(!used.has(i)) return i;
-  return -1;
-}
-let spawnCd=0;
-function updateCustomers(dt){
-  const target=targetOcc();
-  spawnCd-=dt;
-  const spawnRate=clamp(0.7 - S.autoLvl*0.02, 0.12, 0.7);
-  let living=0; for(const c of customers) if(c.state!=='leave') living++;
-  if(living<target && spawnCd<=0){ const s=freeSeat(); if(s>=0){ spawnCustomer(s); spawnCd=spawnRate; } }
-  const incPer=S.incomePerCust*S.rushX;
-  for(let i=customers.length-1;i>=0;i--){
-    const c=customers[i]; c.anim+=dt; c.bob+=dt*2.4;
-    if(c.flash>0) c.flash-=dt*3;
-    if(c.state==='enter'){ if(c.anim>0.5){ c.state='play'; c.anim=0; } }
-    else if(c.state==='play'){
-      c.life-=dt;
-      // 이산적 "결제 펄스": 좌석마다 주기적으로 돈이 튄다 (도파민 리듬)
-      c.pulse-=dt;
-      if(c.pulse<=0){
-        const chunk=incPer*c.spend*c.pulseMax;
-        popMoney(c.seat, chunk, false);
-        coinBurst(c.seat, 2, true);   // silent (사운드는 아래서 throttle)
-        c.flash=1;
-        pulseSound();
-        c.pulseMax=rnd(1.7,2.6); c.pulse=c.pulseMax;
-      }
-      if(c.life<=0){ c.state='leave'; c.anim=0;
-        const bill=incPer*c.spend*rnd(1.5,2.6);
-        gainMoney(bill,'bill'); popMoney(c.seat, bill, true);
-        coinBurst(c.seat, clamp(3+Math.log10(bill+10),3,12));
-      }
-    } else if(c.state==='leave'){ if(c.anim>0.45){ customers.splice(i,1); } }
-  }
-  if(customers.length>G.seats){
-    // 좌석 밖 인덱스 손님 정리
-    for(let i=customers.length-1;i>=0;i--) if(customers[i].seat>=G.seats) customers.splice(i,1);
-  }
-}
-
-/* =========================================================================
-   돈/연출
-   ========================================================================= */
-function gainMoney(v){ if(v<=0) return; G.money+=v; G.total+=v; G.totalRun+=v; }
-let floaters=[], coins=[], shake=0, flash=0;
-function seatCenter(idx){ const s=seatSlots[idx]; if(!s) return {x:W/2,y:H*0.4}; return {x:s.x+s.w/2, y:s.y+s.h*0.42}; }
-function popMoney(seatIdx, amt, big){
-  const p=seatCenter(seatIdx);
-  floaters.push({x:p.x+rnd(-6,6), y:p.y, vy:big?-52:-34, life:big?1.1:0.75, t:0,
-    txt:'+'+fmtShort(amt), col:big?'#ffcf3f':'#8affd0', size:big?18:13});
-  if(floaters.length>60) floaters.splice(0,floaters.length-60);
-}
-function popText(x,y,txt,col,size){ floaters.push({x,y,vy:-44,life:1.1,t:0,txt,col,size}); }
-function coinBurst(seatIdx,n,silent){
-  const p=seatCenter(seatIdx);
-  for(let i=0;i<n;i++){ const a=rnd(-2.4,-0.7);
-    coins.push({x:p.x,y:p.y,vx:Math.cos(a)*rnd(40,140),vy:Math.sin(a)*rnd(90,200),life:rnd(.5,1.0),t:0,r:rnd(3,6),hue:rnd(38,52)}); }
-  if(coins.length>240) coins.splice(0,coins.length-240);
-  if(!silent) Audio_.coin();
-}
-// 결제 펄스 사운드: 동시에 여러 좌석이 터져도 소음이 안 되도록 초당 횟수 제한
-let sndCd=0;
-function pulseSound(){ if(sndCd>0) return; sndCd=0.11; Audio_.blip(1046+rnd(-40,60),.05,'square',.07,120); }
-function doShake(v){ shake=Math.min(shake+v,16); }
-function doFlash(v){ flash=Math.min(flash+v,1); }
-
-/* =========================================================================
-   콤보/서빙
-   ========================================================================= */
-let combo=0, comboTimer=0; const comboEl=$('#combo');
-function serve(){
-  Audio_.resume();
-  combo++; comboTimer=2.2;
-  if(combo>G.maxCombo) G.maxCombo=combo;
-  G.clicks++;
-  const base=Math.max(S.ips, S.incomePerCust*3, 5);
-  const val=base*(0.9+combo*0.06);
-  gainMoney(val);
-  const seat= customers.length? pick(customers).seat : 0;
-  popMoney(seat, val, combo%5===0);
-  Audio_.serve(combo);
-  $('#serve-v').textContent='+'+fmtShort(val);
-  comboEl.textContent='COMBO x'+combo;
-  comboEl.style.opacity='1';
-  comboEl.style.transform='translateX(-50%) scale('+(1+Math.min(combo,30)*0.02)+')';
-  comboEl.style.color= combo>=30?'#ff2fb0':combo>=15?'#ff8a00':'#ffcf3f';
-  if(combo%10===0){ doShake(6); doFlash(.25); popText(W/2,H*0.5,'🔥 '+combo+' COMBO!','#ff2fb0',26); }
-  else doShake(1.5);
-  refreshHud();
-}
-
-/* =========================================================================
-   러시아워
-   ========================================================================= */
-let rush=null, rushCd=rnd(45,80);
-function maybeRush(dt){
-  if(rush){ rush.t-=dt; S.rushX=rush.x;
-    $('#rush').innerHTML='🔥 '+rush.emo+' '+rush.nm+' 수익 <b>x'+rush.x+'</b> · '+Math.ceil(rush.t)+'초';
-    if(rush.t<=0){ rush=null; S.rushX=1; $('#rush').classList.remove('on'); }
-    return;
-  }
-  S.rushX=1; rushCd-=dt;
-  if(rushCd<=0 && G.seats>=4){
-    const e=pick(RUSH_EVENTS); rush={x:e.x,t:e.t,nm:e.nm,emo:e.emo};
-    G.rushCount++;
-    $('#rush').classList.add('on');
-    Audio_.rush(); doFlash(.4); doShake(8);
-    toast('🔥','러시아워 발생!',e.nm+' · 수익 x'+e.x);
-    rushCd=rnd(60,110);
-  }
-}
-
-/* =========================================================================
-   업적/토스트
-   ========================================================================= */
-function toast(em,tt,td){
-  const el=document.createElement('div'); el.className='toast';
-  el.innerHTML='<div class="em">'+em+'</div><div><div class="tt">'+tt+'</div><div class="td">'+td+'</div></div>';
-  $('#toasts').appendChild(el);
-  setTimeout(()=>{ el.classList.add('out'); setTimeout(()=>el.remove(),400); }, 2600);
-}
-function checkAch(){
-  for(const a of ACHS){ if(!G.achGot[a.id] && a.chk(G,S)){
-    G.achGot[a.id]=1; Audio_.ach(); toast(a.emo,'도전과제 달성!',a.nm+' — '+a.d); doFlash(.2);
-  } }
-}
-
-/* =========================================================================
-   프랜차이즈 (프레스티지)
-   ========================================================================= */
-function starsGain(){ return Math.max(0, Math.floor(Math.pow(G.totalRun/1e6,0.5))); }
-function canFranchise(){ return starsGain()>=1; }
-function doFranchise(){
-  const gain=starsGain(); if(gain<1) return;
-  G.stars+=gain; G.franchise++;
-  G.money=5000; G.totalRun=0; G.seats=2; G.spec=0;
-  G.fac={}; G.mkt={}; G.staff={};
-  customers=[]; combo=0; comboEl.style.opacity='0'; rush=null; S.rushX=1; rushCd=rnd(45,80);
-  Audio_.prestige(); doFlash(.6); doShake(12);
-  closeModal();
-  toast('🎏','프랜차이즈 확장!','별점 +'+gain+' · 영구 수익 배수 상승');
-  layoutSeats(); recompute(); dispMoney=G.money; checkAch(); rebuildList(); refreshHud(); save();
-}
-
-/* =========================================================================
-   구매
-   ========================================================================= */
-let buyAmt=1;
-function affordSeat(maxN){ let n=0,base=G.seats,spent=0; while(n<maxN){ const c=Math.floor(120*Math.pow(1.17,base+n-2)*Math.pow(1.6,G.franchise)); if(spent+c>G.money) break; spent+=c; n++; } return n; }
-function affordUp(def,maxN){ let n=0,base=lvOf(mapOf(def),def.id),spent=0; while(n<maxN){ if(def.max&&base+n>=def.max)break; const c=upCost(def,base+n); if(spent+c>G.money)break; spent+=c; n++; } return n; }
-
-function buySeat(){
-  const want= buyAmt==='max'? 9999 : buyAmt;
-  let bought=0;
-  while(bought<want){ const c=seatCost(G.seats); if(G.money<c) break; G.money-=c; G.seats++; bought++; }
-  if(bought>0){ Audio_.buy(); doShake(2); popText(W/2,H*0.55,'+'+bought+' 좌석','#00e5ff',20); layoutSeats(); afterBuy(); }
-}
-function buySpec(){
-  const c=specCost(); if(!isFinite(c)||G.money<c) return;
-  G.money-=c; G.spec++;
-  Audio_.level(); doShake(5); doFlash(.3);
-  const t=SPEC_TIERS[G.spec];
-  popText(W/2,H*0.5,'⚡ '+t.nm,'#b14bff',22);
-  toast(t.emo,'PC 사양 업그레이드!',t.nm);
-  afterBuy();
-}
-function buyUp(map,def){
-  const want= buyAmt==='max'? 9999 : buyAmt;
-  let bought=0;
-  while(bought<want){ const lvl=lvOf(map,def.id); if(def.max&&lvl>=def.max) break;
-    const c=upCost(def,lvl); if(G.money<c) break; G.money-=c; map[def.id]=lvl+1; bought++; }
-  if(bought>0){ Audio_.buy(); doShake(1.5); afterBuy(); }
-}
-function afterBuy(){ recompute(); checkAch(); rebuildList(); refreshHud(); }
-
-/* =========================================================================
-   렌더링
-   ========================================================================= */
-const cvs=$('#floor'), ctx=cvs.getContext('2d');
-let W=0,H=0,DPR=1;
-function resize(){
-  DPR=Math.min(devicePixelRatio||1,2);
-  const r=cvs.getBoundingClientRect(); W=r.width||innerWidth; H=r.height||innerHeight;
-  cvs.width=Math.floor(W*DPR); cvs.height=Math.floor(H*DPR); ctx.setTransform(DPR,0,0,DPR,0,0);
-  layoutSeats();
-}
+/* =======================================================================
+   손님 & 빌런 시뮬 (canvas 좌표계 1280x720)
+   ======================================================================= */
+const CV_W=1280,CV_H=720;
+let customers=[]; // kind:'cust' | 'villain'
+let seatSlots=[]; // {x,y,w,h}
+const ENTRANCE={x:CV_W/2,y:CV_H-40}, COUNTER={x:110,y:120};
 function layoutSeats(){
-  seatSlots=[];
-  const n=G?G.seats:2;
-  const top=58, bottomPad=150, sidePad=14;
-  const availW=Math.max(W-sidePad*2,60), availH=Math.max(H-top-bottomPad,60);
-  let cols=Math.max(2,Math.round(Math.sqrt(n*availW/availH)));
-  cols=Math.max(cols, Math.ceil(n/8));
-  cols=Math.min(cols, 12, n);
-  if(cols<1) cols=1;
-  const rows=Math.ceil(n/cols);
-  const gapX=8, gapY=10;
-  let cw=(availW-(cols-1)*gapX)/cols;
-  let chH=(availH-(rows-1)*gapY)/rows;
-  cw=Math.min(cw, 96); chH=Math.min(chH, 108);
-  const gridW=cols*cw+(cols-1)*gapX;
-  const ox=(W-gridW)/2;
-  const gridH=rows*chH+(rows-1)*gapY;
-  const oy=top+Math.max(0,(availH-gridH)/2);
-  for(let i=0;i<n;i++){ const r=Math.floor(i/cols), c=i%cols;
-    seatSlots.push({x:ox+c*(cw+gapX), y:oy+r*(chH+gapY), w:cw, h:chH}); }
+  seatSlots=[];const n=S.seats;
+  const x0=210,y0=90,x1=CV_W-70,y1=CV_H-150;
+  const availW=x1-x0,availH=y1-y0;
+  let cols=Math.max(3,Math.round(Math.sqrt(n*availW/availH)));cols=Math.min(cols,12,Math.max(cols,Math.ceil(n/7)));
+  const rows=Math.ceil(n/cols);const gx=14,gy=16;
+  let cw=Math.min((availW-(cols-1)*gx)/cols,150),ch=Math.min((availH-(rows-1)*gy)/rows,150);
+  const gw=cols*cw+(cols-1)*gx,ox=x0+(availW-gw)/2,gh=rows*ch+(rows-1)*gy,oy=y0+Math.max(0,(availH-gh)/2);
+  for(let i=0;i<n;i++){const r=Math.floor(i/cols),c=i%cols;seatSlots.push({x:ox+c*(cw+gx),y:oy+r*(ch+gy),w:cw,h:ch});}
 }
-function roundRect(x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y);
-  ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
-  ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+function seatCenter(i){const s=seatSlots[i];if(!s)return{x:CV_W/2,y:CV_H/2};return{x:s.x+s.w/2,y:s.y+s.h*0.42};}
+function freeSeat(){const used=new Set();for(const c of customers)if(c.kind==='cust')used.add(c.seat);for(let i=0;i<S.seats;i++)if(!used.has(i))return i;return -1;}
 
-function drawFloor(time){
-  ctx.clearRect(0,0,W,H);
-  ctx.save(); ctx.globalAlpha=.5; ctx.strokeStyle='rgba(60,90,200,0.14)'; ctx.lineWidth=1;
-  const gs=38, off=(time*0.01)%gs;
-  for(let x=-off;x<W;x+=gs){ ctx.beginPath();ctx.moveTo(x,54);ctx.lineTo(x,H);ctx.stroke(); }
-  for(let y=54;y<H;y+=gs){ ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke(); }
-  ctx.restore();
+const CUSTHAIR=['#4da3ff','#ffcf3f','#a465ff','#38f0a6','#ff7ac4','#ff5b5b','#7fe0ff'];
+function spawnCustomer(seat){
+  const life=rand(11,22)*(1+lvOf(S.shop,'aircon')*0.02);
+  const spend=rand(0.85,1.35)*(1+lvOf(S.up,'pos')*0.04);
+  const p=seatCenter(seat);
+  customers.push({kind:'cust',seat,hair:pick(CUSTHAIR),spend,life,maxlife:life,
+    x:ENTRANCE.x,y:ENTRANCE.y,tx:p.x,ty:p.y+8,state:'walk',bob:Math.random()*6.28,pulse:rand(1.6,2.6),pulseMax:2,flash:0});
 }
-function drawSeat(i,time){
-  const s=seatSlots[i]; if(!s) return;
-  let occ=null; for(const c of customers) if(c.seat===i){ occ=c; break; }
-  const x=s.x,y=s.y,w=s.w,h=s.h;
-  const deskH=h*0.34, deskY=y+h*0.5;
-  const hue=(time*0.05 + i*40)%360;
-  const pf= occ&&occ.flash>0? occ.flash : 0;   // 결제 펄스 순간 반짝
-  const glowStrength= occ? (0.5+Math.min(G.spec,8)*0.06+pf*0.5) : 0.12;
-  const monW=w*0.62, monH=h*0.30, monX=x+(w-monW)/2, monY=y+h*0.06;
-  const grd=ctx.createRadialGradient(monX+monW/2,monY+monH/2,2,monX+monW/2,monY+monH/2,w*0.7);
-  grd.addColorStop(0,`hsla(${hue},100%,60%,${glowStrength})`); grd.addColorStop(1,'rgba(0,0,0,0)');
-  ctx.fillStyle=grd; ctx.fillRect(x-6,y-6,w+12,h+12);
-  roundRect(x+2,deskY,w-4,deskH,4); ctx.fillStyle='#14172e'; ctx.fill();
-  ctx.fillStyle='#1c2140'; ctx.fillRect(x+4,deskY,w-8,3);
-  roundRect(monX,monY,monW,monH,3);
-  ctx.fillStyle= occ? `hsl(${hue},90%,${18+Math.min(G.spec,8)*2}%)` : '#0c1024'; ctx.fill();
-  ctx.lineWidth=2; ctx.strokeStyle= occ? `hsla(${hue},100%,65%,.9)` : 'rgba(50,60,110,.6)'; ctx.stroke();
-  if(occ && occ.state==='play'){
-    ctx.save(); roundRect(monX+2,monY+2,monW-4,monH-4,2); ctx.clip();
-    for(let b=0;b<3;b++){ const bh=(Math.sin(time*0.006+i+b*2)*0.5+0.5)*(monH-6);
-      ctx.fillStyle=`hsla(${(hue+b*70)%360},100%,60%,.75)`;
-      ctx.fillRect(monX+4+b*(monW/3.4), monY+monH-2-bh, monW/5, bh); }
-    ctx.restore();
+function spawnVillain(def){
+  def=def||pick(VILLAINS.filter(v=>v.unlock<=S.level));if(!def)return;
+  // 목표: 좌석 근처 or 카운터(좀도둑)
+  let tx,ty;
+  if(def.id==='thief'){tx=COUNTER.x+40;ty=COUNTER.y+50;}
+  else{const s=pick(seatSlots)||{x:CV_W/2,y:CV_H/2,w:80,h:80};tx=s.x+s.w/2;ty=s.y+s.h/2;}
+  const troub=def.trouble*(1-lvOf(S.up,'shield')*0.04);
+  customers.push({kind:'villain',def,x:rand(CV_W*0.3,CV_W*0.7),y:CV_H-20,tx,ty,
+    state:'walk',trouble:troub,troubleMax:troub,bob:Math.random()*6.28,hitR:52});
+}
+let spawnCd=0,vilCd=rand(6,11);
+function updateAgents(dt){
+  // 손님 도착
+  const target=Math.min(S.seats,D.popCap);
+  let seatedCount=0;for(const c of customers)if(c.kind==='cust')seatedCount++;
+  spawnCd-=dt;
+  const rate=clamp(0.85-(S.staff.counter.n?S.staff.counter.lv*0.05:0)-D.evX*0.05,0.15,0.85);
+  if(seatedCount<target&&spawnCd<=0){const s=freeSeat();if(s>=0){spawnCustomer(s);spawnCd=rate/(D.evX>1?D.evX:1);}}
+  // 빌런 스폰
+  vilCd-=dt;
+  const vilBase=curEvent&&curEvent.def.vil?curEvent.def.vil:1;
+  if(vilCd<=0&&S.seats>=4){const avail=VILLAINS.filter(v=>v.unlock<=S.level);if(avail.length){for(let k=0;k<vilBase;k++)spawnVillain(pick(avail));}vilCd=rand(7,13)/(curEvent&&curEvent.def.id==='raid'?2.5:1);}
+
+  const incPer=D.perSeat*D.evX;
+  for(let i=customers.length-1;i>=0;i--){
+    const c=customers[i];c.bob+=dt*2.4;if(c.flash>0)c.flash-=dt*3;
+    if(c.kind==='cust'){
+      if(c.state==='walk'){const d=moveTo(c,dt,340);if(d){c.state='play';c.anim=0;}}
+      else if(c.state==='play'){
+        c.life-=dt;c.pulse-=dt;
+        if(c.pulse<=0){popMoney(c.x,c.y-c.__h*0+ -30,incPer*c.spend*c.pulseMax,false);coinBurst(c.x,c.y,2,true);pulseSnd();c.flash=1;c.pulseMax=rand(1.6,2.6);c.pulse=c.pulseMax;}
+        if(c.life<=0){c.state='leave';c.anim=0;const bill=incPer*c.spend*rand(1.4,2.4);gain(bill);popMoney(c.x,c.y-34,bill,true);coinBurst(c.x,c.y,6);addXP(2);S.stats.served++;}
+      } else if(c.state==='leave'){c.y-=40*dt;c.op=(c.op??1)-dt*2.2;if(c.op<=0)customers.splice(i,1);}
+    } else { // villain
+      if(c.state==='walk'){const d=moveTo(c,dt,300);if(d){c.state='trouble';}}
+      else if(c.state==='trouble'){
+        c.trouble-=dt;
+        if(Math.random()<dt*3){sparkAt(c.x,c.y-30,c.def.aura);}
+        if(c.trouble<=0){villainSucceeds(c);customers.splice(i,1);}
+      } else if(c.state==='leave'){c.y-=30*dt;c.op=(c.op??1)-dt*2;if(c.op<=0)customers.splice(i,1);}
+    }
   }
-  ctx.fillStyle='#222a4a'; ctx.fillRect(monX+monW/2-2,monY+monH,4,Math.max(0,deskY-(monY+monH)));
-  if(occ){
-    const bob=Math.sin(occ.bob)*2;
-    let cx=x+w/2, cy=deskY+deskH+2+bob, alpha=1;
-    if(occ.state==='enter'){ const p=occ.anim/0.5; cx=lerp(x-20,x+w/2,p); alpha=p; }
-    if(occ.state==='leave'){ const p=occ.anim/0.45; cy-=p*10; alpha=1-p; }
-    ctx.globalAlpha=Math.max(0,alpha);
-    roundRect(cx-w*0.16,cy-2,w*0.32,h*0.16,4); ctx.fillStyle='#2a1e3a'; ctx.fill();
-    ctx.fillStyle=occ.type.hair; roundRect(cx-w*0.12,cy-h*0.02,w*0.24,h*0.12,5); ctx.fill();
-    ctx.beginPath(); ctx.arc(cx,cy-h*0.05,Math.max(2,w*0.10),0,6.28); ctx.fillStyle='#f2c9a0'; ctx.fill();
-    if(G.spec>=2||lvOf(G.fac,'gaming')>0){ ctx.strokeStyle=occ.type.hair; ctx.lineWidth=2;
-      ctx.beginPath(); ctx.arc(cx,cy-h*0.05,Math.max(2,w*0.115),Math.PI*1.1,Math.PI*1.9); ctx.stroke(); }
-    ctx.globalAlpha=1;
-  }
+  // 자동 경비
+  if(S.staff.security.n){autoVCd-=dt;const iv=Math.max(2.5,9-0.55*S.staff.security.lv);if(autoVCd<=0){const v=nearestVillain(CV_W/2,CV_H/2,99999,true);if(v){handleVillain(v,true);}autoVCd=iv;}}
+}
+let autoVCd=3;
+function moveTo(c,dt,sp){const dx=c.tx-c.x,dy=c.ty-c.y,d=Math.hypot(dx,dy);if(d<4){c.x=c.tx;c.y=c.ty;return true;}const m=Math.min(d,sp*dt);c.x+=dx/d*m;c.y+=dy/d*m;return false;}
+
+function villainSucceeds(c){
+  const def=c.def;
+  S.rep=clamp(S.rep-def.rep,0,100);
+  if(def.steal>0){const loss=Math.min(S.money,D.ips*def.steal*8+D.perSeat*def.steal*20);S.money-=loss;if(loss>0)popText(c.x,c.y-30,'-'+fmtShort(loss),'#ff5566',30);}
+  else popText(c.x,c.y-30,'평판↓','#ff5566',26);
+  AU.bad();shakeAdd(7);flashRed();
+  toast('red',def.emo,def.nm+' 난동!',def.steal>0?'현금을 털렸어요…':'평판이 떨어졌어요…');
+  combo=0;hideCombo();refreshHUD();
+}
+function nearestVillain(x,y,maxD,urgentFirst){
+  let best=null,bd=Infinity;
+  for(const c of customers){if(c.kind!=='villain'||c.state==='leave')continue;
+    let score;if(urgentFirst)score=c.trouble; else{const d=Math.hypot(c.x-x,c.y-y);score=d;}
+    if(score<bd&&(urgentFirst||score<=maxD)){bd=score;best=c;}}
+  return best;
+}
+function handleVillain(c,auto){
+  if(!c||c.state==='leave')return;
+  c.state='leave';c.op=1;
+  const tipUp=1+lvOf(S.up,'tip')*0.1+lvOf(S.up,'cctv')*0.04;
+  if(!auto){combo++;comboTimer=2.2+lvOf(S.up,'combo')*0.25;if(combo>S.stats.bestCombo)S.stats.bestCombo=combo;}
+  const cmb=auto?1:(1+combo*0.06);
+  const reward=Math.max(D.perSeat*6,D.ips*0.6,50)*tipUp*cmb;
+  gain(reward);S.stats.vilHandled++;
+  S.rep=clamp(S.rep+ (1.2+lvOf(S.up,'cctv')*0.06*1),0,100);
+  addXP(auto?3:6);
+  popText(c.x,c.y-30,'+'+fmtShort(reward),'#38f0a6', auto?24:30);
+  coinBurst(c.x,c.y,auto?4:8);sparkAt(c.x,c.y-20,c.def.aura,14);
+  if(auto){AU.blip(500,.07,'triangle',.12,120);}
+  else{AU.hit(combo);shakeAdd(combo%5===0?5:2);showCombo();}
+  refreshHUD();
+}
+/* combo ui */
+let combo=0,comboTimer=0;
+function showCombo(){const el=$('#comboPop');el.classList.remove('show','mega');void el.offsetWidth;el.classList.add('show');if(combo>=15)el.classList.add('mega');el.innerHTML=combo+'<small>COMBO</small>';if(combo>0&&combo%10===0){$('#stageWrap').classList.add('fever');setTimeout(()=>$('#stageWrap').classList.remove('fever'),1200);}}
+function hideCombo(){$('#comboPop').classList.remove('show');}
+
+/* =======================================================================
+   돈 / 파티클 / 이펙트
+   ======================================================================= */
+function gain(v){if(v<=0)return;S.money+=v;S.total+=v;S.totalRun+=v;S.stats.earned+=v;$('#hudMoney').classList.add('pulse');}
+let floaters=[],coins=[],sparks=[],shake=0,redFlash=0;
+function popMoney(x,y,amt,big){floaters.push({x:x+rand(-6,6),y,vy:big?-58:-40,life:big?1.1:.75,t:0,txt:'+'+fmtShort(amt),col:big?'#ffcf3f':'#8affd0',size:big?20:14});if(floaters.length>70)floaters.splice(0,floaters.length-70);}
+function popText(x,y,txt,col,size){floaters.push({x,y,vy:-46,life:1.1,t:0,txt,col,size});}
+function coinBurst(x,y,n,silent){for(let i=0;i<n;i++){const a=rand(-2.4,-.7);coins.push({x,y,vx:Math.cos(a)*rand(50,160),vy:Math.sin(a)*rand(100,230),life:rand(.5,1),t:0,r:rand(3,6),hue:rand(38,52)});}if(coins.length>260)coins.splice(0,coins.length-260);if(!silent)AU.coin();}
+function sparkAt(x,y,col,n){n=n||3;for(let i=0;i<n;i++){const a=rand(0,6.28);sparks.push({x,y,vx:Math.cos(a)*rand(40,140),vy:Math.sin(a)*rand(40,140)-30,life:rand(.3,.6),t:0,col});}if(sparks.length>200)sparks.splice(0,sparks.length-200);}
+function shakeAdd(v){shake=Math.min(shake+v,16);}
+function flashRed(){redFlash=1;$('#dangerVig').classList.add('on');}
+let pulseSndCd=0;function pulseSnd(){if(pulseSndCd>0)return;pulseSndCd=.11;AU.blip(1040+rand(-40,60),.05,'square',.06,120);}
+
+/* =======================================================================
+   렌더
+   ======================================================================= */
+const cvs=$('#game'),ctx=cvs.getContext('2d');
+function roundRect(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+function drawFloor(t){
+  ctx.clearRect(0,0,CV_W,CV_H);
+  const g=ctx.createLinearGradient(0,0,0,CV_H);g.addColorStop(0,'#10152e');g.addColorStop(1,'#0a0c1c');ctx.fillStyle=g;ctx.fillRect(0,0,CV_W,CV_H);
+  ctx.save();ctx.globalAlpha=.4;ctx.strokeStyle='rgba(60,90,200,.16)';ctx.lineWidth=1;const gs=48,off=(t*0.012)%gs;
+  for(let x=-off;x<CV_W;x+=gs){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,CV_H);ctx.stroke();}
+  for(let y=0;y<CV_H;y+=gs){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(CV_W,y);ctx.stroke();}ctx.restore();
+  // 카운터
+  roundRect(COUNTER.x-70,COUNTER.y-40,180,86,10);ctx.fillStyle='#171d3a';ctx.fill();ctx.strokeStyle='rgba(34,224,255,.5)';ctx.lineWidth=2;ctx.stroke();
+  ctx.font='30px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('🧾',COUNTER.x,COUNTER.y+3);ctx.font='12px sans-serif';ctx.fillStyle='#8b95c7';ctx.fillText('카운터',COUNTER.x+18,COUNTER.y+30);
+  // 입구
+  ctx.strokeStyle='rgba(56,240,166,.4)';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(ENTRANCE.x-70,CV_H-6);ctx.lineTo(ENTRANCE.x+70,CV_H-6);ctx.stroke();
+}
+function drawSeat(i,t){
+  const s=seatSlots[i];if(!s)return;let occ=null;for(const c of customers)if(c.kind==='cust'&&c.seat===i){occ=c;break;}
+  const x=s.x,y=s.y,w=s.w,h=s.h;const deskH=h*0.32,deskY=y+h*0.52;
+  const hue=(t*0.05+i*40)%360;const pf=occ&&occ.flash>0?occ.flash:0;const glow=occ&&occ.state==='play'?(0.5+Math.min(S.spec,8)*0.06+pf*0.5):0.12;
+  const mW=w*0.6,mH=h*0.3,mX=x+(w-mW)/2,mY=y+h*0.05;
+  const grd=ctx.createRadialGradient(mX+mW/2,mY+mH/2,2,mX+mW/2,mY+mH/2,w*0.75);grd.addColorStop(0,`hsla(${hue},100%,60%,${glow})`);grd.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=grd;ctx.fillRect(x-8,y-8,w+16,h+16);
+  roundRect(x+2,deskY,w-4,deskH,5);ctx.fillStyle='#161a34';ctx.fill();
+  roundRect(mX,mY,mW,mH,4);ctx.fillStyle=occ&&occ.state==='play'?`hsl(${hue},90%,${18+Math.min(S.spec,8)*2}%)`:'#0c1024';ctx.fill();
+  ctx.lineWidth=2;ctx.strokeStyle=occ&&occ.state==='play'?`hsla(${hue},100%,66%,.9)`:'rgba(50,60,110,.55)';ctx.stroke();
+  if(occ&&occ.state==='play'){ctx.save();roundRect(mX+2,mY+2,mW-4,mH-4,2);ctx.clip();for(let b=0;b<3;b++){const bh=(Math.sin(t*0.006+i+b*2)*.5+.5)*(mH-6);ctx.fillStyle=`hsla(${(hue+b*70)%360},100%,60%,.75)`;ctx.fillRect(mX+4+b*(mW/3.4),mY+mH-2-bh,mW/5,bh);}ctx.restore();}
+  ctx.fillStyle='#222a4a';ctx.fillRect(mX+mW/2-2,mY+mH,4,Math.max(0,deskY-(mY+mH)));
+}
+function drawPerson(c){
+  const t=c;const w=44;const bob=Math.sin(t.bob)*2;
+  let x=t.x,y=t.y+bob,alpha=t.op??1;
+  ctx.globalAlpha=Math.max(0,alpha);
+  // 의자
+  roundRect(x-16,y-2,32,20,4);ctx.fillStyle='#2a1e3a';ctx.fill();
+  // 몸
+  ctx.fillStyle=t.hair;roundRect(x-13,y-4,26,15,5);ctx.fill();
+  // 머리
+  ctx.beginPath();ctx.arc(x,y-9,10,0,6.28);ctx.fillStyle='#f2c9a0';ctx.fill();
+  if(S.spec>=2||lvOf(S.shop,'gear')>0){ctx.strokeStyle=t.hair;ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(x,y-9,12,Math.PI*1.1,Math.PI*1.9);ctx.stroke();}
+  ctx.globalAlpha=1;
+}
+function drawVillain(c,t){
+  const x=c.x,y=c.y,bob=Math.sin(c.bob)*3;const alpha=c.op??1;const urgent=c.state==='trouble'&&c.trouble<c.troubleMax*0.35;
+  ctx.globalAlpha=Math.max(0,alpha);
+  // 오라
+  const pr=(Math.sin(t*0.01)*.5+.5);
+  ctx.beginPath();ctx.arc(x,y-8,30+pr*5,0,6.28);ctx.fillStyle=c.def.aura+ (urgent?'55':'22');if(ctx.fillStyle.length>9)ctx.fillStyle=c.def.aura;ctx.globalAlpha=(c.op??1)*(urgent?.4:.22);ctx.fill();ctx.globalAlpha=Math.max(0,alpha);
+  // 몸(빨간 후드)
+  roundRect(x-15,y-8,30,22,7);ctx.fillStyle=urgent?'#ff3b52':'#c02a3a';ctx.fill();
+  // 이모지 얼굴
+  ctx.font='30px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(c.def.emo,x,y-16+bob*0.3);
+  // 난동 타이머 링
+  if(c.state==='trouble'){const p=clamp(c.trouble/c.troubleMax,0,1);ctx.beginPath();ctx.arc(x,y-16,26,-Math.PI/2,-Math.PI/2+p*6.283);ctx.strokeStyle=urgent?'#ff3b52':'#ffcf3f';ctx.lineWidth=4;ctx.stroke();
+    ctx.beginPath();ctx.arc(x,y-16,26,0,6.283);ctx.strokeStyle='rgba(255,255,255,.12)';ctx.lineWidth=4;ctx.stroke();}
+  // 느낌표
+  if(urgent){ctx.font='900 20px sans-serif';ctx.fillStyle='#fff';ctx.fillText('❗',x+22,y-30);}
+  ctx.globalAlpha=1;
 }
 function drawParticles(dt){
-  for(let i=coins.length-1;i>=0;i--){ const c=coins[i]; c.t+=dt; c.vy+=380*dt; c.x+=c.vx*dt; c.y+=c.vy*dt;
-    if(c.t>=c.life){ coins.splice(i,1); continue; }
-    const a=1-c.t/c.life; ctx.save(); ctx.globalAlpha=a;
-    ctx.beginPath(); ctx.arc(c.x,c.y,c.r,0,6.28); ctx.fillStyle=`hsl(${c.hue},95%,58%)`; ctx.fill();
-    ctx.strokeStyle=`hsl(${c.hue},90%,72%)`; ctx.lineWidth=1; ctx.stroke(); ctx.restore();
-  }
-  ctx.textAlign='center'; ctx.textBaseline='middle';
-  for(let i=floaters.length-1;i>=0;i--){ const f=floaters[i]; f.t+=dt; f.y+=f.vy*dt; f.vy*=0.96;
-    if(f.t>=f.life){ floaters.splice(i,1); continue; }
-    const a=1-Math.pow(f.t/f.life,2); ctx.save(); ctx.globalAlpha=a;
-    ctx.font='900 '+f.size+'px -apple-system,sans-serif';
-    ctx.fillStyle='rgba(0,0,0,.5)'; ctx.fillText(f.txt,f.x+1,f.y+1);
-    ctx.fillStyle=f.col; ctx.fillText(f.txt,f.x,f.y); ctx.restore();
-  }
+  for(let i=coins.length-1;i>=0;i--){const c=coins[i];c.t+=dt;c.vy+=420*dt;c.x+=c.vx*dt;c.y+=c.vy*dt;if(c.t>=c.life){coins.splice(i,1);continue;}ctx.save();ctx.globalAlpha=1-c.t/c.life;ctx.beginPath();ctx.arc(c.x,c.y,c.r,0,6.28);ctx.fillStyle=`hsl(${c.hue},95%,58%)`;ctx.fill();ctx.restore();}
+  for(let i=sparks.length-1;i>=0;i--){const s=sparks[i];s.t+=dt;s.x+=s.vx*dt;s.y+=s.vy*dt;s.vy+=120*dt;if(s.t>=s.life){sparks.splice(i,1);continue;}ctx.save();ctx.globalAlpha=1-s.t/s.life;ctx.fillStyle=s.col;ctx.fillRect(s.x-2,s.y-2,4,4);ctx.restore();}
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  for(let i=floaters.length-1;i>=0;i--){const f=floaters[i];f.t+=dt;f.y+=f.vy*dt;f.vy*=0.96;if(f.t>=f.life){floaters.splice(i,1);continue;}ctx.save();ctx.globalAlpha=1-Math.pow(f.t/f.life,2);ctx.font='900 '+f.size+'px sans-serif';ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillText(f.txt,f.x+1,f.y+1);ctx.fillStyle=f.col;ctx.fillText(f.txt,f.x,f.y);ctx.restore();}
 }
 
-/* =========================================================================
+/* =======================================================================
    메인 루프
-   ========================================================================= */
-let running=false, lastFrame=now(), accT=0;
+   ======================================================================= */
+let running=false,lastFrame=now(),accT=0,accSave=0;
+let curEvent=null,eventCd=rand(30,55);
+function tickEvent(dt){
+  if(curEvent){curEvent.t-=dt;D.evX=curEvent.def.x;$('#eventBanner').querySelector('em')&&($('#eventBanner').querySelector('em').textContent=Math.ceil(curEvent.t)+'초');
+    if(curEvent.t<=0){curEvent=null;D.evX=1;$('#eventBanner').classList.add('hidden');}return;}
+  D.evX=1;eventCd-=dt;
+  if(eventCd<=0&&S.seats>=5){const e=pick(EVENTS);curEvent={def:e,t:e.dur};$('#eventBanner').innerHTML=e.nm+' <em>'+e.dur+'초</em>';$('#eventBanner').classList.remove('hidden');AU.event();shakeAdd(6);toast('mag','🎉','이벤트!',e.nm.replace(/^[^ ]+ /,'')+' · '+e.desc);eventCd=rand(45,80);}
+}
+function tickClock(dt){
+  S.tmin+=dt*(1440/300); // 하루=300초
+  if(S.tmin>=1440){S.tmin-=1440;S.day++;checkQuest();}
+  const hh=Math.floor(S.tmin/60),mm=Math.floor(S.tmin%60);
+  $('#timeLabel').textContent=pad2(hh)+':'+pad2(mm);
+  $('#clockIco').textContent=(hh>=6&&hh<18)?'☀️':'🌙';
+  $('#dayLabel').textContent=S.day+'일차';
+}
 function loop(){
-  if(!running) return;
-  const t=now(); let dt=(t-lastFrame)/1000; lastFrame=t; dt=Math.min(dt,0.1);
-  if(sndCd>0) sndCd-=dt;
-  maybeRush(dt); recompute(); updateCustomers(dt); gainMoney(S.ips*dt);
-  if(comboTimer>0){ comboTimer-=dt; if(comboTimer<=0){ combo=0; comboEl.style.opacity='0'; } }
-  shake*=Math.pow(0.001,dt); if(shake<0.2) shake=0;
-  flash*=Math.pow(0.02,dt); if(flash<0.01) flash=0;
-  ctx.save();
-  if(shake>0) ctx.translate(rnd(-shake,shake),rnd(-shake,shake));
-  drawFloor(t);
-  for(let i=0;i<seatSlots.length;i++) drawSeat(i,t);
-  drawParticles(dt);
-  ctx.restore();
-  if(flash>0){ ctx.save(); ctx.globalAlpha=flash*0.5; ctx.fillStyle='#fff'; ctx.fillRect(0,0,W,H); ctx.restore(); }
-  fastHud();
-  accT+=dt; if(accT>0.5){ accT=0; checkAch(); refreshHud(); autoSaveTick(); refreshListLive(); }
+  if(!running)return;const t=now();let dt=(t-lastFrame)/1000;lastFrame=t;dt=Math.min(dt,0.1);
+  if(pulseSndCd>0)pulseSndCd-=dt;
+  tickEvent(dt);tickClock(dt);recompute();updateAgents(dt);gain(D.ips*dt);addXP(D.ips*dt*0.004);
+  // rep 자연 회복(청소알바)
+  if(S.staff.clean.n)S.rep=clamp(S.rep+dt*(0.15+S.staff.clean.lv*0.05),0,100);
+  if(comboTimer>0){comboTimer-=dt;if(comboTimer<=0){combo=0;hideCombo();}}
+  shake*=Math.pow(0.0015,dt);if(shake<0.2)shake=0;
+  redFlash*=Math.pow(0.02,dt);if(redFlash<0.02){redFlash=0;$('#dangerVig').classList.remove('on');}
+  // render
+  ctx.save();if(shake>0)ctx.translate(rand(-shake,shake),rand(-shake,shake));
+  drawFloor(t);for(let i=0;i<seatSlots.length;i++)drawSeat(i,t);
+  // 사람들: 좌석 손님 먼저, 그 위 걷는 손님/빌런
+  for(const c of customers)if(c.kind==='cust')drawPerson(c);
+  for(const c of customers)if(c.kind==='villain')drawVillain(c,t);
+  drawParticles(dt);ctx.restore();
+  // HUD 숫자 fast
+  fastHUD();
+  // 위험 표시 버튼
+  const vcount=customers.reduce((a,c)=>a+(c.kind==='villain'&&c.state==='trouble'?1:0),0);
+  const ab=$('#actBtn');if(vcount>0)ab.classList.add('hot');else ab.classList.remove('hot');
+  accT+=dt;if(accT>0.5){accT=0;checkQuest();checkAch();refreshHUD();refreshListLive();}
+  accSave+=dt;if(accSave>12){accSave=0;save();}
   requestAnimationFrame(loop);
 }
 
-/* =========================================================================
-   HUD / UI
-   ========================================================================= */
+/* =======================================================================
+   HUD / 리스트
+   ======================================================================= */
 let dispMoney=0;
-function fastHud(){
-  dispMoney=lerp(dispMoney,G.money,0.25);
-  if(Math.abs(dispMoney-G.money)<1) dispMoney=G.money;
-  $('#money').textContent=fmt(dispMoney);
-  $('#ips').textContent=fmt(S.ips);
-  $('#occ').textContent=S.occ+'/'+G.seats;
+function fastHUD(){dispMoney=lerp(dispMoney,S.money,0.25);if(Math.abs(dispMoney-S.money)<1)dispMoney=S.money;$('#money').textContent=fmtMoney(dispMoney);}
+function refreshHUD(){
+  $('#level').textContent=S.level;const need=xpForLevel(S.level);$('#xpfill').style.width=clamp(S.xp/need*100,0,100)+'%';$('#xptxt').textContent=Math.floor(S.xp)+'/'+need;
+  $('#repLabel').textContent=Math.floor(S.rep);
+  const qb=$('#badgeStaff');
 }
-function refreshHud(){
-  $('#c-lv').textContent=branchLevel();
-  $('#c-pop').textContent=fmtShort(S.popCap);
-  $('#c-star').textContent=G.stars;
-}
+$('#hudMoney').addEventListener('animationend',()=>$('#hudMoney').classList.remove('pulse'));
 
-const TABS=[
-  {id:'seat', ic:'🪑', nm:'좌석'},
-  {id:'spec', ic:'⚡', nm:'사양'},
-  {id:'fac',  ic:'🍜', nm:'시설'},
-  {id:'mkt',  ic:'📣', nm:'홍보'},
-  {id:'staff',ic:'🧑‍🍳', nm:'알바'},
-  {id:'fr',   ic:'🎏', nm:'확장'},
-  {id:'ach',  ic:'🏆', nm:'업적'},
-];
-let curTab='seat';
-function buildTabs(){
-  const el=$('#tabs'); el.innerHTML='';
-  for(const t of TABS){ const d=document.createElement('div');
-    d.className='tab'+(t.id===curTab?' on':''); d.dataset.id=t.id;
-    d.innerHTML='<span class="ic">'+t.ic+'</span>'+t.nm+'<span class="badge" data-badge="'+t.id+'"></span>';
-    d.onclick=()=>{ curTab=t.id; buildTabs(); rebuildList(); Audio_.click(); };
-    el.appendChild(d);
-  }
-  markTabBadge();
+let curTab='seat',buyAmt=1;
+const SHOP_TABS=['seat','shop','up'];
+function switchTab(id){curTab=id;$$('#tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));buildTab();AU.click();}
+$$('#tabs button').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
+
+function buyBar(){return'<div class="qtyChips">'+['1','10','max'].map(a=>`<button class="${(''+buyAmt===a)?'on':''}" data-amt="${a}">${a==='max'?'MAX':'x'+a}</button>`).join('')+'</div>';}
+function bindBuyBar(){$$('.qtyChips button').forEach(b=>b.onclick=()=>{const a=b.dataset.amt;buyAmt=a==='max'?'max':parseInt(a);AU.click();buildTab();});}
+function card(o){
+  const can=!o.locked&&!o.max&&o.affordN>0;const d=document.createElement('div');d.className='card'+(o.locked?' locked':'');
+  let btn;if(o.max)btn=`<button class="btn gold" disabled style="width:100%">MAX</button>`;
+  else if(o.locked)btn=`<button class="btn" disabled style="width:100%">🔒 Lv.${o.reqLv} 해금</button>`;
+  else btn=`<button class="btn wide${can?'':' '}" ${can?'':'disabled'}>${o.affordN>1?('x'+o.affordN+' '):''}${o.btn||'구매'} · ${fmtShort(o.cost)}원</button>`;
+  d.innerHTML=`<h4>${o.emo} ${o.nm}${o.lv!=null?`<span class="lvtag">Lv ${o.lv}</span>`:''}</h4><div class="desc">${o.desc}</div>${o.eff?`<div class="eff">${o.eff}</div>`:''}${btn}${o.prog!=null?`<div class="fillbar" style="width:${o.prog*100}%"></div>`:''}`;
+  if(can){const b=d.querySelector('button');b.onclick=e=>{e.stopPropagation();o.onbuy();};}
+  return d;
 }
-function markTabBadge(){
-  const frBadge=document.querySelector('[data-badge="fr"]');
-  if(frBadge){ if(canFranchise()){ frBadge.classList.add('on'); frBadge.textContent='!'; } else frBadge.classList.remove('on'); }
-}
-function buyBar(){
-  return '<div class="buyamt">'+['1','10','max'].map(a=>`<div class="b${(''+buyAmt===a)?' on':''}" data-amt="${a}">${a==='max'?'MAX':'x'+a}</div>`).join('')+'</div>';
-}
-function bindBuyBar(){
-  document.querySelectorAll('.buyamt .b').forEach(b=>b.onclick=()=>{
-    const a=b.dataset.amt; buyAmt= a==='max'?'max':parseInt(a); Audio_.click(); rebuildList();
-  });
-}
-function itemCard({emo,nm,lv,ds,ef,cost,affordN,max,onbuy,locked,lockmsg,progress}){
-  const can= !locked && !max && affordN>0;
-  const div=document.createElement('div');
-  div.className='item'+(can?' buyable':'')+(max?' max':'');
-  let buyHtml;
-  if(max) buyHtml='<div class="buy maxed">MAX</div>';
-  else if(locked) buyHtml='<div class="buy locked">'+(lockmsg||'잠김')+'</div>';
-  else buyHtml='<div class="buy">'+ (affordN>1?('x'+affordN+' '):'') +'구매<span class="c">'+fmtShort(cost)+'원</span></div>';
-  div.innerHTML='<div class="emo">'+emo+'</div>'+
-    '<div class="mid"><div class="nm">'+nm+(lv!=null?' <span class="lvpill">Lv '+lv+'</span>':'')+'</div>'+
-    '<div class="ds">'+ds+'</div>'+(ef?'<div class="ef">'+ef+'</div>':'')+'</div>'+
-    buyHtml+ (progress!=null?'<div class="fill" style="width:'+(progress*100)+'%"></div>':'');
-  if(!max&&!locked){ const btn=div.querySelector('.buy'); btn.onclick=e=>{e.stopPropagation(); onbuy();}; div.onclick=onbuy; }
-  return div;
-}
-function mapOf(def){ if(FACILITIES.includes(def))return G.fac; if(MARKETING.includes(def))return G.mkt; return G.staff; }
-function effLabel(def){
-  const lvl=lvOf(mapOf(def),def.id);
-  if(def.eff==='inc') return '현재 매출 +'+Math.round(lvl*def.per*100)+'%';
-  if(def.eff==='pop') return '현재 인기도 +'+fmtShort(lvl*def.per);
-  if(def.eff==='auto')return '자동화 Lv '+(Math.round(lvl*def.per*10)/10);
-  if(def.eff==='off') return '오프라인 효율 +'+Math.round(lvl*def.per*100)+'%';
-  return '';
-}
-function renderUp(L,map,def){
-  const lvl=lvOf(map,def.id); const maxed=def.max&&lvl>=def.max;
-  const c=upCost(def,lvl);
-  const aff=affordUp(def, buyAmt==='max'?9999:buyAmt);
-  L.appendChild(itemCard({emo:def.emo,nm:def.nm,lv:lvl,ds:def.desc,ef:effLabel(def),
-    cost:c, affordN:maxed?0:Math.max(aff,G.money>=c?1:0), max:maxed,
-    progress:def.max? lvl/def.max : null, onbuy:()=>buyUp(map,def)}));
-}
-function rebuildList(){
-  const L=$('#list'); L.innerHTML=''; markTabBadge();
+function affordCount(costFn,maxN,lvStart){let n=0,spent=0;while(n<maxN){const c=costFn(lvStart+n);if(S.money<spent+c)break;spent+=c;n++;}return n;}
+
+function buildTab(){
+  const L=$('#tabContent');L.innerHTML='';
   if(curTab==='seat'){
-    L.insertAdjacentHTML('beforeend','<div class="hd">💺 <b>좌석을 늘려</b> 더 많은 손님을 받으세요. 손님이 앉을수록 초당 수익이 올라갑니다.</div>');
+    L.insertAdjacentHTML('beforeend','<div class="hd">🪑 <b>좌석</b>을 늘리고 <b>PC 사양</b>을 올려 초당 수익을 폭발시키세요.</div>');
     L.insertAdjacentHTML('beforeend',buyBar());
-    const c1=seatCost(G.seats);
-    const aff=affordSeat(buyAmt==='max'?9999:buyAmt);
-    L.appendChild(itemCard({emo:'🪑',nm:'좌석 증설',lv:G.seats,
-      ds:'현재 '+G.seats+'석 · 수용 인기도 '+fmtShort(S.popCap),
-      ef:'좌석당 +'+fmtShort(S.incomePerCust)+'원/초 (착석 시)',
-      cost:c1, affordN:Math.max(aff, G.money>=c1?1:0), onbuy:buySeat}));
-    if(S.popCap<G.seats) L.insertAdjacentHTML('beforeend','<div class="hd">⚠️ 좌석보다 <b>인기도가 낮아</b> 빈자리가 있어요. <b>홍보 탭</b>에서 인기도를 올리면 손님이 꽉 찹니다!</div>');
+    // 좌석
+    const c1=seatCost(S.seats),aff=affordCount(seatCost,buyAmt==='max'?999:buyAmt,S.seats);
+    L.appendChild(card({emo:'🪑',nm:'좌석 증설',lv:S.seats,desc:`현재 ${S.seats}석 · 수용 인기도 ${fmtShort(D.popCap)}`,
+      eff:`좌석당 +${fmtShort(D.perSeat)}원/초 (착석 시)`,cost:c1,affordN:Math.max(aff,S.money>=c1?1:0),btn:'증설',onbuy:buySeat}));
+    if(D.popCap<S.seats)L.insertAdjacentHTML('beforeend','<div class="hd">⚠️ 인기도가 좌석보다 낮아 빈자리가 있어요. <b>매점 탭</b>의 홍보로 인기도를 올리세요!</div>');
+    // 사양
+    L.insertAdjacentHTML('beforeend','<div class="sectionTitle">⚡ PC 사양 (전 좌석 공통)</div>');
+    const cur=SPECS[S.spec],nxt=SPECS[S.spec+1];
+    L.appendChild(card({emo:cur.emo,nm:'현재: '+cur.nm,lv:S.spec+1,desc:cur.desc,eff:'수익 배수 x'+cur.mult,cost:0,affordN:0,max:true}));
+    if(nxt){const locked=S.level<nxt.unlock,c=specCost();
+      L.appendChild(card({emo:nxt.emo,nm:'업그레이드 → '+nxt.nm,desc:nxt.desc,eff:`수익 배수 x${cur.mult} → <b>x${nxt.mult}</b>`,
+        cost:c,affordN:S.money>=c?1:0,locked,reqLv:nxt.unlock,btn:'사양 UP',onbuy:buySpec}));}
+    else L.insertAdjacentHTML('beforeend','<div class="hd">👑 <b>최고 사양 달성!</b> 갓-PC의 경지.</div>');
     bindBuyBar();
   }
-  else if(curTab==='spec'){
-    L.insertAdjacentHTML('beforeend','<div class="hd">⚡ <b>PC 사양</b>을 올리면 <b>모든 좌석</b>의 초당 수익 배수가 폭발적으로 증가합니다.</div>');
-    const cur=SPEC_TIERS[G.spec], nxt=SPEC_TIERS[G.spec+1];
-    L.appendChild(itemCard({emo:cur.emo,nm:'현재: '+cur.nm,lv:G.spec+1,ds:cur.desc,ef:'수익 배수 x'+cur.mult,cost:0,affordN:0,max:true}));
-    if(nxt){ const c=specCost();
-      L.appendChild(itemCard({emo:nxt.emo,nm:'업그레이드 → '+nxt.nm,ds:nxt.desc,
-        ef:'수익 배수 x'+cur.mult+' → <b>x'+nxt.mult+'</b>',cost:c,affordN:G.money>=c?1:0,onbuy:buySpec}));
-    } else L.insertAdjacentHTML('beforeend','<div class="hd">👑 <b>최고 사양 달성!</b> 갓-PC의 경지에 올랐습니다.</div>');
-  }
-  else if(curTab==='fac'){
-    L.insertAdjacentHTML('beforeend','<div class="hd">🍜 <b>시설·메뉴</b>로 매출 배수와 자동화를 강화하세요.</div>');
+  else if(curTab==='shop'){
+    L.insertAdjacentHTML('beforeend','<div class="hd">🍜 <b>매점·시설</b>로 매출을, <b>홍보</b>로 인기도(손님 수)를 올리세요.</div>');
     L.insertAdjacentHTML('beforeend',buyBar());
-    for(const f of FACILITIES) renderUp(L,G.fac,f);
-    bindBuyBar();
-  }
-  else if(curTab==='mkt'){
-    L.insertAdjacentHTML('beforeend','<div class="hd">📣 <b>홍보</b>로 인기도를 올려 빈 좌석을 손님으로 꽉 채우세요.</div>');
-    L.insertAdjacentHTML('beforeend',buyBar());
-    for(const m of MARKETING) renderUp(L,G.mkt,m);
+    L.insertAdjacentHTML('beforeend','<div class="sectionTitle">🍜 매점·시설</div>');
+    for(const f of SHOP)renderUp(L,S.shop,f,facCost);
+    L.insertAdjacentHTML('beforeend','<div class="sectionTitle">📣 홍보</div>');
+    for(const m of PROMO)renderUp(L,S.promo,m,facCost);
     bindBuyBar();
   }
   else if(curTab==='staff'){
-    L.insertAdjacentHTML('beforeend','<div class="hd">🧑‍🍳 <b>알바·직원</b>을 고용해 자동화와 오프라인 수익을 강화하세요.</div>');
+    L.insertAdjacentHTML('beforeend','<div class="hd">👥 <b>알바</b>를 고용해 자동화하세요. <b>경비원</b>은 빌런을 자동 처리(콤보는 직접 탭!).</div>');
+    for(const def of STAFF)renderStaff(L,def);
+  }
+  else if(curTab==='up'){
+    L.insertAdjacentHTML('beforeend','<div class="hd">⬆️ <b>강화</b>로 전역 배수·빌런 보상·평판을 키우세요.</div>');
     L.insertAdjacentHTML('beforeend',buyBar());
-    for(const s of STAFF) renderUp(L,G.staff,s);
+    for(const u of UPS)renderUpgrade(L,u);
     bindBuyBar();
   }
-  else if(curTab==='fr') renderFranchise(L);
-  else if(curTab==='ach') renderAch(L);
+  else if(curTab==='info')buildInfo(L);
 }
-function renderFranchise(L){
-  const gain=starsGain();
-  const box=document.createElement('div'); box.className='prestige-box';
-  box.innerHTML=
-    '<div class="big">프랜차이즈 확장 시 획득</div>'+
-    '<div class="gain">★ '+gain+' <small>별점</small></div>'+
-    '<div class="note">현재까지 별점 <b style="color:var(--gold)">'+G.stars+'개</b> · 프랜차이즈 <b>'+G.franchise+'호점</b><br>'+
-      '별점 1개당 <b style="color:var(--good)">영구 +3% 수익</b> · 확장 시 <b>좌석당 수익 x1.5</b><br>'+
-      '<span style="color:var(--dim)">확장하면 좌석·사양·시설은 초기화됩니다.</span></div>';
-  const btn=document.createElement('button'); btn.className='bigbtn';
-  btn.textContent= gain>=1? ('🎏 '+(G.franchise+1)+'호점 오픈 (별점 +'+gain+')') : '별점 1개 이상 모아야 확장 가능';
-  btn.disabled=gain<1; btn.onclick=()=>confirmFranchise(gain);
-  box.appendChild(btn);
-  box.insertAdjacentHTML('beforeend','<div class="note" style="margin-top:14px">💡 누적 수익이 많을수록 별점을 더 얻습니다. 벽에 막히면 확장하고 배수로 빠르게 재성장!</div>');
-  L.appendChild(box);
+function renderUp(L,map,def,costFn){
+  const l=lvOf(map,def.id),maxed=def.max&&l>=def.max,locked=S.level<def.unlock;
+  const c=costFn(def,l);let aff=0;{let n=0,base=l,spent=0,mx=buyAmt==='max'?999:buyAmt;while(n<mx){if(def.max&&base+n>=def.max)break;const cc=costFn(def,base+n);if(S.money<spent+cc)break;spent+=cc;n++;}aff=n;}
+  const effTxt=def.eff==='inc'?`현재 매출 +${Math.round(l*def.per*100)}%`:`현재 인기도 +${fmtShort(l*def.per)}`;
+  L.appendChild(card({emo:def.emo,nm:def.nm,lv:l,desc:def.desc,eff:effTxt,cost:c,affordN:maxed?0:Math.max(aff,S.money>=c?1:0),
+    max:maxed,locked,reqLv:def.unlock,prog:def.max?l/def.max:null,onbuy:()=>buyUp(map,def,costFn)}));
 }
-function confirmFranchise(gain){
-  openModal(`<div class="em">🎏</div><h2>${G.franchise+1}호점 오픈?</h2>
-    <div class="earn">★ +${gain}</div>
-    <p>현재 지점을 정리하고 프랜차이즈를 확장합니다.<br>별점 <b>${gain}개</b>를 얻어 <b>영구 수익 배수</b>가 상승해요.<br>좌석·사양·시설은 초기화됩니다.</p>
-    <button class="bigbtn" id="mFr">확장하고 대박나기 🚀</button>
-    <button id="mCancel" style="margin-top:12px;background:none;border:none;color:var(--dim);text-decoration:underline;cursor:pointer">취소</button>`);
-  $('#mFr').onclick=doFranchise; $('#mCancel').onclick=closeModal;
+function renderUpgrade(L,u){
+  const l=lvOf(S.up,u.id),maxed=l>=u.max,locked=S.level<u.unlock;const c=upCost(u,l);
+  let aff=0;{let n=0,spent=0,mx=buyAmt==='max'?999:buyAmt;while(n<mx){if(l+n>=u.max)break;const cc=upCost(u,l+n);if(S.money<spent+cc)break;spent+=cc;n++;}aff=n;}
+  L.appendChild(card({emo:u.icon,nm:u.nm,lv:l,desc:u.info(l+1),eff:'현재: '+(l>0?u.info(l):'없음'),cost:c,affordN:maxed?0:Math.max(aff,S.money>=c?1:0),
+    max:maxed,locked,reqLv:u.unlock,prog:l/u.max,onbuy:()=>{let bought=0,mx=buyAmt==='max'?999:buyAmt;while(bought<mx){const lv=lvOf(S.up,u.id);if(lv>=u.max)break;const cc=upCost(u,lv);if(S.money<cc)break;S.money-=cc;S.up[u.id]=lv+1;bought++;}if(bought){S.stats.upsBought+=bought;AU.buy();afterBuy();}}}));
 }
-function renderAch(L){
-  const got=Object.keys(G.achGot).length;
-  L.insertAdjacentHTML('beforeend','<div class="hd">🏆 <b>'+got+' / '+ACHS.length+'</b> 달성 · 도전과제를 모아보세요!</div>');
-  for(const a of ACHS){ const g=!!G.achGot[a.id];
-    L.insertAdjacentHTML('beforeend','<div class="ach'+(g?' got':'')+'"><div class="m">'+a.emo+'</div>'+
-      '<div><div class="t">'+(g?a.nm:'???')+'</div><div class="d">'+a.d+(g?' ✓':'')+'</div></div></div>');
+function renderStaff(L,def){
+  const st=S.staff[def.id],locked=S.level<def.unlock;const d=document.createElement('div');d.className='card'+(locked?' locked':'');
+  if(st.n===0){
+    d.innerHTML=`<h4>${def.emo} ${def.nm}</h4><div class="desc">${def.desc}</div>`+
+      (locked?`<button class="btn" disabled style="width:100%">🔒 Lv.${def.unlock} 해금</button>`:
+      `<button class="btn purple wide" ${S.money>=def.hire?'':'disabled'}>고용하기 · ${fmtShort(def.hire)}원</button>`);
+    if(!locked){d.querySelector('button').onclick=()=>{if(S.money<def.hire)return;S.money-=def.hire;st.n=1;st.lv=1;AU.buy();toast('purple',def.emo,def.nm+' 고용!',def.eff(1));afterBuy();};}
+  } else {
+    const c=Math.floor(def.upBase*Math.pow(def.upMult,st.lv-1)),maxed=st.lv>=def.maxLv;
+    d.innerHTML=`<h4>${def.emo} ${def.nm}<span class="lvtag">Lv ${st.lv}</span></h4><div class="desc">${def.desc}</div><div class="eff">${def.eff(st.lv)}</div>`+
+      (maxed?`<button class="btn gold" disabled style="width:100%">MAX</button>`:`<button class="btn wide" ${S.money>=c?'':'disabled'}>레벨 업 · ${fmtShort(c)}원</button>`);
+    if(!maxed){d.querySelector('button').onclick=()=>{if(S.money<c)return;S.money-=c;st.lv++;AU.buy();afterBuy();};}
   }
+  L.appendChild(d);
+}
+function buildInfo(L){
+  // 가게 등급
+  const ng=S.storeLv+1,gc=ng<=GRADES.length?GRADE_COST[ng-1]:Infinity;
+  const sc=document.createElement('div');sc.className='card storeCard';
+  sc.innerHTML=`<h4>🏬 가게 등급 <span class="lvtag" style="color:var(--gold);background:rgba(255,207,63,.14)">Lv ${S.storeLv}</span></h4>`+
+    `<div class="desc">현재: <b style="color:var(--gold)">${gradeName(S.storeLv)}</b> · 등급마다 전역 수익 +12%, 인기도 +6%</div>`+
+    (ng<=GRADES.length?`<div class="eff">다음: ${gradeName(ng)}</div><button class="btn gold wide" ${S.money>=gc?'':'disabled'}>승급 · ${fmtShort(gc)}원</button>`:`<div class="eff">최고 등급 달성 👑</div>`);
+  if(ng<=GRADES.length){const b=sc.querySelector('button');if(b)b.onclick=()=>{if(S.money<gc)return;S.money-=gc;S.storeLv++;AU.level();bigOverlay('store','🏬 '+gradeName(S.storeLv),['전역 수익 +12%','인기도 +6%']);toast('gold','🏬','가게 승급!',gradeName(S.storeLv));afterBuy();};}
+  L.appendChild(sc);
+  // 프랜차이즈
+  if(S.level>=22||S.franchise>0){
+    const gain=starsGain(),pc=document.createElement('div');pc.className='card prestigeCard';
+    pc.innerHTML=`<h4>🎏 프랜차이즈 확장</h4><div class="starCount">보유 별점 ★ ${S.stars} · ${S.franchise}호점</div>`+
+      `<div class="desc">확장 시 <b style="color:var(--gold)">별점 +${gain}</b> 획득. 별점 1개당 <b style="color:var(--good)">영구 +3% 수익</b>, 확장마다 좌석당 수익 <b>x1.6</b>. 좌석·사양·시설은 초기화됩니다.</div>`+
+      `<button class="btn purple wide" ${gain>=1?'':'disabled'}>${gain>=1?(S.franchise+1)+'호점 오픈 (별점 +'+gain+')':'별점 1개 이상 필요'}</button>`;
+    const b=pc.querySelector('button');if(gain>=1)b.onclick=()=>confirmFranchise(gain);
+    L.appendChild(pc);
+  }
+  // 통계
+  L.insertAdjacentHTML('beforeend','<div class="sectionTitle">📊 통계</div>');
+  L.insertAdjacentHTML('beforeend',`<div class="statGrid">
+    <div class="statBox"><div class="k">누적 매출</div><div class="v">${fmtShort(S.stats.earned)}원</div></div>
+    <div class="statBox"><div class="k">빌런 처리</div><div class="v">${fmtShort(S.stats.vilHandled)}명</div></div>
+    <div class="statBox"><div class="k">최고 콤보</div><div class="v">${S.stats.bestCombo}</div></div>
+    <div class="statBox"><div class="k">초당 수익</div><div class="v">${fmtShort(D.ips)}원</div></div>
+    <div class="statBox"><div class="k">손님</div><div class="v">${D.occ}/${S.seats}</div></div>
+    <div class="statBox"><div class="k">평판</div><div class="v">${Math.floor(S.rep)}/100</div></div></div>`);
+  // 업적
+  L.insertAdjacentHTML('beforeend','<div class="sectionTitle">🏆 업적</div>');
+  const grid=document.createElement('div');grid.className='achGrid';
+  for(const a of ACHS){const lv=S.ach[a.id]||0,val=a.stat(S);const done=lv>0;const nextTier=a.tiers[lv];
+    const box=document.createElement('div');box.className='achBox'+(done?' done':'');
+    box.innerHTML=`<div class="aicon">${a.icon}</div><div class="aname">${a.nm}</div><div class="atier">${done?TIER_MARK[lv-1]:'—'}</div>`+
+      `<div class="aprog">${nextTier?fmtShort(Math.min(val,nextTier[0]))+'/'+fmtShort(nextTier[0]):'MAX'}</div>`;
+    grid.appendChild(box);}
+  L.appendChild(grid);
+}
+function refreshListLive(){if(listTouch)return;if(!$('#modalRoot').classList.contains('hidden'))return;if(curTab==='info'||!SHOP_TABS.includes(curTab)&&curTab!=='staff')return;const L=$('#tabContent');const sc=L.scrollTop;buildTab();L.scrollTop=sc;}
+let listTouch=false;
+$('#tabContent').addEventListener('pointerdown',()=>listTouch=true);
+document.addEventListener('pointerup',()=>listTouch=false);document.addEventListener('pointercancel',()=>listTouch=false);
+
+/* =======================================================================
+   구매
+   ======================================================================= */
+function buySeat(){const want=buyAmt==='max'?999:buyAmt;let b=0;while(b<want){const c=seatCost(S.seats);if(S.money<c)break;S.money-=c;S.seats++;b++;}if(b){AU.buy();shakeAdd(2);popText(CV_W/2,CV_H/2,'+'+b+' 좌석','#22e0ff',30);layoutSeats();afterBuy();}}
+function buySpec(){const c=specCost();if(!isFinite(c)||S.money<c||S.level<SPECS[S.spec+1].unlock)return;S.money-=c;S.spec++;AU.level();shakeAdd(5);const t=SPECS[S.spec];popText(CV_W/2,CV_H/2,'⚡ '+t.nm,'#a465ff',30);toast('mag',t.emo,'PC 사양 UP!',t.nm);afterBuy();}
+function buyUp(map,def,costFn){const want=buyAmt==='max'?999:buyAmt;let b=0;while(b<want){const l=lvOf(map,def.id);if(def.max&&l>=def.max)break;const c=costFn(def,l);if(S.money<c)break;S.money-=c;map[def.id]=l+1;b++;}if(b){AU.buy();afterBuy();}}
+function afterBuy(){S.stats.shopLv=shopTotal();recompute();checkQuest();checkAch();refreshHUD();buildTab();}
+
+/* =======================================================================
+   퀘스트 / 업적 / 레벨 / 이벤트 UI
+   ======================================================================= */
+function curQuest(){return QUESTS[S.questIdx];}
+function checkQuest(){
+  const q=curQuest();if(!q){$('#questText').innerHTML='🎉 모든 퀘스트 완료! 최고의 사장님!';$('#questFill').style.width='100%';$('#questClaim').classList.add('hidden');return;}
+  const[cur,goal]=q.p(S);const done=cur>=goal;
+  $('#questIcon').textContent=q.icon;
+  $('#questText').innerHTML=q.nm+(q.hint&&!done?` <small>${q.hint}</small>`:` <small>보상 ${fmtShort(q.reward)}원</small>`);
+  $('#questFill').style.width=clamp(cur/goal*100,0,100)+'%';$('#questCnt').textContent=fmtShort(Math.min(cur,goal))+'/'+fmtShort(goal);
+  $('#questClaim').classList.toggle('hidden',!done);
+}
+$('#questClaim').onclick=()=>{const q=curQuest();if(!q)return;const[cur,goal]=q.p(S);if(cur<goal)return;gain(q.reward);addXP(12);AU.quest();toast('gold','✨','퀘스트 완료!',q.nm+' · +'+fmtShort(q.reward)+'원');popText(CV_W/2,CV_H/2,'퀘스트 완료! +'+fmtShort(q.reward),'#ffcf3f',30);coinBurst(CV_W/2,CV_H/2,12);S.questIdx++;checkQuest();refreshHUD();};
+function checkAch(){
+  for(const a of ACHS){let lv=S.ach[a.id]||0;const val=a.stat(S);while(lv<a.tiers.length&&val>=a.tiers[lv][0]){lv++;const rew=a.tiers[lv-1][1];gain(rew);addXP(15);AU.quest();toast('gold',a.icon,'업적 달성! '+TIER_MARK[lv-1],a.nm+' · +'+fmtShort(rew)+'원');S.ach[a.id]=lv;}}
+}
+let pendingUnlocks=[];
+function onLevelUp(){
+  const uns=[];for(const sp of SPECS)if(sp.unlock===S.level)uns.push('🖥️ '+sp.nm+' 해금');
+  for(const f of SHOP)if(f.unlock===S.level)uns.push(f.emo+' '+f.nm);
+  for(const m of PROMO)if(m.unlock===S.level)uns.push(m.emo+' '+m.nm);
+  for(const st of STAFF)if(st.unlock===S.level)uns.push(st.emo+' '+st.nm+' 고용 가능');
+  for(const u of UPS)if(u.unlock===S.level)uns.push(u.icon+' '+u.nm);
+  for(const v of VILLAINS)if(v.unlock===S.level)uns.push(v.emo+' '+v.nm+' 출현');
+  if(S.level===22)uns.push('🎏 프랜차이즈 확장 해금');
+  AU.level();bigOverlay('',`Lv.${S.level}`,uns);
+}
+function bigOverlay(cls,big,unlocks){
+  const el=document.createElement('div');el.className='lvup'+(cls?' '+cls:'');
+  el.innerHTML=`<div class="big">${big}</div>`+(unlocks&&unlocks.length?`<div class="unlocks">${unlocks.map(u=>`<span>${u}</span>`).join('')}</div>`:'');
+  document.body.appendChild(el);setTimeout(()=>el.remove(),2600);
 }
 
-/* =========================================================================
-   모달
-   ========================================================================= */
-function openModal(html){ $('#modalMount').innerHTML='<div class="modal"><div class="card">'+html+'</div></div>'; }
-function closeModal(){ $('#modalMount').innerHTML=''; }
-
-/* =========================================================================
-   세이브 / 로드 / 오프라인
-   ========================================================================= */
-function save(){ try{ G.lastTick=Date.now(); G.lastSave=Date.now(); localStorage.setItem(SAVE_KEY,JSON.stringify(G)); }catch(e){} }
-let saveCd=0;
-function autoSaveTick(){ saveCd++; if(saveCd>=10){ saveCd=0; save(); } }
-function load(){ try{ const s=localStorage.getItem(SAVE_KEY); if(!s) return null; return JSON.parse(s); }catch(e){ return null; } }
-function computeOffline(state){
-  const dtms=Date.now()-(state.lastTick||Date.now());
-  const secs=Math.min(dtms/1000, 8*3600);
-  if(secs<60) return 0;
-  const tmp=G; G=state;
-  const seatFill=Math.min(state.seats, popCapacity());
-  const per=perSeatIncome();
-  const offEff=(1+lvOf(state.staff,'manager')*0.05)*0.6;
-  const income=seatFill*per*1.0*offEff*secs;
-  G=tmp;
-  return Math.floor(income);
+/* =======================================================================
+   프랜차이즈
+   ======================================================================= */
+function starsGain(){return Math.max(0,Math.floor(Math.pow(S.totalRun/2e6,0.5)));}
+function confirmFranchise(gain){
+  modal(`<div class="em">🎏</div><h3>${S.franchise+1}호점 오픈?</h3><div class="earn">★ +${gain}</div>
+    <div class="msub">현 지점을 정리하고 프랜차이즈를 확장합니다.<br>별점 <b>${gain}개</b>로 영구 수익 배수 상승.<br>좌석·사양·시설은 초기화됩니다.</div>
+    <div class="mbtns"><button class="btn ghost" id="mCancel">취소</button><button class="btn purple" id="mGo">확장! 🚀</button></div>`);
+  $('#mCancel').onclick=closeModal;$('#mGo').onclick=()=>{doFranchise(gain);closeModal();};
+}
+function doFranchise(gain){
+  S.stars+=gain;S.franchise++;S.money=20000;S.totalRun=0;S.seats=4;S.spec=0;S.shop={};S.promo={};S.up={};
+  S.staff={counter:{n:0,lv:0},clean:{n:0,lv:0},security:{n:0,lv:0},manager:{n:0,lv:0}};S.rep=50;
+  customers=[];combo=0;hideCombo();curEvent=null;D.evX=1;
+  AU.prestige();shakeAdd(12);toast('purple','🎏','프랜차이즈 확장!','별점 +'+gain+' · 영구 배수 상승');
+  layoutSeats();recompute();dispMoney=S.money;checkAch();refreshHUD();buildTab();save();
 }
 
-/* =========================================================================
+/* =======================================================================
+   입력 (canvas 탭으로 빌런 처리)
+   ======================================================================= */
+function canvasHit(e){
+  AU.resume();const r=cvs.getBoundingClientRect();
+  const cx=(e.clientX-r.left)/r.width*CV_W,cy=(e.clientY-r.top)/r.height*CV_H;
+  const v=nearestVillain(cx,cy,120,false);if(v){handleVillain(v,false);}
+}
+cvs.addEventListener('pointerdown',e=>{e.preventDefault();canvasHit(e);});
+$('#actBtn').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();AU.resume();const v=nearestVillain(0,0,0,true);if(v)handleVillain(v,false);else{AU.click();}});
+$('#muteBtn').onclick=()=>{S.muted=!S.muted;AU.init();if(AU.master)AU.master.gain.value=S.muted?0:0.4;$('#muteBtn').textContent=S.muted?'🔇':'🔊';};
+
+/* =======================================================================
+   토스트/모달
+   ======================================================================= */
+function toast(cls,em,tt,td){const el=document.createElement('div');el.className='toast'+(cls?' '+cls:'');el.innerHTML=`<span style="font-size:20px">${em}</span><div><div>${tt}</div><div style="font-size:11px;color:var(--dim);font-weight:500">${td||''}</div></div>`;$('#toasts').appendChild(el);setTimeout(()=>{el.classList.add('out');setTimeout(()=>el.remove(),320);},2600);}
+function modal(html){const m=$('#modalRoot');m.classList.remove('hidden');m.innerHTML='<div class="modal">'+html+'</div>';}
+function closeModal(){$('#modalRoot').classList.add('hidden');$('#modalRoot').innerHTML='';}
+
+/* =======================================================================
+   세이브 / 오프라인
+   ======================================================================= */
+function save(){try{S.lastTick=Date.now();localStorage.setItem(SAVE_KEY,JSON.stringify(S));}catch(e){}}
+function load(){try{const s=localStorage.getItem(SAVE_KEY);return s?JSON.parse(s):null;}catch(e){return null;}}
+function offlineEarn(st){
+  const secs=Math.min((Date.now()-(st.lastTick||Date.now()))/1000,8*3600);if(secs<60)return 0;
+  const tmp=S;S=st;const seated=Math.min(st.seats,popCap());const per=perSeat();const eff=(0.25+(st.staff&&st.staff.manager&&st.staff.manager.n?st.staff.manager.lv*0.05:0));S=tmp;
+  return Math.floor(seated*per*1.0*eff*secs);
+}
+
+/* =======================================================================
    시작
-   ========================================================================= */
+   ======================================================================= */
+function resizeCanvas(){/* canvas는 고정 1280x720, CSS가 스케일 */}
 function startGame(fromSave){
   if(fromSave){
-    // 결측 필드/맵 보정을 computeOffline 이전에 수행 (구버전·손상 세이브에서 오프라인 계산이 던지지 않도록)
-    const def=freshState(); for(const k in def) if(fromSave[k]===undefined) fromSave[k]=def[k];
-    if(!fromSave.fac)fromSave.fac={}; if(!fromSave.mkt)fromSave.mkt={};
-    if(!fromSave.staff)fromSave.staff={}; if(!fromSave.achGot)fromSave.achGot={};
-    const off=computeOffline(fromSave);
-    G=fromSave;
-    G.lastTick=Date.now();
-    if(off>0){ G.money+=off; G.total+=off; G.totalRun+=off; setTimeout(()=>showOfflineModal(off),300); }
-  } else G=freshState();
+    const def=fresh();for(const k in def)if(fromSave[k]===undefined)fromSave[k]=def[k];
+    if(!fromSave.shop)fromSave.shop={};if(!fromSave.promo)fromSave.promo={};if(!fromSave.up)fromSave.up={};if(!fromSave.ach)fromSave.ach={};
+    if(!fromSave.staff)fromSave.staff=def.staff;for(const k in def.staff)if(!fromSave.staff[k])fromSave.staff[k]=def.staff[k];
+    if(!fromSave.stats)fromSave.stats=def.stats;for(const k in def.stats)if(fromSave.stats[k]===undefined)fromSave.stats[k]=def.stats[k];
+    const off=offlineEarn(fromSave);S=fromSave;S.lastTick=Date.now();
+    if(off>0){S.money+=off;S.total+=off;S.totalRun+=off;S.stats.earned+=off;setTimeout(()=>{modal(`<div class="em">😴💤</div><h3>영업 중에도…</h3><div class="msub">손님들이 알아서 게임하고 라면 먹고 갔어요!</div><div class="earn">+${fmtMoney(off)}</div><div class="mbtns"><button class="btn gold" id="mOk">받기 💰</button></div>`);$('#mOk').onclick=()=>{closeModal();AU.coin();coinBurst(CV_W/2,CV_H/2,12);};},400);}
+  } else S=fresh();
   $('#title').classList.add('hidden');
-  Audio_.init(); Audio_.resume();
-  resize(); layoutSeats(); recompute(); dispMoney=G.money;
-  buildTabs(); rebuildList(); refreshHud();
-  running=true; lastFrame=now(); requestAnimationFrame(loop);
+  AU.init();if(S.muted&&AU.master)AU.master.gain.value=0;$('#muteBtn').textContent=S.muted?'🔇':'🔊';AU.resume();
+  layoutSeats();recompute();dispMoney=S.money;
+  switchTab('seat');refreshHUD();checkQuest();
+  const q=curQuest();if(q&&q.hint){$('#hint').textContent=q.hint;$('#hint').classList.remove('hidden');setTimeout(()=>$('#hint').classList.add('hidden'),6000);}
+  running=true;lastFrame=now();requestAnimationFrame(loop);
 }
-function showOfflineModal(off){
-  openModal(`<div class="em">😴💤</div><h2>영업 종료 중에도...</h2>
-    <p>손님들이 알아서 게임하고 라면 먹고 갔어요!<br>그동안 벌어둔 매출입니다.</p>
-    <div class="earn">+${fmt(off)}원</div>
-    <button class="bigbtn" id="mOk">받기 💰</button>`);
-  $('#mOk').onclick=()=>{ closeModal(); Audio_.coin(); doFlash(.3); coinBurst(0,10); };
-}
-
-/* 상점 리스트 라이브 갱신 (돈이 쌓이면 구매가능 하이라이트/비용 실시간 반영).
-   스크롤 위치 보존 + 터치 중엔 재빌드 금지(탭 씹힘 방지). */
-const SHOP_TABS=['seat','spec','fac','mkt','staff'];
-let listTouch=false;
-$('#list').addEventListener('pointerdown',()=>{ listTouch=true; });
-document.addEventListener('pointerup',()=>{ listTouch=false; });
-document.addEventListener('pointercancel',()=>{ listTouch=false; });
-function refreshListLive(){
-  if(listTouch) return;
-  if($('#modalMount').firstChild) return;
-  if(!SHOP_TABS.includes(curTab)) return;
-  const L=$('#list'); const sc=L.scrollTop; rebuildList(); L.scrollTop=sc;
-}
-
-/* 바인딩 */
-$('#serve').addEventListener('click',serve);
-window.addEventListener('resize',resize);
-window.addEventListener('beforeunload',()=>{ if(G){ save(); } });
-document.addEventListener('visibilitychange',()=>{ if(document.hidden&&G) save(); });
-
-const saved=load();
-if(saved) $('#contBtn').classList.remove('hidden');
-$('#startBtn').onclick=()=>{
-  if(saved){ if(confirm('새로 시작하면 기존 저장이 사라집니다. 진행하시겠어요?')){ localStorage.removeItem(SAVE_KEY); startGame(null); } }
-  else startGame(null);
-};
+window.addEventListener('beforeunload',()=>{if(S)save();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&S)save();});
+const saved=load();if(saved)$('#contBtn').classList.remove('hidden');
+$('#startBtn').onclick=()=>{if(saved){if(confirm('새로 시작하면 기존 저장이 사라집니다. 진행할까요?')){localStorage.removeItem(SAVE_KEY);startGame(null);}}else startGame(null);};
 $('#contBtn').onclick=()=>startGame(saved);
-
-resize();
 </script>
 </body>
 </html>

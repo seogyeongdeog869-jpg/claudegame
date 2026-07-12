@@ -73,5 +73,6 @@ const Sound = (() => {
       ping(90, 0.6, 0.5);
     },
     chat(){ ping(1050, 0.06, 0.15); },
+    mob(freq){ ping(freq * (0.9 + Math.random() * 0.25), 0.22, 0.3); thud('dirt', 0.1, 0.3, freq / 400); },
   };
 })();

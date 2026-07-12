@@ -20,7 +20,8 @@
     locked: false,
     showDebug: false,
     // 서바이벌/월드 상태
-    drops: [], tnts: [], crops: [], saplings: [],
+    drops: [], tnts: [], crops: [], saplings: [], mobs: [],
+    dims: null, baseSeed: 0, dragonDefeated: false, spawnDragon: false,
     blockEnts: new Map(),
     remotePlayers: new Map(),
     cursorItem: null,
@@ -43,8 +44,13 @@
 
   // ===== 월드 시작/저장 =====
   function newWorld(seed, mode){
-    game.world = new World(seed === undefined ? (Math.random() * 0x7fffffff) | 0 : seed);
-    game.world.onBlockChange = (x, y, z, id) => { if (!game.suppressNet) Net.queueBlock(x, y, z, id); };
+    game.baseSeed = seed === undefined ? (Math.random() * 0x7fffffff) | 0 : seed;
+    game.world = new World(game.baseSeed);
+    game.dims = { 0: game.world };
+    game.dimReturn = {};
+    game.dragonDefeated = false;
+    game.world.onBlockChange = (x, y, z, id) => { if (!game.suppressNet) Net.queueBlock(x, y, z, id, 0); };
+    game.mobs = [];
     game.player = new Player(game.world);
     game.player.spawn();
     game.mode = mode || 'survival';
@@ -79,8 +85,15 @@
       const p = game.player;
       const edits = [];
       for (const [ck, em] of game.world.edits) edits.push([ck, [...em]]);
+      const dimEdits = {};
+      for (const d of [1, 2]) if (game.dims[d]){
+        const arr = [];
+        for (const [ck, em] of game.dims[d].edits) arr.push([ck, [...em]]);
+        dimEdits[d] = arr;
+      }
       localStorage.setItem(SAVE_KEY, JSON.stringify({
-        v: 2, seed: game.world.seed, time: game.time, mode: game.mode,
+        v: 2, seed: game.baseSeed, time: game.time, mode: game.mode,
+        dim: game.world.dim, dimEdits, dragon: game.dragonDefeated,
         pos: [p.pos.x, p.pos.y, p.pos.z], yaw: p.yaw, pitch: p.pitch, flying: p.flying,
         health: p.health, hunger: p.hunger, air: p.air, spawn: p.spawnPoint,
         inv: p.inv, sel: p.sel, edits,
@@ -106,6 +119,15 @@
     for (const [k, e] of s.ents || []) game.blockEnts.set(k, e);
     game.saplings = s.saplings || [];
     game.crops = s.crops || [];
+    game.dragonDefeated = !!s.dragon;
+    for (const d of [1, 2]) if (s.dimEdits && s.dimEdits[d]){
+      const w = getDimWorld(game, d);
+      for (const [ck, arr] of s.dimEdits[d]) w.edits.set(ck, new Map(arr));
+    }
+    if (s.dim){ // 저장 당시 차원으로 복귀
+      game.world = getDimWorld(game, s.dim);
+      p.world = game.world;
+    }
     return true;
   }
 
@@ -187,6 +209,7 @@
     }
     game.world.setBlock(x, y, z, id);
     if (id === B.SAPLING) game.saplings.push({ x, y, z, t: 30 + Math.random() * 30 });
+    if (id === B.END_FRAME) checkEndPortalRing(game, x, y, z);
     if (game.mode === 'survival') p.consumeHeld(1);
     Sound.place(def.mat);
     game.swing = 1;
@@ -197,9 +220,15 @@
     if (p.dead) return;
     const held = p.inv[p.sel];
     const toolOf = it => it && it.id >= 100 ? ITEMS[it.id].tool : null;
+    // 양털 깎기
+    if (tryShearMob(game)) return;
     // 양동이
     if (held && (held.id === IT.BUCKET || held.id === IT.WATER_BUCKET || held.id === IT.LAVA_BUCKET)){
       if (useBucket(game)) return;
+    }
+    // 점화기 → 지옥 포털
+    if (held && held.id === IT.IGNITER && t && t.id === B.OBSIDIAN){
+      if (tryIgnitePortal(game, t.x + t.nx, t.y + t.ny, t.z + t.nz)) return;
     }
     if (!t){ tryEat(game); return; }
     if (!p.sneaking){
@@ -361,6 +390,9 @@
     if (!game.locked && !TEST){ lockPointer(); return; }
     e.preventDefault();
     if (e.button === 0){
+      const eP = game.player.eyePos(), dP = game.player.lookDir();
+      const mob = raycastMob(game, eP.x, eP.y, eP.z, dP.x, dP.y, dP.z, 3.5);
+      if (mob){ attackMob(game, mob); return; }
       if (game.mode === 'creative'){
         creativeBreak();
         clearInterval(creativeBreakTimer);
@@ -490,6 +522,8 @@
         game.player.snapToGround();
         if (!game.player.spawnPoint)
           game.player.spawnPoint = { x: game.player.pos.x, y: game.player.pos.y, z: game.player.pos.z };
+        if (game.arrivePortal !== undefined || game.world.dim) settleArrival(game);
+        if (game.spawnDragon){ game.spawnDragon = false; spawnDragon(game); }
         game.state = 'playing';
         UI.show('loading', false);
         UI.refreshHotbar();
@@ -523,6 +557,9 @@
       tickBlockEnts(game, dt);
       tickSaplings(game, dt);
       tickCrops(game, dt);
+      tickMobs(game, dt);
+      mobSpawnTick(game, dt);
+      tickPortals(game, dt);
       if (!Net.isGuest()) LIQ.tick(game, game.tGlobal); // 액체는 호스트/솔로만
       Net.tick(dt);
     }
@@ -586,6 +623,9 @@
       destroyBlock: (x, y, z) => destroyBlock(game, x, y, z, true),
       give: (id, n) => { game.player.addItem(id, n || 1); UI.refreshHotbar(); },
       openPanel: UI.openPanel, saveGame, loadGame, explode: (x, y, z) => explode(game, x, y, z, 4.2),
+      spawnMob: (t, x, y, z) => spawnMob(game, t, x, y, z),
+      switchDim: (d, x, y, z) => switchDim(game, d, x, y, z),
+      ignite: (x, y, z) => tryIgnitePortal(game, x, y, z),
     };
   }
   requestAnimationFrame(frame);

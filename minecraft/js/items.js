@@ -6,6 +6,9 @@ const IT = {
   STRING: 160, WHEAT: 161, SEEDS: 162, BREAD: 163, GOLDEN_APPLE: 164,
   BUCKET: 165, WATER_BUCKET: 166, LAVA_BUCKET: 167, SHEARS: 168,
   LAPIS: 169, REDSTONE: 170, COOKED_MUSH: 171,
+  FLINT: 172, IGNITER: 173, GLOWDUST: 174, ENDER_PEARL: 175,
+  PORK_RAW: 176, PORK_COOKED: 177, BEEF_RAW: 178, BEEF_COOKED: 179,
+  CHICKEN_RAW: 180, CHICKEN_COOKED: 181,
 };
 const ITEMS = []; // id → def
 function defItem(id, name, tile, opt){
@@ -33,6 +36,16 @@ defItem(IT.SHEARS, '가위', 'i_shears', { stack: 1, tool: { cls: 'shears', tier
 defItem(IT.LAPIS, '청금석', 'i_lapis');
 defItem(IT.REDSTONE, '레드스톤 가루', 'i_redstone');
 defItem(IT.COOKED_MUSH, '구운 버섯', 'i_cooked_mush', { food: 3 });
+defItem(IT.FLINT, '부싯돌', 'i_flint');
+defItem(IT.IGNITER, '점화기', 'i_igniter', { stack: 1 });
+defItem(IT.GLOWDUST, '발광석 가루', 'i_glowdust');
+defItem(IT.ENDER_PEARL, '엔더 진주', 'i_pearl', { stack: 16 });
+defItem(IT.PORK_RAW, '생돼지고기', 'i_pork_raw', { food: 3 });
+defItem(IT.PORK_COOKED, '구운 돼지고기', 'i_pork_cooked', { food: 8 });
+defItem(IT.BEEF_RAW, '생소고기', 'i_beef_raw', { food: 3 });
+defItem(IT.BEEF_COOKED, '스테이크', 'i_beef_cooked', { food: 8 });
+defItem(IT.CHICKEN_RAW, '생닭고기', 'i_chicken_raw', { food: 2 });
+defItem(IT.CHICKEN_COOKED, '구운 닭고기', 'i_chicken_cooked', { food: 6 });
 
 // 도구: 재질 × 종류 를 절차 생성. id = 110 + 종류*10 + 재질
 const TOOL_MATS = [
@@ -66,6 +79,8 @@ function stackOf(id){ return id < 100 ? 64 : ITEMS[id].stack; }
 BLOCKS[B.COAL_ORE].drop = IT.COAL;
 BLOCKS[B.DIAMOND_ORE].drop = IT.DIAMOND;
 BLOCKS[B.CLAY].drop = () => [[IT.CLAY_BALL, 4]];
+BLOCKS[B.GRAVEL].drop = () => Math.random() < 0.25 ? [[IT.FLINT, 1]] : [[B.GRAVEL, 1]];
+BLOCKS[B.GLOWSTONE].drop = () => [[IT.GLOWDUST, 2 + (Math.random() * 3 | 0)]];
 BLOCKS[B.LAPIS_ORE].drop = () => [[IT.LAPIS, 4 + (Math.random() * 4 | 0)]];
 BLOCKS[B.REDSTONE_ORE].drop = () => [[IT.REDSTONE, 4 + (Math.random() * 2 | 0)]];
 BLOCKS[B.LEAVES].drop = () => {
@@ -155,6 +170,10 @@ recipe(B.LAPIS_BLOCK, 1, { shape: ['LLL', 'LLL', 'LLL'], key: { L: [IT.LAPIS] } 
 recipe(B.REDSTONE_BLOCK, 1, { shape: ['RRR', 'RRR', 'RRR'], key: { R: [IT.REDSTONE] } });
 recipe(IT.LAPIS, 9, { ing: [B.LAPIS_BLOCK] });
 recipe(IT.REDSTONE, 9, { ing: [B.REDSTONE_BLOCK] });
+recipe(IT.IGNITER, 1, { ing: [IT.FLINT, IT.IRON_INGOT] });          // 포털 점화기
+recipe(B.GLOWSTONE, 1, { shape: ['DD', 'DD'], key: { D: [IT.GLOWDUST] } });
+recipe(B.NETHER_BRICK, 1, { shape: ['NN', 'NN'], key: { N: [B.NETHERRACK] } });
+recipe(B.END_FRAME, 1, { ing: [B.OBSIDIAN, B.OBSIDIAN, IT.ENDER_PEARL] }); // 8개로 링을 만든다
 recipe(B.IRON_BLOCK, 1, { shape: ['III', 'III', 'III'], key: { I: [IT.IRON_INGOT] } });
 recipe(B.GOLD_BLOCK, 1, { shape: ['III', 'III', 'III'], key: { I: [IT.GOLD_INGOT] } });
 recipe(B.DIAMOND_BLOCK, 1, { shape: ['III', 'III', 'III'], key: { I: [IT.DIAMOND] } });
@@ -212,6 +231,9 @@ const SMELT = new Map([
   [IT.CLAY_BALL, IT.BRICK],
   [B.MUSHROOM_R, IT.COOKED_MUSH],
   [B.MUSHROOM_B, IT.COOKED_MUSH],
+  [IT.PORK_RAW, IT.PORK_COOKED],
+  [IT.BEEF_RAW, IT.BEEF_COOKED],
+  [IT.CHICKEN_RAW, IT.CHICKEN_COOKED],
 ]);
 const FUEL = new Map([ // 연소 시간(초)
   [IT.COAL, 80], [IT.CHARCOAL, 80], [IT.LAVA_BUCKET, 200],

@@ -91,9 +91,9 @@ const Net = (() => {
 
   // 로컬 블록 변경 → 브로드캐스트 큐 (프레임 묶음 전송)
   let applying = false; // 원격 적용 중 재브로드캐스트 방지
-  function queueBlock(x, y, z, id){
+  function queueBlock(x, y, z, id, dim){
     if (applying || !connected()) return;
-    blockQueue.push([x, y, z, id]);
+    blockQueue.push([x, y, z, id, dim || 0]);
   }
 
   function handle(peer, raw){
@@ -105,10 +105,21 @@ const Net = (() => {
       if (m.t === 'init'){
         game.applyInit(m); // main.js가 구현
       } else if (m.t === 'blocks'){
-        for (const [x, y, z, id] of m.list) game.world.setBlock(x, y, z, id);
+        for (const [x, y, z, id, d] of m.list) getDimWorld(game, d || 0).setBlock(x, y, z, id);
       } else if (m.t === 'pos'){
-        game.remotePlayers.set(peer.id, { x: m.x, y: m.y, z: m.z, yaw: m.yaw, name: m.name, t: performance.now() });
+        game.remotePlayers.set(peer.id, { x: m.x, y: m.y, z: m.z, yaw: m.yaw, name: m.name, dim: m.dim || 0, t: performance.now() });
         peer.name = m.name;
+      } else if (m.t === 'mobs'){
+        // 호스트 스냅샷을 그대로 반영 (게스트)
+        game.mobs = m.list.map(a => ({
+          id: a[0], type: a[1], x: a[2], y: a[3], z: a[4], yaw: a[5], hp: a[6], dim: a[7],
+          walk: a[8], hurtT: a[9], fuse: a[10], sheared: !!a[11], vy: 0, kx: 0, kz: 0, t: 0, flee: 0,
+        }));
+      } else if (m.t === 'hitmob'){
+        const mob = game.mobs.find(mm => mm.id === m.id);
+        if (mob) damageMob(game, mob, m.dmg, 0, 0);
+      } else if (m.t === 'boomfx'){
+        Sound.explode();
       } else if (m.t === 'time'){
         game.time = m.time;
       } else if (m.t === 'ent'){
@@ -134,7 +145,14 @@ const Net = (() => {
     if (posTimer <= 0){
       posTimer = 0.1; // 10Hz
       const p = game.player.pos;
-      send({ t: 'pos', x: p.x, y: p.y, z: p.z, yaw: game.player.yaw, name: myName });
+      send({ t: 'pos', x: p.x, y: p.y, z: p.z, yaw: game.player.yaw, name: myName, dim: game.world.dim });
+      if (isHost){
+        send({ t: 'mobs', list: game.mobs.map(m => [
+          m.id, m.type, +m.x.toFixed(2), +m.y.toFixed(2), +m.z.toFixed(2),
+          +m.yaw.toFixed(2), m.hp, m.dim, +(m.walk || 0).toFixed(2), m.hurtT > 0 ? 1 : 0,
+          m.fuse || 0, m.sheared ? 1 : 0,
+        ]) });
+      }
     }
     if (isHost){
       timeSync -= dt;

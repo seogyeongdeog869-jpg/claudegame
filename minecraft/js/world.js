@@ -15,6 +15,7 @@ class Chunk {
 class World {
   constructor(seed){
     this.seed = seed | 0;
+    this.dim = 0;             // 0=오버월드 1=지옥 2=엔드
     this.chunks = new Map();  // "cx,cz" → Chunk
     this.edits = new Map();   // "cx,cz" → Map(내부 인덱스 → 블록 id)
     this.nContinent = makeNoise(this.seed);
@@ -69,7 +70,10 @@ class World {
   }
 
   generateChunk(cx, cz){
-    const ch = new Chunk(cx, cz), d = ch.data, x0 = cx * CHUNK, z0 = cz * CHUNK;
+    const ch = new Chunk(cx, cz);
+    if (this.dim === 1){ genNetherChunk(this, ch); return ch; }
+    if (this.dim === 2){ genEndChunk(this, ch); return ch; }
+    const d = ch.data, x0 = cx * CHUNK, z0 = cz * CHUNK;
     for (let x = 0; x < CHUNK; x++) for (let z = 0; z < CHUNK; z++){
       const wx = x0 + x, wz = z0 + z;
       const h = this.terrainHeight(wx, wz);

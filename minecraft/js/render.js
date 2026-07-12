@@ -305,19 +305,28 @@ void main(){ gl_FragColor = vec4(vColor * uAmbient, 1.0); }`;
     mat4Mul(mvp, proj, view);
     const planes = frustumPlanes(mvp);
 
-    // 낮/밤 상태
+    // 낮/밤 상태 (차원별 하늘)
+    const dim = game.world.dim || 0;
     const a = (game.time - 0.25) * Math.PI * 2;
     const sun = [Math.cos(a), Math.sin(a), 0.18];
     const sl = Math.hypot(sun[0], sun[1], sun[2]);
     sun[0] /= sl; sun[1] /= sl; sun[2] /= sl;
-    const dl = clamp((sun[1] + 0.08) * 5, 0, 1);            // 낮 정도
-    const night = clamp(1 - dl * 1.6, 0, 1);
-    const glow = clamp(1 - Math.abs(sun[1]) * 3.3, 0, 1) * 0.85 + dl * 0.1;
+    let dl = clamp((sun[1] + 0.08) * 5, 0, 1);              // 낮 정도
+    let night = clamp(1 - dl * 1.6, 0, 1);
+    let glow = clamp(1 - Math.abs(sun[1]) * 3.3, 0, 1) * 0.85 + dl * 0.1;
     const mixc = (n, d) => [lerp(n[0], d[0], dl), lerp(n[1], d[1], dl), lerp(n[2], d[2], dl)];
     let top = mixc([0.012, 0.02, 0.06], [0.42, 0.65, 1.0]);
     let hor = mixc([0.04, 0.06, 0.13], [0.72, 0.84, 0.98]);
     let ambient = mixc([0.26, 0.28, 0.38], [1, 1, 1]);
     let fogNear = CFG.renderDist * CHUNK * 0.55, fogFar = CFG.renderDist * CHUNK - 4;
+    if (dim === 1){ // 지옥: 붉은 안개, 해/별 없음
+      top = [0.14, 0.03, 0.03]; hor = [0.32, 0.08, 0.06];
+      ambient = [0.62, 0.5, 0.48]; night = 0; glow = 0;
+      fogNear *= 0.5; fogFar *= 0.75;
+    } else if (dim === 2){ // 엔드: 보랏빛 별하늘
+      top = [0.02, 0.015, 0.05]; hor = [0.1, 0.07, 0.17];
+      ambient = [0.62, 0.58, 0.72]; night = 1; glow = 0;
+    }
     if (game.eyeInLava){
       hor = [0.75, 0.25, 0.05];
       fogNear = 0; fogFar = 3.5;
@@ -352,7 +361,8 @@ void main(){ gl_FragColor = vec4(vColor * uAmbient, 1.0); }`;
     gl.vertexAttribPointer(progSky.a.aP, 2, gl.FLOAT, false, 0, 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-    // --- 해/달 (사각형) ---
+    // --- 해/달 (사각형, 오버월드 전용) ---
+    if (dim === 0){
     gl.useProgram(progColor.p);
     gl.uniformMatrix4fv(progColor.u.uMVP, false, mvp);
     gl.uniform3f(progColor.u.uOrigin, eye.x, eye.y, eye.z);
@@ -382,6 +392,7 @@ void main(){ gl_FragColor = vec4(vColor * uAmbient, 1.0); }`;
     gl.uniform4f(progColor.u.uColor, 0.88, 0.9, 1.0, 0.9);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
     gl.disable(gl.BLEND);
+    }
     gl.depthMask(true);
     gl.enable(gl.DEPTH_TEST);
 
@@ -438,9 +449,9 @@ void main(){ gl_FragColor = vec4(vColor * uAmbient, 1.0); }`;
       gl.drawArrays(gl.POINTS, 0, particles.length);
     }
 
-    // --- 구름 ---
-    updateClouds(world, eye.x, eye.z, game.tGlobal * 1.5);
-    if (cloudCount){
+    // --- 구름 (오버월드 전용) ---
+    if (dim === 0) updateClouds(world, eye.x, eye.z, game.tGlobal * 1.5);
+    if (dim === 0 && cloudCount){
       gl.useProgram(progColor.p);
       gl.uniformMatrix4fv(progColor.u.uMVP, false, mvp);
       gl.uniform3f(progColor.u.uOrigin, cloudPcx * 12 - game.tGlobal * 1.5, CLOUD_Y, cloudPcz * 12);
@@ -540,6 +551,7 @@ void main(){ gl_FragColor = vec4(vColor * uAmbient, 1.0); }`;
         [0.24, 0.7, 0.24, 0.0, 0.25, 0.3, 0.55],  // 다리
       ];
       for (const rp of game.remotePlayers.values()){
+        if (rp.dim !== undefined && rp.dim !== dim) continue; // 다른 차원
         for (const [sx, sy, sz, oy, r, g, b] of parts){
           let M = mat4Identity();
           M = mat4Translate(M, M, rp.x, rp.y + oy, rp.z);
@@ -549,6 +561,51 @@ void main(){ gl_FragColor = vec4(vColor * uAmbient, 1.0); }`;
           M = mat4Translate(M, M, -0.5, 0, -0.5);
           gl.uniformMatrix4fv(progColor.u.uMVP, false, mat4Mul(T2, mvp, M));
           gl.uniform4f(progColor.u.uColor, r, g, b, 1);
+          gl.drawArrays(gl.TRIANGLES, 0, 36);
+        }
+      }
+      gl.uniformMatrix4fv(progColor.u.uMVP, false, mvp);
+    }
+
+    // --- 몹 ---
+    if (game.mobs && game.mobs.length){
+      gl.useProgram(progColor.p);
+      gl.uniform3f(progColor.u.uOrigin, 0, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, avatarVbo());
+      gl.enableVertexAttribArray(progColor.a.aPos);
+      gl.vertexAttribPointer(progColor.a.aPos, 3, gl.FLOAT, false, 0, 0);
+      const Tm = mat4Identity();
+      for (const m of game.mobs){
+        if (m.dim !== undefined && m.dim !== dim) continue;
+        const dx = m.x - eye.x, dz = m.z - eye.z;
+        if (dx * dx + dz * dz > 4900) continue; // 70블록 밖 생략
+        const def = MOBS[m.type];
+        const dark = dim === 0 ? Math.max(ambient[0], 0.35) : 0.85; // 밤에는 어둡게
+        const legSwing = Math.sin(m.walk || 0) * 0.35;
+        const flash = m.hurtT > 0 ? 0.6 : 0; // 피격 시 붉게
+        const fusePulse = m.fuse ? (Math.sin(m.fuse * 18) > 0 ? 0.7 : 0) : 0; // 크리퍼 점멸
+        for (const part of def.parts){
+          if (part.wool && m.sheared) continue; // 깎인 양
+          let M = mat4Identity();
+          M = mat4Translate(M, M, m.x, m.y, m.z);
+          M = mat4RotateY(M, M, -m.yaw + Math.PI); // 파트는 -z가 정면
+          M = mat4Translate(M, M, part.o[0], part.o[1], part.o[2]);
+          if (part.leg) M = mat4RotateX(M, M, legSwing * (part.leg === 1 ? 1 : -1));
+          if (part.head) M = mat4RotateX(M, M, Math.sin((m.walk || 0) * 0.5) * 0.06);
+          if (part.wing){
+            const flap = Math.sin(m.walk || 0) * 0.5;
+            const t = mat4Identity(), c = Math.cos(flap * (part.wing === 1 ? 1 : -1)), s = Math.sin(flap * (part.wing === 1 ? 1 : -1));
+            t[5] = c; t[6] = s; t[9] = -s; t[10] = c; // 대략적인 퍼덕임
+            M = mat4Mul(M, M, t);
+          }
+          const Sm = mat4Identity();
+          Sm[0] = part.s[0]; Sm[5] = part.s[1]; Sm[10] = part.s[2];
+          M = mat4Mul(M, M, Sm);
+          M = mat4Translate(M, M, -0.5, part.leg ? -1 : part.o[1] > 0 ? -0.5 : 0, -0.5);
+          gl.uniformMatrix4fv(progColor.u.uMVP, false, mat4Mul(Tm, mvp, M));
+          const r = (part.c[0] / 255) * dark, g2 = (part.c[1] / 255) * dark, b2 = (part.c[2] / 255) * dark;
+          gl.uniform4f(progColor.u.uColor,
+            Math.min(1, r + flash + fusePulse), Math.min(1, g2 * (1 - flash) + fusePulse), Math.min(1, b2 * (1 - flash) + fusePulse), 1);
           gl.drawArrays(gl.TRIANGLES, 0, 36);
         }
       }

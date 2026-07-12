@@ -433,6 +433,59 @@ function buildAtlas(){
     });
   }
 
+  // ── 차원 블록 ──
+  tile('netherrack', (put, r) => {
+    blotch(put, r, [108, 44, 42], 12, 10);
+    for (let i = 0; i < 6; i++) put(r()*16|0, r()*16|0, vary([150, 60, 55], 12, r));
+  });
+  tile('soul_sand', (put, r) => {
+    blotch(put, r, [80, 62, 48], 8, 9);
+    // 영혼 얼굴 자국
+    put(4, 5, [46, 34, 26]); put(6, 5, [46, 34, 26]); put(5, 7, [46, 34, 26]);
+    put(11, 10, [46, 34, 26]); put(13, 10, [46, 34, 26]); put(12, 12, [46, 34, 26]);
+  });
+  tile('glowstone', (put, r) => {
+    blotch(put, r, [220, 180, 100], 12, 10);
+    for (let i = 0; i < 8; i++) put(r()*16|0, r()*16|0, [255, 240, 170]);
+    for (let i = 0; i < 5; i++) put(r()*16|0, r()*16|0, [170, 120, 60]);
+  });
+  tile('nether_brick', (put, r) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++){
+      const row = y >> 2, mortar = (y & 3) === 3 || ((x + (row & 1 ? 4 : 0)) & 7) === 7;
+      put(x, y, mortar ? vary([30, 12, 14], 4, r) : vary([58, 26, 30], 7, r));
+    }
+  });
+  tile('portal', (put, r) => { // 보라 소용돌이 (디더링 알파)
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++){
+      const w = Math.sin(x * 0.8 + y * 0.5) + Math.sin(y * 0.9 - x * 0.3);
+      const c = clamp(140 + w * 40, 60, 230) | 0;
+      put(x, y, [c * 0.55 | 0, 20, c], (x + y) % 2 ? 235 : 160);
+    }
+  });
+  tile('end_stone', (put, r) => {
+    blotch(put, r, [216, 220, 160], 7, 7);
+    for (let i = 0; i < 6; i++) put(r()*16|0, r()*16|0, vary([190, 194, 130], 8, r));
+  });
+  tile('end_frame', (put, r) => {
+    blotch(put, r, [90, 110, 90], 6, 6);
+    for (let x = 0; x < 16; x++){ put(x, 0, [60, 76, 60]); put(x, 15, [60, 76, 60]); }
+  });
+  tile('end_frame_top', (put, r) => {
+    blotch(put, r, [90, 110, 90], 6, 6);
+    for (let y = 5; y <= 10; y++) for (let x = 5; x <= 10; x++) put(x, y, vary([30, 200, 190], 15, r)); // 엔더의 눈
+    put(7, 7, [10, 40, 40]); put(8, 8, [10, 40, 40]);
+  });
+  tile('end_portal', (put, r) => { // 별이 흐르는 검은 면
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) put(x, y, vary([8, 10, 20], 5, r));
+    for (let i = 0; i < 10; i++) put(r()*16|0, r()*16|0, [120 + r()*120|0, 200, 190]);
+  });
+  tile('dragon_egg', (put, r) => {
+    for (let y = 2; y < 15; y++) for (let x = 3; x < 13; x++){
+      const w = y < 8 ? (y - 1) * 0.8 : (15 - y) * 1.4 + 2;
+      if (Math.abs(x - 7.5) < w) put(x, y, vary(r() < 0.12 ? [150, 60, 200] : [24, 18, 30], 8, r));
+    }
+  });
+
   // ── 파괴 크랙 5단계 (검은 균열, 알파) ──
   for (let s = 0; s < 5; s++){
     tile('crack' + s, (put, r) => {
@@ -570,6 +623,40 @@ function buildAtlas(){
     }
     for (let y = 10; y <= 13; y++) put(7, y, vary([200, 180, 150], 8, r));
   });
+  tile('i_flint', (put, r) => {
+    for (let y = 5; y <= 11; y++) for (let x = 4; x <= 11; x++)
+      if (Math.abs(x - 7.5) + Math.abs(y - 8) < 5) put(x, y, vary([46, 46, 52], 8, r));
+    put(5, 6, [90, 90, 100]);
+  });
+  tile('i_igniter', (put, r) => {
+    for (let i = 0; i < 6; i++) put(4 + i, 12 - i, vary([160, 160, 168], 8, r)); // 쇠 호
+    put(10, 5, [255, 200, 80]); put(11, 4, [255, 150, 40]); put(10, 4, [255, 230, 140]); // 불꽃
+    put(4, 13, [110, 86, 52]); put(5, 13, [110, 86, 52]);
+  });
+  tile('i_glowdust', (put, r) => {
+    for (let i = 0; i < 12; i++) put(3 + r()*10|0, 5 + r()*8|0, vary([250, 220, 110], 15, r));
+  });
+  tile('i_pearl', (put, r) => {
+    for (let y = 5; y <= 12; y++) for (let x = 4; x <= 11; x++)
+      if (Math.hypot(x - 7.5, y - 8.5) < 3.6) put(x, y, vary([20, 110, 100], 12, r));
+    put(6, 7, [120, 230, 215]);
+  });
+  function meatIcon(name, raw, cooked){
+    tile(name, (put, r) => {
+      for (let y = 5; y <= 11; y++) for (let x = 3; x <= 12; x++){
+        const d = Math.abs(x - 7.5) * 0.7 + Math.abs(y - 8);
+        if (d < 4.4) put(x, y, vary(cooked ? [150, 90, 44] : raw, 10, r));
+      }
+      if (!cooked){ put(6, 7, [240, 200, 200]); put(9, 9, [240, 200, 200]); } // 지방
+      else { put(6, 7, [96, 52, 24]); put(9, 9, [96, 52, 24]); }
+    });
+  }
+  meatIcon('i_pork_raw', [240, 130, 140], false);
+  meatIcon('i_pork_cooked', null, true);
+  meatIcon('i_beef_raw', [190, 60, 60], false);
+  meatIcon('i_beef_cooked', null, true);
+  meatIcon('i_chicken_raw', [235, 190, 170], false);
+  meatIcon('i_chicken_cooked', null, true);
   // 도구 아이콘: 재질 색으로 머리를, 막대로 손잡이를 그린다
   const MAT_COL = { wood: [162, 131, 79], stone: [130, 130, 130], iron: [222, 222, 222], gold: [250, 216, 78], diamond: [110, 226, 220] };
   function handle(put, r){

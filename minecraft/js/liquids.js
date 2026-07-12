@@ -12,19 +12,19 @@ const LIQ = (() => {
   const DEC = { w: 1, l: 2 };
   const DELAY = { w: 0.25, l: 0.9 };
 
-  let queue = new Map(); // "x,y,z" → 실행 시각
+  let queue = new Map(); // "dim:x,y,z" → {at, w}
   let now = 0;
 
-  function schedule(x, y, z, fam){
+  function schedule(w, x, y, z, fam){
     if (y < 0 || y >= WORLD_H) return;
-    const k = x + ',' + y + ',' + z;
-    if (!queue.has(k)) queue.set(k, now + DELAY[fam || 'w']);
+    const k = w.dim + ':' + x + ',' + y + ',' + z;
+    if (!queue.has(k)) queue.set(k, { at: now + DELAY[fam || 'w'], w });
   }
   // setBlock 후 호출 — 자신/이웃의 액체를 깨운다
   function wake(world, x, y, z){
     for (const [dx, dy, dz] of [[0,0,0],[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]){
       const f = famOf(world.getBlock(x + dx, y + dy, z + dz));
-      if (f) schedule(x + dx, y + dy, z + dz, f);
+      if (f) schedule(world, x + dx, y + dy, z + dz, f);
     }
   }
 
@@ -34,19 +34,18 @@ const LIQ = (() => {
     return id === B.AIR || (d && (d.cross || d.torchModel) && id !== B.AIR);
   }
   // 반대 액체와의 접촉 굳힘 — 대상 셀을 굳히고 true
-  function harden(game, x, y, z, targetId){
+  function harden(w, x, y, z, targetId){
     const f = famOf(targetId);
     let solidified;
     if (f === 'l') solidified = lvlOf(targetId) === 8 ? B.OBSIDIAN : B.COBBLE;
     else solidified = B.STONE;
-    game.world.setBlock(x, y, z, solidified);
+    w.setBlock(x, y, z, solidified);
     Sound.fizz();
     Renderer.spawnBurst(x, y, z, BLOCKS[B.STONE].tileIdx[1]);
     return true;
   }
 
-  function update(game, x, y, z){
-    const w = game.world;
+  function update(game, w, x, y, z){
     const id = w.getBlock(x, y, z);
     const fam = famOf(id);
     if (!fam) return;
@@ -82,9 +81,9 @@ const LIQ = (() => {
     // 아래로 낙하
     const below = w.getBlock(x, y - 1, z);
     const belowFam = famOf(below);
-    if (belowFam && belowFam !== fam){ harden(game, x, y - 1, z, fam === 'w' ? below : below); return; }
+    if (belowFam && belowFam !== fam){ harden(w, x, y - 1, z, below); return; }
     if (y > 0 && canFlowInto(below) && !belowFam){
-      if (below !== B.AIR) popCross(game, x, y - 1, z);
+      if (below !== B.AIR) popCross(game, w, x, y - 1, z);
       w.setBlock(x, y - 1, z, flowId(fam, 8 - dec));
       return; // 아래로 흐르면 옆으로는 안 퍼짐
     }
@@ -94,16 +93,16 @@ const LIQ = (() => {
         const nx = x + dx, nz = z + dz;
         const n = w.getBlock(nx, y, nz);
         const nf = famOf(n);
-        if (nf && nf !== fam){ harden(game, nx, y, nz, n); continue; }
+        if (nf && nf !== fam){ harden(w, nx, y, nz, n); continue; }
         if (nf) continue;
         if (!canFlowInto(n)) continue;
-        if (n !== B.AIR) popCross(game, nx, y, nz);
+        if (n !== B.AIR) popCross(game, w, nx, y, nz);
         w.setBlock(nx, y, nz, flowId(fam, lvl - dec));
       }
     }
   }
-  function popCross(game, x, y, z){ // 액체에 쓸려가는 풀/꽃/횃불
-    const id = game.world.getBlock(x, y, z);
+  function popCross(game, w, x, y, z){ // 액체에 쓸려가는 풀/꽃/횃불
+    const id = w.getBlock(x, y, z);
     if (game.mode === 'survival')
       for (const [did, n] of dropsOf(id, null)) spawnDrop(game, x, y, z, did, n);
   }
@@ -112,14 +111,14 @@ const LIQ = (() => {
     now = t;
     if (queue.size === 0) return;
     const due = [];
-    for (const [k, at] of queue){
-      if (at <= t) due.push(k);
+    for (const [k, e] of queue){
+      if (e.at <= t) due.push([k, e.w]);
       if (due.length >= 240) break; // 프레임당 상한
     }
-    for (const k of due){
+    for (const [k, w] of due){
       queue.delete(k);
-      const [x, y, z] = k.split(',').map(Number);
-      update(game, x, y, z);
+      const [x, y, z] = k.split(':')[1].split(',').map(Number);
+      update(game, w, x, y, z);
     }
   }
   const clear = () => { queue = new Map(); };

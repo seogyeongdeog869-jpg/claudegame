@@ -107,6 +107,7 @@ function buildChunkMesh(world, ch){
   // 하늘빛: 열 최상단 차폐 블록(물 포함)보다 깊을수록 어둡게 — 동굴/수중 분위기
   const hm = new Int16Array(48 * 48).fill(-2);
   function skyLight(wx, wy, wz){
+    if (world.dim) return 0.72; // 지옥/엔드는 균일한 어스름 (광원이 대비를 만든다)
     const gx = wx - bx0, gz = wz - bz0;
     if (gx < 0 || gx > 47 || gz < 0 || gz > 47) return 1;
     let H = hm[gx * 48 + gz];

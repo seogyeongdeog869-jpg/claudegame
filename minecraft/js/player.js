@@ -188,9 +188,10 @@ class Player {
     if (this.inWater && !this.flying) speed *= 0.55;
     if (this.inLava) speed *= 0.3;
 
-    // 얼음 위에서는 미끄러짐
+    // 얼음 위에서는 미끄러짐, 영혼 모래 위에서는 느려짐
     const below = BLOCKS[this.world.getBlock(Math.floor(this.pos.x), Math.floor(this.pos.y - 0.5), Math.floor(this.pos.z))];
     const onIce = this.onGround && below && below.slippery;
+    if (this.onGround && below && below.slow) speed *= 0.45;
     const acc = this.flying ? 7 : onIce ? 2.2 : this.onGround ? 13 : this.inWater ? 4 : 2.3;
     const t = 1 - Math.exp(-acc * dt);
     this.vel.x += (mx * speed - this.vel.x) * t;
@@ -244,9 +245,16 @@ class Player {
     this.wasInWater = this.inWater;
     this.updateMedium();
 
-    // 물가에서 벽에 붙어 전진하면 살짝 밀어 올려 기어오르게
-    if ((this.inWater || this.inLava) && (hitX || hitZ) && ml > 0)
-      this.vel.y = Math.max(this.vel.y, 3.4);
+    // 물/용암에서 벽에 붙어 전진하면 블록 위로 뛰어오르기
+    // (약한 부스트는 물 밖으로 나오는 순간 중력에 다시 끌려 실패하므로 점프 수준으로)
+    this.swimGrace = (this.inWater || this.inLava) ? 0.25 : Math.max(0, (this.swimGrace || 0) - dt);
+    if ((hitX || hitZ) && ml > 0 && this.swimGrace > 0){
+      const fx2 = Math.floor(this.pos.x + mx * 0.8), fz2 = Math.floor(this.pos.z + mz * 0.8);
+      const fy2 = Math.floor(this.pos.y);
+      const wall = this.solidAt(fx2, fy2, fz2) || this.solidAt(fx2, fy2 + 1, fz2);
+      const clear = !this.solidAt(fx2, fy2 + 2, fz2);
+      if (wall && clear) this.vel.y = Math.max(this.vel.y, 8.2);
+    }
 
     // ── 서바이벌 스탯 ──
     if (survival){
@@ -307,10 +315,15 @@ class Player {
     const targetFov = CFG.fov * (this.sprinting ? 1.13 : 1);
     this.curFov += (targetFov - this.curFov) * (1 - Math.exp(-10 * dt));
 
-    // 낙사 방지 (기반암 뚫림 등 비정상 상황)
+    // 월드 밖 추락: 오버월드는 복귀, 엔드/지옥은 공허 사망
     if (this.pos.y < -12){
-      this.pos.y = WORLD_H + 2;
-      this.vel.y = 0;
+      if (this.world.dim && survival){
+        this.hurtCooldown = 0;
+        this.damage(100);
+      } else {
+        this.pos.y = WORLD_H + 2;
+        this.vel.y = 0;
+      }
       this.fallDist = 0;
     }
   }

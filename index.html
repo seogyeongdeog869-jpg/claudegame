@@ -422,7 +422,7 @@ function freshState(){
 const S={ ips:0, occ:0, popCap:0, incomePerCust:0, autoLvl:0, offMult:1, rushX:1 };
 
 function specMult(){ return SPEC_TIERS[Math.min(G.spec,SPEC_TIERS.length-1)].mult; }
-function lvOf(map,id){ return map[id]||0; }
+function lvOf(map,id){ return (map&&map[id])||0; }  // null-safe: 구버전/손상 세이브 방어
 function facTotalLevels(){ let t=0; for(const f of FACILITIES) t+=lvOf(G.fac,f.id); return t; }
 
 // 인기도(손님 수용/도착)
@@ -969,10 +969,12 @@ function computeOffline(state){
    ========================================================================= */
 function startGame(fromSave){
   if(fromSave){
+    // 결측 필드/맵 보정을 computeOffline 이전에 수행 (구버전·손상 세이브에서 오프라인 계산이 던지지 않도록)
+    const def=freshState(); for(const k in def) if(fromSave[k]===undefined) fromSave[k]=def[k];
+    if(!fromSave.fac)fromSave.fac={}; if(!fromSave.mkt)fromSave.mkt={};
+    if(!fromSave.staff)fromSave.staff={}; if(!fromSave.achGot)fromSave.achGot={};
     const off=computeOffline(fromSave);
     G=fromSave;
-    const def=freshState(); for(const k in def) if(G[k]===undefined) G[k]=def[k];
-    if(!G.fac)G.fac={}; if(!G.mkt)G.mkt={}; if(!G.staff)G.staff={}; if(!G.achGot)G.achGot={};
     G.lastTick=Date.now();
     if(off>0){ G.money+=off; G.total+=off; G.totalRun+=off; setTimeout(()=>showOfflineModal(off),300); }
   } else G=freshState();

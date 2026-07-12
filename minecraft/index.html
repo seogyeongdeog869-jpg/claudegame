@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CraftWorld — 복셀 샌드박스</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='7' fill='%236aa642'/%3E%3Crect y='7' width='16' height='9' fill='%23866043'/%3E%3C/svg%3E">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
+    font-family: 'Segoe UI', 'Malgun Gothic', sans-serif; user-select: none; }
+  #game { width: 100%; height: 100%; display: block; cursor: crosshair; image-rendering: pixelated; }
+
+  /* 조준점 */
+  #crosshair { position: fixed; left: 50%; top: 50%; width: 20px; height: 20px;
+    transform: translate(-50%, -50%); pointer-events: none; mix-blend-mode: difference; }
+  #crosshair::before, #crosshair::after { content: ''; position: absolute; background: #ddd; }
+  #crosshair::before { left: 9px; top: 0; width: 2px; height: 20px; }
+  #crosshair::after { left: 0; top: 9px; width: 20px; height: 2px; }
+
+  /* 핫바 */
+  #hotbar { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%);
+    display: flex; gap: 2px; padding: 3px; background: rgba(0,0,0,.55);
+    border: 2px solid rgba(255,255,255,.25); border-radius: 4px; }
+  .slot { position: relative; width: 52px; height: 52px; border: 2px solid rgba(255,255,255,.18);
+    border-radius: 2px; cursor: pointer; }
+  .slot canvas { width: 100%; height: 100%; image-rendering: pixelated; }
+  .slot.selected { border-color: #fff; box-shadow: 0 0 6px rgba(255,255,255,.7); }
+  .slot span { position: absolute; left: 3px; top: 1px; font-size: 10px; color: #ccc; text-shadow: 1px 1px 0 #000; }
+
+  /* 블록 이름 토스트 */
+  #toast { position: fixed; left: 50%; bottom: 82px; transform: translateX(-50%);
+    color: #fff; font-size: 18px; font-weight: 600; text-shadow: 2px 2px 0 rgba(0,0,0,.7);
+    opacity: 0; transition: opacity .4s; pointer-events: none; }
+  #toast.show { opacity: 1; }
+
+  /* 디버그 */
+  #debug { position: fixed; left: 8px; top: 8px; color: #fff; font: 13px/1.5 monospace;
+    background: rgba(0,0,0,.45); padding: 6px 9px; border-radius: 3px; white-space: pre; pointer-events: none; }
+
+  /* 수중 오버레이 */
+  #underwater { position: fixed; inset: 0; background: rgba(18, 60, 160, .32); pointer-events: none; }
+
+  .hidden { display: none !important; }
+
+  /* 오버레이 공통 */
+  .overlay { position: fixed; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 14px; z-index: 10; }
+  .dirt-bg { background-color: #3a2a1c; background-size: 64px 64px; image-rendering: pixelated; }
+  .dirt-bg::before { content: ''; position: absolute; inset: 0; background: rgba(0,0,0,.55); }
+  .overlay > * { position: relative; }
+  .overlay h1 { color: #fff; font-size: 52px; letter-spacing: 4px;
+    text-shadow: 4px 4px 0 rgba(0,0,0,.6); margin-bottom: 8px; }
+  .overlay h1 small { display: block; font-size: 15px; letter-spacing: 2px; color: #ffe95c; text-align: center; }
+  .overlay button { min-width: 320px; padding: 12px 24px; font-size: 17px; font-weight: 600;
+    color: #fff; background: #6b6b6b; border: 2px solid #000; box-shadow: inset 0 -4px 0 rgba(0,0,0,.35), inset 0 2px 0 rgba(255,255,255,.25);
+    cursor: pointer; }
+  .overlay button:hover { background: #7d8a5d; }
+  .controls { color: #ddd; font-size: 13px; line-height: 1.9; background: rgba(0,0,0,.4);
+    padding: 12px 22px; border-radius: 6px; }
+  .controls b { color: #ffe95c; font-weight: 600; }
+  .opts { display: flex; gap: 18px; align-items: center; color: #eee; font-size: 14px; }
+  .opts select { padding: 4px 8px; }
+
+  /* 인벤토리 */
+  #overlay-inv { background: rgba(0,0,0,.5); }
+  #inv-panel { background: #c6c6c6; border: 3px solid; border-color: #fff #555 #555 #fff;
+    padding: 14px; border-radius: 3px; max-width: 640px; }
+  #inv-panel h2 { font-size: 15px; color: #3f3f3f; margin-bottom: 10px; }
+  #inv-grid { display: grid; grid-template-columns: repeat(7, 72px); gap: 6px; }
+  .inv-cell { background: #8b8b8b; border: 2px solid; border-color: #373737 #fff #fff #373737;
+    display: flex; flex-direction: column; align-items: center; padding: 4px 2px 2px; cursor: pointer; }
+  .inv-cell:hover { background: #a8a8d0; }
+  .inv-cell canvas { width: 44px; height: 44px; image-rendering: pixelated; }
+  .inv-cell span { font-size: 10px; color: #222; margin-top: 2px; white-space: nowrap; }
+
+  #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    color: #fff; font-size: 22px; background: #1a1208; z-index: 20; letter-spacing: 2px; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="underwater" class="hidden"></div>
+<div id="crosshair"></div>
+<div id="toast"></div>
+<div id="hotbar"></div>
+<div id="debug" class="hidden"></div>
+
+<div id="overlay-start" class="overlay dirt-bg">
+  <h1>⛏ CraftWorld<small>웹에서 즐기는 복셀 샌드박스</small></h1>
+  <button id="btn-continue">이어하기</button>
+  <button id="btn-new">새 월드</button>
+  <div class="controls">
+    <b>W A S D</b> 이동 · <b>Space</b> 점프 · <b>Space×2</b> 비행 · <b>Shift</b> 웅크리기 · <b>W×2</b> 달리기<br>
+    <b>마우스 좌클릭</b> 부수기 · <b>우클릭</b> 설치 · <b>휠클릭</b> 블록 선택 · <b>휠/1~9</b> 핫바<br>
+    <b>E</b> 인벤토리 · <b>F</b> 비행 토글 · <b>F3</b> 디버그 정보 · <b>ESC</b> 메뉴
+  </div>
+</div>
+
+<div id="overlay-pause" class="overlay dirt-bg hidden">
+  <h1>일시 정지</h1>
+  <button id="btn-resume">게임으로 돌아가기</button>
+  <div class="opts">
+    <label>렌더 거리
+      <select id="opt-dist">
+        <option value="4">4 (빠름)</option>
+        <option value="6" selected>6 (기본)</option>
+        <option value="8">8 (먼 거리)</option>
+        <option value="10">10 (매우 멀리)</option>
+      </select>
+    </label>
+    <label><input type="checkbox" id="opt-sound" checked> 소리</label>
+  </div>
+  <button id="btn-reset">새 월드 만들기</button>
+</div>
+
+<div id="overlay-inv" class="overlay hidden">
+  <div id="inv-panel">
+    <h2>블록 선택 — 클릭하면 현재 핫바 칸에 들어갑니다 (E로 닫기)</h2>
+    <div id="inv-grid"></div>
+  </div>
+</div>
+
+<div id="loading" class="hidden">월드 생성 중…</div>
+
+<script src="js/core.js"></script>
+<script src="js/textures.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/world.js"></script>
+<script src="js/mesh.js"></script>
+<script src="js/render.js"></script>
+<script src="js/player.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

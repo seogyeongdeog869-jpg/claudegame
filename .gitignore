@@ -1,0 +1,7 @@
+node_modules/
+package.json
+package-lock.json
+*.mjs
+shot.png
+beauty.png
+beauty2.png

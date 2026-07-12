@@ -2,36 +2,62 @@
 (() => {
   const params = new URLSearchParams(location.search);
   const TEST = params.has('test'); // 자동화 테스트: 메뉴/포인터락 생략
-  const SAVE_KEY = 'craftworld.save.v1';
+  const SAVE_KEY = 'craftworld.save.v2';
 
   const game = {
     world: null, player: null,
-    time: 0.3,        // 하루 시각 (0~1)
-    tGlobal: 0,       // 누적 시간(초) — 물/구름 애니메이션
-    state: 'menu',    // menu | loading | playing
+    mode: 'survival',  // survival | creative
+    time: 0.3,         // 하루 시각 (0~1)
+    tGlobal: 0,        // 누적 시간(초) — 물/구름 애니메이션
+    state: 'menu',     // menu | loading | playing
     paused: false,
-    invOpen: false,
-    target: null,     // 조준 중인 블록
-    heldId: B.GRASS,
-    swing: 0, bobPhase: 0, eyeInWater: false,
+    uiOpen: false,
+    target: null,      // 조준 중인 블록
+    heldId: 0,
+    swing: 0, swingTimer: 0, bobPhase: 0,
+    eyeInWater: false, eyeInLava: false,
     locked: false,
     showDebug: false,
+    // 서바이벌 상태
+    drops: [],
+    blockEnts: new Map(),
+    saplings: [],
+    cursorItem: null,
+    craft2: new Array(4).fill(null),
+    craft3: new Array(9).fill(null),
+    craftResult: null,
+    mining: null,
+    breakHeld: false,
+    deathShown: false,
   };
-  let breakTimer = null, placeTimer = null;
+  let placeTimer = null, creativeBreakTimer = null;
   let genOffsets = [], genRadius = -1;
   let saveTimer = 0, fps = 0, fpsAcc = 0, fpsN = 0;
+  let hurtFlash = 0;
 
   const canvas = document.getElementById('game');
+  const $ = UI.$;
 
   // ===== 월드 시작/저장 =====
-  function newWorld(seed){
+  function newWorld(seed, mode){
     game.world = new World(seed === undefined ? (Math.random() * 0x7fffffff) | 0 : seed);
     game.player = new Player(game.world);
     game.player.spawn();
+    game.mode = mode || 'survival';
     game.time = 0.3;
+    game.drops = [];
+    game.blockEnts = new Map();
+    game.saplings = [];
+    game.cursorItem = null;
+    game.mining = null;
+    game.deathShown = false;
+    if (game.mode === 'creative'){
+      PALETTE.slice(0, 9).forEach((id, i) => { game.player.inv[i] = { id, count: 1 }; });
+    }
     game.state = 'loading';
     UI.show('overlay-start', false);
     UI.show('overlay-pause', false);
+    UI.show('overlay-death', false);
     UI.show('loading', true);
   }
   function saveGame(){
@@ -41,24 +67,31 @@
       const edits = [];
       for (const [ck, em] of game.world.edits) edits.push([ck, [...em]]);
       localStorage.setItem(SAVE_KEY, JSON.stringify({
-        seed: game.world.seed, time: game.time,
+        v: 2, seed: game.world.seed, time: game.time, mode: game.mode,
         pos: [p.pos.x, p.pos.y, p.pos.z], yaw: p.yaw, pitch: p.pitch, flying: p.flying,
-        hotbar: p.hotbar, sel: p.sel, edits,
+        health: p.health, hunger: p.hunger, air: p.air, spawn: p.spawnPoint,
+        inv: p.inv, sel: p.sel, edits,
+        ents: [...game.blockEnts],
+        saplings: game.saplings,
       }));
     } catch (e) { /* 저장 공간 부족 등은 무시 */ }
   }
   function loadGame(){
     let s;
     try { s = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { return false; }
-    if (!s || typeof s.seed !== 'number') return false;
-    newWorld(s.seed);
+    if (!s || s.v !== 2 || typeof s.seed !== 'number') return false;
+    newWorld(s.seed, s.mode);
     const p = game.player;
     game.time = s.time ?? 0.3;
     p.pos.x = s.pos[0]; p.pos.y = s.pos[1]; p.pos.z = s.pos[2];
     p.yaw = s.yaw; p.pitch = s.pitch; p.flying = !!s.flying;
-    if (Array.isArray(s.hotbar) && s.hotbar.length === 9) p.hotbar = s.hotbar;
+    p.health = s.health ?? 20; p.hunger = s.hunger ?? 20; p.air = s.air ?? 10;
+    if (s.spawn) p.spawnPoint = s.spawn;
+    if (Array.isArray(s.inv) && s.inv.length === 36) p.inv = s.inv;
     p.sel = s.sel | 0;
     for (const [ck, arr] of s.edits || []) game.world.edits.set(ck, new Map(arr));
+    for (const [k, e] of s.ents || []) game.blockEnts.set(k, e);
+    game.saplings = s.saplings || [];
     return true;
   }
 
@@ -108,33 +141,28 @@
     const p = game.player, e = p.eyePos(), d = p.lookDir();
     return raycast(game.world, e.x, e.y, e.z, d.x, d.y, d.z, 5);
   }
-  function breakBlock(){
+  function creativeBreak(){
     const t = game.target;
     if (!t || game.state !== 'playing') return;
-    const def = BLOCKS[t.id];
-    game.world.setBlock(t.x, t.y, t.z, B.AIR);
-    // 위에 있던 풀/꽃도 함께 제거
-    const above = game.world.getBlock(t.x, t.y + 1, t.z);
-    if (BLOCKS[above].cross) game.world.setBlock(t.x, t.y + 1, t.z, B.AIR);
-    Renderer.spawnBurst(t.x, t.y, t.z, def.tileIdx[1]);
-    Sound.dig(def.mat);
+    destroyBlock(game, t.x, t.y, t.z, false);
     game.swing = 1;
   }
   function placeBlock(){
     const t = game.target, p = game.player;
-    if (!t || game.state !== 'playing') return;
-    const id = p.heldBlock();
-    const def = BLOCKS[id];
+    if (!t || game.state !== 'playing' || p.dead) return;
+    const held = p.inv[p.sel];
+    if (!held || held.id >= 100) return; // 블록만 설치 가능
+    const id = held.id, def = BLOCKS[id];
     // 대상 자체가 교체 가능(풀 등)하면 그 자리에, 아니면 조준한 면 옆에
     let x = t.x, y = t.y, z = t.z;
     if (!BLOCKS[t.id].replaceable){ x += t.nx; y += t.ny; z += t.nz; }
-    if (!BLOCKS[game.world.getBlock(x, y, z)].replaceable) return;
+    const cur = game.world.getBlock(x, y, z);
+    if (!BLOCKS[cur].replaceable) return;
     if (y < 0 || y >= WORLD_H) return;
-    // 꽃/풀은 흙 위에만
-    if (def.cross){
-      const below = game.world.getBlock(x, y - 1, z);
-      if (below !== B.GRASS && below !== B.DIRT && below !== B.SNOWY_GRASS) return;
-    }
+    const below = game.world.getBlock(x, y - 1, z);
+    // 꽃/풀/묘목은 흙 위, 횃불은 단단한 블록 위
+    if (def.cross && below !== B.GRASS && below !== B.DIRT && below !== B.SNOWY_GRASS) return;
+    if (def.torchModel && !BLOCKS[below].solid) return;
     // 단단한 블록은 몸과 겹치면 설치 불가
     if (def.solid){
       const hf = p.half;
@@ -143,14 +171,39 @@
           z + 1 > p.pos.z - hf && z < p.pos.z + hf) return;
     }
     game.world.setBlock(x, y, z, id);
+    if (id === B.SAPLING) game.saplings.push({ x, y, z, t: 30 + Math.random() * 30 });
+    if (game.mode === 'survival') p.consumeHeld(1);
     Sound.place(def.mat);
     game.swing = 1;
+    UI.refreshHotbar();
+  }
+  function interact(){ // 우클릭
+    const t = game.target, p = game.player;
+    if (!t || p.dead) return;
+    const def = BLOCKS[t.id];
+    if (def.interactive && !p.sneaking){
+      if (t.id === B.CRAFTING_TABLE) UI.openPanel('table');
+      else if (t.id === B.FURNACE || t.id === B.FURNACE_LIT)
+        UI.openPanel('furnace', getBlockEnt(game, t.x, t.y, t.z, 'furnace'));
+      else if (t.id === B.CHEST)
+        UI.openPanel('chest', getBlockEnt(game, t.x, t.y, t.z, 'chest'));
+      return;
+    }
+    if (tryEat(game)) return;
+    placeBlock();
   }
   function pickBlock(){
-    const t = game.target;
+    const t = game.target, p = game.player;
     if (!t) return;
-    const id = t.id === B.SNOWY_GRASS ? B.GRASS : t.id;
-    game.player.hotbar[game.player.sel] = id;
+    const id = t.id === B.SNOWY_GRASS ? B.GRASS : t.id === B.FURNACE_LIT ? B.FURNACE : t.id;
+    if (game.mode === 'creative'){
+      p.inv[p.sel] = { id, count: 1 };
+    } else {
+      const idx = p.inv.findIndex(s => s && s.id === id);
+      if (idx < 0) return;
+      if (idx < 9) p.sel = idx;
+      else { const tmp = p.inv[idx]; p.inv[idx] = p.inv[p.sel]; p.inv[p.sel] = tmp; }
+    }
     UI.refreshHotbar();
   }
 
@@ -166,20 +219,18 @@
     UI.show('overlay-pause', false);
     lockPointer();
   }
-  game.closeInventory = () => {
-    game.invOpen = false;
-    UI.show('overlay-inv', false);
+  function closeUI(){
+    UI.closePanel(false);
     lockPointer();
-  };
-  function openInventory(){
-    game.invOpen = true;
-    UI.show('overlay-inv', true);
-    if (document.pointerLockElement) document.exitPointerLock();
   }
 
   document.addEventListener('pointerlockchange', () => {
     game.locked = document.pointerLockElement === canvas;
-    if (!game.locked && game.state === 'playing' && !game.invOpen && !TEST) openPause();
+    if (!game.locked){
+      game.breakHeld = false;
+      clearInterval(placeTimer); clearInterval(creativeBreakTimer);
+      if (game.state === 'playing' && !game.uiOpen && !game.player.dead && !TEST) openPause();
+    }
   });
 
   // ===== 입력 =====
@@ -187,16 +238,17 @@
     if (game.state !== 'playing') return;
     const p = game.player;
     if (e.code === 'F3'){ e.preventDefault(); game.showDebug = !game.showDebug; UI.show('debug', game.showDebug); return; }
-    if (game.invOpen){
-      if (e.code === 'KeyE' || e.code === 'Escape'){ e.preventDefault(); game.closeInventory(); }
+    if (game.uiOpen){
+      if (e.code === 'KeyE' || e.code === 'Escape'){ e.preventDefault(); closeUI(); }
       return;
     }
-    if (game.paused) return;
+    if (game.paused || p.dead) return;
     p.keys[e.code] = true;
-    if (e.code === 'Space'){ e.preventDefault(); p.pressSpace(game.tGlobal); }
+    if (e.code === 'Space'){ e.preventDefault(); p.pressSpace(game.tGlobal, game.mode); }
     if (e.code === 'KeyW') p.pressW(game.tGlobal);
-    if (e.code === 'KeyF') { p.flying = !p.flying; p.vel.y = 0; }
-    if (e.code === 'KeyE'){ e.preventDefault(); openInventory(); }
+    if (e.code === 'KeyF' && game.mode === 'creative'){ p.flying = !p.flying; p.vel.y = 0; }
+    if (e.code === 'KeyE'){ e.preventDefault(); UI.openPanel('inv'); }
+    if (e.code === 'KeyQ') tossHeld(game);
     if (/^Digit[1-9]$/.test(e.code)){
       p.sel = +e.code[5] - 1;
       UI.refreshHotbar();
@@ -208,53 +260,93 @@
   window.addEventListener('blur', () => { if (game.player) game.player.keys = {}; });
 
   document.addEventListener('mousemove', e => {
-    if (!game.locked || game.paused || game.invOpen) return;
+    if (!game.locked || game.paused || game.uiOpen) return;
     const p = game.player;
     p.yaw += e.movementX * CFG.mouseSens;
     p.pitch = clamp(p.pitch - e.movementY * CFG.mouseSens, -1.55, 1.55);
   });
   canvas.addEventListener('mousedown', e => {
-    if (game.state !== 'playing' || game.paused || game.invOpen) return;
+    if (game.state !== 'playing' || game.paused || game.uiOpen || game.player.dead) return;
     if (!game.locked && !TEST){ lockPointer(); return; }
     e.preventDefault();
     if (e.button === 0){
-      breakBlock();
-      clearInterval(breakTimer);
-      breakTimer = setInterval(breakBlock, 250);
+      if (game.mode === 'creative'){
+        creativeBreak();
+        clearInterval(creativeBreakTimer);
+        creativeBreakTimer = setInterval(creativeBreak, 250);
+      } else {
+        game.breakHeld = true;
+        game.swing = 1;
+      }
     } else if (e.button === 1){
       pickBlock();
     } else if (e.button === 2){
-      placeBlock();
+      interact();
       clearInterval(placeTimer);
       placeTimer = setInterval(placeBlock, 250);
     }
   });
   document.addEventListener('mouseup', e => {
-    if (e.button === 0){ clearInterval(breakTimer); breakTimer = null; }
+    if (e.button === 0){
+      game.breakHeld = false;
+      clearInterval(creativeBreakTimer); creativeBreakTimer = null;
+    }
     if (e.button === 2){ clearInterval(placeTimer); placeTimer = null; }
   });
   document.addEventListener('contextmenu', e => e.preventDefault());
   document.addEventListener('wheel', e => {
-    if (game.state !== 'playing' || game.paused || game.invOpen) return;
+    if (game.state !== 'playing' || game.paused || game.uiOpen) return;
     const p = game.player;
     p.sel = (p.sel + (e.deltaY > 0 ? 1 : -1) + 9) % 9;
     UI.refreshHotbar();
   }, { passive: true });
 
   // ===== 메뉴 버튼 =====
-  const $ = UI.$;
   function bindMenu(){
-    $('btn-new').addEventListener('click', () => { Sound.unlock(); localStorage.removeItem(SAVE_KEY); newWorld(); });
+    $('btn-new').addEventListener('click', () => {
+      $('new-options').classList.toggle('hidden');
+    });
+    $('btn-create').addEventListener('click', () => {
+      Sound.unlock();
+      localStorage.removeItem(SAVE_KEY);
+      const mode = document.querySelector('input[name="mode"]:checked').value;
+      const seedStr = $('seed-input').value.trim();
+      let seed;
+      if (seedStr !== ''){
+        seed = 0;
+        for (let i = 0; i < seedStr.length; i++) seed = (Math.imul(seed, 31) + seedStr.charCodeAt(i)) | 0;
+        if (/^-?\d+$/.test(seedStr)) seed = parseInt(seedStr, 10) | 0;
+      }
+      newWorld(seed, mode);
+    });
     $('btn-continue').addEventListener('click', () => { Sound.unlock(); if (!loadGame()) newWorld(); });
     $('btn-resume').addEventListener('click', closePause);
+    $('btn-spawn').addEventListener('click', () => {
+      const p = game.player, s = p.spawnPoint;
+      if (s){ p.pos = { x: s.x, y: s.y, z: s.z }; p.vel = { x: 0, y: 0, z: 0 }; p.fallDist = 0; }
+      closePause();
+    });
+    $('btn-mode').addEventListener('click', () => {
+      game.mode = game.mode === 'survival' ? 'creative' : 'survival';
+      if (game.mode === 'survival') game.player.flying = false;
+      $('btn-mode').textContent = '모드 전환 (현재: ' + (game.mode === 'survival' ? '서바이벌' : '크리에이티브') + ')';
+      UI.refreshHotbar();
+    });
     $('btn-reset').addEventListener('click', () => {
-      if (confirm('현재 월드를 버리고 새 월드를 만들까요?')){
+      if (confirm('현재 월드를 버리고 타이틀로 돌아갈까요?')){
         localStorage.removeItem(SAVE_KEY);
-        newWorld();
+        location.reload();
       }
+    });
+    $('btn-respawn').addEventListener('click', () => {
+      game.player.respawn();
+      game.deathShown = false;
+      UI.show('overlay-death', false);
+      lockPointer();
     });
     $('opt-dist').addEventListener('change', e => { CFG.renderDist = +e.target.value; });
     $('opt-sound').addEventListener('change', e => { CFG.sound = e.target.checked; });
+    $('opt-sens').addEventListener('input', e => { CFG.mouseSens = 0.0024 * (+e.target.value / 100); });
     if (!localStorage.getItem(SAVE_KEY)) $('btn-continue').classList.add('hidden');
   }
 
@@ -276,6 +368,8 @@
         !game.world.chunks.get(game.world.key(pcx, pcz)).dirty;
       if (done || ready){
         game.player.snapToGround();
+        if (!game.player.spawnPoint)
+          game.player.spawnPoint = { x: game.player.pos.x, y: game.player.pos.y, z: game.player.pos.z };
         game.state = 'playing';
         UI.show('loading', false);
         UI.refreshHotbar();
@@ -285,7 +379,9 @@
     }
 
     // 플레이 중
-    const active = !game.paused && !game.invOpen;
+    const p = game.player;
+    const active = !game.paused && !game.uiOpen && !p.dead;
+    const prevHealth = p.health;
     if (active){
       game.tGlobal += dt;
       game.time = (game.time + dt / DAY_LEN) % 1;
@@ -293,30 +389,57 @@
       let rem = dt;
       while (rem > 0){
         const step = Math.min(rem, 1 / 60);
-        game.player.tick(step, game.tGlobal);
+        p.tick(step, game.tGlobal, game.mode);
         rem -= step;
       }
       game.swing = Math.max(0, game.swing - dt * 3.5);
       game.target = rayTarget();
+      updateMining(game, dt);
       Renderer.updateParticles(dt, game.world);
     }
-    game.heldId = game.player.heldBlock();
-    game.bobPhase = game.player.bobPhase;
-    game.eyeInWater = game.player.eyeInWater;
-    document.getElementById('underwater').classList.toggle('hidden', !game.eyeInWater);
+    // 시간이 흐르는 시스템 (UI가 열려 있어도 진행)
+    if (!game.paused && !p.dead){
+      updateDrops(game, dt);
+      tickBlockEnts(game, dt);
+      tickSaplings(game, dt);
+    }
+    if (p.health < prevHealth) hurtFlash = 0.35;
+    hurtFlash = Math.max(0, hurtFlash - dt);
+    $('hurt').style.opacity = hurtFlash > 0 ? (hurtFlash * 1.4).toFixed(2) : 0;
+
+    // 사망 처리
+    if (p.dead && !game.deathShown){
+      game.deathShown = true;
+      game.breakHeld = false;
+      dropAllInventory(game);
+      UI.closePanel(false);
+      UI.show('overlay-death', true);
+      if (document.pointerLockElement) document.exitPointerLock();
+      saveGame();
+    }
+
+    const held = p.inv[p.sel];
+    game.heldId = held ? held.id : 0;
+    game.bobPhase = p.bobPhase;
+    game.eyeInWater = p.eyeInWater;
+    game.eyeInLava = p.eyeInLava;
+    $('underwater').classList.toggle('hidden', !p.eyeInWater);
+    $('inlava').classList.toggle('hidden', !p.eyeInLava);
 
     updateChunks(active ? 6 : 10);
     Renderer.render(game);
+    UI.updateHUD();
+    if (game.uiOpen) UI.refreshPanels();
 
     if (game.showDebug){
-      const p = game.player.pos;
+      const pos = p.pos;
       const dirs = ['남(+Z)', '서(-X)', '북(-Z)', '동(+X)'];
-      const dir = dirs[Math.round(((game.player.yaw % (Math.PI * 2)) + Math.PI * 2) / (Math.PI / 2)) % 4];
+      const dir = dirs[Math.round(((p.yaw % (Math.PI * 2)) + Math.PI * 2) / (Math.PI / 2)) % 4];
       UI.setDebug(
-        `FPS ${fps} | 시드 ${game.world.seed}\n` +
-        `XYZ ${p.x.toFixed(1)} / ${p.y.toFixed(1)} / ${p.z.toFixed(1)} | ${dir}\n` +
-        `청크 ${Renderer.stats.chunks}/${game.world.chunks.size} | 정점 ${(Renderer.stats.verts / 1000).toFixed(0)}k\n` +
-        `시각 ${(game.time * 24).toFixed(1)}시 | ${game.player.flying ? '비행' : game.player.onGround ? '지상' : '공중'}`
+        `FPS ${fps} | 시드 ${game.world.seed} | ${game.mode}\n` +
+        `XYZ ${pos.x.toFixed(1)} / ${pos.y.toFixed(1)} / ${pos.z.toFixed(1)} | ${dir}\n` +
+        `청크 ${Renderer.stats.chunks}/${game.world.chunks.size} | 정점 ${(Renderer.stats.verts / 1000).toFixed(0)}k | 드롭 ${game.drops.length}\n` +
+        `시각 ${(game.time * 24).toFixed(1)}시 | ${p.flying ? '비행' : p.onGround ? '지상' : '공중'}`
       );
     }
 
@@ -331,9 +454,15 @@
   bindMenu();
   window.addEventListener('beforeunload', saveGame);
   if (TEST){
-    newWorld(params.get('seed') ? +params.get('seed') : 12345);
+    const mode = params.get('mode') || 'creative';
+    newWorld(params.get('seed') ? +params.get('seed') : 12345, mode);
     window.__game = game;
-    window.__api = { breakBlock, placeBlock, rayTarget, updateChunks };
+    window.__api = {
+      placeBlock, interact, rayTarget, updateChunks, creativeBreak,
+      destroyBlock: (x, y, z) => destroyBlock(game, x, y, z, true),
+      give: (id, n) => { game.player.addItem(id, n || 1); UI.refreshHotbar(); },
+      openPanel: UI.openPanel, saveGame, loadGame,
+    };
   }
   requestAnimationFrame(frame);
 })();

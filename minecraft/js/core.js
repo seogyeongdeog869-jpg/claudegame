@@ -177,45 +177,66 @@ const B = {
   LEAVES: 8, PLANKS: 9, GLASS: 10, WATER: 11, SNOWY_GRASS: 12, COAL_ORE: 13,
   IRON_ORE: 14, GOLD_ORE: 15, DIAMOND_ORE: 16, GRAVEL: 17, BRICK: 18,
   TALLGRASS: 19, DANDELION: 20, ROSE: 21, SNOW: 22,
+  TORCH: 23, CRAFTING_TABLE: 24, FURNACE: 25, FURNACE_LIT: 26, CHEST: 27,
+  LAVA: 28, SAPLING: 29, IRON_BLOCK: 30, GOLD_BLOCK: 31, DIAMOND_BLOCK: 32,
+  STONE_BRICK: 33,
 };
 const BLOCKS = [];
 function defBlock(id, name, tiles, opt){
   const d = Object.assign({
     id, name, tiles,
-    solid: true, opaque: true, cross: false, liquid: false,
+    solid: true, opaque: true, cross: false, liquid: false, torchModel: false,
     cullSame: false, replaceable: false, mat: 'stone', inPalette: true,
-    tileIdx: null, // [top, side, bottom] — 아틀라스 생성 후 채움
+    hardness: 1,      // 기본 채굴 시간(초 단위 기준값), -1 = 부술 수 없음
+    tool: null,       // 'pick' | 'axe' | 'shovel' — 효율 도구
+    minTier: 0,       // 드롭에 필요한 최소 도구 등급 (0=맨손 가능)
+    drop: undefined,  // undefined=자기 자신, null=없음, 숫자=해당 id, 함수=동적
+    light: 0,         // 발광 레벨 (0~14)
+    interactive: false, // 우클릭 시 UI가 열리는 블록
+    tileIdx: null,    // [top, side, bottom] — 아틀라스 생성 후 채움
   }, opt || {});
   d.occludes = d.opaque || id === B.LEAVES; // 잎도 AO에 기여
   BLOCKS[id] = d;
 }
 defBlock(B.AIR, '공기', null, { solid: false, opaque: false, replaceable: true, inPalette: false });
-defBlock(B.GRASS, '잔디 블록', ['grass_top', 'grass_side', 'dirt'], { mat: 'grass' });
-defBlock(B.DIRT, '흙', ['dirt', 'dirt', 'dirt'], { mat: 'dirt' });
-defBlock(B.STONE, '돌', ['stone', 'stone', 'stone']);
-defBlock(B.COBBLE, '조약돌', ['cobble', 'cobble', 'cobble']);
-defBlock(B.BEDROCK, '기반암', ['bedrock', 'bedrock', 'bedrock']);
-defBlock(B.SAND, '모래', ['sand', 'sand', 'sand'], { mat: 'sand' });
-defBlock(B.LOG, '참나무 원목', ['log_top', 'log_side', 'log_top'], { mat: 'wood' });
-defBlock(B.LEAVES, '참나무 잎', ['leaves', 'leaves', 'leaves'], { opaque: false, cullSame: true, mat: 'leaf' });
-defBlock(B.PLANKS, '참나무 판자', ['planks', 'planks', 'planks'], { mat: 'wood' });
-defBlock(B.GLASS, '유리', ['glass', 'glass', 'glass'], { opaque: false, cullSame: true, mat: 'glass' });
-defBlock(B.WATER, '물', ['water0', 'water0', 'water0'], { solid: false, opaque: false, liquid: true, cullSame: true, replaceable: true, mat: 'water' });
-defBlock(B.SNOWY_GRASS, '눈 덮인 잔디', ['snow', 'snow_side', 'dirt'], { mat: 'snow', inPalette: false });
-defBlock(B.COAL_ORE, '석탄 광석', ['coal_ore', 'coal_ore', 'coal_ore']);
-defBlock(B.IRON_ORE, '철 광석', ['iron_ore', 'iron_ore', 'iron_ore']);
-defBlock(B.GOLD_ORE, '금 광석', ['gold_ore', 'gold_ore', 'gold_ore']);
-defBlock(B.DIAMOND_ORE, '다이아몬드 광석', ['diamond_ore', 'diamond_ore', 'diamond_ore']);
-defBlock(B.GRAVEL, '자갈', ['gravel', 'gravel', 'gravel'], { mat: 'dirt' });
-defBlock(B.BRICK, '벽돌', ['brick', 'brick', 'brick']);
-defBlock(B.TALLGRASS, '풀', ['tallgrass', 'tallgrass', 'tallgrass'], { solid: false, opaque: false, cross: true, replaceable: true, mat: 'grass' });
-defBlock(B.DANDELION, '민들레', ['dandelion', 'dandelion', 'dandelion'], { solid: false, opaque: false, cross: true, mat: 'grass' });
-defBlock(B.ROSE, '장미', ['rose', 'rose', 'rose'], { solid: false, opaque: false, cross: true, mat: 'grass' });
-defBlock(B.SNOW, '눈 블록', ['snow', 'snow', 'snow'], { mat: 'snow' });
+defBlock(B.GRASS, '잔디 블록', ['grass_top', 'grass_side', 'dirt'], { mat: 'grass', hardness: 0.6, tool: 'shovel', drop: B.DIRT });
+defBlock(B.DIRT, '흙', ['dirt', 'dirt', 'dirt'], { mat: 'dirt', hardness: 0.5, tool: 'shovel' });
+defBlock(B.STONE, '돌', ['stone', 'stone', 'stone'], { hardness: 1.5, tool: 'pick', minTier: 1, drop: B.COBBLE });
+defBlock(B.COBBLE, '조약돌', ['cobble', 'cobble', 'cobble'], { hardness: 2, tool: 'pick', minTier: 1 });
+defBlock(B.BEDROCK, '기반암', ['bedrock', 'bedrock', 'bedrock'], { hardness: -1 });
+defBlock(B.SAND, '모래', ['sand', 'sand', 'sand'], { mat: 'sand', hardness: 0.5, tool: 'shovel' });
+defBlock(B.LOG, '참나무 원목', ['log_top', 'log_side', 'log_top'], { mat: 'wood', hardness: 2, tool: 'axe' });
+defBlock(B.LEAVES, '참나무 잎', ['leaves', 'leaves', 'leaves'], { opaque: false, cullSame: true, mat: 'leaf', hardness: 0.2 });
+defBlock(B.PLANKS, '참나무 판자', ['planks', 'planks', 'planks'], { mat: 'wood', hardness: 2, tool: 'axe' });
+defBlock(B.GLASS, '유리', ['glass', 'glass', 'glass'], { opaque: false, cullSame: true, mat: 'glass', hardness: 0.3, drop: null });
+defBlock(B.WATER, '물', ['water0', 'water0', 'water0'], { solid: false, opaque: false, liquid: true, cullSame: true, replaceable: true, mat: 'water', hardness: -1 });
+defBlock(B.SNOWY_GRASS, '눈 덮인 잔디', ['snow', 'snow_side', 'dirt'], { mat: 'snow', inPalette: false, hardness: 0.6, tool: 'shovel', drop: B.DIRT });
+defBlock(B.COAL_ORE, '석탄 광석', ['coal_ore', 'coal_ore', 'coal_ore'], { hardness: 3, tool: 'pick', minTier: 1 });
+defBlock(B.IRON_ORE, '철 광석', ['iron_ore', 'iron_ore', 'iron_ore'], { hardness: 3, tool: 'pick', minTier: 2 });
+defBlock(B.GOLD_ORE, '금 광석', ['gold_ore', 'gold_ore', 'gold_ore'], { hardness: 3, tool: 'pick', minTier: 3 });
+defBlock(B.DIAMOND_ORE, '다이아몬드 광석', ['diamond_ore', 'diamond_ore', 'diamond_ore'], { hardness: 3, tool: 'pick', minTier: 3 });
+defBlock(B.GRAVEL, '자갈', ['gravel', 'gravel', 'gravel'], { mat: 'dirt', hardness: 0.6, tool: 'shovel' });
+defBlock(B.BRICK, '벽돌', ['brick', 'brick', 'brick'], { hardness: 2, tool: 'pick', minTier: 1 });
+defBlock(B.TALLGRASS, '풀', ['tallgrass', 'tallgrass', 'tallgrass'], { solid: false, opaque: false, cross: true, replaceable: true, mat: 'grass', hardness: 0 });
+defBlock(B.DANDELION, '민들레', ['dandelion', 'dandelion', 'dandelion'], { solid: false, opaque: false, cross: true, mat: 'grass', hardness: 0 });
+defBlock(B.ROSE, '장미', ['rose', 'rose', 'rose'], { solid: false, opaque: false, cross: true, mat: 'grass', hardness: 0 });
+defBlock(B.SNOW, '눈 블록', ['snow', 'snow', 'snow'], { mat: 'snow', hardness: 0.2, tool: 'shovel' });
+defBlock(B.TORCH, '횃불', ['torch', 'torch', 'torch'], { solid: false, opaque: false, torchModel: true, mat: 'wood', hardness: 0, light: 14 });
+defBlock(B.CRAFTING_TABLE, '제작대', ['table_top', 'table_side', 'planks'], { mat: 'wood', hardness: 2.5, tool: 'axe', interactive: true });
+defBlock(B.FURNACE, '화로', ['furnace_top', 'furnace_side', 'furnace_top'], { hardness: 3.5, tool: 'pick', minTier: 1, interactive: true });
+defBlock(B.FURNACE_LIT, '화로(가동)', ['furnace_top', 'furnace_lit', 'furnace_top'], { hardness: 3.5, tool: 'pick', minTier: 1, interactive: true, light: 13, drop: B.FURNACE, inPalette: false });
+defBlock(B.CHEST, '상자', ['chest_top', 'chest_side', 'chest_top'], { mat: 'wood', hardness: 2.5, tool: 'axe', interactive: true });
+defBlock(B.LAVA, '용암', ['lava0', 'lava0', 'lava0'], { solid: false, opaque: false, liquid: true, cullSame: true, replaceable: true, mat: 'water', hardness: -1, light: 13 });
+defBlock(B.SAPLING, '참나무 묘목', ['sapling', 'sapling', 'sapling'], { solid: false, opaque: false, cross: true, mat: 'grass', hardness: 0 });
+defBlock(B.IRON_BLOCK, '철 블록', ['iron_block', 'iron_block', 'iron_block'], { hardness: 5, tool: 'pick', minTier: 2 });
+defBlock(B.GOLD_BLOCK, '금 블록', ['gold_block', 'gold_block', 'gold_block'], { hardness: 5, tool: 'pick', minTier: 3 });
+defBlock(B.DIAMOND_BLOCK, '다이아몬드 블록', ['diamond_block', 'diamond_block', 'diamond_block'], { hardness: 5, tool: 'pick', minTier: 3 });
+defBlock(B.STONE_BRICK, '석재 벽돌', ['stone_brick', 'stone_brick', 'stone_brick'], { hardness: 1.5, tool: 'pick', minTier: 1 });
 
-// 인벤토리에 보이는 순서
+// 크리에이티브 팔레트 순서
 const PALETTE = [
-  B.GRASS, B.DIRT, B.STONE, B.COBBLE, B.PLANKS, B.LOG, B.LEAVES, B.SAND, B.GLASS,
-  B.BRICK, B.GRAVEL, B.SNOW, B.COAL_ORE, B.IRON_ORE, B.GOLD_ORE, B.DIAMOND_ORE,
-  B.TALLGRASS, B.DANDELION, B.ROSE, B.WATER, B.BEDROCK,
+  B.GRASS, B.DIRT, B.STONE, B.COBBLE, B.STONE_BRICK, B.PLANKS, B.LOG, B.LEAVES, B.SAPLING,
+  B.SAND, B.GRAVEL, B.GLASS, B.BRICK, B.SNOW, B.TORCH, B.CRAFTING_TABLE, B.FURNACE, B.CHEST,
+  B.COAL_ORE, B.IRON_ORE, B.GOLD_ORE, B.DIAMOND_ORE, B.IRON_BLOCK, B.GOLD_BLOCK, B.DIAMOND_BLOCK,
+  B.TALLGRASS, B.DANDELION, B.ROSE, B.WATER, B.LAVA, B.BEDROCK,
 ];

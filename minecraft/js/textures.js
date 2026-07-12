@@ -52,7 +52,7 @@ function buildAtlas(){
   const GRASS = [106, 166, 66], DIRT = [134, 96, 67], STONE = [127, 127, 127];
   const WOOD = [162, 131, 79], BARK = [104, 82, 50], SNOWC = [238, 244, 250];
 
-  // 물 4프레임 애니메이션 — 반드시 인덱스 0~3 (렌더러가 u 오프셋으로 프레임 전환)
+  // 물/용암 4프레임 애니메이션 — 물 0~3, 용암 4~7 고정 (렌더러가 u 오프셋으로 프레임 전환)
   const wg = [];
   { const wr = mulberry32(0xAA11); for (let i = 0; i < 32*32; i++) wg.push(wr()); }
   for (let f = 0; f < 4; f++){
@@ -61,6 +61,16 @@ function buildAtlas(){
         const n = wg[((y + f*5) & 31) * 32 + ((x + f*3) & 31)];
         const w = Math.sin((x + f*4) * 0.7 + y * 0.55 + n * 3) * 6 + n * 7;
         put(x, y, [clamp(48+w|0,0,255), clamp(98+w|0,0,255), clamp(214+w|0,0,255)], 172);
+      }
+    });
+  }
+  for (let f = 0; f < 4; f++){
+    tile('lava' + f, (put, r) => {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++){
+        const n = wg[((y + f*7) & 31) * 32 + ((x + f*4) & 31)];
+        const w = Math.sin((x - f*3) * 0.8 + y * 0.6 + n * 4) * 0.5 + n; // 0~1.5
+        const hot = w > 1.05; // 밝은 균열
+        put(x, y, hot ? [255, 216 + n*30 | 0, 90] : [200 + w*40 | 0, 60 + w*45 | 0, 18], 235);
       }
     });
   }
@@ -209,6 +219,171 @@ function buildAtlas(){
   flower('dandelion', [244, 222, 62], [255, 176, 40]);
   flower('rose', [200, 44, 52], [120, 20, 24]);
 
+  // ── 신규 블록 타일 ──
+  tile('torch', (put, r) => { // 2px 막대 + 발광 머리 (모델이 x7~8, y6~15 영역 사용)
+    for (let y = 8; y < 16; y++) for (let x = 7; x <= 8; x++) put(x, y, vary([146, 116, 70], 8, r));
+    for (let x = 7; x <= 8; x++){ put(x, 6, [255, 235, 140]); put(x, 7, [255, 180, 60]); }
+  });
+  tile('table_top', (put, r) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++){
+      const border = x < 1 || x > 14 || y < 1 || y > 14;
+      put(x, y, border ? vary([104, 80, 48], 6, r) : vary([172, 138, 84], 7, r));
+    }
+    for (let y = 2; y < 14; y++){ put(7, y, [120, 94, 56]); put(8, y, [120, 94, 56]); } // 십자 홈
+    for (let x = 2; x < 14; x++){ put(x, 7, [120, 94, 56]); put(x, 8, [120, 94, 56]); }
+  });
+  tile('table_side', (put, r) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++)
+      put(x, y, y < 3 ? vary([172, 138, 84], 7, r) : vary(WOOD, 6, r));
+    // 공구 무늬
+    for (let y = 5; y <= 9; y++) put(4, y, [90, 68, 40]);
+    for (let x = 3; x <= 5; x++) put(x, 5, [140, 140, 145]);
+    for (let y = 5; y <= 9; y++) put(11, y, [90, 68, 40]);
+    for (let x = 10; x <= 12; x++) put(x, 6, [150, 120, 60]);
+  });
+  tile('furnace_top', (put, r) => blotch(put, r, [110, 110, 110], 8, 7));
+  tile('furnace_side', (put, r) => {
+    blotch(put, r, [120, 120, 120], 8, 7);
+    for (let y = 6; y <= 11; y++) for (let x = 4; x <= 11; x++) put(x, y, vary([52, 52, 52], 8, r)); // 아궁이
+  });
+  tile('furnace_lit', (put, r) => {
+    blotch(put, r, [120, 120, 120], 8, 7);
+    for (let y = 6; y <= 11; y++) for (let x = 4; x <= 11; x++){
+      const fire = y > 8 || (y === 8 && r() < 0.5);
+      put(x, y, fire ? (r() < 0.4 ? [255, 220, 90] : [255, 140, 30]) : vary([52, 52, 52], 8, r));
+    }
+  });
+  tile('chest_top', (put, r) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++){
+      const border = x < 1 || x > 14 || y < 1 || y > 14;
+      put(x, y, border ? vary([96, 72, 40], 5, r) : vary([158, 116, 60], 7, r));
+    }
+  });
+  tile('chest_side', (put, r) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++){
+      const border = x < 1 || x > 14 || y < 1 || y > 14 || y === 6;
+      put(x, y, border ? vary([96, 72, 40], 5, r) : vary([158, 116, 60], 7, r));
+    }
+    for (let y = 5; y <= 8; y++) for (let x = 7; x <= 8; x++) put(x, y, [190, 190, 200]); // 자물쇠
+  });
+  tile('sapling', (put, r) => {
+    for (let y = 9; y <= 15; y++) put(7, y, vary([110, 84, 50], 8, r)); // 줄기
+    for (let y = 2; y <= 9; y++) for (let x = 3; x <= 12; x++){
+      const d = Math.abs(x - 7.5) + Math.abs(y - 5.5);
+      if (d < 5 && r() < 0.75) put(x, y, vary([56, 138, 48], 16, r));
+    }
+  });
+  tile('stone_brick', (put, r) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++){
+      const row = y >> 2, mortar = (y & 3) === 3 || ((x + (row & 1 ? 4 : 0)) & 7) === 7;
+      put(x, y, mortar ? vary([88, 88, 88], 5, r) : vary([132, 132, 132], 8, r));
+    }
+  });
+  function metalBlock(name, base, dark){
+    tile(name, (put, r) => {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++){
+        const edge = x === 0 || y === 0 ? 1.12 : x === 15 || y === 15 ? 0.8 : 1;
+        put(x, y, vary(shade(base, edge), 5, r));
+      }
+      put(3, 3, shade(base, 1.25)); put(4, 3, shade(base, 1.2)); // 광택
+      for (let i = 0; i < 4; i++) put(2 + r()*12 | 0, 2 + r()*12 | 0, dark);
+    });
+  }
+  metalBlock('iron_block', [222, 222, 222], [170, 170, 175]);
+  metalBlock('gold_block', [250, 216, 78], [200, 160, 40]);
+  metalBlock('diamond_block', [110, 226, 220], [70, 175, 170]);
+
+  // ── 파괴 크랙 5단계 (검은 균열, 알파) ──
+  for (let s = 0; s < 5; s++){
+    tile('crack' + s, (put, r) => {
+      const cr = mulberry32(0xCACC + s * 0); // 단계 간 균열이 이어지도록 같은 시드
+      const branches = 3 + s * 2;
+      for (let i = 0; i < branches; i++){
+        let x = 2 + cr() * 12 | 0, y = 2 + cr() * 12 | 0;
+        const len = 3 + s * 2 + cr() * 4;
+        for (let j = 0; j < len; j++){
+          put(x, y, [20, 20, 20], 150 + s * 20);
+          x += cr() < 0.5 ? (cr() < 0.5 ? 1 : -1) : 0;
+          y += cr() < 0.5 ? (cr() < 0.5 ? 1 : -1) : 0;
+          x = clamp(x, 0, 15); y = clamp(y, 0, 15);
+        }
+      }
+    });
+  }
+
+  // ── 아이템 아이콘 (평면) ──
+  tile('i_stick', (put, r) => {
+    for (let i = 0; i < 9; i++){ put(4 + i, 12 - i, vary([146, 116, 70], 8, r)); put(5 + i, 12 - i, vary([120, 94, 56], 8, r)); }
+  });
+  function lumpIcon(name, col, hi){
+    tile(name, (put, r) => {
+      for (let y = 5; y <= 12; y++) for (let x = 4; x <= 11; x++){
+        const d = Math.hypot(x - 7.5, y - 8.5);
+        if (d < 3.6 + r()) put(x, y, vary(col, 10, r));
+      }
+      put(6, 7, hi); put(7, 6, hi);
+    });
+  }
+  lumpIcon('i_coal', [52, 52, 52], [100, 100, 100]);
+  lumpIcon('i_charcoal', [66, 52, 40], [110, 90, 70]);
+  function ingotIcon(name, col){
+    tile(name, (put, r) => {
+      for (let y = 0; y < 5; y++) for (let x = 0; x < 10; x++){ // 평행사변형 주괴
+        const px = 3 + x + (4 - y) * 0.5 | 0, py = 6 + y;
+        put(px, py, vary(shade(col, y === 0 ? 1.2 : y === 4 ? 0.75 : 1), 6, r));
+      }
+    });
+  }
+  ingotIcon('i_iron', [222, 222, 222]);
+  ingotIcon('i_gold', [250, 216, 78]);
+  tile('i_diamond', (put, r) => { // 위는 평평, 아래는 뾰족한 보석
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 12; x++){
+      const dx = Math.abs(x - 5.5);
+      if (y < 3 ? dx < 4 : dx < (8 - y) * 0.9)
+        put(2 + x, 4 + y, vary(y < 2 ? [180, 250, 248] : [90, 222, 216], 12, r));
+    }
+  });
+  tile('i_apple', (put, r) => {
+    for (let y = 5; y <= 12; y++) for (let x = 4; x <= 11; x++){
+      const d = Math.hypot(x - 7.5, y - 8.5);
+      if (d < 3.8) put(x, y, vary(x < 7 ? [220, 40, 40] : [190, 30, 36], 10, r));
+    }
+    put(7, 4, [110, 84, 50]); put(8, 3, [70, 140, 50]); put(9, 3, [70, 140, 50]);
+  });
+  tile('i_berry', (put, r) => {
+    const spots = [[5, 7], [9, 6], [7, 10], [10, 10]];
+    for (const [bx, by] of spots){
+      for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++)
+        if (Math.abs(x) + Math.abs(y) < 2) put(bx + x, by + y, vary([210, 50, 70], 12, r));
+      put(bx, by - 1, [90, 160, 60]);
+    }
+  });
+  // 도구 아이콘: 재질 색으로 머리를, 막대로 손잡이를 그린다
+  const MAT_COL = { wood: [162, 131, 79], stone: [130, 130, 130], iron: [222, 222, 222], gold: [250, 216, 78], diamond: [110, 226, 220] };
+  function handle(put, r){
+    for (let i = 0; i < 8; i++){ put(4 + i, 12 - i, vary([146, 116, 70], 8, r)); put(5 + i, 12 - i, vary([110, 86, 52], 8, r)); }
+  }
+  for (const m of Object.keys(MAT_COL)){
+    const C = MAT_COL[m];
+    tile(`t_pick_${m}`, (put, r) => {
+      handle(put, r);
+      for (let i = 0; i < 7; i++){ // 곡선 헤드
+        put(5 + i, 3 + Math.round(Math.pow(i - 3, 2) * 0.22), vary(C, 8, r));
+        put(5 + i, 4 + Math.round(Math.pow(i - 3, 2) * 0.22), vary(shade(C, 0.8), 8, r));
+      }
+    });
+    tile(`t_axe_${m}`, (put, r) => {
+      handle(put, r);
+      for (let y = 2; y <= 7; y++) for (let x = 8; x <= 12; x++)
+        if (x - 8 + Math.abs(y - 4.5) < 4.2) put(x, y, vary(y > 5 ? shade(C, 0.8) : C, 8, r));
+    });
+    tile(`t_shovel_${m}`, (put, r) => {
+      handle(put, r);
+      for (let y = 1; y <= 5; y++) for (let x = 10; x <= 13; x++)
+        if (Math.abs(x - 11.5) + Math.abs(y - 3) < 3.4) put(x, y, vary(y > 3 ? shade(C, 0.8) : C, 8, r));
+    });
+  }
+
   // 블록 → 타일 인덱스 연결
   for (const d of BLOCKS){
     if (!d || !d.tiles) continue;
@@ -229,14 +404,20 @@ function shadedTileCanvas(tileIdx, brightness){
   return c;
 }
 
-// 핫바/인벤토리용 아이소메트릭 블록 아이콘
-function drawBlockIcon(canvas, blockId){
+// 핫바/인벤토리용 아이콘 — 블록은 아이소메트릭, 아이템은 평면
+function drawBlockIcon(canvas, id){
   const s = canvas.width, ctx = canvas.getContext('2d');
   ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, s, s);
-  const def = BLOCKS[blockId];
+  if (id >= 100){ // 아이템
+    const t = TILE[ITEMS[id].tile];
+    ctx.drawImage(atlasCanvas, (t & 15) * TILE_PX, (t >> 4) * TILE_PX,
+      TILE_PX, TILE_PX, s * 0.08, s * 0.08, s * 0.84, s * 0.84);
+    return;
+  }
+  const def = BLOCKS[id];
   if (!def || !def.tileIdx) return;
-  if (def.cross || def.liquid){ // 평면 아이콘
+  if (def.cross || def.liquid || def.torchModel){ // 평면 아이콘
     ctx.drawImage(atlasCanvas, (def.tileIdx[1] & 15) * TILE_PX, (def.tileIdx[1] >> 4) * TILE_PX,
       TILE_PX, TILE_PX, s * 0.1, s * 0.1, s * 0.8, s * 0.8);
     return;

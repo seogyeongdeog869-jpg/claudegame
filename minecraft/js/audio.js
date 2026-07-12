@@ -59,6 +59,13 @@ const Sound = (() => {
     },
     place(mat){ thud(mat, 0.11, 0.7, 1.15 + Math.random() * 0.3); },
     step(mat){ thud(mat, 0.07, 0.22, 1.35 + Math.random() * 0.4); },
+    crack(mat){ thud(mat, 0.06, 0.3, 1.5 + Math.random() * 0.5); },
     splash(){ thud('water', 0.35, 0.5, 0.9); thud('water', 0.5, 0.25, 1.6); },
+    hurt(){ thud('dirt', 0.2, 1.0, 0.45); ping(220, 0.15, 0.3); },
+    pop(){ ping(680 + Math.random() * 250, 0.09, 0.3); },
+    eat(){ thud('grass', 0.1, 0.6, 0.5); setTimeout(() => thud('grass', 0.1, 0.55, 0.42), 130); },
+    click(){ ping(760, 0.05, 0.2); },
+    toolBreak(){ ping(1500, 0.3, 0.4); thud('stone', 0.15, 0.6, 1.8); },
+    fizz(){ thud('sand', 0.5, 0.6, 2.2); },
   };
 })();

@@ -5,8 +5,10 @@ class Chunk {
   constructor(cx, cz){
     this.cx = cx; this.cz = cz;
     this.data = new Uint8Array(CHUNK * CHUNK * WORLD_H);
-    this.dirty = true;   // 메시 재생성 필요
-    this.mesh = null;    // {vboO, nO, vboW, nW}
+    this.dirty = true;       // 메시 재생성 필요
+    this.mesh = null;        // {vboO, nO, vboW, nW}
+    this.lights = null;      // 광원 목록 캐시
+    this.lightsDirty = true;
   }
 }
 
@@ -97,8 +99,11 @@ class World {
         d[base + y] = b;
       }
 
-      // 동굴 — 스파게티(리지 교차) + 깊은 공동
+      // 동굴 — 스파게티(리지 교차) + 깊은 공동 + 협곡, 최심부는 용암
       const caveTop = h < SEA + 2 ? h - 6 : h; // 바다 바닥은 뚫지 않음
+      const rv = Math.abs(fbm2(this.nCaveA, wx * 0.009 + 999, wz * 0.009 - 999, 2)); // 협곡 능선
+      const ravine = rv < 0.014;
+      const rvDepth = ravine ? 14 + fbm2(this.nCaveB, wx * 0.03, wz * 0.03, 2) * 8 : 0;
       for (let y = 3; y <= caveTop; y++){
         if (d[base + y] === B.BEDROCK) continue;
         let carve = false;
@@ -107,9 +112,11 @@ class World {
           carve = Math.abs(noise3(this.nCaveB, wx * 0.035, y * 0.07, wz * 0.035)) < 0.085;
         }
         if (!carve && y < h - 8){
-          carve = noise3(this.nCaveB, wx * 0.09, y * 0.11, wz * 0.09) > 0.66;
+          // 깊을수록 넓어지는 공동
+          carve = noise3(this.nCaveB, wx * 0.09, y * 0.11, wz * 0.09) > 0.66 - Math.max(0, 24 - y) * 0.004;
         }
-        if (carve) d[base + y] = B.AIR;
+        if (!carve && ravine && y > caveTop - rvDepth) carve = true;
+        if (carve) d[base + y] = y <= 10 ? B.LAVA : B.AIR; // 용암 지대
       }
 
       // 물 채우기
@@ -175,19 +182,42 @@ class World {
     const cx = wx >> 4, cz = wz >> 4, lx = wx & 15, lz = wz & 15;
     const ch = this.chunks.get(this.key(cx, cz));
     if (!ch) return;
+    const old = ch.data[CIDX(lx, lz, wy)];
     ch.data[CIDX(lx, lz, wy)] = id;
     let em = this.edits.get(this.key(cx, cz));
     if (!em){ em = new Map(); this.edits.set(this.key(cx, cz), em); }
     em.set(CIDX(lx, lz, wy), id);
     ch.dirty = true;
-    // 경계 블록이면 인접 청크도 다시 메시 (AO 때문에 대각선 포함)
+    ch.lightsDirty = true;
+    // 광원이 바뀌면 빛이 이웃 청크까지 미치므로 3×3 전부 리메시
+    const lightChanged = BLOCKS[old] && (BLOCKS[old].light || BLOCKS[id].light);
     for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++){
       if (!dx && !dz) continue;
-      if ((dx === -1 && lx > 0) || (dx === 1 && lx < 15)) continue;
-      if ((dz === -1 && lz > 0) || (dz === 1 && lz < 15)) continue;
+      if (!lightChanged){
+        if ((dx === -1 && lx > 0) || (dx === 1 && lx < 15)) continue;
+        if ((dz === -1 && lz > 0) || (dz === 1 && lz < 15)) continue;
+      }
       const n = this.chunks.get(this.key(cx + dx, cz + dz));
       if (n) n.dirty = true;
     }
+  }
+
+  // 묘목 → 나무 (런타임, 편집으로 기록됨)
+  growTree(wx, wy, wz){
+    const th = 4 + (Math.random() * 2 | 0), top = wy + th - 1;
+    const put = (x, y, z, b) => {
+      const cur = this.getBlock(x, y, z);
+      if (cur === B.AIR || (BLOCKS[cur].replaceable && cur !== B.WATER && cur !== B.LAVA) || (x === wx && z === wz && y <= top))
+        this.setBlock(x, y, z, b);
+    };
+    for (let y = top + 1; y >= top - 2; y--){
+      const rad = y <= top - 1 ? 2 : 1;
+      if (y > wy || y >= top - 2) for (let dx = -rad; dx <= rad; dx++) for (let dz = -rad; dz <= rad; dz++){
+        if (Math.abs(dx) === rad && Math.abs(dz) === rad && (rad === 1 || Math.random() < 0.5)) continue;
+        if (y >= top - 2 && y <= top + 1) put(wx + dx, y, wz + dz, B.LEAVES);
+      }
+    }
+    for (let y = wy; y <= top; y++) put(wx, y, wz, B.LOG);
   }
 
   neighborsReady(cx, cz){
@@ -198,7 +228,7 @@ class World {
   }
 }
 
-// 복셀 광선 추적 (Amanatides & Woo) — 물/공기는 통과
+// 복셀 광선 추적 (Amanatides & Woo) — 물/용암/공기는 통과
 function raycast(world, ox, oy, oz, dx, dy, dz, maxDist){
   let x = Math.floor(ox), y = Math.floor(oy), z = Math.floor(oz);
   const stepX = dx > 0 ? 1 : -1, stepY = dy > 0 ? 1 : -1, stepZ = dz > 0 ? 1 : -1;
@@ -211,7 +241,7 @@ function raycast(world, ox, oy, oz, dx, dy, dz, maxDist){
   let nx = 0, ny = 0, nz = 0;
   for (let i = 0; i < 256; i++){
     const b = world.getBlock(x, y, z);
-    if (b !== B.AIR && b !== B.WATER) return { x, y, z, id: b, nx, ny, nz };
+    if (b !== B.AIR && b !== B.WATER && b !== B.LAVA) return { x, y, z, id: b, nx, ny, nz };
     if (tx < ty && tx < tz){
       if (tx > maxDist) break;
       x += stepX; tx += tdx; nx = -stepX; ny = 0; nz = 0;

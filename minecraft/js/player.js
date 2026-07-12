@@ -13,13 +13,60 @@ class Player {
     this.inWater = false;
     this.wasInWater = false;
     this.keys = {};
-    this.hotbar = PALETTE.slice(0, 9);
+    // 인벤토리: 0~8 핫바, 9~35 메인. 슬롯 = null | {id, count, dur?}
+    this.inv = new Array(36).fill(null);
     this.sel = 0;
     this.curFov = CFG.fov;
     this.bobPhase = 0;
     this.stepDist = 0;
     this.lastSpace = -1;
     this.lastW = -1;
+    // 서바이벌 스탯
+    this.health = 20;
+    this.hunger = 20;
+    this.air = 10;
+    this.dead = false;
+    this.fallDist = 0;
+    this.hurtCooldown = 0;
+    this.regenTimer = 0;
+    this.starveTimer = 0;
+    this.exhaust = 0; // 누적 피로 → 허기 감소
+    this.inLava = false;
+    this.spawnPoint = null;
+  }
+  // ── 인벤토리 도우미 ──
+  heldItem(){ return this.inv[this.sel]; }
+  addItem(id, count){ // 남는 개수 반환
+    const max = stackOf(id);
+    for (let pass = 0; pass < 2 && count > 0; pass++){
+      for (let i = 0; i < 36 && count > 0; i++){
+        const s = this.inv[i];
+        if (pass === 0 && s && s.id === id && s.count < max && !s.dur){
+          const add = Math.min(count, max - s.count);
+          s.count += add; count -= add;
+        } else if (pass === 1 && !s){
+          const add = Math.min(count, max);
+          const it = { id, count: add };
+          if (id >= 100 && ITEMS[id].tool) it.dur = ITEMS[id].tool.dur;
+          this.inv[i] = it;
+          count -= add;
+        }
+      }
+    }
+    return count;
+  }
+  consumeHeld(n){
+    const s = this.inv[this.sel];
+    if (!s) return;
+    s.count -= n || 1;
+    if (s.count <= 0) this.inv[this.sel] = null;
+  }
+  damage(amount){
+    if (this.dead || amount <= 0 || this.hurtCooldown > 0) return;
+    this.health = Math.max(0, this.health - amount);
+    this.hurtCooldown = 0.5;
+    Sound.hurt();
+    if (this.health <= 0) this.dead = true;
   }
   eyePos(){
     const bob = this.onGround && !this.flying ? Math.sin(this.bobPhase) * 0.055 : 0;
@@ -29,11 +76,10 @@ class Player {
     const cp = Math.cos(this.pitch);
     return { x: Math.sin(this.yaw) * cp, y: Math.sin(this.pitch), z: -Math.cos(this.yaw) * cp };
   }
-  heldBlock(){ return this.hotbar[this.sel]; }
-
   solidAt(bx, by, bz){
-    const d = BLOCKS[this.world.getBlock(bx, by, bz)];
-    return d.solid;
+    if (by >= 0 && by < WORLD_H && !this.world.chunks.has(this.world.key(bx >> 4, bz >> 4)))
+      return true; // 아직 생성되지 않은 청크는 벽 취급 — 낙사 방지
+    return BLOCKS[this.world.getBlock(bx, by, bz)].solid;
   }
   // 특정 위치에 몸이 서 있을 발판이 있는가 (웅크리기 낙하 방지용)
   hasSupport(){
@@ -84,12 +130,16 @@ class Player {
   updateMedium(){
     const w = this.world, p = this.pos;
     const at = y => w.getBlock(Math.floor(p.x), Math.floor(y), Math.floor(p.z));
-    this.inWater = at(p.y + 0.3) === B.WATER || at(p.y + 1.1) === B.WATER;
-    this.eyeInWater = at(this.eyePos().y) === B.WATER;
+    const low = at(p.y + 0.3), high = at(p.y + 1.1);
+    this.inWater = low === B.WATER || high === B.WATER;
+    this.inLava = low === B.LAVA || high === B.LAVA;
+    const eyeB = at(this.eyePos().y);
+    this.eyeInWater = eyeB === B.WATER;
+    this.eyeInLava = eyeB === B.LAVA;
   }
 
-  pressSpace(now){
-    if (now - this.lastSpace < 0.28){ // 더블 스페이스 → 비행 토글
+  pressSpace(now, mode){
+    if (mode === 'creative' && now - this.lastSpace < 0.28){ // 더블 스페이스 → 비행 토글
       this.flying = !this.flying;
       this.vel.y = 0;
       this.lastSpace = -1;
@@ -102,11 +152,16 @@ class Player {
     this.lastW = now;
   }
 
-  tick(dt, now){
+  tick(dt, now, mode){
+    if (this.dead) return;
     const k = this.keys;
+    const survival = mode === 'survival';
+    this.hurtCooldown = Math.max(0, this.hurtCooldown - dt);
     this.sneaking = !!(k.ShiftLeft || k.ShiftRight);
     if (!(k.KeyW) || this.sneaking) this.sprinting = false;
     if (k.ControlLeft && k.KeyW) this.sprinting = true;
+    if (survival && this.hunger <= 6) this.sprinting = false; // 배고프면 못 달림
+    if (survival) this.flying = false;
 
     // 이동 방향 (수평)
     const fx = Math.sin(this.yaw), fz = -Math.cos(this.yaw);
@@ -123,6 +178,7 @@ class Player {
     if (this.sprinting) speed *= 1.3;
     if (this.sneaking && !this.flying) speed *= 0.3;
     if (this.inWater && !this.flying) speed *= 0.55;
+    if (this.inLava) speed *= 0.3;
 
     const acc = this.flying ? 7 : this.onGround ? 13 : this.inWater ? 4 : 2.3;
     const t = 1 - Math.exp(-acc * dt);
@@ -133,28 +189,78 @@ class Player {
     if (this.flying){
       const target = (k.Space ? 9 : 0) + (this.sneaking ? -9 : 0);
       this.vel.y += (target - this.vel.y) * (1 - Math.exp(-9 * dt));
+    } else if (this.inLava){
+      const target = k.Space ? 2.2 : -1.4;
+      this.vel.y += (target - this.vel.y) * (1 - Math.exp(-4 * dt));
     } else if (this.inWater){
       const target = k.Space ? 4.0 : -2.2;
       this.vel.y += (target - this.vel.y) * (1 - Math.exp(-3.5 * dt));
     } else {
       this.vel.y -= 32 * dt;
       if (this.vel.y < -60) this.vel.y = -60;
-      if (k.Space && this.onGround) this.vel.y = 8.94; // 점프 높이 약 1.25블록
+      if (k.Space && this.onGround){
+        this.vel.y = 8.94; // 점프 높이 약 1.25블록
+        this.exhaust += this.sprinting ? 0.8 : 0.2;
+      }
     }
+
+    // 낙하 거리 누적 (물/용암/비행은 초기화)
+    if (this.flying || this.inWater || this.inLava) this.fallDist = 0;
+    else if (this.vel.y < 0) this.fallDist -= this.vel.y * dt;
 
     const wasOnGround = this.onGround;
     this.onGround = false;
     this.moveAxis('y', this.vel.y * dt);
+    if (this.onGround){
+      if (survival && this.fallDist > 3.5){
+        this.damage(Math.floor(this.fallDist - 3));
+        Sound.thump && Sound.thump();
+      }
+      this.fallDist = 0;
+    }
     if (this.flying && this.onGround) this.flying = false; // 착지하면 비행 해제
     // 웅크리기 판정은 이동 전 지면 상태 기준
     const og = this.onGround;
     this.onGround = this.onGround || wasOnGround;
-    this.moveAxis('x', this.vel.x * dt);
-    this.moveAxis('z', this.vel.z * dt);
+    const hitX = this.moveAxis('x', this.vel.x * dt);
+    const hitZ = this.moveAxis('z', this.vel.z * dt);
     this.onGround = og;
 
     this.wasInWater = this.inWater;
     this.updateMedium();
+
+    // 물가에서 벽에 붙어 전진하면 살짝 밀어 올려 기어오르게
+    if ((this.inWater || this.inLava) && (hitX || hitZ) && ml > 0)
+      this.vel.y = Math.max(this.vel.y, 3.4);
+
+    // ── 서바이벌 스탯 ──
+    if (survival){
+      // 산소
+      if (this.eyeInWater){
+        this.air -= dt;
+        if (this.air <= 0){ this.air = 0; this.damage(1); this.hurtCooldown = Math.max(this.hurtCooldown, 0.9); }
+      } else {
+        this.air = Math.min(10, this.air + dt * 3);
+      }
+      // 용암 피해
+      if (this.inLava || this.eyeInLava){
+        this.damage(4);
+        this.hurtCooldown = Math.max(this.hurtCooldown, 0.45);
+        this.fallDist = 0;
+      }
+      // 피로 → 허기
+      this.exhaust += dt * (this.sprinting ? 0.12 : 0.008);
+      if (this.exhaust >= 4){ this.exhaust = 0; this.hunger = Math.max(0, this.hunger - 1); }
+      // 재생/굶주림
+      if (this.hunger >= 18 && this.health < 20){
+        this.regenTimer += dt;
+        if (this.regenTimer > 3){ this.regenTimer = 0; this.health = Math.min(20, this.health + 1); this.exhaust += 1.5; }
+      }
+      if (this.hunger <= 0){
+        this.starveTimer += dt;
+        if (this.starveTimer > 4){ this.starveTimer = 0; if (this.health > 2) { this.health -= 1; Sound.hurt(); } }
+      }
+    }
 
     // 발소리/시야 흔들림
     const hSpeed = Math.hypot(this.vel.x, this.vel.z);
@@ -179,6 +285,7 @@ class Player {
     if (this.pos.y < -12){
       this.pos.y = WORLD_H + 2;
       this.vel.y = 0;
+      this.fallDist = 0;
     }
   }
 
@@ -191,6 +298,16 @@ class Player {
     }
     this.pos.x = sx + 0.5; this.pos.z = sz + 0.5;
     this.pos.y = this.world.terrainHeight(sx, sz) + 1;
+    this.spawnPoint = { x: this.pos.x, y: this.pos.y, z: this.pos.z };
+  }
+  respawn(){
+    const s = this.spawnPoint || { x: 0.5, y: WORLD_H, z: 0.5 };
+    this.pos = { x: s.x, y: s.y, z: s.z };
+    this.vel = { x: 0, y: 0, z: 0 };
+    this.health = 20; this.hunger = 20; this.air = 10;
+    this.dead = false; this.fallDist = 0; this.exhaust = 0;
+    this.flying = false;
+    this.snapToGround();
   }
   // 청크 생성 뒤 실제 지면 위로 스냅
   snapToGround(){

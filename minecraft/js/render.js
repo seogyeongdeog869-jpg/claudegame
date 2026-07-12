@@ -31,25 +31,26 @@ const Renderer = (() => {
   }
 
   const WORLD_VS = `
-attribute vec3 aPos; attribute vec2 aUV; attribute float aLight;
+attribute vec3 aPos; attribute vec2 aUV; attribute float aLight; attribute float aBlk;
 uniform mat4 uMVP; uniform vec3 uOrigin; uniform vec3 uCamPos;
-varying vec2 vUV; varying float vLight; varying float vDist;
+varying vec2 vUV; varying float vLight; varying float vBlk; varying float vDist;
 void main(){
   vec3 wp = aPos + uOrigin;
   gl_Position = uMVP * vec4(wp, 1.0);
-  vUV = aUV; vLight = aLight;
+  vUV = aUV; vLight = aLight; vBlk = aBlk;
   vDist = distance(wp, uCamPos);
 }`;
   const WORLD_FS = `
 precision mediump float;
-varying vec2 vUV; varying float vLight; varying float vDist;
+varying vec2 vUV; varying float vLight; varying float vBlk; varying float vDist;
 uniform sampler2D uTex; uniform vec3 uAmbient; uniform vec3 uFogColor;
 uniform float uFogNear; uniform float uFogFar; uniform float uAlphaTest;
 uniform vec2 uUVOff;
 void main(){
   vec4 t = texture2D(uTex, vUV + uUVOff);
   if (t.a < uAlphaTest) discard;
-  vec3 col = t.rgb * vLight * uAmbient;
+  vec3 l = max(uAmbient * vLight, vec3(1.0, 0.9, 0.72) * vBlk); // 하늘빛 vs 따뜻한 블록빛
+  vec3 col = t.rgb * l;
   float f = clamp((vDist - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0);
   gl_FragColor = vec4(mix(col, uFogColor, f), t.a);
 }`;
@@ -105,7 +106,7 @@ void main(){ gl_FragColor = vec4(vColor * uAmbient, 1.0); }`;
     canvas = cv;
     gl = canvas.getContext('webgl', { antialias: true, alpha: false, powerPreference: 'high-performance' });
     if (!gl) throw new Error('WebGL을 사용할 수 없습니다');
-    progWorld = program(WORLD_VS, WORLD_FS, ['aPos', 'aUV', 'aLight'],
+    progWorld = program(WORLD_VS, WORLD_FS, ['aPos', 'aUV', 'aLight', 'aBlk'],
       ['uMVP', 'uOrigin', 'uCamPos', 'uTex', 'uAmbient', 'uFogColor', 'uFogNear', 'uFogFar', 'uAlphaTest', 'uUVOff']);
     progSky = program(SKY_VS, SKY_FS, ['aP'],
       ['uFwd', 'uRight', 'uUp', 'uTop', 'uHorizon', 'uSunDir', 'uTanFov', 'uAspect', 'uNight', 'uGlow']);
@@ -181,6 +182,8 @@ void main(){ gl_FragColor = vec4(vColor * uAmbient, 1.0); }`;
     gl.vertexAttribPointer(prog.a.aUV, 2, gl.FLOAT, false, S, 12);
     gl.enableVertexAttribArray(prog.a.aLight);
     gl.vertexAttribPointer(prog.a.aLight, 1, gl.FLOAT, false, S, 20);
+    gl.enableVertexAttribArray(prog.a.aBlk);
+    gl.vertexAttribPointer(prog.a.aBlk, 1, gl.FLOAT, false, S, 24);
   }
 
   // ===== 구름 =====
@@ -240,6 +243,40 @@ void main(){ gl_FragColor = vec4(vColor * uAmbient, 1.0); }`;
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
   }
 
+  // ── 파괴 크랙 오버레이 (5단계 큐브 메시 캐시) ──
+  const crackVbos = [];
+  function crackMesh(stage){
+    if (crackVbos[stage]) return crackVbos[stage];
+    const tile = TILE['crack' + stage], tx = tile & 15, ty = tile >> 4;
+    const out = [];
+    for (let f = 0; f < 6; f++){
+      for (const i of QUAD_ORDER){
+        const c = FACES[f].c[i];
+        out.push(c[0], c[1], c[2], (tx + c[3]) / 16, (ty + 1 - c[4]) / 16, 1, 0.4);
+      }
+    }
+    const vbo = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(out), gl.STATIC_DRAW);
+    crackVbos[stage] = { vbo, n: out.length / VERT_FLOATS };
+    return crackVbos[stage];
+  }
+
+  // ── 드롭 아이템 메시 캐시 ──
+  const dropMeshes = new Map();
+  function dropMesh(id){
+    let m = dropMeshes.get(id);
+    if (!m){
+      const data = buildSingleBlockMesh(id);
+      const vbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+      m = { vbo, n: data.length / VERT_FLOATS };
+      dropMeshes.set(id, m);
+    }
+    return m;
+  }
+
   // ===== 메인 렌더 =====
   function render(game){
     resize();
@@ -265,7 +302,11 @@ void main(){ gl_FragColor = vec4(vColor * uAmbient, 1.0); }`;
     let hor = mixc([0.04, 0.06, 0.13], [0.72, 0.84, 0.98]);
     let ambient = mixc([0.26, 0.28, 0.38], [1, 1, 1]);
     let fogNear = CFG.renderDist * CHUNK * 0.55, fogFar = CFG.renderDist * CHUNK - 4;
-    if (game.eyeInWater){
+    if (game.eyeInLava){
+      hor = [0.75, 0.25, 0.05];
+      fogNear = 0; fogFar = 3.5;
+      ambient = [1, 0.7, 0.5];
+    } else if (game.eyeInWater){
       hor = [0.03 + dl * 0.03, 0.12 + dl * 0.14, 0.3 + dl * 0.3];
       fogNear = 0; fogFar = 26;
     }
@@ -417,6 +458,52 @@ void main(){ gl_FragColor = vec4(vColor * uAmbient, 1.0); }`;
       gl.drawArrays(gl.TRIANGLES, 0, ch.mesh.nW);
     }
     gl.enable(gl.CULL_FACE);
+
+    // --- 드롭 아이템 (회전하며 떠다니는 미니 블록/스프라이트) ---
+    if (game.drops && game.drops.length){
+      gl.useProgram(progWorld.p);
+      gl.enable(gl.BLEND);
+      gl.uniform3f(progWorld.u.uOrigin, 0, 0, 0);
+      gl.uniform1f(progWorld.u.uAlphaTest, 0.5);
+      gl.uniform2f(progWorld.u.uUVOff, 0, 0);
+      const T = mat4Identity(), Sm = mat4Identity();
+      for (const d of game.drops){
+        const m = dropMesh(d.id);
+        const bob = Math.sin(d.age * 2.2 + d.phase) * 0.06;
+        let M = mat4Identity();
+        M = mat4Translate(M, M, d.x, d.y + 0.12 + bob, d.z);
+        M = mat4RotateY(M, M, d.age * 1.6 + d.phase);
+        const sc = d.id >= 100 ? 0.36 : 0.26;
+        Sm.fill(0); Sm[0] = Sm[5] = Sm[10] = sc; Sm[15] = 1;
+        M = mat4Mul(M, M, Sm);
+        M = mat4Translate(M, M, -0.5, 0, -0.5); // 중심 정렬
+        gl.uniformMatrix4fv(progWorld.u.uMVP, false, mat4Mul(T, mvp, M));
+        gl.bindBuffer(gl.ARRAY_BUFFER, m.vbo);
+        bindWorldAttribs(progWorld);
+        gl.drawArrays(gl.TRIANGLES, 0, m.n);
+      }
+      gl.uniformMatrix4fv(progWorld.u.uMVP, false, mvp);
+      gl.disable(gl.BLEND);
+    }
+
+    // --- 채굴 크랙 오버레이 ---
+    if (game.mining && game.mining.progress > 0.02){
+      const stage = Math.min(4, game.mining.progress * 5 | 0);
+      const cm = crackMesh(stage);
+      gl.useProgram(progWorld.p);
+      gl.enable(gl.BLEND);
+      gl.enable(gl.POLYGON_OFFSET_FILL);
+      gl.polygonOffset(-2, -2);
+      gl.uniformMatrix4fv(progWorld.u.uMVP, false, mvp);
+      gl.uniform3f(progWorld.u.uOrigin, game.mining.x, game.mining.y, game.mining.z);
+      gl.uniform1f(progWorld.u.uAlphaTest, 0.1);
+      gl.uniform2f(progWorld.u.uUVOff, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, cm.vbo);
+      bindWorldAttribs(progWorld);
+      gl.drawArrays(gl.TRIANGLES, 0, cm.n);
+      gl.disable(gl.POLYGON_OFFSET_FILL);
+      gl.disable(gl.BLEND);
+    }
 
     // --- 조준 블록 하이라이트 ---
     if (game.target){

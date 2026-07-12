@@ -38,10 +38,23 @@
   #debug { position: fixed; left: 8px; top: 8px; color: #fff; font: 13px/1.5 monospace;
     background: rgba(0,0,0,.45); padding: 6px 9px; border-radius: 3px; white-space: pre; pointer-events: none; }
 
-  /* 수중 오버레이 */
+  /* 수중/용암/피해 오버레이 */
   #underwater { position: fixed; inset: 0; background: rgba(18, 60, 160, .32); pointer-events: none; }
+  #inlava { position: fixed; inset: 0; background: rgba(220, 70, 10, .55); pointer-events: none; }
+  #hurt { position: fixed; inset: 0; pointer-events: none; opacity: 0;
+    background: radial-gradient(ellipse at center, transparent 40%, rgba(200, 0, 0, .55) 100%); }
+
+  /* HUD (체력/허기/산소) */
+  #hud-stats { position: fixed; left: 50%; bottom: 72px; transform: translateX(-50%);
+    width: 424px; display: flex; justify-content: space-between; pointer-events: none; }
+  #hud-stats canvas { image-rendering: pixelated; }
+  #hud-air { position: absolute; right: 0; bottom: 22px; }
 
   .hidden { display: none !important; }
+
+  /* 커서 아이템 */
+  #cursor-item { position: fixed; width: 44px; height: 44px; pointer-events: none;
+    z-index: 100; display: none; image-rendering: pixelated; }
 
   /* 오버레이 공통 */
   .overlay { position: fixed; inset: 0; display: flex; flex-direction: column;
@@ -62,17 +75,51 @@
   .opts { display: flex; gap: 18px; align-items: center; color: #eee; font-size: 14px; }
   .opts select { padding: 4px 8px; }
 
-  /* 인벤토리 */
-  #overlay-inv { background: rgba(0,0,0,.5); }
-  #inv-panel { background: #c6c6c6; border: 3px solid; border-color: #fff #555 #555 #fff;
-    padding: 14px; border-radius: 3px; max-width: 640px; }
-  #inv-panel h2 { font-size: 15px; color: #3f3f3f; margin-bottom: 10px; }
-  #inv-grid { display: grid; grid-template-columns: repeat(7, 72px); gap: 6px; }
-  .inv-cell { background: #8b8b8b; border: 2px solid; border-color: #373737 #fff #fff #373737;
-    display: flex; flex-direction: column; align-items: center; padding: 4px 2px 2px; cursor: pointer; }
-  .inv-cell:hover { background: #a8a8d0; }
-  .inv-cell canvas { width: 44px; height: 44px; image-rendering: pixelated; }
-  .inv-cell span { font-size: 10px; color: #222; margin-top: 2px; white-space: nowrap; }
+  /* 패널 (인벤토리/제작대/화로/상자) */
+  #overlay-panel { background: rgba(0,0,0,.5); }
+  #panel { position: relative; background: #c6c6c6; border: 3px solid; border-color: #fff #555 #555 #fff;
+    padding: 14px 16px; border-radius: 3px; max-width: 700px; max-height: 86vh; overflow-y: auto; }
+  #panel h2 { font-size: 15px; color: #3f3f3f; margin-bottom: 10px; }
+  #panel-close { position: absolute; right: 8px; top: 6px; background: #999; border: 2px solid;
+    border-color: #eee #444 #444 #eee; width: 24px; height: 24px; min-width: 0 !important;
+    padding: 0 !important; cursor: pointer; font-weight: bold; z-index: 5; }
+  #panel .linkish { min-width: 0 !important; padding: 6px 12px !important; }
+  #panel .slot { width: 48px; height: 48px; background: #8b8b8b; border: 2px solid;
+    border-color: #373737 #fff #fff #373737; cursor: pointer; position: relative; }
+  #panel .slot:hover { background: #a5a5c5; }
+  #panel .slot canvas { width: 100%; height: 100%; image-rendering: pixelated; }
+  #panel .slot.tiny { width: 30px; height: 30px; cursor: default; }
+  #panel .slot.result { width: 56px; height: 56px; border-color: #6a5 #243 #243 #6a5; }
+  .grid9 { display: grid; grid-template-columns: repeat(9, 48px); gap: 4px; margin-top: 10px; }
+  .grid9.hotrow { margin-top: 12px; padding-top: 10px; border-top: 2px solid #999; }
+  .grid2 { display: grid; grid-template-columns: repeat(2, 48px); gap: 4px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 48px); gap: 4px; }
+  .grid3.mini { grid-template-columns: repeat(3, 30px); gap: 2px; }
+  .craft-wrap { display: flex; align-items: center; gap: 16px; margin: 6px 0; }
+  .craft-wrap .arrow { font-size: 26px; color: #555; font-weight: bold; }
+  .palette { display: grid; grid-template-columns: repeat(9, 48px); gap: 4px;
+    padding-bottom: 10px; border-bottom: 2px solid #999; }
+  .trash { margin-top: 8px; font-size: 12px; color: #533; cursor: pointer; }
+  .furnace-wrap { display: flex; align-items: center; gap: 18px; margin: 6px 0; }
+  .furnace-col { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .burnbar { width: 14px; height: 26px; background: #555; position: relative; overflow: hidden; }
+  .burnbar div { position: absolute; bottom: 0; left: 0; right: 0; background: linear-gradient(#ffd75e, #ff7a1e); }
+  .progbar { width: 70px; height: 14px; background: #555; position: relative; overflow: hidden; }
+  .progbar div { position: absolute; top: 0; bottom: 0; left: 0; background: #eee; width: 0; }
+  .recipe-list { max-height: 52vh; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 6px; }
+  .recipe { display: flex; align-items: center; gap: 10px; background: #bbb; padding: 5px 8px; border-radius: 3px; }
+  .recipe .rname { font-size: 13px; color: #222; }
+  .linkish { margin-top: 10px; background: #888; color: #fff; border: 2px solid;
+    border-color: #ccc #444 #444 #ccc; padding: 6px 12px; cursor: pointer; font-size: 13px; }
+
+  /* 새 월드 옵션 */
+  #new-options { display: flex; flex-direction: column; gap: 10px; align-items: center;
+    background: rgba(0,0,0,.4); padding: 14px 22px; border-radius: 6px; color: #eee; font-size: 14px; }
+  #new-options .modes { display: flex; gap: 16px; }
+  #seed-input { padding: 6px 10px; width: 220px; background: #222; color: #eee; border: 1px solid #666; }
+
+  #overlay-death { background: rgba(120, 0, 0, .45); }
+  #overlay-death h1 { color: #fff; }
 
   #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
     color: #fff; font-size: 22px; background: #1a1208; z-index: 20; letter-spacing: 2px; }
@@ -81,19 +128,34 @@
 <body>
 <canvas id="game"></canvas>
 <div id="underwater" class="hidden"></div>
+<div id="inlava" class="hidden"></div>
+<div id="hurt"></div>
 <div id="crosshair"></div>
 <div id="toast"></div>
+<div id="hud-stats" class="hidden">
+  <canvas id="hud-hearts"></canvas>
+  <canvas id="hud-hunger"></canvas>
+  <canvas id="hud-air" class="hidden"></canvas>
+</div>
 <div id="hotbar"></div>
 <div id="debug" class="hidden"></div>
 
 <div id="overlay-start" class="overlay dirt-bg">
   <h1>⛏ CraftWorld<small>웹에서 즐기는 복셀 샌드박스</small></h1>
   <button id="btn-continue">이어하기</button>
-  <button id="btn-new">새 월드</button>
+  <button id="btn-new">새 월드…</button>
+  <div id="new-options" class="hidden">
+    <div class="modes">
+      <label><input type="radio" name="mode" value="survival" checked> ⚔ 서바이벌</label>
+      <label><input type="radio" name="mode" value="creative"> 🧱 크리에이티브</label>
+    </div>
+    <input id="seed-input" type="text" placeholder="시드 (비우면 랜덤)">
+    <button id="btn-create">월드 생성</button>
+  </div>
   <div class="controls">
-    <b>W A S D</b> 이동 · <b>Space</b> 점프 · <b>Space×2</b> 비행 · <b>Shift</b> 웅크리기 · <b>W×2</b> 달리기<br>
-    <b>마우스 좌클릭</b> 부수기 · <b>우클릭</b> 설치 · <b>휠클릭</b> 블록 선택 · <b>휠/1~9</b> 핫바<br>
-    <b>E</b> 인벤토리 · <b>F</b> 비행 토글 · <b>F3</b> 디버그 정보 · <b>ESC</b> 메뉴
+    <b>W A S D</b> 이동 · <b>Space</b> 점프 · <b>Shift</b> 웅크리기 · <b>W×2</b> 달리기 · <b>Space×2</b> 비행(크리에이티브)<br>
+    <b>좌클릭</b> 캐기(꾹) · <b>우클릭</b> 설치/사용/먹기 · <b>휠클릭</b> 블록 집기 · <b>Q</b> 버리기 · <b>휠/1~9</b> 핫바<br>
+    <b>E</b> 인벤토리·제작 · <b>F3</b> 디버그 · <b>ESC</b> 메뉴 — 제작대/화로/상자는 우클릭으로 사용
   </div>
 </div>
 
@@ -110,26 +172,36 @@
       </select>
     </label>
     <label><input type="checkbox" id="opt-sound" checked> 소리</label>
+    <label>감도 <input type="range" id="opt-sens" min="30" max="250" value="100" style="width:90px"></label>
   </div>
-  <button id="btn-reset">새 월드 만들기</button>
+  <button id="btn-mode">모드 전환 (현재: 서바이벌)</button>
+  <button id="btn-spawn">스폰 지점으로</button>
+  <button id="btn-reset">월드 삭제 후 타이틀로</button>
 </div>
 
-<div id="overlay-inv" class="overlay hidden">
-  <div id="inv-panel">
-    <h2>블록 선택 — 클릭하면 현재 핫바 칸에 들어갑니다 (E로 닫기)</h2>
-    <div id="inv-grid"></div>
+<div id="overlay-panel" class="overlay hidden">
+  <div id="panel">
+    <button id="panel-close">✕</button>
+    <div id="panel-body"></div>
   </div>
+</div>
+
+<div id="overlay-death" class="overlay hidden">
+  <h1>💀 죽었습니다!</h1>
+  <button id="btn-respawn">리스폰</button>
 </div>
 
 <div id="loading" class="hidden">월드 생성 중…</div>
 
 <script src="js/core.js"></script>
+<script src="js/items.js"></script>
 <script src="js/textures.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/world.js"></script>
 <script src="js/mesh.js"></script>
 <script src="js/render.js"></script>
 <script src="js/player.js"></script>
+<script src="js/survival.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/main.js"></script>
 </body>

@@ -636,15 +636,7 @@ function pickUpgrade(u) {
 }
 
 // ---------- Update ----------
-function update(dt) {
-  if (state.paused || state.choosing) return;
-  state.time += dt;
-  if (state.freeze > 0) { state.freeze--; return; }
-
-  const slow = state.slowmo;
-  if (state.slowmoT > 0) { state.slowmoT--; if (state.slowmoT <= 0) state.slowmo = 1; }
-
-  // shake decay
+function decayFx() {
   if (state.shake.t > 0) {
     state.shake.t--;
     state.shake.mag *= 0.88;
@@ -656,6 +648,19 @@ function update(dt) {
   state.flash *= 0.86;
   state.chroma *= 0.88;
   state.vignette *= 0.95;
+}
+
+function update(dt) {
+  // gameplay freezes behind the overlays, but shake/flash/chroma must
+  // still decay or the screen stays mid-explosion the whole time
+  if (state.paused || state.choosing) { decayFx(); return; }
+  state.time += dt;
+  if (state.freeze > 0) { state.freeze--; return; }
+
+  const slow = state.slowmo;
+  if (state.slowmoT > 0) { state.slowmoT--; if (state.slowmoT <= 0) state.slowmo = 1; }
+
+  decayFx();
 
   // combo timer
   if (state.comboTimer > 0) { state.comboTimer--; if (state.comboTimer <= 0) state.combo = 0; }

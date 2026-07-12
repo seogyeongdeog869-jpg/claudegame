@@ -116,7 +116,7 @@ JJK.World = class {
       const x = cx * size + H(10 + i * 3) * size;
       const z = cz * size + H(11 + i * 3) * size;
       const y = this.getHeight(x, z);
-      if (y > 4.5 || Math.hypot(x, z) < 12) continue; // 바위지대/스폰 지점엔 나무 없음
+      if (y > 4.5 || Math.hypot(x, z) < 38) continue; // 바위지대/마을 광장엔 나무 없음
       const tree = this.treeProto.clone();
       const s = 0.8 + H(12 + i * 3) * 0.7;
       tree.scale.setScalar(s);
@@ -130,6 +130,7 @@ JJK.World = class {
     for (let i = 0; i < rockCount; i++) {
       const x = cx * size + H(40 + i * 3) * size;
       const z = cz * size + H(41 + i * 3) * size;
+      if (Math.hypot(x, z) < 36) continue; // 마을 광장엔 바위 없음
       const y = this.getHeight(x, z);
       const rock = new THREE.Mesh(this.rockGeo, this.rockMat);
       const s = 0.5 + H(42 + i * 3) * 1.6;

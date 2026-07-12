@@ -211,6 +211,14 @@ JJK.CurseManager = class {
     }
   }
 
+  // 특정 좌표에 지정 등급 저주 소환 (보스의 소환 패턴 등에서 사용)
+  spawnAt(gradeIndex, x, z) {
+    const g = Math.max(0, Math.min(JJK.CONFIG.CURSE.GRADES.length - 1, gradeIndex));
+    const c = new JJK.Curse(this.scene, this.world, g, x, z);
+    this.curses.push(c);
+    return c;
+  }
+
   _spawnNear(player) {
     const C = JJK.CONFIG.CURSE;
     const ang = Math.random() * Math.PI * 2;

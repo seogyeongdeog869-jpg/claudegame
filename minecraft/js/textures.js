@@ -714,22 +714,26 @@ function shadedTileCanvas(tileIdx, brightness){
 }
 
 // 핫바/인벤토리용 아이콘 — 블록은 아이소메트릭, 아이템은 평면
-function drawBlockIcon(canvas, id){
-  const s = canvas.width, ctx = canvas.getContext('2d');
+// 캔버스/음영 생성이 비싸므로 id별로 한 번만 렌더링해 캐시한다
+const _iconCache = new Map();
+function _renderIcon(id){
+  const s = 48;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = s;
+  const ctx = canvas.getContext('2d');
   ctx.imageSmoothingEnabled = false;
-  ctx.clearRect(0, 0, s, s);
   if (id >= 100){ // 아이템
     const t = TILE[ITEMS[id].tile];
     ctx.drawImage(atlasCanvas, (t & 15) * TILE_PX, (t >> 4) * TILE_PX,
       TILE_PX, TILE_PX, s * 0.08, s * 0.08, s * 0.84, s * 0.84);
-    return;
+    return canvas;
   }
   const def = BLOCKS[id];
-  if (!def || !def.tileIdx) return;
+  if (!def || !def.tileIdx) return canvas;
   if (def.cross || def.liquid || def.torchModel){ // 평면 아이콘
     ctx.drawImage(atlasCanvas, (def.tileIdx[1] & 15) * TILE_PX, (def.tileIdx[1] >> 4) * TILE_PX,
       TILE_PX, TILE_PX, s * 0.1, s * 0.1, s * 0.8, s * 0.8);
-    return;
+    return canvas;
   }
   const k = s * 0.46 / TILE_PX, cx = s / 2, y0 = s * 0.06;
   const top = shadedTileCanvas(def.tileIdx[0], 1.0);
@@ -742,4 +746,13 @@ function drawBlockIcon(canvas, id){
   ctx.setTransform(k, -k * 0.5, 0, k, cx, y0 + k * TILE_PX);
   ctx.drawImage(right, 0, 0);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  return canvas;
+}
+function drawBlockIcon(canvas, id){
+  const s = canvas.width, ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, s, s);
+  let icon = _iconCache.get(id);
+  if (!icon){ icon = _renderIcon(id); _iconCache.set(id, icon); }
+  ctx.drawImage(icon, 0, 0, s, s);
 }

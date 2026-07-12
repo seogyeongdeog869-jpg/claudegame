@@ -588,7 +588,7 @@
     updateChunks(active ? 6 : 10);
     Renderer.render(game);
     UI.updateHUD();
-    if (game.uiOpen) UI.refreshPanels();
+    if (game.uiOpen) UI.tickPanel(); // 전체 슬롯 갱신은 클릭 시에만 (렉 방지)
 
     if (game.showDebug){
       const pos = p.pos;

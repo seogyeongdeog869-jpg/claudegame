@@ -203,9 +203,19 @@ const UI = (() => {
     refreshHotbar();
     // 제작 결과 갱신
     if (game.craftResult) game.craftResult.update();
-    if (openKind === 'furnace' && openEnt){
-      $('furnace-burn').style.height = (openEnt.burnMax ? clamp(openEnt.burn / openEnt.burnMax, 0, 1) * 100 : 0) + '%';
-      $('furnace-prog').style.width = clamp(openEnt.prog / SMELT_TIME, 0, 1) * 100 + '%';
+    tickPanel();
+  }
+  // 매 프레임 호출되는 가벼운 갱신 — 화로 게이지/출력 슬롯만 (전체 슬롯 다시 그리면 렉)
+  let _lastFurnace = '';
+  function tickPanel(){
+    if (openKind !== 'furnace' || !openEnt) return;
+    $('furnace-burn').style.height = (openEnt.burnMax ? clamp(openEnt.burn / openEnt.burnMax, 0, 1) * 100 : 0) + '%';
+    $('furnace-prog').style.width = clamp(openEnt.prog / SMELT_TIME, 0, 1) * 100 + '%';
+    // 제련 결과가 바뀔 때만 입/출력 슬롯 다시 그림
+    const key = JSON.stringify([openEnt.input, openEnt.fuel, openEnt.output]);
+    if (key !== _lastFurnace){
+      _lastFurnace = key;
+      for (const rec of panelSlots) drawSlot(rec.canvas, rec.acc.get(), rec.infinite);
     }
   }
 
@@ -340,20 +350,35 @@ const UI = (() => {
     if (kind === 'inv'){
       title.textContent = game.mode === 'creative' ? '블록 선택' : '인벤토리 & 제작 2×2';
       if (game.mode === 'creative'){
-        const pal = document.createElement('div');
-        pal.className = 'palette';
-        for (const id of PALETTE){
-          const cell = slotEl({ get: () => ({ id, count: 1 }), set: () => {} }, { infinite: true });
-          cell.title = BLOCKS[id].name;
-          cell.onmousedown = e => {
-            e.preventDefault(); e.stopPropagation();
-            game.cursorItem = game.cursorItem && game.cursorItem.id === id
-              ? null : { id, count: e.shiftKey ? 64 : 1 };
-            refreshPanels();
-          };
-          pal.appendChild(cell);
-        }
-        panel.appendChild(pal);
+        const makePalette = ids => {
+          const pal = document.createElement('div');
+          pal.className = 'palette';
+          for (const id of ids){
+            const div = document.createElement('div');
+            div.className = 'slot';
+            div.title = defOf(id).name;
+            const cv = document.createElement('canvas');
+            cv.width = cv.height = 44;
+            div.appendChild(cv);
+            panelSlots.push({ acc: { get: () => ({ id, count: 1 }), set: () => {} }, canvas: cv, infinite: true });
+            div.addEventListener('mousedown', e => {
+              e.preventDefault(); e.stopPropagation();
+              Sound.click();
+              if (game.cursorItem && game.cursorItem.id === id) game.cursorItem = null; // 다시 클릭 = 내려놓기
+              else game.cursorItem = itemFrom(id, Math.min(stackOf(id), e.shiftKey ? 64 : 1));
+              refreshPanels();
+            });
+            div.addEventListener('contextmenu', e => e.preventDefault());
+            pal.appendChild(div);
+          }
+          panel.appendChild(pal);
+        };
+        makePalette(PALETTE); // 블록
+        // 도구/아이템 (도구 먼저 정렬)
+        const itemIds = [];
+        for (let id = 100; id < ITEMS.length; id++) if (ITEMS[id]) itemIds.push(id);
+        itemIds.sort((a, b) => (ITEMS[a].tool ? 0 : 1) - (ITEMS[b].tool ? 0 : 1) || a - b);
+        makePalette(itemIds);
         const trash = document.createElement('div');
         trash.className = 'trash';
         trash.textContent = '🗑 커서 아이템 버리기';
@@ -509,7 +534,7 @@ const UI = (() => {
 
   return {
     init, refreshHotbar, toast, setDebug, show, $,
-    openPanel, closePanel, refreshPanels, updateHUD,
+    openPanel, closePanel, refreshPanels, tickPanel, updateHUD,
     isOpen: () => !!openKind,
   };
 })();

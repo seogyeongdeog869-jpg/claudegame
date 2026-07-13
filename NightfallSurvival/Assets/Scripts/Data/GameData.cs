@@ -128,29 +128,29 @@ namespace Nightfall
         static DB()
         {
             // ────────────────── 자원 ──────────────────
-            AddItem(new ItemDef { id = "wood",   name = "목재",   icon = "▮", type = ItemType.Resource, color = Col(0.55f, 0.38f, 0.20f), desc = "나무를 베어 얻는다" });
+            AddItem(new ItemDef { id = "wood",   name = "목재",   icon = "█", type = ItemType.Resource, color = Col(0.55f, 0.38f, 0.20f), desc = "나무를 베어 얻는다" });
             AddItem(new ItemDef { id = "stone",  name = "돌",     icon = "●", type = ItemType.Resource, color = Col(0.62f, 0.62f, 0.65f), desc = "돌무더기에서 캔다 (곡괭이)" });
             AddItem(new ItemDef { id = "iron",   name = "철광석", icon = "◆", type = ItemType.Resource, color = Col(0.78f, 0.55f, 0.40f), desc = "외곽 광맥에서 캔다" });
             AddItem(new ItemDef { id = "ingot",  name = "철괴",   icon = "▬", type = ItemType.Resource, color = Col(0.80f, 0.82f, 0.88f), desc = "화로에서 제련한 철" });
             AddItem(new ItemDef { id = "fiber",  name = "섬유",   icon = "≈", type = ItemType.Resource, color = Col(0.55f, 0.75f, 0.35f), desc = "덤불에서 얻는다" });
-            AddItem(new ItemDef { id = "hide",   name = "가죽",   icon = "▰", type = ItemType.Resource, color = Col(0.65f, 0.45f, 0.28f), desc = "동물/박쥐가 떨군다" });
+            AddItem(new ItemDef { id = "hide",   name = "가죽",   icon = "▪", type = ItemType.Resource, color = Col(0.65f, 0.45f, 0.28f), desc = "동물/박쥐가 떨군다" });
             AddItem(new ItemDef { id = "meat",   name = "생고기", icon = "▲", type = ItemType.Resource, color = Col(0.85f, 0.35f, 0.35f), desc = "구워야 먹을 수 있다" });
             AddItem(new ItemDef { id = "bone",   name = "뼈",     icon = "|",  type = ItemType.Resource, color = Col(0.92f, 0.90f, 0.82f), desc = "스켈레톤이 떨군다" });
-            AddItem(new ItemDef { id = "arrow",  name = "화살",   icon = "➹", type = ItemType.Resource, color = Col(0.85f, 0.80f, 0.55f), desc = "활의 탄약" });
+            AddItem(new ItemDef { id = "arrow",  name = "화살",   icon = "»", type = ItemType.Resource, color = Col(0.85f, 0.80f, 0.55f), desc = "활의 탄약" });
             AddItem(new ItemDef { id = "boss_core", name = "보스 코어", icon = "★", type = ItemType.Resource, color = Col(0.85f, 0.30f, 0.90f), desc = "나이트로드의 심장" });
 
             // ────────────────── 소모품 ──────────────────
             AddItem(new ItemDef { id = "berry", name = "열매", icon = "•", type = ItemType.Consumable, color = Col(0.55f, 0.30f, 0.75f), healHunger = 10f, healHp = 2f, desc = "허기 +10" });
-            AddItem(new ItemDef { id = "jelly", name = "젤리", icon = "◗", type = ItemType.Consumable, color = Col(0.40f, 0.85f, 0.45f), healHunger = 8f, desc = "슬라임의 흔적. 허기 +8" });
+            AddItem(new ItemDef { id = "jelly", name = "젤리", icon = "●", type = ItemType.Consumable, color = Col(0.40f, 0.85f, 0.45f), healHunger = 8f, desc = "슬라임의 흔적. 허기 +8" });
             AddItem(new ItemDef { id = "rotten_meat", name = "썩은 고기", icon = "▼", type = ItemType.Consumable, color = Col(0.45f, 0.50f, 0.30f), healHunger = 10f, healHp = -5f, desc = "허기 +10, HP -5" });
             AddItem(new ItemDef { id = "cooked_meat", name = "구운고기", icon = "▲", type = ItemType.Consumable, color = Col(0.75f, 0.48f, 0.22f), healHunger = 40f, healHp = 15f, desc = "허기 +40, HP +15" });
             AddItem(new ItemDef { id = "bandage", name = "붕대", icon = "+", type = ItemType.Consumable, color = Col(0.95f, 0.95f, 0.95f), healHp = 30f, desc = "HP +30" });
 
             // ────────────────── 도구 ──────────────────
-            AddItem(new ItemDef { id = "stone_axe",     name = "돌도끼",   icon = "⌐", type = ItemType.Tool, color = Col(0.70f, 0.70f, 0.72f), toolKind = "axe",     toolTier = 1, atk = 10f, range = 1.05f, arcDeg = 75f, cooldown = 0.5f,  desc = "벌목 3배속" });
-            AddItem(new ItemDef { id = "stone_pickaxe", name = "돌곡괭이", icon = "⌐", type = ItemType.Tool, color = Col(0.60f, 0.60f, 0.66f), toolKind = "pickaxe", toolTier = 1, atk = 6f,  range = 1.05f, arcDeg = 70f, cooldown = 0.5f,  desc = "채석/광맥 채굴" });
-            AddItem(new ItemDef { id = "iron_axe",      name = "철도끼",   icon = "⌐", type = ItemType.Tool, color = Col(0.85f, 0.87f, 0.92f), toolKind = "axe",     toolTier = 2, atk = 18f, range = 1.1f,  arcDeg = 80f, cooldown = 0.45f, desc = "벌목 5배속, 드롭 +1" });
-            AddItem(new ItemDef { id = "iron_pickaxe",  name = "철곡괭이", icon = "⌐", type = ItemType.Tool, color = Col(0.80f, 0.83f, 0.90f), toolKind = "pickaxe", toolTier = 2, atk = 12f, range = 1.1f,  arcDeg = 75f, cooldown = 0.45f, desc = "채굴 2배속, 드롭 +1" });
+            AddItem(new ItemDef { id = "stone_axe",     name = "돌도끼",   icon = "Γ", type = ItemType.Tool, color = Col(0.70f, 0.70f, 0.72f), toolKind = "axe",     toolTier = 1, atk = 10f, range = 1.05f, arcDeg = 75f, cooldown = 0.5f,  desc = "벌목 3배속" });
+            AddItem(new ItemDef { id = "stone_pickaxe", name = "돌곡괭이", icon = "Γ", type = ItemType.Tool, color = Col(0.60f, 0.60f, 0.66f), toolKind = "pickaxe", toolTier = 1, atk = 6f,  range = 1.05f, arcDeg = 70f, cooldown = 0.5f,  desc = "채석/광맥 채굴" });
+            AddItem(new ItemDef { id = "iron_axe",      name = "철도끼",   icon = "Γ", type = ItemType.Tool, color = Col(0.85f, 0.87f, 0.92f), toolKind = "axe",     toolTier = 2, atk = 18f, range = 1.1f,  arcDeg = 80f, cooldown = 0.45f, desc = "벌목 5배속, 드롭 +1" });
+            AddItem(new ItemDef { id = "iron_pickaxe",  name = "철곡괭이", icon = "Γ", type = ItemType.Tool, color = Col(0.80f, 0.83f, 0.90f), toolKind = "pickaxe", toolTier = 2, atk = 12f, range = 1.1f,  arcDeg = 75f, cooldown = 0.45f, desc = "채굴 2배속, 드롭 +1" });
 
             // ────────────────── 무기 ──────────────────
             AddItem(new ItemDef { id = "wood_club",   name = "나무몽둥이",   icon = "/", type = ItemType.Weapon, color = Col(0.60f, 0.42f, 0.22f), atk = 8f,  range = 1.05f, arcDeg = 80f,  knockback = 1.0f, cooldown = 0.45f, desc = "시작 무기" });
@@ -162,15 +162,15 @@ namespace Nightfall
             // ────────────────── 방어구 ──────────────────
             AddItem(new ItemDef { id = "leather_armor", name = "가죽갑옷", icon = "▣", type = ItemType.Armor, color = Col(0.62f, 0.44f, 0.26f), defense = 5,  speedMult = 1.0f,  desc = "방어 +5" });
             AddItem(new ItemDef { id = "iron_armor",    name = "철갑옷",   icon = "▣", type = ItemType.Armor, color = Col(0.80f, 0.83f, 0.90f), defense = 12, speedMult = 0.92f, desc = "방어 +12, 속도 -8%" });
-            AddItem(new ItemDef { id = "shield",        name = "방패",     icon = "◙", type = ItemType.Shield, color = Col(0.55f, 0.58f, 0.66f), desc = "우클릭 막기: 피해 60% 감소" });
+            AddItem(new ItemDef { id = "shield",        name = "방패",     icon = "◎", type = ItemType.Shield, color = Col(0.55f, 0.58f, 0.66f), desc = "우클릭 막기: 피해 60% 감소" });
 
             // ────────────────── 구조물 ──────────────────
-            AddItem(new ItemDef { id = "wall",       name = "나무벽",     icon = "▦", type = ItemType.Structure, color = Col(0.52f, 0.36f, 0.20f), structHp = 80f, blocking = true,  structRadius = 0.5f,  desc = "몬스터를 막는다" });
+            AddItem(new ItemDef { id = "wall",       name = "나무벽",     icon = "#", type = ItemType.Structure, color = Col(0.52f, 0.36f, 0.20f), structHp = 80f, blocking = true,  structRadius = 0.5f,  desc = "몬스터를 막는다" });
             AddItem(new ItemDef { id = "spike_trap", name = "뾰족 함정",  icon = "^", type = ItemType.Structure, color = Col(0.58f, 0.58f, 0.62f), structHp = 40f, blocking = false, structRadius = 0.5f,  desc = "밟은 적에게 피해" });
             AddItem(new ItemDef { id = "torch",      name = "횃불",       icon = "!", type = ItemType.Structure, color = Col(0.95f, 0.70f, 0.30f), structHp = 25f, blocking = false, structRadius = 0.25f, desc = "빛. 몬스터 감속" });
-            AddItem(new ItemDef { id = "campfire",   name = "모닥불",     icon = "≋", type = ItemType.Structure, color = Col(0.90f, 0.50f, 0.20f), structHp = 40f, blocking = false, structRadius = 0.4f,  desc = "요리 스테이션" });
-            AddItem(new ItemDef { id = "workbench",  name = "작업대",     icon = "▤", type = ItemType.Structure, color = Col(0.70f, 0.52f, 0.30f), structHp = 60f, blocking = true,  structRadius = 0.5f,  desc = "제작 스테이션" });
-            AddItem(new ItemDef { id = "furnace",    name = "화로",       icon = "▥", type = ItemType.Structure, color = Col(0.50f, 0.50f, 0.54f), structHp = 80f, blocking = true,  structRadius = 0.5f,  desc = "제련 스테이션" });
+            AddItem(new ItemDef { id = "campfire",   name = "모닥불",     icon = "~", type = ItemType.Structure, color = Col(0.90f, 0.50f, 0.20f), structHp = 40f, blocking = false, structRadius = 0.4f,  desc = "요리 스테이션" });
+            AddItem(new ItemDef { id = "workbench",  name = "작업대",     icon = "≡", type = ItemType.Structure, color = Col(0.70f, 0.52f, 0.30f), structHp = 60f, blocking = true,  structRadius = 0.5f,  desc = "제작 스테이션" });
+            AddItem(new ItemDef { id = "furnace",    name = "화로",       icon = "田", type = ItemType.Structure, color = Col(0.50f, 0.50f, 0.54f), structHp = 80f, blocking = true,  structRadius = 0.5f,  desc = "제련 스테이션" });
 
             // ────────────────── 레시피 ──────────────────
             // 맨손 (스테이션 불필요)

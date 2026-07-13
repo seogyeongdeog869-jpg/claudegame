@@ -204,7 +204,13 @@ class World {
     if (wy < 0 || wy >= WORLD_H) return;
     const cx = wx >> 4, cz = wz >> 4, lx = wx & 15, lz = wz & 15;
     const ch = this.chunks.get(this.key(cx, cz));
-    if (!ch) return;
+    if (!ch){ // 청크가 로드되지 않아도 편집은 기록 (재생성 시 적용됨)
+      let em0 = this.edits.get(this.key(cx, cz));
+      if (!em0){ em0 = new Map(); this.edits.set(this.key(cx, cz), em0); }
+      em0.set(CIDX(lx, lz, wy), id);
+      if (this.onBlockChange) this.onBlockChange(wx, wy, wz, id);
+      return;
+    }
     const old = ch.data[CIDX(lx, lz, wy)];
     ch.data[CIDX(lx, lz, wy)] = id;
     let em = this.edits.get(this.key(cx, cz));

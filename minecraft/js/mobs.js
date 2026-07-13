@@ -366,11 +366,16 @@ function attackMob(game, m){
   let dmg = 1;
   if (game.mode === 'creative') dmg = 10;
   else if (tool) dmg = tool.cls === 'sword' ? 3 + tool.tier : 2;
+  game.swing = 1;
+  if (tool && tool.cls === 'sword' && game.mode === 'survival') damageTool(game);
+  if (Net.isGuest()){ // 게스트: 호스트에게 위임 (드롭 복제 방지), 타격감만 로컬 표시
+    m.hurtT = 0.4;
+    Sound.mob(MOBS[m.type].snd * 0.8);
+    Net.send({ t: 'hitmob', id: m.id, dmg });
+    return;
+  }
   const dl = Math.hypot(m.x - p.pos.x, m.z - p.pos.z) || 1;
   damageMob(game, m, dmg, (m.x - p.pos.x) / dl * 7, (m.z - p.pos.z) / dl * 7);
-  if (tool && tool.cls === 'sword' && game.mode === 'survival') damageTool(game);
-  game.swing = 1;
-  if (Net.isGuest()) Net.send({ t: 'hitmob', id: m.id, dmg });
 }
 function damageMob(game, m, dmg, kx, kz){
   m.hp -= dmg;

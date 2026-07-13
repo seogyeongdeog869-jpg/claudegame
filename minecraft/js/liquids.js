@@ -87,8 +87,8 @@ const LIQ = (() => {
       w.setBlock(x, y - 1, z, flowId(fam, 8 - dec));
       return; // 아래로 흐르면 옆으로는 안 퍼짐
     }
-    // 옆으로 확산
-    if (lvl > dec && (BLOCKS[below].solid || belowFam === fam)){
+    // 옆으로 확산 — 바닥이 막혔거나 소스 수면 위에서만 (낙하 중 공중 확산 금지)
+    if (lvl > dec && (BLOCKS[below].solid || (belowFam === fam && lvlOf(below) === 8))){
       for (const [dx, dz] of [[1,0],[-1,0],[0,1],[0,-1]]){
         const nx = x + dx, nz = z + dz;
         const n = w.getBlock(nx, y, nz);

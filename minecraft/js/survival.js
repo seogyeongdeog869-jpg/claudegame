@@ -134,8 +134,10 @@ function trySleep(game, x, y, z){
 function tickCrops(game, dt){
   for (let i = game.crops.length - 1; i >= 0; i--){
     const c = game.crops[i];
+    if ((c.dim || 0) !== game.world.dim) continue;
     c.t -= dt;
     if (c.t > 0) continue;
+    if (!game.world.chunks.has(game.world.key(c.x >> 4, c.z >> 4))){ c.t = 10; continue; } // 로드될 때까지 대기
     const cur = game.world.getBlock(c.x, c.y, c.z);
     if (cur === B.WHEAT0){ game.world.setBlock(c.x, c.y, c.z, B.WHEAT1); c.t = 40 + Math.random() * 40; }
     else if (cur === B.WHEAT1){ game.world.setBlock(c.x, c.y, c.z, B.WHEAT2); game.crops.splice(i, 1); }
@@ -212,8 +214,8 @@ function getBlockEnt(game, x, y, z, type){
   let e = game.blockEnts.get(k);
   if (!e){
     e = type === 'chest'
-      ? { type: 'chest', slots: new Array(27).fill(null) }
-      : { type: 'furnace', input: null, fuel: null, output: null, burn: 0, burnMax: 0, prog: 0 };
+      ? { type: 'chest', slots: new Array(27).fill(null), dim: game.world.dim }
+      : { type: 'furnace', input: null, fuel: null, output: null, burn: 0, burnMax: 0, prog: 0, dim: game.world.dim };
     game.blockEnts.set(k, e);
   }
   return e;
@@ -221,7 +223,9 @@ function getBlockEnt(game, x, y, z, type){
 function tickBlockEnts(game, dt){
   for (const [k, e] of game.blockEnts){
     if (e.type !== 'furnace') continue;
+    if ((e.dim || 0) !== game.world.dim) continue; // 다른 차원은 잠시 멈춤
     const [x, y, z] = k.split(',').map(Number);
+    if (!game.world.chunks.has(game.world.key(x >> 4, z >> 4))) continue; // 언로드 청크는 건너뜀
     const cur = game.world.getBlock(x, y, z);
     if (cur !== B.FURNACE && cur !== B.FURNACE_LIT) { game.blockEnts.delete(k); continue; }
     const outId = e.input && SMELT.get(e.input.id);
@@ -258,6 +262,7 @@ function tickSaplings(game, dt){
     const s = game.saplings[i];
     s.t -= dt;
     if (s.t > 0) continue;
+    if ((s.dim || 0) !== game.world.dim){ continue; }
     game.saplings.splice(i, 1);
     if (game.world.getBlock(s.x, s.y, s.z) !== B.SAPLING) continue;
     if (!game.world.chunks.has(game.world.key(s.x >> 4, s.z >> 4))){ s.t = 10; game.saplings.push(s); continue; }

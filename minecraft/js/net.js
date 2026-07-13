@@ -1,20 +1,127 @@
 'use strict';
-// ===== 멀티플레이 (WebRTC DataChannel, 서버 없음) =====
-// 호스트가 월드의 주인: 시드+편집 내역을 보내고, 액체/TNT/시간을 관장한다.
-// 초대 코드(offer/answer)를 카톡 등으로 주고받아 연결한다.
+// ===== 멀티플레이 (WebRTC DataChannel) =====
+// 방 코드 방식: 호스트가 5글자 코드를 만들고, 게스트는 코드만 입력하면
+// 공개 시그널링 서버(PeerJS 클라우드)를 통해 자동으로 P2P 연결된다.
+// 시그널링 서버가 막힌 환경을 위해 수동 코드 교환 방식도 남겨둔다.
 const Net = (() => {
   let game = null;
   let isHost = false;
-  let peers = []; // {pc, dc, id, name}
+  let peers = []; // {pc, dc, id, name, remote, candQ}
   let nextPeerId = 1;
   let posTimer = 0, timeSync = 0, blockQueue = [];
   let myName = '플레이어';
+  let ws = null, myId = null, roomCode = null;
 
   const RTC_CFG = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+  // ?sig=ws://... 로 자체 시그널링 서버 지정 가능
+  const SIG_URL = new URLSearchParams(location.search).get('sig') ||
+    'wss://0.peerjs.com/peerjs?key=peerjs';
+  const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 헷갈리는 0/O/1/I 제외
+  const genCode = () => Array.from({ length: 5 }, () => CODE_CHARS[Math.random() * CODE_CHARS.length | 0]).join('');
 
   function init(g){ game = g; g.remotePlayers = new Map(); }
   const connected = () => peers.some(p => p.dc && p.dc.readyState === 'open');
+  const status = text => {
+    const el = document.getElementById('mp-status');
+    if (el) el.textContent = text;
+  };
 
+  // ── 시그널링 서버 접속 ──
+  function wsConnect(id){
+    return new Promise((resolve, reject) => {
+      const token = Math.random().toString(36).slice(2, 10);
+      const url = SIG_URL + (SIG_URL.includes('?') ? '&' : '?') +
+        'id=' + id + '&token=' + token + '&version=1.5.4';
+      let opened = false;
+      const sock = new WebSocket(url);
+      const timer = setTimeout(() => {
+        if (!opened){ reject(new Error('시그널링 서버 응답 없음')); try { sock.close(); } catch (e) {} }
+      }, 9000);
+      sock.onmessage = e => {
+        let m;
+        try { m = JSON.parse(e.data); } catch (err) { return; }
+        if (m.type === 'OPEN'){ opened = true; clearTimeout(timer); resolve(sock); }
+        else if (m.type === 'ID-TAKEN'){ clearTimeout(timer); reject(new Error('taken')); sock.close(); }
+        else handleSignal(m);
+      };
+      sock.onerror = () => { if (!opened){ clearTimeout(timer); reject(new Error('시그널링 서버 연결 실패')); } };
+      sock.onclose = () => { if (!opened){ clearTimeout(timer); reject(new Error('시그널링 서버 연결 종료')); } };
+      const hb = setInterval(() => {
+        if (sock.readyState === 1) sock.send('{"type":"HEARTBEAT"}');
+        else clearInterval(hb);
+      }, 5000);
+    });
+  }
+  function sigSend(dst, type, payload){
+    if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type, dst, payload }));
+  }
+
+  // ── 방 만들기 (호스트) ──
+  async function hostRoom(){
+    isHost = true;
+    let err = null;
+    for (let tries = 0; tries < 3; tries++){
+      const code = genCode();
+      try {
+        ws = await wsConnect('cw-' + code);
+        myId = 'cw-' + code;
+        roomCode = code;
+        status('방이 열렸어요! 친구가 코드를 입력하면 자동으로 연결됩니다.');
+        return code;
+      } catch (e){
+        err = e;
+        if (e.message !== 'taken') break; // 코드 충돌만 재시도
+      }
+    }
+    throw err || new Error('방 생성 실패');
+  }
+  // ── 방 참가 (게스트) ──
+  async function joinRoom(code){
+    isHost = false;
+    code = (code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code.length < 4) throw new Error('방 코드를 확인하세요');
+    const hostId = 'cw-' + code;
+    myId = hostId + '-' + Math.random().toString(36).slice(2, 8);
+    ws = await wsConnect(myId);
+    const pc = new RTCPeerConnection(RTC_CFG);
+    const dc = pc.createDataChannel('game');
+    const peer = { pc, dc, id: 0, name: '호스트', remote: hostId };
+    wire(peer);
+    peers = [peer];
+    pc.onicecandidate = ev => { if (ev.candidate) sigSend(hostId, 'CANDIDATE', { candidate: ev.candidate }); };
+    await pc.setLocalDescription(await pc.createOffer());
+    sigSend(hostId, 'OFFER', { sdp: pc.localDescription });
+    status('방을 찾는 중… (10초 안에 연결되지 않으면 코드를 확인하세요)');
+    setTimeout(() => { if (!connected()) status('연결 실패 — 방 코드가 맞는지, 호스트가 방을 열어뒀는지 확인하세요.'); }, 10000);
+  }
+
+  async function handleSignal(m){
+    const payload = m.payload || {};
+    try {
+      if (m.type === 'OFFER' && isHost && m.src){
+        const pc = new RTCPeerConnection(RTC_CFG);
+        const peer = { pc, dc: null, id: nextPeerId++, name: '게스트' + nextPeerId, remote: m.src, candQ: [] };
+        pc.ondatachannel = e => { peer.dc = e.channel; wire(peer); };
+        pc.onicecandidate = ev => { if (ev.candidate) sigSend(m.src, 'CANDIDATE', { candidate: ev.candidate }); };
+        peers.push(peer);
+        await pc.setRemoteDescription(payload.sdp);
+        for (const c of peer.candQ) await pc.addIceCandidate(c).catch(() => {});
+        peer.candQ = null;
+        await pc.setLocalDescription(await pc.createAnswer());
+        sigSend(m.src, 'ANSWER', { sdp: pc.localDescription });
+      } else if (m.type === 'ANSWER' && !isHost && peers[0]){
+        await peers[0].pc.setRemoteDescription(payload.sdp);
+        if (peers[0].candQ){ for (const c of peers[0].candQ) await peers[0].pc.addIceCandidate(c).catch(() => {}); peers[0].candQ = null; }
+      } else if (m.type === 'CANDIDATE'){
+        const peer = peers.find(p => p.remote === m.src) || peers[0];
+        if (!peer) return;
+        if (!peer.pc.remoteDescription){ (peer.candQ = peer.candQ || []).push(payload.candidate); }
+        else await peer.pc.addIceCandidate(payload.candidate).catch(() => {});
+      }
+    } catch (e) { /* 시그널 처리 실패는 무시 */ }
+  }
+
+  // ── 수동 코드 교환 (백업: 시그널링 서버가 막힌 환경) ──
   function encode(desc){ return btoa(unescape(encodeURIComponent(JSON.stringify(desc)))); }
   function decode(code){ return JSON.parse(decodeURIComponent(escape(atob(code.trim())))); }
   function gatherDone(pc){
@@ -23,11 +130,9 @@ const Net = (() => {
       pc.addEventListener('icegatheringstatechange', () => {
         if (pc.iceGatheringState === 'complete') res();
       });
-      setTimeout(res, 3000); // STUN 지연 대비
+      setTimeout(res, 3000);
     });
   }
-
-  // ── 호스트: 초대 코드 생성 ──
   async function hostCreateOffer(){
     isHost = true;
     const pc = new RTCPeerConnection(RTC_CFG);
@@ -43,7 +148,6 @@ const Net = (() => {
     const peer = peers[peers.length - 1];
     await peer.pc.setRemoteDescription(decode(code));
   }
-  // ── 게스트: 초대 코드 수락 ──
   async function guestJoin(code){
     isHost = false;
     const pc = new RTCPeerConnection(RTC_CFG);
@@ -56,12 +160,14 @@ const Net = (() => {
     return encode(pc.localDescription);
   }
 
+  // ── 공통: 데이터채널 배선 ──
   function wire(peer){
     const attach = () => {
       const dc = peer.dc;
       dc.onopen = () => {
         UI.toast(isHost ? '게스트가 접속했습니다!' : '호스트에 연결됐습니다!');
-        chatMsg('시스템', (isHost ? '게스트' : '나') + ' 접속!');
+        chatMsg('시스템', (isHost ? peer.name : myName) + ' 접속!');
+        status(isHost ? `연결된 친구: ${peers.filter(p => p.dc && p.dc.readyState === 'open').length}명` : '연결 완료! 즐거운 게임 되세요 🎮');
         if (isHost) sendInit(peer);
       };
       dc.onclose = () => {
@@ -71,15 +177,20 @@ const Net = (() => {
       dc.onmessage = e => handle(peer, e.data);
     };
     if (peer.dc) attach();
-    else { const orig = peer.pc.ondatachannel; peer.pc.ondatachannel = e => { peer.dc = e.channel; attach(); }; }
+    else peer.pc.addEventListener('datachannel', () => attach());
   }
 
   function sendInit(peer){
     const edits = [];
-    for (const [ck, em] of game.world.edits) edits.push([ck, [...em]]);
+    for (const [ck, em] of game.dims[0].edits) edits.push([ck, [...em]]); // 항상 오버월드
+    const dimEdits = {};
+    for (const d of [1, 2]) if (game.dims[d]){
+      dimEdits[d] = [];
+      for (const [ck, em] of game.dims[d].edits) dimEdits[d].push([ck, [...em]]);
+    }
     peer.dc.send(JSON.stringify({
-      t: 'init', seed: game.world.seed, time: game.time, mode: game.mode,
-      edits, ents: [...game.blockEnts],
+      t: 'init', seed: game.baseSeed, time: game.time, mode: game.mode,
+      edits, dimEdits, ents: [...game.blockEnts],
     }));
   }
 
@@ -116,8 +227,10 @@ const Net = (() => {
           walk: a[8], hurtT: a[9], fuse: a[10], sheared: !!a[11], vy: 0, kx: 0, kz: 0, t: 0, flee: 0,
         }));
       } else if (m.t === 'hitmob'){
-        const mob = game.mobs.find(mm => mm.id === m.id);
-        if (mob) damageMob(game, mob, m.dmg, 0, 0);
+        if (isHost){
+          const mob = game.mobs.find(mm => mm.id === m.id);
+          if (mob) damageMob(game, mob, m.dmg, 0, 0);
+        }
       } else if (m.t === 'boomfx'){
         Sound.explode();
       } else if (m.t === 'time'){
@@ -181,11 +294,13 @@ const Net = (() => {
   }
 
   return {
-    init, hostCreateOffer, hostAcceptAnswer, guestJoin,
+    init, hostRoom, joinRoom,
+    hostCreateOffer, hostAcceptAnswer, guestJoin, // 수동 백업
     send, queueBlock, tick, connected, sendChat, chatMsg,
     isHost: () => isHost,
     isGuest: () => connected() && !isHost,
     setName: n => { myName = n || '플레이어'; },
+    roomCode: () => roomCode,
     applying: () => applying,
   };
 })();

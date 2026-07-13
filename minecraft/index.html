@@ -130,6 +130,9 @@
   #mp-panel textarea, #mp-panel input[type=text] { width: 100%; font: 11px monospace;
     background: #eee; border: 2px solid #888; padding: 6px; }
   #mp-panel textarea { height: 64px; resize: none; }
+  #mp-room { background: #e8f0e0; border: 2px solid #7a5; padding: 10px 14px; border-radius: 4px;
+    font-size: 14px; text-align: center; }
+  #mp-code { font: bold 30px monospace; letter-spacing: 8px; color: #263; }
   #mp-panel .mp-row { display: flex; gap: 8px; }
   #mp-panel button { min-width: 0 !important; padding: 8px 12px !important; font-size: 13px; flex: 1; }
   #mp-status { color: #144; min-height: 18px; }
@@ -227,19 +230,30 @@
 <div id="overlay-mp" class="overlay hidden">
   <div id="mp-panel">
     <button id="btn-mp-close" style="position:absolute;right:8px;top:6px;flex:none;width:26px;">✕</button>
-    <h2>🌐 멀티플레이 (서버 없이 P2P)</h2>
+    <h2>🌐 멀티플레이</h2>
     <input id="mp-name" type="text" placeholder="내 이름" maxlength="12">
     <div class="mp-row">
-      <button id="btn-mp-host">① 방 만들기 (초대 코드 생성)</button>
+      <button id="btn-mp-host">🏠 방 만들기</button>
     </div>
-    <textarea id="mp-code-out" placeholder="여기 생성된 코드를 친구에게 보내세요" readonly></textarea>
-    <button id="btn-mp-copy">코드 복사</button>
-    <textarea id="mp-code-in" placeholder="친구에게 받은 코드를 여기에 붙여넣기"></textarea>
+    <div id="mp-room" class="hidden">방 코드: <b id="mp-code">-----</b><br><small>친구에게 이 코드를 알려주세요. 입력하면 자동으로 연결됩니다!</small></div>
     <div class="mp-row">
-      <button id="btn-mp-guest">② 참가하기 (받은 초대 코드로)</button>
-      <button id="btn-mp-accept">③ 응답 수락 (호스트용)</button>
+      <input id="mp-join-code" type="text" placeholder="방 코드 (5글자)" maxlength="6" style="flex:1;text-transform:uppercase;font-size:16px;letter-spacing:3px;text-align:center;">
+      <button id="btn-mp-join2">🚪 참가하기</button>
     </div>
-    <div id="mp-status">호스트: ①→코드 전달→③ · 게스트: 받은 코드 붙여넣고 ②→응답 코드 전달</div>
+    <div id="mp-status">같은 월드에서 함께 짓고, 싸우고, 채팅(T)하세요!</div>
+    <details>
+      <summary style="cursor:pointer;color:#555;">고급: 수동 연결 (방 코드가 안 될 때)</summary>
+      <div style="display:flex;flex-direction:column;gap:6px;margin-top:6px;">
+        <button id="btn-mp-manual-host">① 초대 코드 생성 (호스트)</button>
+        <textarea id="mp-code-out" placeholder="여기 생성된 코드를 친구에게 보내세요" readonly></textarea>
+        <button id="btn-mp-copy">코드 복사</button>
+        <textarea id="mp-code-in" placeholder="친구에게 받은 코드를 여기에 붙여넣기"></textarea>
+        <div class="mp-row">
+          <button id="btn-mp-guest">② 참가 (받은 코드로)</button>
+          <button id="btn-mp-accept">③ 응답 수락 (호스트)</button>
+        </div>
+      </div>
+    </details>
   </div>
 </div>
 

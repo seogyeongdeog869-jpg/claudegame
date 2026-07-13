@@ -76,6 +76,10 @@
     newWorld(m.seed, m.mode);
     game.time = m.time;
     for (const [ck, arr] of m.edits || []) game.world.edits.set(ck, new Map(arr));
+    for (const d of [1, 2]) if (m.dimEdits && m.dimEdits[d]){
+      const w = getDimWorld(game, d);
+      for (const [ck, arr] of m.dimEdits[d]) w.edits.set(ck, new Map(arr));
+    }
     for (const [k, e] of m.ents || []) game.blockEnts.set(k, e);
     UI.show('overlay-mp', false);
   };
@@ -84,7 +88,7 @@
     try {
       const p = game.player;
       const edits = [];
-      for (const [ck, em] of game.world.edits) edits.push([ck, [...em]]);
+      for (const [ck, em] of game.dims[0].edits) edits.push([ck, [...em]]); // 항상 오버월드
       const dimEdits = {};
       for (const d of [1, 2]) if (game.dims[d]){
         const arr = [];
@@ -208,7 +212,7 @@
           z + 1 > p.pos.z - hf && z < p.pos.z + hf) return;
     }
     game.world.setBlock(x, y, z, id);
-    if (id === B.SAPLING) game.saplings.push({ x, y, z, t: 30 + Math.random() * 30 });
+    if (id === B.SAPLING) game.saplings.push({ x, y, z, t: 30 + Math.random() * 30, dim: game.world.dim });
     if (id === B.END_FRAME) checkEndPortalRing(game, x, y, z);
     if (game.mode === 'survival') p.consumeHeld(1);
     Sound.place(def.mat);
@@ -265,7 +269,7 @@
     if (held && held.id === IT.SEEDS && t.id === B.FARMLAND &&
         game.world.getBlock(t.x, t.y + 1, t.z) === B.AIR){
       game.world.setBlock(t.x, t.y + 1, t.z, B.WHEAT0);
-      game.crops.push({ x: t.x, y: t.y + 1, z: t.z, t: 40 + Math.random() * 40 });
+      game.crops.push({ x: t.x, y: t.y + 1, z: t.z, t: 40 + Math.random() * 40, dim: game.world.dim });
       if (game.mode === 'survival') p.consumeHeld(1);
       UI.refreshHotbar();
       return;
@@ -496,28 +500,57 @@
 
     // ── 멀티플레이 ──
     const setName = () => Net.setName($('mp-name').value.trim() || '플레이어');
+    const mpStatus = t => { $('mp-status').textContent = t; };
     $('btn-mp-pause').addEventListener('click', () => UI.show('overlay-mp', true));
     $('btn-mp-join').addEventListener('click', () => UI.show('overlay-mp', true));
     $('btn-mp-close').addEventListener('click', () => UI.show('overlay-mp', false));
+    // 방 코드 방식 (기본)
     $('btn-mp-host').addEventListener('click', async () => {
+      setName();
+      if (game.state === 'menu'){ UI.toast('먼저 월드에 들어간 뒤 일시정지 메뉴에서 여세요'); return; }
+      if (Net.roomCode()){ UI.show('mp-room', true); return; } // 이미 방이 열려 있음
+      mpStatus('방을 만드는 중…');
+      try {
+        const code = await Net.hostRoom();
+        $('mp-code').textContent = code;
+        UI.show('mp-room', true);
+      } catch (e) {
+        mpStatus('방 만들기 실패 (' + e.message + ') — 아래 "고급: 수동 연결"을 사용해 보세요.');
+      }
+    });
+    $('btn-mp-join2').addEventListener('click', async () => {
+      setName();
+      mpStatus('연결 중…');
+      try {
+        await Net.joinRoom($('mp-join-code').value);
+      } catch (e) {
+        mpStatus('참가 실패 (' + e.message + ') — 코드를 확인하거나 수동 연결을 사용해 보세요.');
+      }
+    });
+    $('mp-join-code').addEventListener('keydown', e => {
+      e.stopPropagation(); // 게임 키 입력과 분리
+      if (e.key === 'Enter') $('btn-mp-join2').click();
+    });
+    // 수동 방식 (백업)
+    $('btn-mp-manual-host').addEventListener('click', async () => {
       setName();
       if (game.state === 'menu'){ UI.toast('먼저 월드에 들어간 뒤 일시정지 메뉴에서 여세요'); return; }
       $('mp-code-out').value = '생성 중…';
       $('mp-code-out').value = await Net.hostCreateOffer();
-      $('mp-status').textContent = '① 위 초대 코드를 친구에게 보내고, ② 친구의 응답 코드를 아래에 붙여넣으세요.';
+      mpStatus('① 위 초대 코드를 친구에게 보내고, ② 친구의 응답 코드를 아래에 붙여넣으세요.');
     });
     $('btn-mp-accept').addEventListener('click', async () => {
       try {
         await Net.hostAcceptAnswer($('mp-code-in').value);
-        $('mp-status').textContent = '연결 중…';
-      } catch (e) { $('mp-status').textContent = '코드가 올바르지 않아요: ' + e.message; }
+        mpStatus('연결 중…');
+      } catch (e) { mpStatus('코드가 올바르지 않아요: ' + e.message); }
     });
     $('btn-mp-guest').addEventListener('click', async () => {
       setName();
       try {
         $('mp-code-out').value = await Net.guestJoin($('mp-code-in').value);
-        $('mp-status').textContent = '응답 코드를 호스트에게 보내세요. 호스트가 수락하면 자동으로 시작됩니다.';
-      } catch (e) { $('mp-status').textContent = '코드가 올바르지 않아요: ' + e.message; }
+        mpStatus('응답 코드를 호스트에게 보내세요. 호스트가 수락하면 자동으로 시작됩니다.');
+      } catch (e) { mpStatus('코드가 올바르지 않아요: ' + e.message); }
     });
     $('btn-mp-copy').addEventListener('click', () => {
       $('mp-code-out').select();
@@ -539,6 +572,8 @@
 
     if (game.state === 'loading'){
       const done = updateChunks(24);
+      const total = Math.pow(CFG.renderDist * 2 + 3, 2);
+      $('loading').textContent = `월드 생성 중… ${Math.min(99, Math.round(game.world.chunks.size / total * 100))}%`;
       const pcx = Math.floor(game.player.pos.x / CHUNK), pcz = Math.floor(game.player.pos.z / CHUNK);
       const ready = game.world.chunks.has(game.world.key(pcx, pcz)) &&
         !game.world.chunks.get(game.world.key(pcx, pcz)).dirty;

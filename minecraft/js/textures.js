@@ -294,6 +294,9 @@ function buildAtlas(){
   metalBlock('diamond_block', [110, 226, 220], [70, 175, 170]);
 
   // ── 확장 블록 타일 ──
+  tile('sandstone_top', (put, r) => {
+    blotch(put, r, [222, 209, 160], 6, 5);
+  });
   tile('sandstone', (put, r) => {
     blotch(put, r, [216, 203, 155], 6, 6);
     for (let x = 0; x < 16; x++){ put(x, 0, vary([228, 216, 170], 5, r)); put(x, 15, vary([196, 182, 134], 5, r)); }
@@ -696,7 +699,8 @@ function buildAtlas(){
   // 블록 → 타일 인덱스 연결
   for (const d of BLOCKS){
     if (!d || !d.tiles) continue;
-    d.tileIdx = [TILE[d.tiles[0]], TILE[d.tiles[1]], TILE[d.tiles[2]]];
+    const side = TILE[d.tiles[1]] ?? 0;
+    d.tileIdx = [TILE[d.tiles[0]] ?? side, side, TILE[d.tiles[2]] ?? side]; // 누락 타일은 옆면으로 폴백
   }
   return atlasCanvas;
 }

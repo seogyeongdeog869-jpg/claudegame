@@ -493,6 +493,8 @@ void main(){ gl_FragColor = vec4(vColor * uAmbient, 1.0); }`;
       gl.uniform3f(progWorld.u.uOrigin, 0, 0, 0);
       gl.uniform1f(progWorld.u.uAlphaTest, 0.5);
       gl.uniform2f(progWorld.u.uUVOff, 0, 0);
+      gl.uniform1f(progWorld.u.uFogNear, 999); // 로컬 좌표라 안개 거리 무의미
+      gl.uniform1f(progWorld.u.uFogFar, 1000);
       const T = mat4Identity(), Sm = mat4Identity();
       for (const d of game.drops){
         const m = dropMesh(d.id);
@@ -519,6 +521,8 @@ void main(){ gl_FragColor = vec4(vColor * uAmbient, 1.0); }`;
       gl.uniform3f(progWorld.u.uOrigin, 0, 0, 0);
       gl.uniform1f(progWorld.u.uAlphaTest, 0.5);
       gl.uniform2f(progWorld.u.uUVOff, 0, 0);
+      gl.uniform1f(progWorld.u.uFogNear, 999);
+      gl.uniform1f(progWorld.u.uFogFar, 1000);
       const T = mat4Identity();
       for (const t of game.tnts){
         const m = dropMesh(B.TNT);

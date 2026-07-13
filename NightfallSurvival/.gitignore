@@ -1,0 +1,16 @@
+# Unity 생성 폴더
+/Library/
+/Temp/
+/Obj/
+/Logs/
+/UserSettings/
+/MemoryCaptures/
+/Build/
+/Builds/
+
+# IDE
+/.vs/
+/.idea/
+*.csproj
+*.sln
+*.user

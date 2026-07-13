@@ -112,10 +112,14 @@ const UI = (() => {
     cursorCv.width = cursorCv.height = 44;
     cursorCv.id = 'cursor-item';
     document.body.appendChild(cursorCv);
-    document.addEventListener('mousemove', e => {
+    document.addEventListener('pointermove', e => {
       cursorCv.style.left = e.clientX - 22 + 'px';
       cursorCv.style.top = e.clientY - 22 + 'px';
     });
+    document.addEventListener('pointerdown', e => { // 터치는 이동 없이 바로 탭되므로 위치 갱신
+      cursorCv.style.left = e.clientX - 22 + 'px';
+      cursorCv.style.top = e.clientY - 22 + 'px';
+    }, true);
   }
   function refreshCursor(){
     drawSlot(cursorCv, game.cursorItem, false);
@@ -134,7 +138,7 @@ const UI = (() => {
     div.appendChild(cv);
     const rec = Object.assign({ acc, canvas: cv }, opt || {});
     panelSlots.push(rec);
-    div.addEventListener('mousedown', e => {
+    div.addEventListener('pointerdown', e => {
       e.preventDefault(); e.stopPropagation();
       slotClick(rec, e.button === 2, e.shiftKey);
     });
@@ -327,7 +331,7 @@ const UI = (() => {
     out.appendChild(cv);
     rec.canvas = cv;
     panelSlots.push(rec);
-    out.addEventListener('mousedown', e => { e.preventDefault(); e.stopPropagation(); slotClick(rec, false, e.shiftKey); });
+    out.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); slotClick(rec, false, e.shiftKey); });
     wrap.appendChild(g); wrap.appendChild(arrow); wrap.appendChild(out);
     container.appendChild(wrap);
   }
@@ -361,7 +365,7 @@ const UI = (() => {
             cv.width = cv.height = 44;
             div.appendChild(cv);
             panelSlots.push({ acc: { get: () => ({ id, count: 1 }), set: () => {} }, canvas: cv, infinite: true });
-            div.addEventListener('mousedown', e => {
+            div.addEventListener('pointerdown', e => {
               e.preventDefault(); e.stopPropagation();
               Sound.click();
               if (game.cursorItem && game.cursorItem.id === id) game.cursorItem = null; // 다시 클릭 = 내려놓기
@@ -382,7 +386,7 @@ const UI = (() => {
         const trash = document.createElement('div');
         trash.className = 'trash';
         trash.textContent = '🗑 커서 아이템 버리기';
-        trash.onmousedown = e => { e.preventDefault(); game.cursorItem = null; refreshPanels(); };
+        trash.onpointerdown = e => { e.preventDefault(); game.cursorItem = null; refreshPanels(); };
         panel.appendChild(trash);
       } else {
         craftArea(panel, game.craft2, 2);
@@ -426,7 +430,7 @@ const UI = (() => {
       outRec.canvas = cv;
       outRec.take = () => { openEnt.output = null; };
       panelSlots.push(outRec);
-      outDiv.addEventListener('mousedown', e => { e.preventDefault(); e.stopPropagation(); slotClick(outRec, false, e.shiftKey); });
+      outDiv.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); slotClick(outRec, false, e.shiftKey); });
       fw.appendChild(colL); fw.appendChild(prog); fw.appendChild(outDiv);
       panel.appendChild(fw);
       invGrids(panel, shiftFromInv);

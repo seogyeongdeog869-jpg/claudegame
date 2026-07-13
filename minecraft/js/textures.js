@@ -155,6 +155,13 @@ function buildAtlas(){
       }
     }
   });
+  tile('spawner', (put, r) => { // 검은 창살 케이지
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++){
+      const bar = x % 5 === 0 || y % 5 === 0 || x === 15 || y === 15;
+      if (bar){ const v = 36 + ((x * 7 + y * 13) % 5) * 3; put(x, y, [v, v + 4, v + 12]); }
+      else put(x, y, [10, 8, 14], 130);
+    }
+  });
   tile('glass', (put, r) => {
     for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++){
       if (x === 0 || x === 15 || y === 0 || y === 15){ put(x, y, [214, 230, 235]); continue; }

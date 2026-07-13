@@ -221,7 +221,13 @@ function getBlockEnt(game, x, y, z, type){
   return e;
 }
 function tickBlockEnts(game, dt){
+  const ps = game.world.pendingSpawners;
+  if (ps && ps.length) for (const [x, y, z, mob] of ps.splice(0)){
+    const k = x + ',' + y + ',' + z;
+    if (!game.blockEnts.has(k)) game.blockEnts.set(k, { type: 'spawner', mob, dim: game.world.dim, cd: 0 });
+  }
   for (const [k, e] of game.blockEnts){
+    if (e.type === 'spawner'){ tickSpawner(game, k, e, dt); continue; }
     if (e.type !== 'furnace') continue;
     if ((e.dim || 0) !== game.world.dim) continue; // 다른 차원은 잠시 멈춤
     const [x, y, z] = k.split(',').map(Number);

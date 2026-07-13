@@ -193,6 +193,7 @@ const B = {
   // 차원 블록
   NETHERRACK: 76, SOUL_SAND: 77, GLOWSTONE: 78, NETHER_BRICK: 79, PORTAL: 80,
   END_STONE: 81, END_FRAME: 82, END_PORTAL: 83, DRAGON_EGG: 84,
+  SPAWNER: 85,
 };
 const BLOCKS = [];
 function defBlock(id, name, tiles, opt){
@@ -290,6 +291,7 @@ defBlock(B.END_STONE, '엔드 돌', ['end_stone', 'end_stone', 'end_stone'], { h
 defBlock(B.END_FRAME, '엔드 포털 프레임', ['end_frame_top', 'end_frame', 'end_stone'], { hardness: 3, tool: 'pick', minTier: 3, light: 4 });
 defBlock(B.END_PORTAL, '엔드 포털', ['end_portal', 'end_portal', 'end_portal'], { solid: false, opaque: false, cullSame: true, hardness: -1, drop: null, light: 14, portal: 2, inPalette: false, boxH: 0.2, mat: 'glass' });
 defBlock(B.DRAGON_EGG, '드래곤 알', ['dragon_egg', 'dragon_egg', 'dragon_egg'], { hardness: 1, light: 3 });
+defBlock(B.SPAWNER, '몹 스포너', ['spawner', 'spawner', 'spawner'], { opaque: false, cullSame: true, hardness: 5, tool: 'pick', minTier: 1, drop: null, interactive: true, light: 2 });
 const WOOL_DEFS = [
   [B.WOOL_WHITE, '하얀 양털', 'wool_white'], [B.WOOL_BLACK, '검은 양털', 'wool_black'],
   [B.WOOL_RED, '빨간 양털', 'wool_red'], [B.WOOL_ORANGE, '주황 양털', 'wool_orange'],
@@ -308,6 +310,6 @@ const PALETTE = [
   B.COAL_ORE, B.IRON_ORE, B.GOLD_ORE, B.DIAMOND_ORE, B.LAPIS_ORE, B.REDSTONE_ORE,
   B.IRON_BLOCK, B.GOLD_BLOCK, B.DIAMOND_BLOCK, B.LAPIS_BLOCK, B.REDSTONE_BLOCK,
   B.WOOL_WHITE, B.WOOL_BLACK, B.WOOL_RED, B.WOOL_ORANGE, B.WOOL_YELLOW, B.WOOL_GREEN, B.WOOL_BLUE, B.WOOL_PURPLE,
-  B.NETHERRACK, B.SOUL_SAND, B.GLOWSTONE, B.NETHER_BRICK, B.END_STONE, B.END_FRAME, B.DRAGON_EGG,
+  B.NETHERRACK, B.SOUL_SAND, B.GLOWSTONE, B.NETHER_BRICK, B.END_STONE, B.END_FRAME, B.DRAGON_EGG, B.SPAWNER,
   B.TALLGRASS, B.DANDELION, B.ROSE, B.WATER, B.LAVA,
 ];

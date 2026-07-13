@@ -10,6 +10,7 @@ const Net = (() => {
   let nextPeerId = 1;
   let posTimer = 0, timeSync = 0, blockQueue = [];
   let myName = '플레이어';
+  const myUid = Math.random().toString(36).slice(2, 8); // PvP/위치 식별용
   let roomCode = null;
 
   const RTC_CFG = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
@@ -271,8 +272,7 @@ const Net = (() => {
       };
       dc.onopen = onOpen;
       dc.onclose = () => {
-        game.remotePlayers.delete(peer.id);
-        chatMsg('시스템', peer.name + ' 퇴장');
+        chatMsg('시스템', peer.name + ' 퇴장'); // 아바타는 5초 타임아웃으로 정리
       };
       dc.onmessage = e => handle(peer, e.data);
       if (dc.readyState === 'open') onOpen(); // ondatachannel 시점에 이미 열려 있는 레이스 대응
@@ -311,7 +311,7 @@ const Net = (() => {
   function handle(peer, raw){
     let m;
     try { m = JSON.parse(raw); } catch (e) { return; }
-    if (isHost && m.t !== 'pos') send(m, peer); // 다른 게스트에 릴레이
+    if (isHost) send(m, peer); // 다른 게스트에 릴레이 (pos 포함 — 게스트끼리도 보이게)
     applying = true;
     try {
       if (m.t === 'init'){
@@ -319,8 +319,18 @@ const Net = (() => {
       } else if (m.t === 'blocks'){
         for (const [x, y, z, id, d] of m.list) getDimWorld(game, d || 0).setBlock(x, y, z, id);
       } else if (m.t === 'pos'){
-        game.remotePlayers.set(peer.id, { x: m.x, y: m.y, z: m.z, yaw: m.yaw, name: m.name, dim: m.dim || 0, t: performance.now() });
+        if (m.uid === myUid) return;
+        game.remotePlayers.set(m.uid, { uid: m.uid, x: m.x, y: m.y, z: m.z, yaw: m.yaw, name: m.name, dim: m.dim || 0, t: performance.now() });
         peer.name = m.name;
+      } else if (m.t === 'pvp'){
+        if (m.to === myUid && game.mode === 'survival' && !game.player.dead){
+          const p = game.player;
+          p.hurtCooldown = 0;
+          p.damage(m.dmg);
+          p.vel.x += m.kx || 0; p.vel.z += m.kz || 0;
+          p.vel.y = Math.max(p.vel.y, 4);
+          if (m.from) chatMsg('시스템', '⚔ ' + m.from + '의 공격!');
+        }
       } else if (m.t === 'mobs'){
         // 호스트 스냅샷을 그대로 반영 (게스트)
         game.mobs = m.list.map(a => ({
@@ -359,7 +369,7 @@ const Net = (() => {
     if (posTimer <= 0){
       posTimer = 0.1; // 10Hz
       const p = game.player.pos;
-      send({ t: 'pos', x: p.x, y: p.y, z: p.z, yaw: game.player.yaw, name: myName, dim: game.world.dim });
+      send({ t: 'pos', uid: myUid, x: p.x, y: p.y, z: p.z, yaw: game.player.yaw, name: myName, dim: game.world.dim });
       if (isHost){
         send({ t: 'mobs', list: game.mobs.map(m => [
           m.id, m.type, +m.x.toFixed(2), +m.y.toFixed(2), +m.z.toFixed(2),
@@ -401,6 +411,7 @@ const Net = (() => {
     isHost: () => isHost,
     isGuest: () => connected() && !isHost,
     setName: n => { myName = n || '플레이어'; },
+    myName: () => myName,
     roomCode: () => roomCode,
     applying: () => applying,
   };

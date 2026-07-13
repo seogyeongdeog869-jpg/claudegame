@@ -214,6 +214,7 @@
     game.world.setBlock(x, y, z, id);
     if (id === B.SAPLING) game.saplings.push({ x, y, z, t: 30 + Math.random() * 30, dim: game.world.dim });
     if (id === B.END_FRAME) checkEndPortalRing(game, x, y, z);
+    if (id === B.SPAWNER) game.blockEnts.set(x + ',' + y + ',' + z, { type: 'spawner', mob: 'zombie', dim: game.world.dim, cd: 0 });
     if (game.mode === 'survival') p.consumeHeld(1);
     Sound.place(def.mat);
     game.swing = 1;
@@ -246,6 +247,12 @@
         } else if (t.id === B.CHEST){
           game.openEntKey = key;
           UI.openPanel('chest', getBlockEnt(game, t.x, t.y, t.z, 'chest'));
+        } else if (t.id === B.SPAWNER){ // 우클릭으로 소환 몹 변경
+          const kk = t.x + ',' + t.y + ',' + t.z;
+          let e = game.blockEnts.get(kk);
+          if (!e){ e = { type: 'spawner', mob: 'zombie', dim: game.world.dim, cd: 0 }; game.blockEnts.set(kk, e); }
+          else e.mob = SPAWNER_MOBS[(SPAWNER_MOBS.indexOf(e.mob) + 1) % SPAWNER_MOBS.length];
+          UI.toast('스포너: ' + MOBS[e.mob].name);
         }
         return;
       }
@@ -322,6 +329,8 @@
   game.tapAttack = () => {
     if (game.player.dead) return false;
     const e = game.player.eyePos(), d = game.player.lookDir();
+    const pv = raycastPlayer(game, e.x, e.y, e.z, d.x, d.y, d.z, 3.5);
+    if (pv){ attackPlayer(game, pv); return true; }
     const mob = raycastMob(game, e.x, e.y, e.z, d.x, d.y, d.z, 3.5);
     if (!mob) return false;
     attackMob(game, mob);
@@ -418,6 +427,8 @@
     e.preventDefault();
     if (e.button === 0){
       const eP = game.player.eyePos(), dP = game.player.lookDir();
+      const pv = raycastPlayer(game, eP.x, eP.y, eP.z, dP.x, dP.y, dP.z, 3.5);
+      if (pv){ attackPlayer(game, pv); return; }
       const mob = raycastMob(game, eP.x, eP.y, eP.z, dP.x, dP.y, dP.z, 3.5);
       if (mob){ attackMob(game, mob); return; }
       if (game.mode === 'creative'){

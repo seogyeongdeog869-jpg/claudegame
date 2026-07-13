@@ -416,3 +416,63 @@ function tryShearMob(game){
   Sound.mob(420);
   return true;
 }
+
+// ── PvP: 원격 플레이어 조준/공격 ──
+function raycastPlayer(game, ox, oy, oz, dx, dy, dz, maxDist){
+  let best = null, bestT = maxDist;
+  for (const rp of game.remotePlayers.values()){
+    if ((rp.dim || 0) !== game.world.dim || !rp.uid) continue;
+    for (let t = 0.3; t < bestT; t += 0.2){
+      const x = ox + dx * t, y = oy + dy * t, z = oz + dz * t;
+      if (Math.abs(x - rp.x) < 0.45 && Math.abs(z - rp.z) < 0.45 && y > rp.y - 0.1 && y < rp.y + 2.0){
+        best = rp; bestT = t; break;
+      }
+    }
+  }
+  return best;
+}
+function attackPlayer(game, rp){
+  const p = game.player;
+  if (game.tGlobal < (p.attackCd || 0)) return;
+  p.attackCd = game.tGlobal + 0.35;
+  const held = p.inv[p.sel];
+  const tool = held && held.id >= 100 ? ITEMS[held.id].tool : null;
+  const dmg = tool ? (tool.cls === 'sword' ? 3 + tool.tier : 2) : 1;
+  const dl = Math.hypot(rp.x - p.pos.x, rp.z - p.pos.z) || 1;
+  Net.send({ t: 'pvp', to: rp.uid, dmg, kx: (rp.x - p.pos.x) / dl * 7, kz: (rp.z - p.pos.z) / dl * 7, from: Net.myName() });
+  if (tool && tool.cls === 'sword' && game.mode === 'survival') damageTool(game);
+  game.swing = 1;
+  Sound.mob(300);
+}
+
+// ── 몹 스포너 ──
+const SPAWNER_MOBS = ['zombie', 'spider', 'creeper', 'enderman', 'pig', 'cow', 'sheep', 'chicken'];
+function tickSpawner(game, k, e, dt){
+  if ((e.dim || 0) !== game.world.dim) return;
+  e.cd = (e.cd || 0) - dt;
+  if (e.cd > 0) return;
+  e.cd = 2;
+  const [x, y, z] = k.split(',').map(Number);
+  if (!game.world.chunks.has(game.world.key(x >> 4, z >> 4))) return;
+  if (game.world.getBlock(x, y, z) !== B.SPAWNER){ game.blockEnts.delete(k); return; }
+  if (Net.isGuest()) return; // 몹은 호스트가 관리
+  const p = game.player;
+  if (!p || (p.pos.x - x) ** 2 + (p.pos.y - y) ** 2 + (p.pos.z - z) ** 2 > 256) return;
+  let near = 0;
+  for (const m of game.mobs)
+    if (m.type === e.mob && m.dim === game.world.dim &&
+        (m.x - x) ** 2 + (m.z - z) ** 2 < 81) near++;
+  if (near >= 6) return;
+  e.cd = 4 + Math.random() * 4;
+  for (let i = 0; i < 8; i++){
+    const sx = x + 0.5 + (Math.random() * 7 - 3.5), sz = z + 0.5 + (Math.random() * 7 - 3.5);
+    const sy = y - 1 + (Math.random() * 3 | 0);
+    const bx = Math.floor(sx), bz = Math.floor(sz);
+    if (BLOCKS[game.world.getBlock(bx, sy, bz)].solid ||
+        BLOCKS[game.world.getBlock(bx, sy + 1, bz)].solid ||
+        !BLOCKS[game.world.getBlock(bx, sy - 1, bz)].solid) continue;
+    spawnMob(game, e.mob, sx, sy, sz);
+    Sound.mob(180);
+    break;
+  }
+}

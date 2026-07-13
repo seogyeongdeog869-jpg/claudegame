@@ -15,7 +15,8 @@ class Chunk {
 class World {
   constructor(seed){
     this.seed = seed | 0;
-    this.dim = 0;             // 0=오버월드 1=지옥 2=엔드
+    this.dim = 0;
+    this.pendingSpawners = []; // 청크 생성 시 발견한 던전 스포너             // 0=오버월드 1=지옥 2=엔드
     this.chunks = new Map();  // "cx,cz" → Chunk
     this.edits = new Map();   // "cx,cz" → Map(내부 인덱스 → 블록 id)
     this.nContinent = makeNoise(this.seed);
@@ -159,6 +160,23 @@ class World {
         const th = this.treeAt(wx, wz);
         if (th) this.stampTree(ch, wx, wz, th);
       }
+
+    // 던전 — 드물게 지하 조약돌 방 + 몹 스포너
+    if (hash2(cx, cz, this.seed ^ 0xD46) < 0.06){
+      const rx = 4 + (hash2(cx, cz, this.seed ^ 0xD47) * 8 | 0);
+      const rz = 4 + (hash2(cx, cz, this.seed ^ 0xD48) * 8 | 0);
+      const ry = 10 + (hash2(cx, cz, this.seed ^ 0xD49) * 22 | 0);
+      if (ry + 6 < this.terrainHeight(x0 + rx, z0 + rz)){
+        for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++)
+          for (let dy = -1; dy <= 3; dy++){
+            const i = CIDX(rx + dx, rz + dz, ry + dy);
+            if (d[i] !== B.BEDROCK) d[i] = dy === -1 ? B.COBBLE : B.AIR;
+          }
+        d[CIDX(rx, rz, ry)] = B.SPAWNER;
+        this.pendingSpawners.push([x0 + rx, ry, z0 + rz,
+          hash2(cx, cz, this.seed ^ 0xD4A) < 0.5 ? 'zombie' : 'spider']);
+      }
+    }
 
     // 저장된 편집 적용
     const em = this.edits.get(this.key(cx, cz));

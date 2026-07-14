@@ -327,7 +327,7 @@ namespace UnityEngine
         UpArrow, DownArrow, LeftArrow, RightArrow,
         Space, Return, KeypadEnter, Escape, Tab, BackQuote, Backspace, Delete,
         LeftShift, RightShift, LeftControl, RightControl, LeftAlt, RightAlt,
-        Mouse0, Mouse1, Mouse2, F1, F2, F3, F4, F5
+        Mouse0, Mouse1, Mouse2, F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12
     }
 
     public static class Input

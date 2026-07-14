@@ -186,6 +186,12 @@ namespace UnityEngine
 
     public class AudioListener : Behaviour { }
 
+    public static class ScreenCapture
+    {
+        public static void CaptureScreenshot(string filename) { }
+        public static void CaptureScreenshot(string filename, int superSize) { }
+    }
+
     // ── 커서 ─────────────────────────────────────
     public enum CursorLockMode { None, Locked, Confined }
 

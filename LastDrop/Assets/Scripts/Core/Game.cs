@@ -193,6 +193,14 @@ namespace LastDrop
             // 종료 화면에서 R
             if ((State == MatchState.Victory || State == MatchState.Defeat) && Input.GetKeyDown(KeyCode.R))
                 StartMatch();
+
+            // F12: 스크린샷 (프로젝트 폴더에 PNG 저장, 2배 해상도)
+            if (Input.GetKeyDown(KeyCode.F12))
+            {
+                string file = "screenshot_" + System.DateTime.Now.ToString("MMdd_HHmmss") + ".png";
+                ScreenCapture.CaptureScreenshot(file, 2);
+                Events.Notify("스크린샷 저장됨: " + file + " (LastDrop 폴더)");
+            }
         }
 
         public void TogglePause()

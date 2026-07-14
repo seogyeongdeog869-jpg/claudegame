@@ -35,6 +35,9 @@ namespace LastDrop
         // 물리
         Vector3 vel;
         Transform chute;                 // 낙하산 비주얼
+        bool sprinting;
+        float bobPhase;
+        float stepTimer;                 // 발소리 간격
 
         public LootItem NearLoot { get; private set; }
 
@@ -149,9 +152,23 @@ namespace LastDrop
             cam.transform.position = wantPos;
             cam.transform.rotation = rot;
 
-            // ADS FOV
-            float targetFov = Aiming && ActiveDef() != null ? ActiveDef().adsFov : Config.CAM_FOV;
+            // 헤드밥 (지상 이동 시 카메라 피벗 미세 상하)
+            float moveSpd = new Vector2(vel.x, vel.z).magnitude;
+            if (MoveState == Move.Ground && moveSpd > 1f && C.CC.isGrounded)
+            {
+                bobPhase += Time.deltaTime * (sprinting ? 13f : 9f);
+                camPivot.localPosition = new Vector3(0f, 1.62f + Mathf.Sin(bobPhase) * (sprinting ? 0.05f : 0.028f), 0f);
+            }
+            else
+                camPivot.localPosition = Vector3.Lerp(camPivot.localPosition, new Vector3(0f, 1.62f, 0f), Time.deltaTime * 6f);
+
+            // ADS/질주 FOV
+            float targetFov = Aiming && ActiveDef() != null ? ActiveDef().adsFov
+                : Config.CAM_FOV + (sprinting ? 7f : 0f);
             cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, targetFov, Time.deltaTime * 10f);
+
+            // 캐릭터 모델에 조준 피치 반영 (총이 위아래로)
+            if (C != null) C.SetAimPitch(pitch);
         }
 
         public void Shake(float amt) { shakeAmt = Mathf.Min(1f, shakeAmt + amt); }
@@ -245,8 +262,8 @@ namespace LastDrop
             if (wish.sqrMagnitude > 1f) wish.Normalize();
 
             Aiming = Input.GetMouseButton(1) && ActiveDef() != null && !Healing;
-            bool sprint = Input.GetKey(KeyCode.LeftShift) && iz > 0.1f && !Aiming && !Healing;
-            float speed = Healing ? Config.ADS_SPEED * 0.7f : Aiming ? Config.ADS_SPEED : sprint ? Config.SPRINT_SPEED : Config.WALK_SPEED;
+            sprinting = Input.GetKey(KeyCode.LeftShift) && iz > 0.1f && !Aiming && !Healing;
+            float speed = Healing ? Config.ADS_SPEED * 0.7f : Aiming ? Config.ADS_SPEED : sprinting ? Config.SPRINT_SPEED : Config.WALK_SPEED;
 
             if (C.CC.isGrounded)
             {
@@ -262,7 +279,19 @@ namespace LastDrop
                 vel.z = Mathf.Lerp(vel.z, wish.z * speed, dt * 3f);
             }
             C.CC.Move(vel * dt);
-            C.SetMoveAnim(new Vector2(vel.x, vel.z).magnitude / Config.SPRINT_SPEED);
+            float spdNorm = new Vector2(vel.x, vel.z).magnitude / Config.SPRINT_SPEED;
+            C.SetMoveAnim(spdNorm);
+
+            // 발소리
+            if (C.CC.isGrounded && spdNorm > 0.25f)
+            {
+                stepTimer -= dt;
+                if (stepTimer <= 0f)
+                {
+                    stepTimer = sprinting ? 0.32f : 0.46f;
+                    AudioSynth.PlayFootstep();
+                }
+            }
 
             // 무기 슬롯
             if (Input.GetKeyDown(KeyCode.Alpha1)) SwitchSlot(0);
@@ -353,7 +382,7 @@ namespace LastDrop
                     LootItem.Spawn(transform.position + transform.forward * 0.8f + Vector3.up * 0.4f, LootKind.Weapon, Slots[slot].id);
                 SaveActiveAmmo();
                 Slots[slot] = def;
-                SlotReserve[slot] = def.mag * 2;
+                SlotReserve[slot] = def.mag * 3;   // 총 보유탄 (탄창 1 + 예비 2)
                 ActiveSlot = slot;
                 C.Gun.Equip(def, SlotReserve[slot]);
                 AudioSynth.PlayPickup(transform.position);

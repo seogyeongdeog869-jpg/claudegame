@@ -170,6 +170,7 @@ namespace UnityEngine
         public static float Tan(float f) { return (float)Math.Tan(f); }
         public static float Atan2(float y, float x) { return (float)Math.Atan2(y, x); }
         public static float Atan(float f) { return (float)Math.Atan(f); }
+        public static float Asin(float f) { return (float)Math.Asin(f); }
         public static float Acos(float f) { return (float)Math.Acos(f); }
         public static float Pow(float b, float p) { return (float)Math.Pow(b, p); }
         public static float Exp(float f) { return (float)Math.Exp(f); }
@@ -401,6 +402,7 @@ namespace UnityEngine
         public Material sharedMaterial { get; set; }
         public int sortingOrder { get; set; }
         public string sortingLayerName { get; set; }
+        public UnityEngine.Rendering.ShadowCastingMode shadowCastingMode { get; set; }
         public Bounds bounds { get; set; }
     }
 

@@ -52,41 +52,52 @@ namespace LastDrop
             return go.transform;
         }
 
-        // ── 조명/대기 ─────────────────────────────
+        // ── 조명/대기 (골든아워 세팅 + 보조광 + MSAA) ──
         void SetupLighting()
         {
             var sunGo = new GameObject("Sun");
             sunGo.transform.SetParent(transform, false);
             var sun = sunGo.AddComponent<Light>();
             sun.type = LightType.Directional;
-            sun.color = new Color(1f, 0.96f, 0.88f);
-            sun.intensity = 1.25f;
+            sun.color = new Color(1f, 0.93f, 0.80f);        // 따뜻한 늦은 오후 태양
+            sun.intensity = 1.35f;
             sun.shadows = LightShadows.Soft;
-            sunGo.transform.rotation = Quaternion.Euler(48f, 145f, 0f);
+            sunGo.transform.rotation = Quaternion.Euler(40f, 150f, 0f);
+
+            // 보조광 (그림자 없는 차가운 필 라이트 — 모델 입체감)
+            var fillGo = new GameObject("FillLight");
+            fillGo.transform.SetParent(transform, false);
+            var fill = fillGo.AddComponent<Light>();
+            fill.type = LightType.Directional;
+            fill.color = new Color(0.55f, 0.65f, 0.85f);
+            fill.intensity = 0.35f;
+            fill.shadows = LightShadows.None;
+            fillGo.transform.rotation = Quaternion.Euler(35f, -35f, 0f);
 
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.62f, 0.72f, 0.85f);
-            RenderSettings.ambientEquatorColor = new Color(0.48f, 0.52f, 0.55f);
-            RenderSettings.ambientGroundColor = new Color(0.25f, 0.24f, 0.22f);
+            RenderSettings.ambientSkyColor = new Color(0.66f, 0.74f, 0.88f);
+            RenderSettings.ambientEquatorColor = new Color(0.52f, 0.53f, 0.52f);
+            RenderSettings.ambientGroundColor = new Color(0.30f, 0.27f, 0.22f);
 
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogColor = new Color(0.70f, 0.78f, 0.88f);
-            RenderSettings.fogStartDistance = 120f;
-            RenderSettings.fogEndDistance = 750f;
+            RenderSettings.fogColor = new Color(0.74f, 0.80f, 0.90f);
+            RenderSettings.fogStartDistance = 140f;
+            RenderSettings.fogEndDistance = 800f;
 
             var sky = Shader.Find("Skybox/Procedural");
             if (sky != null)
             {
                 var m = new Material(sky);
-                m.SetFloat("_SunSize", 0.045f);
-                m.SetFloat("_AtmosphereThickness", 0.95f);
-                m.SetFloat("_Exposure", 1.25f);
+                m.SetFloat("_SunSize", 0.05f);
+                m.SetFloat("_AtmosphereThickness", 1.05f);
+                m.SetFloat("_Exposure", 1.3f);
                 RenderSettings.skybox = m;
                 RenderSettings.sun = sun;
             }
 
-            QualitySettings.shadowDistance = 220f;
+            QualitySettings.shadowDistance = 250f;
+            QualitySettings.antiAliasing = 4;               // MSAA 4x
         }
 
         void BuildWorld()

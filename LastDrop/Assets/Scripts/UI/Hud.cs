@@ -43,6 +43,11 @@ namespace LastDrop
         RawImage mapImage;
         RectTransform mapPlayerDot;
 
+        // 스코프 오버레이 / 처치 팝업
+        GameObject scopeOverlay;
+        Text killPopup;
+        float killPopupT;
+
         public static void Ensure()
         {
             if (I != null) return;
@@ -78,6 +83,44 @@ namespace LastDrop
             defeatPanel = BuildEnd(root, false);
             pausePanel = BuildPause(root);
             BuildMinimap(root);
+            BuildScope(root);
+
+            // 처치 팝업 (중앙 상단)
+            killPopup = UiKit.Label(root, "", 30, TextAnchor.MiddleCenter, new Color(1f, 0.55f, 0.2f));
+            killPopup.fontStyle = FontStyle.Bold;
+            UiKit.Set(killPopup.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-300f, 100f), new Vector2(300f, 160f));
+        }
+
+        // 스나이퍼 정조준 시 원형 스코프 (검은 마스크 4장 + 십자선)
+        void BuildScope(Transform root)
+        {
+            var p = UiKit.Rect(root, "scope");
+            UiKit.Set(p, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            float hole = 260f;   // 중앙 원 반경(px, 1600x900 기준)
+
+            var top = UiKit.Box(p, Color.black);
+            UiKit.Set(top.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 1f), new Vector2(0f, hole), new Vector2(0f, 0f));
+            var bottom = UiKit.Box(p, Color.black);
+            UiKit.Set(bottom.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0.5f), new Vector2(0f, 0f), new Vector2(0f, -hole));
+            var left = UiKit.Box(p, Color.black);
+            UiKit.Set(left.rectTransform, new Vector2(0f, 0f), new Vector2(0.5f, 1f), new Vector2(0f, 0f), new Vector2(-hole, 0f));
+            var right = UiKit.Box(p, Color.black);
+            UiKit.Set(right.rectTransform, new Vector2(0.5f, 0f), new Vector2(1f, 1f), new Vector2(hole, 0f), new Vector2(0f, 0f));
+
+            // 원형 렌즈 테두리
+            var lens = UiKit.Box(p, new Color(0f, 0f, 0f, 0.35f));
+            lens.sprite = UiKit.CircleSprite();
+            UiKit.Set(lens.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-hole - 20f, -hole - 20f), new Vector2(hole + 20f, hole + 20f));
+            lens.color = new Color(0.05f, 0.05f, 0.06f, 0.25f);
+
+            // 십자선
+            var h = UiKit.Box(p, new Color(0f, 0f, 0f, 0.9f));
+            UiKit.Set(h.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-hole, -1f), new Vector2(hole, 1f));
+            var v = UiKit.Box(p, new Color(0f, 0f, 0f, 0.9f));
+            UiKit.Set(v.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-1f, -hole), new Vector2(1f, hole));
+
+            scopeOverlay = p.gameObject;
+            scopeOverlay.SetActive(false);
         }
 
         GameObject BuildLobby(Transform root)
@@ -278,6 +321,14 @@ namespace LastDrop
             feed.Add(entry);
             feedTimes.Add(Time.time);
             while (feed.Count > 6) { feed.RemoveAt(0); feedTimes.RemoveAt(0); }
+
+            // 내가 처치했으면 팝업 + 사운드
+            if (killer == "나")
+            {
+                if (killPopup != null) killPopup.text = "처치  " + victim;
+                killPopupT = 1.4f;
+                AudioSynth.PlayKill();
+            }
         }
 
         void OnNotify(string msg)
@@ -351,11 +402,23 @@ namespace LastDrop
             SetActive(healChannelBar, pc.Healing);
             if (pc.Healing) UiKit.SetBar(healChannelFill, pc.HealProgress);
 
-            // 크로스헤어 (ADS 시 좁아짐)
+            // 스코프 (저격총 정조준)
+            bool scoped = pc.Aiming && gun != null && gun.Current != null && gun.Current.id == "sniper";
+            SetActive(scopeOverlay, scoped);
+
+            // 처치 팝업 페이드
+            killPopupT -= Time.deltaTime;
+            if (killPopup != null)
+            {
+                var kc = killPopup.color;
+                killPopup.color = new Color(kc.r, kc.g, kc.b, Mathf.Clamp01(killPopupT * 1.5f));
+            }
+
+            // 크로스헤어 (ADS 시 좁아짐, 스코프 중엔 숨김)
             float gap = pc.Aiming ? 6f : 16f;
             if (crossUp != null)
             {
-                bool showCross = pc.MoveState == PlayerController.Move.Ground;
+                bool showCross = pc.MoveState == PlayerController.Move.Ground && !scoped;
                 crossUp.gameObject.SetActive(showCross);
                 crossDown.gameObject.SetActive(showCross);
                 crossLeft.gameObject.SetActive(showCross);

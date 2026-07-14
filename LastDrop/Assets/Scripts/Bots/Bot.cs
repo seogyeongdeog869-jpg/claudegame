@@ -214,6 +214,12 @@ namespace LastDrop
                 if (l == null) continue;
                 // 무기 없으면 무기 우선
                 if (c.Gun.Current == null && l.Kind != LootKind.Weapon) continue;
+                // 이미 무기 있으면 하위 등급 무기는 무시 (다운그레이드 방지)
+                if (l.Kind == LootKind.Weapon && c.Gun.Current != null)
+                {
+                    var d0 = WeaponDefs.Get(l.Id);
+                    if (d0 == null || d0.tier <= c.Gun.Current.tier) continue;
+                }
                 float d = Vector3.Distance(l.transform.position, transform.position);
                 if (d < bestDist) { bestDist = d; best = l; }
             }
@@ -287,6 +293,8 @@ namespace LastDrop
 
             Vector3 aimPoint = target.AimOrigin + Random.insideUnitSphere * (dist * 0.035f * (2f - aimSkill));
             Vector3 dir = (aimPoint - c.AimOrigin).normalized;
+            // 총 모델도 목표를 향해 위아래로 (시각적 조준)
+            c.SetAimPitch(-Mathf.Asin(Mathf.Clamp(dir.y, -1f, 1f)) * Mathf.Rad2Deg);
             float spread = c.Gun.Current.spreadHip * (1.4f - aimSkill * 0.5f);
             c.Gun.Fire(c.AimOrigin, dir, spread);
 

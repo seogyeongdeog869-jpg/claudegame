@@ -157,9 +157,21 @@ namespace LastDrop
             sea.transform.SetParent(parent, false);
             sea.transform.localPosition = new Vector3(0f, Config.WATER_Y, 0f);
             sea.transform.localScale = new Vector3(Config.MAP_SIZE * 0.25f, 1f, Config.MAP_SIZE * 0.25f);
-            var m = PrimFactory.TransparentMat(new Color(0.12f, 0.35f, 0.50f, 0.82f), 0.85f);
+            var m = PrimFactory.TransparentMat(new Color(0.12f, 0.35f, 0.50f, 0.82f), 0.9f);
             sea.GetComponent<MeshRenderer>().sharedMaterial = m;
             Object.Destroy(sea.GetComponent<Collider>());
+            sea.AddComponent<SeaWave>();
+        }
+    }
+
+    /// 바다 미세 물결 (느린 상하 요동 — 해안선이 살아 보이게)
+    public class SeaWave : MonoBehaviour
+    {
+        void Update()
+        {
+            transform.position = new Vector3(0f,
+                Config.WATER_Y + Mathf.Sin(Time.time * 0.45f) * 0.14f + Mathf.Sin(Time.time * 1.3f) * 0.05f,
+                0f);
         }
     }
 }

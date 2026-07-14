@@ -126,6 +126,14 @@ namespace LastDrop
             }
         }
 
+        /// 탄피 배출 (오른쪽으로 튀어 포물선 낙하)
+        public static void Shell(Vector3 pos, Vector3 rightDir)
+        {
+            if (I == null) return;
+            Vector3 v = (rightDir + Vector3.up * 1.6f + Random.insideUnitSphere * 0.4f) * Random.Range(1.4f, 2.2f);
+            I.Spawn(pos, v, new Color(0.85f, 0.7f, 0.25f), Random.Range(0.5f, 0.8f), true);
+        }
+
         /// 착지 먼지
         public static void LandDust(Vector3 pos)
         {

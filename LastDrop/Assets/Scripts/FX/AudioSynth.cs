@@ -92,6 +92,22 @@ namespace LastDrop
                 + Mathf.Sin(2f * Mathf.PI * 110f * t) * Mathf.Exp(-t * 10f) * 0.5f);
         }
 
+        static AudioClip FootClip()
+        {
+            return Bake("foot", 0.07f, t => Noise() * Mathf.Exp(-t * 90f) * 0.28f
+                + Mathf.Sin(2f * Mathf.PI * 70f * t) * Mathf.Exp(-t * 60f) * 0.25f);
+        }
+
+        static AudioClip KillClip()
+        {
+            // 상승 2음 (처치 확인)
+            return Bake("kill", 0.22f, t =>
+            {
+                float f = t < 0.1f ? 620f : 930f;
+                return Mathf.Sin(2f * Mathf.PI * f * t) * Mathf.Exp(-t * 10f) * 0.4f;
+            });
+        }
+
         static AudioClip WindClip()
         {
             // 저역 필터 느낌의 루프 노이즈
@@ -129,6 +145,8 @@ namespace LastDrop
         }
 
         public static void PlayHitMarker() { PlayAt(HitClip(), Vector3.zero, 0.5f, 1f, 10f, false); }
+        public static void PlayFootstep() { PlayAt(FootClip(), Vector3.zero, 0.35f, Random.Range(0.9f, 1.1f), 10f, false); }
+        public static void PlayKill() { PlayAt(KillClip(), Vector3.zero, 0.6f, 1f, 10f, false); }
         public static void PlayPickup(Vector3 pos) { PlayAt(PickupClip(), pos, 0.5f, Random.Range(0.95f, 1.05f), 30f, false); }
         public static void PlayReload(Vector3 pos) { PlayAt(ReloadClip(), pos, 0.5f, 1f, 25f, true); }
         public static void PlayAlarm() { PlayAt(AlarmClip(), Vector3.zero, 0.5f, 1f, 10f, false); }

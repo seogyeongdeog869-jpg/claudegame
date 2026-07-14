@@ -25,7 +25,9 @@ namespace LastDrop
         Transform bodyRoot;
         readonly List<Transform> parts = new List<Transform>();
         Transform legL, legR, armL, armR;
+        Transform shoulderPivot;          // 조준 피치에 따라 총/팔이 위아래로
         float walkPhase;
+        float aimPitch;
         Color outfit;
 
         void Awake()
@@ -47,7 +49,7 @@ namespace LastDrop
             All.Clear();
         }
 
-        /// 프리미티브 휴머노이드 바디 구성
+        /// 프리미티브 휴머노이드 바디 v2: 조끼/벨트/헬멧/배낭/부츠 + 조준 피치 어깨 피벗
         public void BuildBody(Color outfitColor)
         {
             outfit = outfitColor;
@@ -55,48 +57,106 @@ namespace LastDrop
             bodyRoot.SetParent(transform, false);
 
             Color skin = new Color(0.9f, 0.75f, 0.6f);
-            Color pants = outfitColor * 0.55f;
-            pants.a = 1f;
+            Color skinDark = skin * 0.85f;
+            Color pants = outfitColor * 0.50f; pants.a = 1f;
+            Color vest = Color.Lerp(outfitColor, new Color(0.18f, 0.18f, 0.2f), 0.55f);
+            Color gear = new Color(0.22f, 0.22f, 0.24f);
+            Color boots = new Color(0.16f, 0.13f, 0.10f);
 
-            // 몸통/머리
-            Track(PrimFactory.Box(bodyRoot, new Vector3(0f, 1.15f, 0f), new Vector3(0.52f, 0.62f, 0.30f), outfitColor, false, "torso"));
-            Track(PrimFactory.Sphere(bodyRoot, new Vector3(0f, 1.68f, 0f), 0.34f, skin, false, "head"));
-            // 헬멧 느낌 (레벨업 시 색 변화용은 생략 — 통일감)
-            Track(PrimFactory.Box(bodyRoot, new Vector3(0f, 1.78f, 0f), new Vector3(0.36f, 0.14f, 0.36f), outfitColor * 0.8f, false, "cap"));
+            // 골반/몸통/조끼
+            Track(PrimFactory.Box(bodyRoot, new Vector3(0f, 0.90f, 0f), new Vector3(0.44f, 0.18f, 0.28f), pants, false, "hips"));
+            Track(PrimFactory.Box(bodyRoot, new Vector3(0f, 1.20f, 0f), new Vector3(0.50f, 0.48f, 0.28f), outfitColor, false, "torso"));
+            Track(PrimFactory.Box(bodyRoot, new Vector3(0f, 1.24f, -0.01f), new Vector3(0.56f, 0.40f, 0.34f), vest, false, "vest"));
+            Track(PrimFactory.Box(bodyRoot, new Vector3(0f, 0.99f, 0f), new Vector3(0.52f, 0.07f, 0.31f), gear, false, "belt"));
+            // 어깨 패드
+            Track(PrimFactory.Box(bodyRoot, new Vector3(-0.30f, 1.42f, 0f), new Vector3(0.16f, 0.10f, 0.24f), vest, false, "padL"));
+            Track(PrimFactory.Box(bodyRoot, new Vector3(0.30f, 1.42f, 0f), new Vector3(0.16f, 0.10f, 0.24f), vest, false, "padR"));
+            // 배낭
+            Track(PrimFactory.Box(bodyRoot, new Vector3(0f, 1.22f, -0.24f), new Vector3(0.38f, 0.42f, 0.16f), outfitColor * 0.7f, false, "pack"));
 
-            // 팔다리
-            armL = PrimFactory.Box(bodyRoot, new Vector3(-0.36f, 1.12f, 0f), new Vector3(0.16f, 0.55f, 0.16f), outfitColor, false, "armL").transform;
-            armR = PrimFactory.Box(bodyRoot, new Vector3(0.36f, 1.12f, 0f), new Vector3(0.16f, 0.55f, 0.16f), outfitColor, false, "armR").transform;
-            legL = PrimFactory.Box(bodyRoot, new Vector3(-0.15f, 0.42f, 0f), new Vector3(0.20f, 0.84f, 0.20f), pants, false, "legL").transform;
-            legR = PrimFactory.Box(bodyRoot, new Vector3(0.15f, 0.42f, 0f), new Vector3(0.20f, 0.84f, 0.20f), pants, false, "legR").transform;
-            Track(armL.gameObject); Track(armR.gameObject); Track(legL.gameObject); Track(legR.gameObject);
+            // 목/머리/헬멧/고글
+            Track(PrimFactory.Box(bodyRoot, new Vector3(0f, 1.50f, 0f), new Vector3(0.14f, 0.10f, 0.14f), skinDark, false, "neck"));
+            Track(PrimFactory.Sphere(bodyRoot, new Vector3(0f, 1.66f, 0f), 0.32f, skin, false, "head"));
+            var helmet = PrimFactory.Sphere(bodyRoot, new Vector3(0f, 1.72f, -0.01f), 0.36f, outfitColor * 0.75f, false, "helmet");
+            helmet.transform.localScale = new Vector3(0.36f, 0.26f, 0.36f);
+            Track(helmet);
+            Track(PrimFactory.Box(bodyRoot, new Vector3(0f, 1.68f, 0.145f), new Vector3(0.26f, 0.07f, 0.06f), new Color(0.1f, 0.1f, 0.12f), false, "visor"));
 
-            // 총 부착점 (오른손 앞)
+            // 팔 (어깨 피벗 아래 — 조준 피치 반영)
+            var sp = new GameObject("shoulder");
+            sp.transform.SetParent(bodyRoot, false);
+            sp.transform.localPosition = new Vector3(0f, 1.38f, 0.02f);
+            shoulderPivot = sp.transform;
+            armL = PrimFactory.Box(shoulderPivot, new Vector3(-0.34f, -0.24f, 0.02f), new Vector3(0.15f, 0.50f, 0.15f), outfitColor, false, "armL").transform;
+            armR = PrimFactory.Box(shoulderPivot, new Vector3(0.34f, -0.24f, 0.02f), new Vector3(0.15f, 0.50f, 0.15f), outfitColor, false, "armR").transform;
+            Track(armL.gameObject); Track(armR.gameObject);
+            // 손
+            Track(PrimFactory.Box(armL, new Vector3(0f, -0.55f, 0f), new Vector3(0.8f, 0.22f, 0.8f), skin, false, "handL"));
+            Track(PrimFactory.Box(armR, new Vector3(0f, -0.55f, 0f), new Vector3(0.8f, 0.22f, 0.8f), skin, false, "handR"));
+
+            // 다리/부츠
+            legL = PrimFactory.Box(bodyRoot, new Vector3(-0.14f, 0.44f, 0f), new Vector3(0.19f, 0.78f, 0.19f), pants, false, "legL").transform;
+            legR = PrimFactory.Box(bodyRoot, new Vector3(0.14f, 0.44f, 0f), new Vector3(0.19f, 0.78f, 0.19f), pants, false, "legR").transform;
+            Track(legL.gameObject); Track(legR.gameObject);
+            Track(PrimFactory.Box(legL, new Vector3(0f, -0.52f, 0.1f), new Vector3(1.05f, 0.16f, 1.6f), boots, false, "bootL"));
+            Track(PrimFactory.Box(legR, new Vector3(0f, -0.52f, 0.1f), new Vector3(1.05f, 0.16f, 1.6f), boots, false, "bootR"));
+
+            // 총 부착점 (어깨 피벗 하위 → 조준 피치 따라 총이 오르내림)
             var hand = new GameObject("hand");
-            hand.transform.SetParent(bodyRoot, false);
-            hand.transform.localPosition = new Vector3(0.28f, 1.35f, 0.35f);
+            hand.transform.SetParent(shoulderPivot, false);
+            hand.transform.localPosition = new Vector3(0.26f, -0.06f, 0.38f);
             HandAnchor = hand.transform;
+        }
+
+        /// 조준 피치(위 -, 아래 + 카메라 기준 각도)를 어깨/팔/총에 반영
+        public void SetAimPitch(float pitchDeg)
+        {
+            aimPitch = Mathf.Clamp(pitchDeg, -60f, 70f);
+            if (shoulderPivot != null)
+                shoulderPivot.localRotation = Quaternion.Euler(aimPitch * 0.85f, 0f, 0f);
         }
 
         void Track(GameObject go) { parts.Add(go.transform); }
 
-        /// 이동 애니메이션(팔다리 흔들기). 소유 컨트롤러가 매 프레임 호출.
+        /// 이동 애니메이션. 무장 시 팔은 총을 두 손으로 파지(전방), 다리만 스윙.
         public void SetMoveAnim(float speedNormalized)
         {
             if (legL == null) return;
+            bool armed = Gun != null && Gun.Current != null;
+
+            // 다리 스윙 + 몸통 기울기(질주감)
             if (speedNormalized > 0.05f)
             {
                 walkPhase += Time.deltaTime * (7f + speedNormalized * 7f);
-                float s = Mathf.Sin(walkPhase) * 28f * Mathf.Clamp01(speedNormalized);
+                float s = Mathf.Sin(walkPhase) * 30f * Mathf.Clamp01(speedNormalized);
                 legL.localRotation = Quaternion.Euler(s, 0f, 0f);
                 legR.localRotation = Quaternion.Euler(-s, 0f, 0f);
-                armL.localRotation = Quaternion.Euler(-s * 0.7f, 0f, 0f);
-                armR.localRotation = Quaternion.Euler(s * 0.7f, 0f, 0f);
+                if (bodyRoot != null)
+                    bodyRoot.localRotation = Quaternion.Lerp(bodyRoot.localRotation,
+                        Quaternion.Euler(Mathf.Clamp01(speedNormalized) * 7f, 0f, 0f), 8f * Time.deltaTime);
             }
             else
             {
                 legL.localRotation = Quaternion.Lerp(legL.localRotation, Quaternion.identity, 10f * Time.deltaTime);
                 legR.localRotation = Quaternion.Lerp(legR.localRotation, Quaternion.identity, 10f * Time.deltaTime);
+                if (bodyRoot != null)
+                    bodyRoot.localRotation = Quaternion.Lerp(bodyRoot.localRotation, Quaternion.identity, 8f * Time.deltaTime);
+            }
+
+            // 팔: 무장 = 전방 파지 / 비무장 = 스윙
+            if (armed)
+            {
+                armL.localRotation = Quaternion.Lerp(armL.localRotation, Quaternion.Euler(-72f, 18f, 0f), 12f * Time.deltaTime);
+                armR.localRotation = Quaternion.Lerp(armR.localRotation, Quaternion.Euler(-78f, -6f, 0f), 12f * Time.deltaTime);
+            }
+            else if (speedNormalized > 0.05f)
+            {
+                float s = Mathf.Sin(walkPhase) * 24f * Mathf.Clamp01(speedNormalized);
+                armL.localRotation = Quaternion.Euler(-s, 0f, 0f);
+                armR.localRotation = Quaternion.Euler(s, 0f, 0f);
+            }
+            else
+            {
                 armL.localRotation = Quaternion.Lerp(armL.localRotation, Quaternion.identity, 10f * Time.deltaTime);
                 armR.localRotation = Quaternion.Lerp(armR.localRotation, Quaternion.identity, 10f * Time.deltaTime);
             }

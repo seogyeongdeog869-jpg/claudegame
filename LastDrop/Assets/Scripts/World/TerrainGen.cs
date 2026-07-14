@@ -105,12 +105,23 @@ namespace LastDrop
         }
 
         // 높이/경사 기반 자동 채색 텍스처 (모래/풀/흙/바위)
+        // 최적화: 높이를 그리드에 1회만 굽고, 경사는 이웃 픽셀 차분으로 계산 (Height 재호출 없음)
         static Texture2D BakeSplat()
         {
             const int T = 512;
             var tex = new Texture2D(T, T, TextureFormat.RGB24, true);
             var px = new Color[T * T];
             float size = Config.MAP_SIZE, half = size * 0.5f;
+            float step = size / (T - 1);
+
+            // 1) 높이 그리드
+            var hg = new float[T * T];
+            for (int py = 0; py < T; py++)
+            {
+                float z = -half + size * py / (T - 1);
+                for (int pxi = 0; pxi < T; pxi++)
+                    hg[py * T + pxi] = Height(-half + size * pxi / (T - 1), z);
+            }
 
             Color sand = new Color(0.78f, 0.71f, 0.50f);
             Color grassA = new Color(0.32f, 0.48f, 0.22f);
@@ -119,14 +130,23 @@ namespace LastDrop
             Color rock = new Color(0.46f, 0.46f, 0.48f);
             Color deep = new Color(0.10f, 0.24f, 0.32f);   // 물밑
 
+            // 2) 채색
             for (int py = 0; py < T; py++)
             {
+                float z = -half + size * py / (T - 1);
                 for (int pxi = 0; pxi < T; pxi++)
                 {
                     float x = -half + size * pxi / (T - 1);
-                    float z = -half + size * py / (T - 1);
-                    float h = Height(x, z);
-                    float slope = SlopeDeg(x, z);
+                    int i = py * T + pxi;
+                    float h = hg[i];
+
+                    // 이웃 차분 경사
+                    int xl = pxi > 0 ? i - 1 : i, xr = pxi < T - 1 ? i + 1 : i;
+                    int yd = py > 0 ? i - T : i, yu = py < T - 1 ? i + T : i;
+                    float dx = (hg[xr] - hg[xl]) / (2f * step);
+                    float dz = (hg[yu] - hg[yd]) / (2f * step);
+                    float slope = Mathf.Atan(Mathf.Sqrt(dx * dx + dz * dz)) * Mathf.Rad2Deg;
+
                     float n = Mathf.PerlinNoise(ox2 + x * 0.05f, oz2 + z * 0.05f);
 
                     Color c;
@@ -141,7 +161,7 @@ namespace LastDrop
                     }
                     // 미세 명암
                     float shade = 0.92f + Mathf.PerlinNoise(x * 0.3f, z * 0.3f) * 0.16f;
-                    px[py * T + pxi] = new Color(c.r * shade, c.g * shade, c.b * shade);
+                    px[i] = new Color(c.r * shade, c.g * shade, c.b * shade);
                 }
             }
             tex.SetPixels(px);

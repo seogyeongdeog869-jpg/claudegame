@@ -46,7 +46,8 @@ namespace LastDrop
             scaler.matchWidthOrHeight = 0.5f;
             go.AddComponent<GraphicRaycaster>();
 
-            if (Object.FindObjectOfType<EventSystem>() == null)
+            // FindObjectOfType는 Unity 6에서 폐기 예정 → current로 판단
+            if (EventSystem.current == null)
             {
                 var es = new GameObject("EventSystem");
                 es.AddComponent<EventSystem>();

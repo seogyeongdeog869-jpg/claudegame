@@ -497,6 +497,14 @@ namespace UnityEngine
         public static void DeleteAll() { }
     }
 
+    public static class GUI
+    {
+        public static void Box(Rect r, string text) { }
+        public static void Label(Rect r, string text) { }
+        public static bool Button(Rect r, string text) { return false; }
+        public static Color color { get; set; }
+    }
+
     public static class Debug
     {
         public static void Log(object msg) { }

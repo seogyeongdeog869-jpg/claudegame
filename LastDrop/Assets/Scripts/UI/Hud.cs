@@ -12,6 +12,7 @@ namespace LastDrop
         // 패널
         GameObject lobbyPanel, matchPanel, victoryPanel, defeatPanel, planePanel, pausePanel;
         Text victorySub, defeatSub;
+        Text startBtnText;               // 출격 버튼 라벨 (섬 생성 중 표시)
 
         // 매치 HUD
         Image hpFill, armorFill;
@@ -147,6 +148,7 @@ namespace LastDrop
             var start = UiKit.TextButton(p, "출격", 30, new Color(0.85f, 0.5f, 0.1f), Color.white,
                 () => { if (Game.I != null) Game.I.StartMatch(); });
             UiKit.Set((RectTransform)start.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-130f, -140f), new Vector2(130f, -70f));
+            startBtnText = start.GetComponentInChildren<Text>();
 
             return p.gameObject;
         }
@@ -359,6 +361,10 @@ namespace LastDrop
             SetActive(defeatPanel, gm.State == MatchState.Defeat);
             SetActive(pausePanel, gm.Paused);
 
+            // 출격 버튼: 섬 생성 완료 전엔 안내 표시
+            if (gm.State == MatchState.Lobby && startBtnText != null)
+                startBtnText.text = gm.WorldReady ? "출격" : "섬 생성 중...";
+
             var pc = PlayerController.I;
             SetActive(planePanel, gm.State == MatchState.Plane
                 || (pc != null && (pc.MoveState == PlayerController.Move.InPlane)));
@@ -478,6 +484,28 @@ namespace LastDrop
         static void SetActive(GameObject go, bool on)
         {
             if (go != null && go.activeSelf != on) go.SetActive(on);
+        }
+
+        // ── 비상 폴백 UI (IMGUI) ─────────────────────
+        // 폰트 로드 실패 등으로 UGUI 텍스트가 전부 안 보여도, 최소한의 조작이 가능하도록.
+        void OnGUI()
+        {
+            if (UiKit.DefaultFont() != null) return;   // 정상이면 미사용
+            var gm = Game.I;
+            if (gm == null) return;
+
+            GUI.Box(new Rect(10, 10, 320, 24), "LAST DROP (font fallback mode)");
+            if (gm.State == MatchState.Lobby)
+            {
+                string label = gm.WorldReady ? "START (출격)" : "Generating island...";
+                if (GUI.Button(new Rect(Screen.width / 2 - 90, Screen.height / 2 - 25, 180, 50), label))
+                    gm.StartMatch();
+            }
+            else if (gm.State == MatchState.Victory || gm.State == MatchState.Defeat)
+            {
+                if (GUI.Button(new Rect(Screen.width / 2 - 90, Screen.height / 2 + 40, 180, 50), "RESTART (R)"))
+                    gm.StartMatch();
+            }
         }
     }
 }

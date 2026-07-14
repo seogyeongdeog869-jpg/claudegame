@@ -16,9 +16,11 @@ namespace LastDrop
         public Transform WorldRoot { get; private set; }
         public Transform EntityRoot { get; private set; }
         public Transform LootRoot { get; private set; }
+        public bool WorldReady { get; private set; }   // 섬 생성 완료 여부
 
         Zone zone;
         int matchSeed;
+        int matchCount;
         bool worldBuilt;
         float lobbyOrbitAngle;
         Camera lobbyCam;
@@ -26,6 +28,7 @@ namespace LastDrop
         void Awake()
         {
             I = this;
+            Debug.Log("[LastDrop] Boot OK — 초기화 시작");
             Application.targetFrameRate = 120;
 
             WorldRoot = NewChild("World");
@@ -41,8 +44,21 @@ namespace LastDrop
             Hud.Ensure();
 
             matchSeed = (int)(System.DateTime.Now.Ticks % 100000);
-            BuildWorld();
             EnterLobby();
+            // 무거운 섬 생성은 로비가 뜬 뒤 백그라운드로 (에디터 멈춤 방지)
+            StartCoroutine(CoBuildWorldStaged());
+        }
+
+        System.Collections.IEnumerator CoBuildWorldStaged()
+        {
+            yield return null;   // 로비 첫 프레임 먼저 렌더
+            Debug.Log("[LastDrop] 섬 생성 중...");
+            TerrainGen.Build(WorldRoot, matchSeed);
+            yield return null;
+            MapBuilder.Build(WorldRoot, matchSeed);
+            worldBuilt = true;
+            WorldReady = true;
+            Debug.Log("[LastDrop] 섬 생성 완료 — 출격 가능");
         }
 
         Transform NewChild(string name)
@@ -100,17 +116,6 @@ namespace LastDrop
             QualitySettings.antiAliasing = 4;               // MSAA 4x
         }
 
-        void BuildWorld()
-        {
-            // 기존 월드 제거
-            for (int i = WorldRoot.childCount - 1; i >= 0; i--)
-                Destroy(WorldRoot.GetChild(i).gameObject);
-
-            TerrainGen.Build(WorldRoot, matchSeed);
-            MapBuilder.Build(WorldRoot, matchSeed);
-            worldBuilt = true;
-        }
-
         // ── 로비 ─────────────────────────────────
         void EnterLobby()
         {
@@ -132,9 +137,11 @@ namespace LastDrop
             lobbyCam.cullingMask = ~(1 << Config.LAYER_MINIMAP);
         }
 
-        /// 매치 시작 (로비/재시작 공용)
+        /// 매치 시작 (로비/재시작 공용). 섬은 유지, 자기장/파밍/봇만 재배치.
         public void StartMatch()
         {
+            if (!WorldReady) return;   // 섬 생성 전 클릭 무시
+
             // 정리
             Combatant.ClearAll();
             LootItem.ClearAll();
@@ -144,11 +151,10 @@ namespace LastDrop
             Time.timeScale = 1f;
             PlayerKills = 0;
 
-            // 새 시드 월드 (재시작마다 새 섬)
-            matchSeed = matchSeed * 31 + 17;
-            BuildWorld();
-            zone.Begin(matchSeed);
+            matchCount++;
+            zone.Begin(matchSeed + matchCount * 77);
             LootItem.SpawnWorldLoot(LootRoot);
+            Debug.Log("[LastDrop] 매치 시작 #" + matchCount);
 
             // 수송기 + 플레이어
             DropPlane.Create(EntityRoot, matchSeed);

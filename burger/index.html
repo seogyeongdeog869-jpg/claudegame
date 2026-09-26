@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>불꽃버거 BLAZE BURGER</title>
+<style>
+:root{
+  --bg:#0e0c0b;--bg2:#171412;--card:#1f1b18;--line:#2e2824;
+  --text:#f5efe8;--muted:#a89b8f;--accent:#ff6a1a;--accent2:#ffc53d;--ok:#4ade80;--err:#f87171;
+  --radius:16px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:"Pretendard","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;line-height:1.6;overflow-x:hidden}
+a{color:inherit;text-decoration:none}
+button{font:inherit;cursor:pointer;border:none}
+.wrap{max-width:1120px;margin:0 auto;padding:0 16px}
+section{padding:88px 0}
+h2{font-size:clamp(1.7rem,4vw,2.4rem);line-height:1.2;margin-bottom:10px}
+.eyebrow{color:var(--accent);font-weight:700;letter-spacing:.12em;font-size:.8rem;text-transform:uppercase;margin-bottom:8px}
+.sub{color:var(--muted);margin-bottom:36px}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:14px 24px;border-radius:999px;font-weight:700;transition:transform .15s,box-shadow .15s,background .15s}
+.btn-primary{background:var(--accent);color:#fff;box-shadow:0 6px 24px -6px var(--accent)}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 10px 30px -6px var(--accent)}
+.btn-ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+.btn-ghost:hover{border-color:var(--accent)}
+
+/* nav */
+header{position:sticky;top:0;z-index:50;background:rgba(14,12,11,.85);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+nav{display:flex;align-items:center;justify-content:space-between;height:64px}
+.logo{font-weight:900;font-size:1.2rem;display:flex;align-items:center;gap:8px}
+.logo span{color:var(--accent)}
+.links{display:flex;gap:24px;color:var(--muted);font-size:.95rem}
+.links a:hover{color:var(--text)}
+.cart-btn{position:relative;background:var(--card);color:var(--text);padding:10px 16px;border-radius:999px;border:1px solid var(--line)}
+.cart-count{position:absolute;top:-6px;right:-6px;background:var(--accent);color:#fff;font-size:.7rem;font-weight:800;min-width:20px;height:20px;border-radius:10px;display:grid;place-items:center;padding:0 5px}
+.cart-count[data-n="0"]{display:none}
+
+/* hero */
+.hero{padding:72px 0 88px;background:radial-gradient(ellipse at 75% 30%,rgba(255,106,26,.22),transparent 60%)}
+.hero-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center}
+.badge{display:inline-flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:999px;font-size:.85rem;margin-bottom:20px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.dot.open{background:var(--ok);box-shadow:0 0 10px var(--ok)}
+.hero h1{font-size:clamp(2.3rem,6.5vw,4.2rem);line-height:1.08;font-weight:900;margin-bottom:18px}
+.hero h1 em{font-style:normal;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{color:var(--muted);font-size:1.08rem;margin-bottom:28px;max-width:480px}
+.hero-cta{display:flex;gap:12px;flex-wrap:wrap}
+.stats{display:flex;gap:28px;margin-top:36px;flex-wrap:wrap}
+.stats b{display:block;font-size:1.5rem;color:var(--accent2)}
+.stats small{color:var(--muted)}
+.hero-art{font-size:clamp(9rem,26vw,16rem);text-align:center;filter:drop-shadow(0 20px 40px rgba(255,106,26,.35));animation:float 4s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-12px) rotate(-3deg)}}
+
+/* promo */
+.promo{background:linear-gradient(90deg,var(--accent),#ff3d1a);padding:18px 0}
+.promo .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;font-weight:700}
+.coupon{background:rgba(0,0,0,.25);border:1px dashed rgba(255,255,255,.7);padding:8px 16px;border-radius:10px;letter-spacing:.1em;color:#fff}
+
+/* menu */
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:28px}
+.tab{background:var(--card);color:var(--muted);padding:9px 18px;border-radius:999px;border:1px solid var(--line)}
+.tab.active{background:var(--text);color:var(--bg);border-color:var(--text)}
+.menu-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:18px}
+.item{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:22px;display:flex;flex-direction:column;transition:transform .2s,border-color .2s}
+.item:hover{transform:translateY(-4px);border-color:var(--accent)}
+.item .emoji{font-size:3.2rem;margin-bottom:10px}
+.item h3{font-size:1.1rem;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.tag{font-size:.7rem;font-weight:800;padding:2px 8px;border-radius:6px;background:rgba(255,106,26,.15);color:var(--accent)}
+.tag.hot{background:rgba(248,113,113,.15);color:var(--err)}
+.item p{color:var(--muted);font-size:.9rem;margin:6px 0 16px;flex:1}
+.item-foot{display:flex;justify-content:space-between;align-items:center}
+.price{font-weight:800;font-size:1.1rem}
+.add{background:var(--accent);color:#fff;width:40px;height:40px;border-radius:50%;font-size:1.3rem;font-weight:700;transition:transform .15s}
+.add:active{transform:scale(.88)}
+
+/* why */
+.why{background:var(--bg2)}
+.why-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px}
+.why-card{padding:26px;border-radius:var(--radius);background:var(--card);border:1px solid var(--line)}
+.why-card .ico{font-size:2rem;margin-bottom:10px}
+.why-card h3{margin-bottom:6px}
+.why-card p{color:var(--muted);font-size:.92rem}
+
+/* reviews */
+.reviews{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+.review{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:24px}
+.stars{color:var(--accent2);letter-spacing:2px;margin-bottom:10px}
+.review p{margin-bottom:14px}
+.review small{color:var(--muted)}
+
+/* visit */
+.visit{background:var(--bg2)}
+.visit-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:28px}
+.panel h3{margin-bottom:16px}
+.hours li{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);list-style:none;color:var(--muted)}
+.hours li.today{color:var(--text);font-weight:700}
+.info{margin-top:18px;color:var(--muted);font-size:.95rem}
+.info div{margin-bottom:6px}
+form{display:grid;gap:14px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+label{font-size:.85rem;color:var(--muted);display:block;margin-bottom:6px}
+input,select,textarea{width:100%;background:var(--bg);border:1px solid var(--line);color:var(--text);padding:12px 14px;border-radius:10px;font:inherit}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
+.invalid{border-color:var(--err)!important}
+.err{color:var(--err);font-size:.78rem;min-height:1em;margin-top:4px}
+.form-msg{padding:12px 14px;border-radius:10px;background:rgba(74,222,128,.12);color:var(--ok);display:none}
+.form-msg.show{display:block}
+
+footer{padding:36px 0;border-top:1px solid var(--line);color:var(--muted);font-size:.85rem;text-align:center}
+
+/* cart drawer */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);opacity:0;pointer-events:none;transition:opacity .25s;z-index:90}
+.drawer{position:fixed;top:0;right:0;height:100%;width:min(400px,100%);background:var(--bg2);border-left:1px solid var(--line);z-index:100;transform:translateX(100%);transition:transform .3s ease;display:flex;flex-direction:column}
+body.cart-open .overlay{opacity:1;pointer-events:auto}
+body.cart-open .drawer{transform:none}
+.drawer-head{display:flex;justify-content:space-between;align-items:center;padding:20px;border-bottom:1px solid var(--line)}
+.close{background:none;color:var(--muted);font-size:1.6rem}
+.cart-list{flex:1;overflow-y:auto;padding:12px 20px}
+.cart-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.cart-row .e{font-size:1.8rem}
+.cart-row .n{flex:1}
+.cart-row .n small{display:block;color:var(--muted)}
+.qty{display:flex;align-items:center;gap:8px}
+.qty button{width:28px;height:28px;border-radius:50%;background:var(--card);color:var(--text);border:1px solid var(--line)}
+.empty{text-align:center;color:var(--muted);padding:60px 0}
+.empty div{font-size:3rem;margin-bottom:8px}
+.drawer-foot{padding:20px;border-top:1px solid var(--line);display:grid;gap:10px}
+.coupon-row{display:flex;gap:8px}
+.coupon-row input{flex:1}
+.coupon-row button{background:var(--card);color:var(--text);border:1px solid var(--line);padding:0 16px;border-radius:10px}
+.sum{display:flex;justify-content:space-between;color:var(--muted)}
+.sum.total{color:var(--text);font-weight:800;font-size:1.15rem}
+.sum.disc{color:var(--ok)}
+.drawer-foot .btn{justify-content:center}
+.drawer-foot .btn:disabled{opacity:.4;pointer-events:none}
+.reset{background:none;color:var(--muted);font-size:.85rem;text-decoration:underline}
+
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,120px);background:var(--text);color:var(--bg);padding:12px 20px;border-radius:999px;font-weight:700;z-index:200;transition:transform .3s;white-space:nowrap}
+.toast.show{transform:translate(-50%,0)}
+
+.reveal{opacity:0;transform:translateY(24px);transition:opacity .6s,transform .6s}
+.reveal.in{opacity:1;transform:none}
+
+@media (max-width:820px){
+  .links{display:none}
+  .hero-grid,.visit-grid{grid-template-columns:1fr}
+  .hero-art{order:-1}
+  section{padding:64px 0}
+}
+@media (max-width:480px){
+  .row{grid-template-columns:1fr}
+  .promo .wrap{justify-content:center;text-align:center}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation:none!important;transition:none!important}
+  .reveal{opacity:1;transform:none}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <nav class="wrap">
+    <a href="#top" class="logo">🔥 불꽃<span>버거</span></a>
+    <div class="links">
+      <a href="#menu">메뉴</a><a href="#why">우리의 고집</a><a href="#reviews">후기</a><a href="#visit">방문·예약</a>
+    </div>
+    <button class="cart-btn" id="openCart" aria-label="장바구니 열기">🛒 주문 <span class="cart-count" id="cartCount" data-n="0">0</span></button>
+  </nav>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <div class="badge"><span class="dot" id="openDot"></span><span id="openText">영업 정보 확인 중</span></div>
+        <h1>직화로 굽는<br><em>진짜 불맛</em> 버거</h1>
+        <p>매일 아침 갈아 만든 한우 패티를 참숯 위에서 구워냅니다. 첫 입에 느껴지는 스모키함, 한번 먹으면 다시 찾게 됩니다.</p>
+        <div class="hero-cta">
+          <a href="#menu" class="btn btn-primary">메뉴 보고 주문하기 →</a>
+          <a href="#visit" class="btn btn-ghost">테이블 예약</a>
+        </div>
+        <div class="stats">
+          <div><b>4.9★</b><small>리뷰 평점</small></div>
+          <div><b>1,200+</b><small>하루 판매량</small></div>
+          <div><b>100%</b><small>한우 패티</small></div>
+        </div>
+      </div>
+      <div class="hero-art" aria-hidden="true">🍔</div>
+    </div>
+  </section>
+
+  <div class="promo">
+    <div class="wrap">
+      <span>🎉 첫 주문 20% 할인! 장바구니에서 쿠폰 코드를 입력하세요</span>
+      <span class="coupon">BLAZE20</span>
+    </div>
+  </div>
+
+  <section id="menu">
+    <div class="wrap">
+      <div class="eyebrow">Menu</div>
+      <h2>오늘 뭐 먹지? 고민 끝.</h2>
+      <p class="sub">+ 버튼으로 담고, 오른쪽 위 주문 버튼으로 포장 주문하세요.</p>
+      <div class="tabs" id="tabs"></div>
+      <div class="menu-grid" id="menuGrid"></div>
+    </div>
+  </section>
+
+  <section id="why" class="why">
+    <div class="wrap">
+      <div class="eyebrow">Why Blaze</div>
+      <h2>우리가 포기하지 않는 4가지</h2>
+      <p class="sub">빠르게 만들 수는 있지만, 대충 만들지는 않습니다.</p>
+      <div class="why-grid">
+        <div class="why-card reveal"><div class="ico">🥩</div><h3>당일 손질 한우</h3><p>냉동 패티는 쓰지 않습니다. 매일 오전 9시, 그날 쓸 만큼만 갈아요.</p></div>
+        <div class="why-card reveal"><div class="ico">🔥</div><h3>참숯 직화</h3><p>800℃ 참숯에서 90초. 겉은 바삭, 속은 촉촉한 불맛의 비결.</p></div>
+        <div class="why-card reveal"><div class="ico">🍞</div><h3>매장 제빵 번</h3><p>버터 브리오슈 번을 매장에서 직접 굽고 주문 즉시 토스팅합니다.</p></div>
+        <div class="why-card reveal"><div class="ico">🥬</div><h3>로컬 채소</h3><p>인근 농장에서 받은 채소만. 양상추는 주문 후 바로 씻어 올려요.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="reviews">
+    <div class="wrap">
+      <div class="eyebrow">Reviews</div>
+      <h2>먼저 드셔본 분들 이야기</h2>
+      <p class="sub">지도 앱 리뷰 2,300여 건 중 일부입니다.</p>
+      <div class="reviews">
+        <div class="review reveal"><div class="stars">★★★★★</div><p>"패티에서 진짜 숯불 향이 나요. 동네에 이런 버거집이 생겨서 행복합니다."</p><small>— 김** · 단골 3개월차</small></div>
+        <div class="review reveal"><div class="stars">★★★★★</div><p>"트러플 감자튀김은 무조건 추가하세요. 버거보다 이게 생각나서 또 왔어요."</p><small>— 이** · 포장 주문</small></div>
+        <div class="review reveal"><div class="stars">★★★★☆</div><p>"점심엔 웨이팅이 좀 있지만 예약하고 가면 바로 앉을 수 있어요. 맛은 확실!"</p><small>— 박** · 직장인</small></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="visit" class="visit">
+    <div class="wrap">
+      <div class="eyebrow">Visit</div>
+      <h2>방문 & 테이블 예약</h2>
+      <p class="sub">주말 저녁은 예약 손님 우선 입장입니다.</p>
+      <div class="visit-grid">
+        <div class="panel reveal">
+          <h3>영업 시간</h3>
+          <ul class="hours" id="hours"></ul>
+          <div class="info">
+            <div>📍 서울시 가상구 불꽃로 12, 1층</div>
+            <div>📞 02-000-0000</div>
+            <div>🚗 건물 뒤 전용 주차 6대 (1시간 무료)</div>
+          </div>
+        </div>
+        <div class="panel reveal">
+          <h3>예약하기</h3>
+          <form id="resForm" novalidate>
+            <div class="row">
+              <div><label for="rName">이름</label><input id="rName" autocomplete="name" placeholder="홍길동"><div class="err"></div></div>
+              <div><label for="rPhone">연락처</label><input id="rPhone" type="tel" autocomplete="tel" placeholder="010-1234-5678"><div class="err"></div></div>
+            </div>
+            <div class="row">
+              <div><label for="rDate">날짜</label><input id="rDate" type="date"><div class="err"></div></div>
+              <div><label for="rTime">시간</label><select id="rTime"></select><div class="err"></div></div>
+            </div>
+            <div><label for="rPeople">인원</label><select id="rPeople"></select><div class="err"></div></div>
+            <div><label for="rNote">요청사항 (선택)</label><textarea id="rNote" rows="2" maxlength="200" placeholder="유아 의자 필요, 기념일 등"></textarea></div>
+            <button type="submit" class="btn btn-primary" style="justify-content:center">예약 신청</button>
+            <div class="form-msg" id="resMsg" role="status"></div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">© 2026 불꽃버거 BLAZE BURGER · 이 사이트는 가상의 매장을 위한 데모입니다.</div>
+</footer>
+
+<div class="overlay" id="overlay"></div>
+<aside class="drawer" id="drawer" aria-label="장바구니">
+  <div class="drawer-head"><h3>내 주문</h3><button class="close" id="closeCart" aria-label="닫기">×</button></div>
+  <div class="cart-list" id="cartList"></div>
+  <div class="drawer-foot">
+    <div class="coupon-row"><input id="couponInput" placeholder="쿠폰 코드"><button id="applyCoupon">적용</button></div>
+    <div class="sum"><span>상품 금액</span><span id="subtotal">0원</span></div>
+    <div class="sum disc" id="discRow" hidden><span>쿠폰 할인</span><span id="discount">-0원</span></div>
+    <div class="sum total"><span>합계</span><span id="total">0원</span></div>
+    <button class="btn btn-primary" id="checkout">포장 주문하기</button>
+    <button class="reset" id="resetCart">장바구니 비우기</button>
+  </div>
+</aside>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const MENU = [
+  {id:'b1',cat:'버거',e:'🍔',name:'블레이즈 클래식',desc:'한우 패티, 체다, 캐러멜 어니언, 시그니처 소스',price:9800,tag:'BEST'},
+  {id:'b2',cat:'버거',e:'🌶️',name:'헬파이어 버거',desc:'할라피뇨·고스트페퍼 소스, 페퍼잭 치즈',price:10800,tag:'HOT'},
+  {id:'b3',cat:'버거',e:'🥓',name:'더블 베이컨 스택',desc:'패티 2장, 훈연 베이컨, 아메리칸 치즈 2장',price:13500},
+  {id:'b4',cat:'버거',e:'🍄',name:'트러플 머쉬룸',desc:'구운 양송이, 트러플 마요, 스위스 치즈',price:11900,tag:'NEW'},
+  {id:'b5',cat:'버거',e:'🥑',name:'가든 비건',desc:'식물성 패티, 아보카도, 토마토 렐리쉬',price:10500},
+  {id:'s1',cat:'사이드',e:'🍟',name:'트러플 프라이',desc:'트러플 오일과 파마산을 듬뿍',price:5500,tag:'BEST'},
+  {id:'s2',cat:'사이드',e:'🧅',name:'어니언 링',desc:'맥주 반죽으로 튀긴 두툼한 링',price:4800},
+  {id:'s3',cat:'사이드',e:'🍗',name:'버팔로 윙 6pc',desc:'매콤달콤 버팔로 소스 + 랜치',price:7900},
+  {id:'d1',cat:'음료',e:'🥤',name:'수제 레모네이드',desc:'생레몬 착즙, 탄산 추가 가능',price:4500},
+  {id:'d2',cat:'음료',e:'🍫',name:'초코 쉐이크',desc:'벨기에 초콜릿 + 바닐라 아이스크림',price:6200},
+  {id:'d3',cat:'음료',e:'🥤',name:'콜라',desc:'리필 1회 무료',price:2500},
+];
+const COUPONS = {BLAZE20:0.2};
+const HOURS = [ // 0=일요일, [open, close] in hours
+  ['일',11,21],['월',null,null],['화',11,22],['수',11,22],['목',11,22],['금',11,23],['토',11,23]
+];
+const STORE_KEY = 'blazeBurgerCart';
+const won = n => n.toLocaleString('ko-KR') + '원';
+const $ = id => document.getElementById(id);
+
+// ---------- 영업 상태 & 시간표 ----------
+function renderHours(){
+  const now = new Date(), day = now.getDay(), h = now.getHours() + now.getMinutes()/60;
+  const order = [1,2,3,4,5,6,0];
+  $('hours').innerHTML = order.map(d => {
+    const [n,o,c] = HOURS[d];
+    return `<li class="${d===day?'today':''}"><span>${n}요일${d===day?' (오늘)':''}</span><span>${o===null?'정기 휴무':`${o}:00 – ${c}:00`}</span></li>`;
+  }).join('');
+  const [,o,c] = HOURS[day];
+  const open = o !== null && h >= o && h < c - 0.5;
+  $('openDot').classList.toggle('open', open);
+  $('openText').textContent = open ? `지금 영업 중 · 라스트오더 ${c-1}:30`
+    : o === null ? '오늘은 정기 휴무일이에요' : h < o ? `오늘 ${o}:00 오픈` : '오늘 영업 종료 · 내일 만나요';
+}
+
+// ---------- 메뉴 ----------
+const cats = ['전체', ...new Set(MENU.map(m => m.cat))];
+let activeCat = '전체';
+function renderTabs(){
+  $('tabs').innerHTML = cats.map(c => `<button class="tab ${c===activeCat?'active':''}" data-cat="${c}">${c}</button>`).join('');
+}
+function renderMenu(){
+  const list = MENU.filter(m => activeCat === '전체' || m.cat === activeCat);
+  $('menuGrid').innerHTML = list.map(m => `
+    <article class="item">
+      <div class="emoji">${m.e}</div>
+      <h3>${m.name}${m.tag?`<span class="tag ${m.tag==='HOT'?'hot':''}">${m.tag}</span>`:''}</h3>
+      <p>${m.desc}</p>
+      <div class="item-foot"><span class="price">${won(m.price)}</span><button class="add" data-id="${m.id}" aria-label="${m.name} 담기">+</button></div>
+    </article>`).join('');
+}
+$('tabs').addEventListener('click', e => {
+  const t = e.target.closest('.tab'); if(!t) return;
+  activeCat = t.dataset.cat; renderTabs(); renderMenu();
+});
+$('menuGrid').addEventListener('click', e => {
+  const b = e.target.closest('.add'); if(!b) return;
+  addToCart(b.dataset.id);
+});
+
+// ---------- 장바구니 ----------
+let state = loadCart();
+function loadCart(){
+  try{
+    const s = JSON.parse(localStorage.getItem(STORE_KEY));
+    if(s && typeof s.items === 'object') return {items:s.items, coupon:COUPONS[s.coupon] ? s.coupon : null};
+  }catch(_){}
+  return {items:{}, coupon:null};
+}
+function saveCart(){
+  try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(_){}
+}
+function addToCart(id){
+  state.items[id] = (state.items[id] || 0) + 1;
+  saveCart(); renderCart();
+  toast(`${MENU.find(m=>m.id===id).name} 담았어요 🍔`);
+}
+function changeQty(id, d){
+  const q = (state.items[id] || 0) + d;
+  if(q <= 0) delete state.items[id]; else state.items[id] = q;
+  saveCart(); renderCart();
+}
+function renderCart(){
+  const entries = Object.entries(state.items).filter(([id]) => MENU.some(m => m.id === id));
+  const count = entries.reduce((a,[,q]) => a+q, 0);
+  $('cartCount').textContent = count; $('cartCount').dataset.n = count;
+
+  $('cartList').innerHTML = entries.length ? entries.map(([id,q]) => {
+    const m = MENU.find(x => x.id === id);
+    return `<div class="cart-row"><span class="e">${m.e}</span><div class="n">${m.name}<small>${won(m.price*q)}</small></div>
+      <div class="qty"><button data-id="${id}" data-d="-1" aria-label="빼기">−</button><span>${q}</span><button data-id="${id}" data-d="1" aria-label="더하기">+</button></div></div>`;
+  }).join('') : `<div class="empty"><div>🛒</div>아직 담은 메뉴가 없어요.<br>메뉴에서 + 를 눌러보세요!</div>`;
+
+  const sub = entries.reduce((a,[id,q]) => a + MENU.find(m=>m.id===id).price*q, 0);
+  const disc = state.coupon ? Math.round(sub * COUPONS[state.coupon] / 10) * 10 : 0;
+  $('subtotal').textContent = won(sub);
+  $('discRow').hidden = !disc;
+  $('discount').textContent = '-' + won(disc);
+  $('total').textContent = won(sub - disc);
+  $('checkout').disabled = !entries.length;
+  $('couponInput').value = state.coupon || '';
+}
+$('cartList').addEventListener('click', e => {
+  const b = e.target.closest('button[data-id]'); if(!b) return;
+  changeQty(b.dataset.id, +b.dataset.d);
+});
+$('applyCoupon').addEventListener('click', () => {
+  const code = $('couponInput').value.trim().toUpperCase();
+  if(!code){ toast('쿠폰 코드를 입력해 주세요'); return; }
+  if(!COUPONS[code]){ toast('유효하지 않은 쿠폰이에요'); return; }
+  state.coupon = code; saveCart(); renderCart();
+  toast(`${COUPONS[code]*100}% 할인 적용 완료!`);
+});
+$('checkout').addEventListener('click', () => {
+  const num = String(Math.floor(100 + Math.random()*900));
+  state = {items:{}, coupon:null}; saveCart(); renderCart(); setCart(false);
+  toast(`주문 접수! 주문번호 #${num} · 약 15분 뒤 픽업하세요`);
+});
+$('resetCart').addEventListener('click', () => {
+  state = {items:{}, coupon:null}; saveCart(); renderCart();
+});
+const setCart = open => document.body.classList.toggle('cart-open', open);
+$('openCart').addEventListener('click', () => setCart(true));
+$('closeCart').addEventListener('click', () => setCart(false));
+$('overlay').addEventListener('click', () => setCart(false));
+document.addEventListener('keydown', e => { if(e.key === 'Escape') setCart(false); });
+
+// ---------- 예약 폼 ----------
+function initForm(){
+  const d = $('rDate'), today = new Date();
+  const iso = dt => new Date(dt.getTime() - dt.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  d.min = iso(today);
+  d.max = iso(new Date(today.getTime() + 30*864e5));
+  $('rPeople').innerHTML = '<option value="">선택</option>' + Array.from({length:8},(_,i)=>`<option>${i+1}명</option>`).join('');
+  d.addEventListener('change', fillTimes);
+  fillTimes();
+}
+function fillTimes(){
+  const v = $('rDate').value, sel = $('rTime');
+  if(!v){ sel.innerHTML = '<option value="">날짜를 먼저 선택</option>'; return; }
+  const [,o,c] = HOURS[new Date(v + 'T00:00').getDay()];
+  if(o === null){ sel.innerHTML = '<option value="">정기 휴무일</option>'; return; }
+  const opts = [];
+  for(let t = o; t <= c - 1.5; t += 0.5) opts.push(`${Math.floor(t)}:${t%1?'30':'00'}`);
+  sel.innerHTML = '<option value="">선택</option>' + opts.map(t => `<option>${t}</option>`).join('');
+}
+function setErr(el, msg){
+  el.classList.toggle('invalid', !!msg);
+  el.parentElement.querySelector('.err').textContent = msg || '';
+  return !msg;
+}
+$('resForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = $('rName'), phone = $('rPhone'), date = $('rDate'), time = $('rTime'), ppl = $('rPeople');
+  const ok = [
+    setErr(name, name.value.trim().length < 2 ? '이름을 2자 이상 입력해 주세요' : ''),
+    setErr(phone, /^01[016789]-?\d{3,4}-?\d{4}$/.test(phone.value.trim()) ? '' : '올바른 휴대폰 번호를 입력해 주세요'),
+    setErr(date, date.value ? '' : '날짜를 선택해 주세요'),
+    setErr(time, time.value ? '' : '시간을 선택해 주세요'),
+    setErr(ppl, ppl.value ? '' : '인원을 선택해 주세요'),
+  ].every(Boolean);
+  const msg = $('resMsg');
+  if(!ok){ msg.classList.remove('show'); return; }
+  msg.textContent = `✅ ${name.value.trim()}님, ${date.value} ${time.value} ${ppl.value} 예약 신청이 접수됐어요. 확정 문자를 보내드릴게요!`;
+  msg.classList.add('show');
+  e.target.reset(); fillTimes();
+});
+
+// ---------- 공통 ----------
+let toastTimer;
+function toast(t){
+  const el = $('toast'); el.textContent = t; el.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+}
+const io = new IntersectionObserver(es => es.forEach(e => { if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } }), {threshold:.15});
+document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+
+renderHours(); setInterval(renderHours, 60000);
+renderTabs(); renderMenu(); renderCart(); initForm();
+</script>
+</body>
+</html>

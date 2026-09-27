@@ -358,8 +358,8 @@ namespace Riftline
         void AimForearms()
         {
             // shoulders sit below/behind the camera; forearms point from the wrist toward them
-            if (forearmR != null) Aim(forearmR, transform.TransformPoint(new Vector3(0.24f, -0.5f, -0.25f)));
-            if (forearmL != null) Aim(forearmL, transform.TransformPoint(new Vector3(-0.2f, -0.52f, -0.15f)));
+            if (forearmR != null) Aim(forearmR, transform.TransformPoint(new Vector3(0.32f, -0.42f, -0.15f)));
+            if (forearmL != null) Aim(forearmL, transform.TransformPoint(new Vector3(-0.25f, -0.65f, 0f)));
         }
 
         static void Aim(Transform forearm, Vector3 shoulder)

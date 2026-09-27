@@ -1348,7 +1348,8 @@ def prop_bus(geo, x, z, fy, sx, sy, sz):
         geo.fbox("M_Map_Headlight", F, sa * (W_ / 2 - 0.35) - 0.2, sa * (W_ / 2 - 0.35) + 0.2, 0.6, 0.8, c1 - 0.06, c1 - 0.02)
     Fs = M.Frame(F.world_u(0, 0, c1), F.U, F.V, F.N)
     geo.fbox("M_Map_SignBoard", Fs, -0.8, 0.8, 2.5, 2.9, -0.04, 0.0)
-    sign_text(geo, Fs, "7016", 0.0, 2.7, 0.0, 0.26, "M_Map_NeonAmber")
+    Ft = M.facade_frame(*F.world_u(0.0, 0.0, c1), (F.N[0], F.N[2]))
+    sign_text(geo, Ft, "7016", 0.0, 2.7, 0.0, 0.26, "M_Map_NeonAmber")
     for cw in (c1 - 2.1, c0 + 2.3):
         for sa in (-1, 1):
             wheel(geo, F, sa * (W_ / 2 - 0.25), 0.5, cw, 0.5, 0.3)
@@ -1642,9 +1643,11 @@ def billboard(geo, x, z, y0, yaw, w, h, txt, sub, mat, text_mat="M_Map_NeonWhite
         geo.fbox("M_Map_MetalDark", F, a - 0.08, a + 0.08, 0.0, 1.3, -1.8, -0.4)
     geo.fbox("M_Map_MetalDark", F, -w / 2 - 0.2, w / 2 + 0.2, 1.0, h + 1.4, -0.26, 0.0)
     geo.fbox(mat, F, -w / 2, w / 2, 1.2, h + 1.2, 0.0, 0.04)
-    sign_text(geo, F, txt, 0.0, 1.2 + h * 0.58, 0.04, h * 0.42, text_mat, maxw=w * 0.8)
+    # text needs a viewer-facing frame (prop frames have 'right' = the viewer's left)
+    Ft = M.facade_frame(*F.world_u(0.0, 0.0, 0.0), (F.N[0], F.N[2]))
+    sign_text(geo, Ft, txt, 0.0, 1.2 + h * 0.58, 0.04, h * 0.42, text_mat, maxw=w * 0.8)
     if sub:
-        sign_text(geo, F, sub, 0.0, 1.2 + h * 0.18, 0.04, h * 0.14, text_mat, maxw=w * 0.7)
+        sign_text(geo, Ft, sub, 0.0, 1.2 + h * 0.18, 0.04, h * 0.14, text_mat, maxw=w * 0.7)
 
 
 def hanok_hall(geo, lot):
@@ -1713,19 +1716,30 @@ def dress(W, geo, rng):
     # ---------------- site markers & callouts
     marks = [(-38.0, 12.0, (0.0, 1.0), "A", "M_Map_PaintAmber", None, 1.1, 2.4),
              (-24.0, 25.0, (-1.0, 0.0), "A", "M_Map_PaintAmber", None, 1.0, 2.0),
-             (-44.0, -16.0, (1.0, 0.0), "A", "M_Map_PaintAmber", "left", 1.3, 1.1),
+             (-33.0, -14.0, (0.0, -1.0), "A", "M_Map_PaintAmber", "left", 1.3, 1.1),
+             (-48.0, 2.0, (1.0, 0.0), "A", "M_Map_PaintAmber", "up", 1.3, 1.1),
              (-17.5, 12.5, (-1.0, 0.0), "A", "M_Map_PaintAmber", "up", 1.3, 1.1),
-             (-16.0, 8.0, (1.0, 0.0), "A", "M_Map_PaintAmber", "right", 1.2, 1.0),
+             (-14.0, 2.5, (1.0, 0.0), "A", "M_Map_PaintAmber", "right", 1.2, 1.0),
              (38.0, 33.0, (0.0, -1.0), "B", "M_Map_PaintCyan", None, 1.1, 2.4),
              (26.0, 28.0, (1.0, 0.0), "B", "M_Map_PaintCyan", None, 1.0, 2.0),
              (47.0, -4.0, (-1.0, 0.0), "B", "M_Map_PaintCyan", "left", 1.3, 1.1),
              (24.0, 5.0, (-1.0, 0.0), "B", "M_Map_PaintCyan", "up", 1.3, 1.1),
              (14.0, -8.0, (-1.0, 0.0), "B", "M_Map_PaintCyan", "left", 1.0, 1.0),
              (-3.5, -26.0, (1.0, 0.0), "MID", "M_Map_PaintMagenta", "right", 1.2, 1.2)]
+    placed_marks = []
     for (mx, mz, face, letter, col, arrow, yy, size) in marks:
         fc, t = nearest_facade(mx, mz, face=face, max_d=3.0)
         if fc:
             painted_callout(geo, fc, t, letter, col, y=yy, size=size, arrow=arrow)
+            wx, _, wz = fc["F"].world_u(t, 0, 0)
+            placed_marks.append(f"{letter}{'(' + arrow + ')' if arrow else ''}@({wx:.0f},{wz:.0f})")
+        else:
+            log(f"   callout {letter} near ({mx},{mz}) NOT placed")
+    # garage interior wall (covered area -> not a registered facade): explicit wall frame
+    Fg = M.facade_frame(33.0, 0.0, -10.0, (0.0, -1.0))
+    painted_callout(geo, dict(F=Fg, hb=0.0), 0.0, "B", "M_Map_PaintCyan", y=1.3, size=1.1, arrow="right")
+    placed_marks.append("B(right)@(33,-10)")
+    log("   callouts: " + ", ".join(placed_marks))
     # ---------------- blade signs (landmark neon per area)
     blades = [(-27.5, 12.0, "치킨", "M_Map_NeonRed", "M_Map_SignBoard", (0.0, 1.0)),
               (-24.0, 28.0, "호프", "M_Map_NeonAmber", "M_Map_SignBoard"),
@@ -1847,7 +1861,7 @@ def dress(W, geo, rng):
     for k in range(5):                                    # parking bays, B lobby
         xx = 23.0 + k * 2.6
         paint("M_Map_PaintWhite", xx, -42.4, xx + 0.12, -38.0)
-    for (tx, tz, face) in ((-45.0, 0.0, 180.0), (44.0, -2.0, 0.0)):
+    for (tx, tz, face) in ((-45.0, 0.0, 0.0), (44.0, -2.0, 0.0)):     # readable for players heading north
         Fp = M.Frame((tx, y(tx, tz) + 0.01, tz), (math.cos(math.radians(face)), 0, -math.sin(math.radians(face))),
                      (0, 0, 1) if face == 0.0 else (0, 0, -1), (0, 1, 0))
         Fp = M.Frame((tx, y(tx, tz) + 0.01, tz), (1, 0, 0) if face == 0.0 else (-1, 0, 0),

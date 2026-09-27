@@ -501,28 +501,6 @@
    "doubleSided": false
   },
   {
-   "name": "M_Map_ContainerGreen",
-   "color": [
-    0.3059,
-    0.4941,
-    0.3608,
-    1.0
-   ],
-   "metallic": 0.3,
-   "smoothness": 0.45,
-   "emission": null,
-   "emissionIntensity": 0.0,
-   "albedo": "T_Corrugated_A",
-   "normal": "T_Corrugated_N",
-   "normalStrength": 1.0,
-   "tiling": [
-    1.0,
-    1.0
-   ],
-   "transparent": false,
-   "doubleSided": false
-  },
-  {
    "name": "M_Map_ContainerOrange",
    "color": [
     0.8235,

@@ -1693,7 +1693,7 @@ def hanok_hall(geo, lot):
     cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
     fy = 0.0
     top = HANOK_EAVE
-    geo.box("M_Map_Stone", x0, -3.0, z0, x1, fy + 0.9, z1)
+    geo.box("M_Map_Stone", x0 - 0.06, -3.0, z0 - 0.06, x1 + 0.06, fy + 0.9, z1 + 0.06)   # plinth proud of the lot box
     geo.box("M_Map_HanokWall", x0 + 0.05, fy + 0.9, z0 + 0.05, x1 - 0.05, top - 0.3, z1 - 0.05)
     # columns + lattice doors facing the yard (south + sides)
     for zz in (z0, z1):

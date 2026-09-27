@@ -63,11 +63,6 @@ def m_glow(weapon, col, strength=5.0):
 
 
 # ============================================================================= shared gun parts
-def both_sides(fn, *a, **kw):
-    """Call fn(sign) for sign in (+1, -1) and return the list of results."""
-    return [fn(s, *a, **kw) for s in (1, -1)]
-
-
 def side_screws(k, prefix, yz_list, x, mat, r=0.0021):
     for i, (y, z) in enumerate(yz_list):
         for s in (1, -1):
@@ -505,21 +500,6 @@ def build_longshot():
     k.marker("SightCam", (0, 0.300, SZ))
     k.finish(["Body", "Accent", "Mag", "Bolt", "ScopeLens"])
     return k
-
-
-def knurl_cyl(name, r, h, center, axis, mat, n=20, depth=0.0012):
-    """Cylinder with a ridged (knurled) side, along axis."""
-    sec = []
-    for i in range(n * 2):
-        a = math.pi * 2 * i / (n * 2)
-        rr = r if i % 2 == 0 else r - depth
-        sec.append((rr * math.cos(a), rr * math.sin(a)))
-    rings = [[Vector((x, z, zz)) for x, z in sec] for zz in (-h / 2, h / 2)]
-    bm = W.bm_loft(rings)
-    M = W.rot_to(W.VZ, W.axis_vec(axis)).to_4x4()
-    M.translation = Vector(center)
-    W.xform(bm, M)
-    return W.obj(name, bm, mat, bevel=0.0008, seg=1, angle=50.0)
 
 
 # ============================================================================= W_Hornet (Spectre analogue)

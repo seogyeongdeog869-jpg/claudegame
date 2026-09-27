@@ -91,6 +91,9 @@ DECKS = [
          pillars=[(35.9, 28.4), (40.2, 28.4), (44.6, 28.4)]),
 ]
 
+# railing gaps (x0, z0, x1, z1): drop-down spots from the heaven balconies into the sites
+RAIL_GAPS = [(-39.2, 25.5, -37.8, 26.5), (41.4, 27.5, 42.8, 28.5)]
+
 # covered walkable areas (ceiling height above the floor); building mass continues above.
 COVERED = [
     dict(n="A_Link_Store", r=(-24, 3, -17.5, 11), ceil=3.6),

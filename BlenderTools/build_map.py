@@ -282,13 +282,14 @@ def build_ledges(W, geo):
         mat = "M_Map_Curb" if hi - lo < 0.5 else "M_Map_Stone"
         for (t0, t1) in segs:
             th = 0.12 if hi - lo < 0.5 else 0.3
+            top = hi + 0.02 if hi - lo < 2.0 else hi - 0.02
             if axis == "x":
                 # wall sits on the higher side
                 x0, x1 = (e, e + th) if facing == -1 else (e - th, e)
-                geo.box(mat, x0, lo - 0.05, t0, x1, hi + 0.02, t1)
+                geo.box(mat, x0, lo - 0.05, t0, x1, top, t1)
             else:
                 z0, z1 = (e, e + th) if facing == -1 else (e - th, e)
-                geo.box(mat, t0, lo - 0.05, z0, t1, hi + 0.02, z1)
+                geo.box(mat, t0, lo - 0.05, z0, t1, top, z1)
             n += 1
     log(f"ledges: {n} curb/retaining pieces")
 
@@ -338,10 +339,15 @@ def build_auto_railings(W, geo):
         a = H[:g.nx - di, :g.nz - dj]
         b = H[di:, dj:]
         m = ~np.isnan(a) & ~np.isnan(b) & (np.abs(a - b) >= 1.4)
+        UPa = g.up[:g.nx - di, :g.nz - dj]
+        UPb = g.up[di:, dj:]
         for i, j in zip(*np.nonzero(m)):
             ha, hb = float(a[i, j]), float(b[i, j])
             hi = max(ha, hb)
             side = 1 if ha > hb else -1   # +1: higher cell is the 'a' cell (lower index)
+            upl = UPb[i, j] if ha > hb else UPa[i, j]     # balcony above the lower cell?
+            if not np.isnan(upl) and abs(upl - hi) < 0.05:
+                continue
             if axis == "x":
                 e = g.x0 + (i + 1) * g.g
                 t = g.z0 + j * g.g
@@ -1763,7 +1769,7 @@ def dress(W, geo, rng):
             geo.box("M_Map_Bulb", bx - 0.06, by - 0.2, bz - 0.06, bx + 0.06, by - 0.08, bz + 0.06)
     LIGHTS.append((-32.5, 4.4, 20.0, "M_Map_NeonAmber", 2.5, 12.0))
     # utility poles (Seoul street icon) with cables to nearby facades
-    for (px, pz) in ((-34.0, -43.0), (35.0, -43.0), (46.0, -8.5), (-47.0, -18.5)):
+    for (px, pz) in ((-34.0, -43.8), (35.8, -43.8), (46.8, -8.5), (-47.8, -18.5)):
         top = utility_pole(geo, px, pz, y(px, pz))
         for (tx, tz) in ((px + 6, pz + 3), (px - 5, pz + 4), (px + 2, pz - 5)):
             fc, t = nearest_facade(tx, tz, max_d=9.0)
@@ -1782,14 +1788,14 @@ def dress(W, geo, rng):
     F = M.facade_frame(-17.25, 0.0, 7.5, (1.0, 0.0))
     sign_text(geo, F, "편의점", 0.0, 4.02, 0.0, 0.5, "M_Map_NeonAmber", maxw=4.5)
     geo.box("M_Map_NeonAmber", -17.45, 3.58, 4.0, -17.3, 3.62, 11.0)
-    for zz in np.arange(3.6, 10.2, 1.3):
-        geo.box("M_Map_White", -24.0, 0.0, zz, -23.35, 2.0, zz + 1.2)
-        geo.box("M_Map_ShopCool", -23.37, 0.2, zz + 0.08, -23.33, 1.9, zz + 1.12)
-    geo.col_box("Metal", -24.0, 0.0, 3.6, -23.35, 2.0, 10.4)
-    for xx in np.arange(-23.0, -18.5, 1.3):
-        geo.box("M_Map_White", xx, 0.0, 3.0, xx + 1.2, 2.0, 3.6)
-        geo.box("M_Map_ShopWarm", xx + 0.08, 0.2, 3.58, xx + 1.12, 1.9, 3.62)
-    geo.col_box("Metal", -23.0, 0.0, 3.0, -18.3, 2.0, 3.6)
+    for zz in np.linspace(3.0, 11.0, 7)[:-1]:
+        geo.box("M_Map_White", -24.0, 0.0, zz, -23.35, 2.0, zz + 1.3)
+        geo.box("M_Map_ShopCool", -23.37, 0.2, zz + 0.08, -23.33, 1.9, zz + 1.22)
+    geo.col_box("Metal", -24.0, 0.0, 3.0, -23.35, 2.0, 11.0)
+    for xx in np.linspace(-23.35, -17.5, 5)[:-1]:
+        geo.box("M_Map_White", xx, 0.0, 3.0, xx + 1.4625, 2.0, 3.6)
+        geo.box("M_Map_ShopWarm", xx + 0.08, 0.2, 3.58, xx + 1.38, 1.9, 3.62)
+    geo.col_box("Metal", -23.35, 0.0, 3.0, -17.5, 2.0, 3.6)
     LIGHTS.append((-20.5, 3.0, 7.0, "M_Map_NeonWhite", 2.0, 7.0))
     # ---------------- B garage signage
     geo.box("M_Map_SignBlue", 29.0, 4.3, -18.75, 35.0, 5.3, -18.55)
@@ -1812,17 +1818,17 @@ def dress(W, geo, rng):
         wall_panel_sign(geo, fc, t, "한성물류", "M_Map_NeonCyan", "M_Map_SignBoard", 4.6, 5.0, 1.2, 0.75)
         LIGHTS.append((44.0, 5.0, 22.0, "M_Map_NeonCyan", 3.0, 10.0))
     # ---------------- mid court dressing
-    for (bx, bz, yaw) in ((-10.5, 4.5, 90.0), (10.5, -6.0, 270.0), (-6.0, -8.8, 0.0)):
+    for (bx, bz, yaw) in ((-10.5, 4.5, 90.0), (10.5, -6.0, 270.0), (-6.0, -9.74, 0.0)):
         bench(geo, bx, bz, y(bx, bz), yaw)
-    for (vx, vz, yaw, col) in ((-13.5, -8.0, 90.0, "M_Map_VendRed"), (-13.5, -6.9, 90.0, "M_Map_VendBlue"),
-                               (-36.5, -42.0, 0.0, "M_Map_VendRed"), (22.5, 20.4, 180.0, "M_Map_VendBlue"),
+    for (vx, vz, yaw, col) in ((-13.6, -8.0, 90.0, "M_Map_VendRed"), (-13.6, -7.08, 90.0, "M_Map_VendBlue"),
+                               (-36.5, -42.0, 0.0, "M_Map_VendRed"), (22.5, 20.6, 180.0, "M_Map_VendBlue"),
                                (12.5, -45.0, 270.0, "M_Map_VendRed")):
         vending(geo, vx, vz, y(vx, vz), yaw, col)
     # ---------------- garden (pines, lanterns, rocks) + hanok gate at the plaza entrance
     for (tx, tz, hh) in ((-4.0, 27.5, 5.5), (-4.5, 40.0, 6.0), (6.0, 27.5, 4.8), (-1.5, 36.5, 5.0)):
         tree(geo, tx, tz, y(tx, tz), hh, 1.5, "pine", seed=int(tx * 10 + tz))
         geo.col_box("Wood", tx - 0.15, y(tx, tz), tz - 0.15, tx + 0.15, y(tx, tz) + 2.6, tz + 0.15)
-    for (lx, lz) in ((-4.8, 31.0), (-4.8, 35.0), (6.8, 40.8)):
+    for (lx, lz) in ((-5.65, 31.0), (-5.65, 35.0), (7.15, 41.65)):
         stone_lantern(geo, lx, lz, y(lx, lz))
         LIGHTS.append((lx, y(lx, lz) + 1.4, lz, "M_Map_NeonWarm", 1.0, 4.0)) if lz > 40 else None
     for gx in (7.5, 12.0):
@@ -1841,7 +1847,7 @@ def dress(W, geo, rng):
             hanok_hall(geo, lot)
     for (lx, lz) in ((-11.5, 49.5), (11.5, 49.5)):
         stone_lantern(geo, lx, lz, y(lx, lz))
-    for (tx, tz) in ((-11.8, 60.2), (11.8, 60.2)):
+    for (tx, tz) in ((-12.85, 60.85), (12.85, 60.85)):
         tree(geo, tx, tz, 0.0, 6.0, 1.6, "pine", seed=int(tz))
         geo.col_box("Wood", tx - 0.15, 0.0, tz - 0.15, tx + 0.15, 2.8, tz + 0.15)
     log("dressing done")
@@ -1983,6 +1989,103 @@ def make_sky_materials():
     mdef("M_Map_TowerWhite", "#E6E7EC", rough=0.5, smooth=True)
     mdef("M_Map_Mountain", "#7C8CA6", rough=1.0)
     mdef("M_Map_SkyGround", "#4A4C52", rough=1.0)
+
+
+# ============================================================================= collision validation
+def validate_collision(W, geo):
+    """Rasterise the collision boxes and check: (1) every walkable ground cell has a floor top at its
+    height and free body space above, (2) every solid mass cell is walled >= 4.5 m, (3) balcony cells
+    have a slab at the balcony height."""
+    g = W.grid
+    boxes = []
+    for surf, vs, fs in geo.cols:
+        xs = [-v[0] for v in vs]
+        zs = [-v[1] for v in vs]
+        ys = [v[2] for v in vs]
+        boxes.append((surf, min(xs), min(ys), min(zs), max(xs), max(ys), max(zs), fs is None))
+    top = np.full(g.h.shape, -99.0)        # highest box top at or below floor + 0.05
+    body = np.zeros(g.h.shape, bool)       # something solid in [floor+0.15, floor+1.7]
+    wall = np.zeros(g.h.shape)             # max top of boxes starting below 0.5
+    upslab = np.full(g.h.shape, -99.0)
+    for (surf, x0, y0, z0, x1, y1, z1, hull) in boxes:
+        if surf == "Clip":
+            continue
+        i0, i1 = max(0, int(math.ceil((x0 - g.x0) / g.g - 0.5))), min(g.nx, int(math.floor((x1 - g.x0) / g.g - 0.5)) + 1)
+        j0, j1 = max(0, int(math.ceil((z0 - g.z0) / g.g - 0.5))), min(g.nz, int(math.floor((z1 - g.z0) / g.g - 0.5)) + 1)
+        if i1 <= i0 or j1 <= j0:
+            continue
+        hsl = W.h[i0:i1, j0:j1]
+        ksl = g.kind[i0:i1, j0:j1]
+        if hull:
+            continue
+        # floors
+        onfloor = (y1 <= np.nan_to_num(hsl, nan=99) + 0.05)
+        cur = top[i0:i1, j0:j1]
+        top[i0:i1, j0:j1] = np.where(onfloor, np.maximum(cur, y1), cur)
+        # body space
+        fl = np.nan_to_num(hsl, nan=-99)
+        blk = (y0 < fl + 1.7) & (y1 > fl + 0.15)
+        body[i0:i1, j0:j1] |= blk
+        if y0 <= 0.5:
+            wall[i0:i1, j0:j1] = np.maximum(wall[i0:i1, j0:j1], y1)
+        upl = g.up[i0:i1, j0:j1]
+        slab = ~np.isnan(upl) & (np.abs(y1 - np.nan_to_num(upl)) < 0.03)
+        upslab[i0:i1, j0:j1] = np.where(slab, y1, upslab[i0:i1, j0:j1])
+    walk = ~g.mass & (g.kind != 2)
+    floor_ok = np.abs(top - np.nan_to_num(W.h, nan=0)) < 0.03
+    miss_floor = walk & ~floor_ok
+    # allowed body blockers: cover props, railings/pillars on edges -> ignore cells occupied by layout cover
+    covered = g.cover > 0
+    from scipy import ndimage
+    edge = ndimage.binary_dilation(g.mass | (g.kind == 2), iterations=2)
+    bad_body = walk & body & ~covered & ~edge
+    mass_bad = g.mass & (wall < 4.5)
+    up_bad = ~np.isnan(g.up) & (upslab < 0)
+    # navigation on the REAL collision set (layout cover + dressing props + railings + pillars)
+    hull_body = np.zeros(g.h.shape, bool)
+    for (surf, x0, y0, z0, x1, y1, z1, hull) in boxes:
+        if not hull or surf == "Clip" or (y1 - y0) > 3.5:      # railings only (ramps are floors)
+            continue
+        i0, i1 = max(0, int(math.ceil((x0 - g.x0) / g.g - 0.5))), min(g.nx, int(math.floor((x1 - g.x0) / g.g - 0.5)) + 1)
+        j0, j1 = max(0, int(math.ceil((z0 - g.z0) / g.g - 0.5))), min(g.nz, int(math.floor((z1 - g.z0) / g.g - 0.5)) + 1)
+        if i1 > i0 and j1 > j0:
+            hull_body[i0:i1, j0:j1] = True
+    blocked = (body | hull_body) & ~g.mass & (g.kind != 2)
+    g.build_graph(blocked=blocked)
+    atk = L.SPAWNS["attack"]
+    n0 = g.node(sum(p[0] for p in atk) / 6, sum(p[1] for p in atk) / 6)
+    d = g.dists_from(n0)
+    N0 = g.nx * g.nz
+    reach = np.isfinite(d[:N0]).reshape(g.nx, g.nz)
+    unreach = g.clear0 & ~reach
+    reach_up = np.isfinite(d[N0:]).reshape(g.nx, g.nz)
+    unreach_up = g.clear1 & ~reach_up
+    free = ~g.mass & ~blocked & (g.cover <= 0)
+    dist = ndimage.distance_transform_edt(free) * g.g
+    mx = ndimage.maximum_filter(dist, size=3)
+    narrow = free & (dist >= mx - 1e-6) & (2 * dist < 1.4) & (g.kind != 2)
+    # ignore 1-cell ridge noise next to thin railings: require a run of >= 3 cells
+    lab, nlab = ndimage.label(narrow)
+    sizes = ndimage.sum(narrow, lab, range(1, nlab + 1)) if nlab else []
+    narrow_runs = int(sum(1 for sz in sizes if sz >= 3))
+    STATS["nav_blocked"] = blocked
+    g.build_graph()
+    res = dict(missing_floor=int(miss_floor.sum()), low_walls=int(mass_bad.sum()), balcony_no_slab=int(up_bad.sum()),
+               unreachable_ground=int(unreach.sum()), unreachable_balcony=int(unreach_up.sum()),
+               narrow_runs=narrow_runs)
+    if narrow_runs:
+        pts = sorted(set((round(float(g.xc[i])), round(float(g.zc[j]))) for i, j in zip(*np.nonzero(narrow))))
+        log("   narrow passages near: " + ", ".join(f"({a},{b})" for a, b in pts[:20]))
+    if unreach.any():
+        pts = sorted(set((round(float(g.xc[i])), round(float(g.zc[j]))) for i, j in zip(*np.nonzero(unreach))))
+        log("   unreachable ground near: " + ", ".join(f"({a},{b})" for a, b in pts[:20]))
+    log(f"collision check: {res}")
+    for name, m in (("missing floor", miss_floor), ("low wall", mass_bad)):
+        if m.any():
+            pts = sorted(set((round(float(g.xc[i]) * 2) / 2, round(float(g.zc[j]) * 2) / 2) for i, j in zip(*np.nonzero(m))))
+            log(f"   {name} at: " + ", ".join(f"({a:g},{b:g})" for a, b in pts[:16]) + (" ..." if len(pts) > 16 else ""))
+    STATS["collision_check"] = res
+    return res
 
 
 # ============================================================================= gameplay data (JSON)
@@ -2318,12 +2421,9 @@ def setup_world(strength=1.7):
         return tuple(R.srgb_to_lin(c) for c in R.hexcol(hx)) + (1.0,)
     cr.elements[0].position = 0.0
     cr.elements[0].color = lin("#6E625C")                 # ground haze below horizon
-    e = cr.elements.new(0.5)
-    e.color = lin(ENV["skyHorizon"])                      # horizon
-    e = cr.elements.new(0.56)
-    e.color = lin("#E8C8A8")
-    e = cr.elements.new(0.72)
-    e.color = lin("#8FB0D4")
+    for pos, hx in ((0.5, ENV["skyHorizon"]), (0.57, "#F2C49A"), (0.66, "#B4C6D8"), (0.82, "#6A92C0")):
+        e = cr.elements.new(pos)
+        e.color = lin(hx)
     cr.elements[-1].position = 1.0
     cr.elements[-1].color = lin(ENV["skyTop"])
     mr = nodes.new("ShaderNodeMapRange")
@@ -2449,6 +2549,7 @@ def main():
     build_cover(W, geo, rng)
     dress(W, geo, rng)
     build_skyline(geo, random.Random(99))
+    validate_collision(W, geo)
     root = R.empty("Map_Hanseong", size=1.0)
     vis = M.build_objects(geo, root, MAT_BEVEL, MAT_UV, R, SMOOTH)
     cols = M.build_collision(geo, root)
@@ -2525,6 +2626,11 @@ VIEWS = {
     6: ((1.0, 0.1, -8.0), (-15.0, 90.0, 200.0), 80),        # skyline from the mid courtyard (Namsan tower)
     7: ((-4.6, 1.6, 29.6), (4.5, 2.2, 33.5), 74),           # pavilion garden (defender side of mid)
     8: ((44.0, 1.6, -3.5), (41.0, 2.0, 16.0), 72),          # B Long towards the B site choke
+    9: ((0.0, 1.6, 49.2), (0.0, 3.6, 57.0), 74),            # review: defender spawn gatehouse
+    10: ((-38.5, 4.6, 29.2), (-29.0, 1.0, 16.0), 74),       # review: A heaven over the site
+    11: ((-18.6, 1.6, 9.6), (-23.5, 1.2, 4.0), 74),         # review: A link store interior
+    12: ((30.0, 1.6, -12.5), (46.0, 1.4, -15.0), 74),       # review: garage interior
+    13: ((-6.0, 1.6, -58.6), (2.0, 2.6, -44.0), 74),        # review: attacker spawn yard
 }
 
 if __name__ == "__main__":

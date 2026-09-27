@@ -413,10 +413,6 @@ def sphere(name, r, center=(0, 0, 0), mat=None, seg=16, rings=8, scale=(1, 1, 1)
     return obj(name, bm_sphere(r, seg, rings, scale, center), mat, 0.0, smooth_all=True)
 
 
-def rect_sec_centered(w, h, c=0.002):
-    return sec_rect(w, -h / 2, h / 2, c, c)
-
-
 # ----------------------------------------------------------------------------- booleans
 def cutter_obj(bms, name="__cut"):
     bm = bm_merge(bms) if isinstance(bms, (list, tuple)) else bms
@@ -458,10 +454,6 @@ def cut(ob, bms, op="DIFFERENCE", self_x=None):
     return ob
 
 
-def union(ob, bms):
-    return cut(ob, bms, "UNION", self_x=False)
-
-
 # ----------------------------------------------------------------------------- repeated details
 def screw(name, loc, normal, r=0.0022, h=0.0014, mat=None, verts=8, slot=False):
     n = Vector(normal).normalized()
@@ -469,10 +461,6 @@ def screw(name, loc, normal, r=0.0022, h=0.0014, mat=None, verts=8, slot=False):
     bm = bm_cyl(r, h * 2.0, verts, r * 0.8)
     xform(bm, M)
     return obj(name, bm, mat, bevel=min(r * 0.3, 0.0007), seg=1)
-
-
-def screws(prefix, locs, normal, r=0.0022, mat=None, h=0.0014, verts=8):
-    return [screw(f"{prefix}{i}", p, normal, r, h, mat, verts) for i, p in enumerate(locs)]
 
 
 def rail(name, y0, y1, z, width=0.021, mat=None, pitch=0.0105, tooth=0.0052, base_h=0.006, tooth_h=0.0032,
@@ -752,15 +740,6 @@ def sanitize(ob, min_area=1e-10):
     return flipped, dropped
 
 
-def tri_mod(ob):
-    m = ob.modifiers.new("Tri", "TRIANGULATE")
-    m.quad_method = "SHORTEST_DIAGONAL"
-    m.ngon_method = "BEAUTY"
-    m.min_vertices = 5
-    m.keep_custom_normals = True
-    return m
-
-
 def tri_count(objs):
     dg = bpy.context.evaluated_depsgraph_get()
     n = 0
@@ -895,22 +874,6 @@ def plate_on(name, a, b, dorsal, w, L, t, off, mat, along=0.5, bevel=0.0012, tap
     return loft(name, rings, mat, bevel=bevel, seg=1, angle=30.0)
 
 
-def shell_arc(name, stations, a0, a1, n=8, mat=None, bevel=0.0015, seg=1, cx=0.0, cz=0.0):
-    """Partial tube (arc a0..a1 degrees in XZ, 0=+X, 90=+Z) lofted along Y.
-    stations: [(y, r_in, r_out), ...]."""
-    rings = []
-    for y, ri, ro in stations:
-        pts = []
-        for i in range(n + 1):
-            t = (a0 + (a1 - a0) * i / n) * D2R
-            pts.append(Vector((cx + ro * math.cos(t), y, cz + ro * math.sin(t))))
-        for i in range(n, -1, -1):
-            t = (a0 + (a1 - a0) * i / n) * D2R
-            pts.append(Vector((cx + ri * math.cos(t), y, cz + ri * math.sin(t))))
-        rings.append(pts)
-    return loft(name, rings, mat, bevel=bevel, seg=seg, angle=40.0)
-
-
 def aim_forearm(forearm, target):
     """Preview helper: rotate the Forearm object (pivot = its location) so +Y points at target (world)."""
     piv = world_pos(forearm)
@@ -986,14 +949,3 @@ def ring_y_tube(name, r_out, r_in, depth, center, mat, verts=20, axis="Y"):
         rings.append([c + (R @ Vector((r * math.cos(2 * math.pi * i / verts), r * math.sin(2 * math.pi * i / verts), z)))
                       for i in range(verts)])
     return obj(name, bm_loft(rings, cap0=False, cap1=False, closed=True), mat, 0.0, angle=40.0)
-
-
-def bm_groove(r_in, r_out, depth, center, axis="Y", verts=20):
-    """Closed annular solid (cutter for ring grooves around a cylinder)."""
-    c = Vector(center)
-    Rm = rot_to(VZ, axis_vec(axis)).to_4x4()
-    rings = []
-    for z, r in ((-depth / 2, r_out), (depth / 2, r_out), (depth / 2, r_in), (-depth / 2, r_in)):
-        rings.append([c + (Rm @ Vector((r * math.cos(2 * math.pi * i / verts), r * math.sin(2 * math.pi * i / verts), z)))
-                      for i in range(verts)])
-    return bm_loft(rings, cap0=False, cap1=False, closed=True)

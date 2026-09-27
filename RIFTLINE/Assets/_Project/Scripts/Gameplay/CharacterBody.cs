@@ -12,6 +12,7 @@ namespace Riftline
     {
         static readonly Vector3 HeadOffset = new Vector3(0f, 0.12f, 0.025f);
         static readonly Vector3 ShoulderPocket = new Vector3(0.17f, 0.14f, 0.1f);
+        const string SpikeModel = "Props/P_Spike";
         static Transform corpseRoot;
 
         Combatant owner;
@@ -19,6 +20,7 @@ namespace Riftline
         readonly Dictionary<string, Transform> joints = new Dictionary<string, Transform>();
         readonly Dictionary<Transform, Quaternion> restRotations = new Dictionary<Transform, Quaternion>();
         readonly List<GameObject> hitboxObjects = new List<GameObject>();
+        Transform chestHitbox;
         readonly List<Renderer> renderers = new List<Renderer>();
         Transform hips, spine, chest, neck, head, uArmL, lArmL, handL, uArmR, lArmR, handR, uLegL, lLegL, footL, uLegR, lLegR, footR;
         Vector3 hipsRest;
@@ -26,7 +28,8 @@ namespace Riftline
         Transform weaponPivot;
         GameObject weaponModel;
         Transform weaponLeftHand;
-        WeaponDef weaponDef;
+        string heldModel;
+        WeaponClass heldClass;
         float phase, moveBlend, airBlend, recoil, visualYaw;
         GameObject corpse;
 
@@ -51,7 +54,8 @@ namespace Riftline
             hitboxObjects.Clear();
             renderers.Clear();
             weaponModel = null;
-            weaponDef = null;
+            heldModel = null;
+            heldClass = WeaponClass.Sidearm;
 
             var prefab = owner.Agent != null ? AssetLibrary.Model(owner.Agent.Model) : null;
             model = prefab != null ? Instantiate(prefab) : MannequinBuilder.Build(owner.Agent != null ? owner.Agent.Color : Color.white);
@@ -111,6 +115,7 @@ namespace Riftline
                         cap.direction = 1;
                         break;
                 }
+                if (part.Joint == "Chest") chestHitbox = go.transform;
                 var hb = go.AddComponent<Hitbox>();
                 hb.Owner = owner;
                 hb.Zone = part.Zone;
@@ -126,16 +131,22 @@ namespace Riftline
                 if (r != null) r.shadowCastingMode = mode;
         }
 
-        public void SetWeapon(WeaponDef def)
+        public void SetWeapon(WeaponDef def) => Hold(def != null ? def.Model : null, def != null ? def.Class : WeaponClass.Sidearm);
+
+        /// <summary>Gun put away: the spike in hand, or an empty hand while an ability is out.</summary>
+        public void SetHandsBusy(bool spike) => Hold(spike ? SpikeModel : null, WeaponClass.Melee);
+
+        void Hold(string modelPath, WeaponClass cls)
         {
-            if (model == null || def == weaponDef) return;
-            weaponDef = def;
+            if (model == null || (modelPath == heldModel && cls == heldClass)) return;
+            heldModel = modelPath;
+            heldClass = cls;
             if (weaponModel != null) Destroy(weaponModel);
             weaponModel = null;
             Muzzle = null;
             weaponLeftHand = null;
-            if (def == null || string.IsNullOrEmpty(def.Model)) return;
-            var prefab = AssetLibrary.Model(def.Model);
+            if (string.IsNullOrEmpty(modelPath)) return;
+            var prefab = AssetLibrary.Model(modelPath);
             if (prefab == null) return;
             weaponModel = Instantiate(prefab, weaponPivot, false);
             foreach (var col in weaponModel.GetComponentsInChildren<Collider>()) Destroy(col);
@@ -145,6 +156,8 @@ namespace Riftline
                 r.shadowCastingMode = owner.IsLocalPlayer ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
                 renderers.Add(r);
             }
+            var handle = FindChild(weaponModel.transform, "Handle");
+            if (handle != null) weaponModel.transform.localPosition = -handle.localPosition;
             Muzzle = FindChild(weaponModel.transform, "Muzzle");
             weaponLeftHand = FindChild(weaponModel.transform, "LeftHand");
         }
@@ -188,11 +201,12 @@ namespace Riftline
 
             float p = owner.Pitch;
             float breathe = Mathf.Sin(Time.time * 1.7f + owner.Id) * 1.2f * (1f - moveBlend);
-            var cls = weaponDef != null ? weaponDef.Class : WeaponClass.Sidearm;
+            var cls = heldClass;
             float blade = cls == WeaponClass.Sidearm ? 10f : cls == WeaponClass.Melee || cls == WeaponClass.Ultimate ? 15f : 42f;
             Rotate(spine, Quaternion.Euler(-p * 0.25f + crouch * 14f, -Mathf.Sin(phase) * 5f * moveBlend, 0f));
             Rotate(chest, Quaternion.Euler(-p * 0.35f + breathe - recoil * 6f, 0f, 0f) * Quaternion.Euler(0f, blade, 0f));
             Rotate(neck, Quaternion.Euler(-p * 0.15f, -blade, 0f));
+            if (chestHitbox != null) chestHitbox.localRotation = Quaternion.Euler(0f, -blade, 0f);
             Rotate(head, Quaternion.Euler(-p * 0.25f - crouch * 14f + recoil * 3f, 0f, 0f));
 
             PlaceWeaponAndArms(cls, crouch);
@@ -240,7 +254,7 @@ namespace Riftline
             hold.z -= recoil * 0.05f;
             weaponPivot.position = chest.TransformPoint(ShoulderPocket) + aim * hold;
             bool melee = cls == WeaponClass.Melee || cls == WeaponClass.Ultimate;
-            weaponPivot.rotation = aim * Quaternion.Euler(melee ? 40f : -recoil * 8f, 0f, 0f);
+            weaponPivot.rotation = heldModel == SpikeModel ? Quaternion.Euler(0f, owner.Yaw, 0f) : aim * Quaternion.Euler(melee ? 40f : -recoil * 8f, 0f, 0f);
 
             Quaternion w = weaponPivot.rotation;
             Vector3 rightWrist = weaponPivot.position + w * new Vector3(0.072f, -0.065f, -0.079f);
@@ -288,7 +302,7 @@ namespace Riftline
             corpse.transform.SetParent(corpseRoot, true);
             if (weaponModel != null) Destroy(weaponModel);
             weaponModel = null;
-            weaponDef = null;
+            heldModel = null;
             Muzzle = null;
             foreach (var r in renderers)
                 if (r != null) r.shadowCastingMode = ShadowCastingMode.On;

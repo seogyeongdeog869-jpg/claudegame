@@ -147,6 +147,7 @@ namespace Riftline
             SetZoom(-1);
             reloadTimer = 0f;
             equipTimer = 0.5f;
+            owner.Body?.SetHandsBusy(true);
             Equipped?.Invoke(null);
         }
 
@@ -158,7 +159,11 @@ namespace Riftline
             SetZoom(-1);
             reloadTimer = 0f;
             if (!on) SetCurrent(Current, false);
-            else Equipped?.Invoke(null);
+            else
+            {
+                owner.Body?.SetHandsBusy(false);
+                Equipped?.Invoke(null);
+            }
         }
 
         void SetCurrent(WeaponInstance w, bool instant)

@@ -141,7 +141,7 @@ namespace Riftline
             Add(new WeaponDef
             {
                 Id = WeaponId.Voltstorm, Name = "VOLTSTORM", Class = WeaponClass.Ultimate, Slot = WeaponSlot.Special, Cost = 0,
-                Model = null, FireSound = "abl_knife_throw", KillIcon = "Ability_Jolt_X",
+                Model = "Weapons/W_Knife", FireSound = "abl_knife_throw", KillIcon = "Ability_Jolt_X",
                 MagSize = 5, Reserve = 0, EquipTime = 0.9f,
                 FireRate = 3.3f, Automatic = false,
                 Damage = new[] { new DamageBand(999f, 150f, 50f, 50f) },

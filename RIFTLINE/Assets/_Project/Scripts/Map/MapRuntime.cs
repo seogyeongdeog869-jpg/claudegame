@@ -120,7 +120,7 @@ namespace Riftline
                     if (go.GetComponent<Collider>() == null && mf.sharedMesh != null)
                         go.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh;
                     if (r != null) r.enabled = false;
-                    go.layer = GameLayers.World;
+                    go.layer = go.name.StartsWith("COL_Clip") ? GameLayers.Barrier : GameLayers.World;
                     if (r != null) bounds.Encapsulate(r.bounds);
                     continue;
                 }
@@ -187,7 +187,7 @@ namespace Riftline
                 if (t.name.StartsWith("COL_Clip"))
                     markups.Add(new NavMeshBuildMarkup { root = t, overrideArea = true, area = 1 });
             var sources = new List<NavMeshBuildSource>();
-            NavMeshBuilder.CollectSources(Root.transform, 1 << GameLayers.World, NavMeshCollectGeometry.PhysicsColliders, 0, markups, sources);
+            NavMeshBuilder.CollectSources(Root.transform, (1 << GameLayers.World) | (1 << GameLayers.Barrier), NavMeshCollectGeometry.PhysicsColliders, 0, markups, sources);
             var settings = NavMesh.GetSettingsByID(0);
             settings.agentRadius = 0.4f;
             settings.agentHeight = 1.8f;

@@ -1,0 +1,424 @@
+{
+ "materials": [
+  {
+   "name": "M_Aegis_Accent",
+   "color": [
+    0.1686,
+    1.0,
+    0.6902,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.5,
+   "emission": [
+    0.1686,
+    1.0,
+    0.6902
+   ],
+   "emissionIntensity": 4.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Aegis_Armor",
+   "color": [
+    0.4039,
+    0.4471,
+    0.2471,
+    1.0
+   ],
+   "metallic": 0.25,
+   "smoothness": 0.64,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Aegis_Suit",
+   "color": [
+    0.1059,
+    0.1765,
+    0.1804,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.28,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Aegis_Trim",
+   "color": [
+    0.2353,
+    0.298,
+    0.298,
+    1.0
+   ],
+   "metallic": 0.7,
+   "smoothness": 0.62,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Ember_Accent",
+   "color": [
+    1.0,
+    0.4157,
+    0.102,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.5,
+   "emission": [
+    1.0,
+    0.4157,
+    0.102
+   ],
+   "emissionIntensity": 4.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Ember_Armor",
+   "color": [
+    0.7255,
+    0.3216,
+    0.1098,
+    1.0
+   ],
+   "metallic": 0.25,
+   "smoothness": 0.64,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Ember_Suit",
+   "color": [
+    0.1608,
+    0.1608,
+    0.1765,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.28,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Ember_Trim",
+   "color": [
+    0.1176,
+    0.1098,
+    0.1098,
+    1.0
+   ],
+   "metallic": 0.7,
+   "smoothness": 0.62,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Jolt_Accent",
+   "color": [
+    0.0,
+    0.898,
+    1.0,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.5,
+   "emission": [
+    0.0,
+    0.898,
+    1.0
+   ],
+   "emissionIntensity": 4.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Jolt_Armor",
+   "color": [
+    0.8902,
+    0.9059,
+    0.9294,
+    1.0
+   ],
+   "metallic": 0.25,
+   "smoothness": 0.64,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Jolt_Suit",
+   "color": [
+    0.0941,
+    0.1255,
+    0.2275,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.28,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Jolt_Trim",
+   "color": [
+    0.2471,
+    0.2784,
+    0.349,
+    1.0
+   ],
+   "metallic": 0.7,
+   "smoothness": 0.62,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Mist_Accent",
+   "color": [
+    0.6431,
+    0.3608,
+    1.0,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.5,
+   "emission": [
+    0.6431,
+    0.3608,
+    1.0
+   ],
+   "emissionIntensity": 4.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Mist_Armor",
+   "color": [
+    0.302,
+    0.2353,
+    0.4863,
+    1.0
+   ],
+   "metallic": 0.25,
+   "smoothness": 0.64,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Mist_Suit",
+   "color": [
+    0.102,
+    0.0824,
+    0.1412,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.28,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Mist_Trim",
+   "color": [
+    0.2039,
+    0.1882,
+    0.2902,
+    1.0
+   ],
+   "metallic": 0.7,
+   "smoothness": 0.62,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_TeamGlow",
+   "color": [
+    0.902,
+    0.9647,
+    1.0,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.5,
+   "emission": [
+    0.902,
+    0.9647,
+    1.0
+   ],
+   "emissionIntensity": 4.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Visor",
+   "color": [
+    0.0314,
+    0.0431,
+    0.0667,
+    1.0
+   ],
+   "metallic": 0.6,
+   "smoothness": 0.94,
+   "emission": [
+    0.3725,
+    0.7843,
+    1.0
+   ],
+   "emissionIntensity": 0.12,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  }
+ ]
+}

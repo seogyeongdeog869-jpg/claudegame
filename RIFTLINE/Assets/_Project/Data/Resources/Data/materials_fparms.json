@@ -1,0 +1,96 @@
+{
+ "materials": [
+  {
+   "name": "M_FP_Accent",
+   "color": [
+    0.0,
+    0.9412,
+    1.0,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.6,
+   "emission": [
+    0.0,
+    0.9412,
+    1.0
+   ],
+   "emissionIntensity": 5.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_FP_Armor",
+   "color": [
+    0.451,
+    0.4824,
+    0.5333,
+    1.0
+   ],
+   "metallic": 0.5,
+   "smoothness": 0.58,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_FP_Glove",
+   "color": [
+    0.1647,
+    0.1804,
+    0.2118,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.3,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_FP_Sleeve",
+   "color": [
+    0.1686,
+    0.1922,
+    0.2392,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.15,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  }
+ ]
+}

@@ -11,6 +11,7 @@ namespace Riftline
     public class CharacterBody : MonoBehaviour
     {
         static readonly Vector3 HeadOffset = new Vector3(0f, 0.12f, 0.025f);
+        static readonly Vector3 ShoulderPocket = new Vector3(0.17f, 0.14f, 0.1f);
         static Transform corpseRoot;
 
         Combatant owner;
@@ -187,12 +188,14 @@ namespace Riftline
 
             float p = owner.Pitch;
             float breathe = Mathf.Sin(Time.time * 1.7f + owner.Id) * 1.2f * (1f - moveBlend);
+            var cls = weaponDef != null ? weaponDef.Class : WeaponClass.Sidearm;
+            float blade = cls == WeaponClass.Sidearm ? 10f : cls == WeaponClass.Melee || cls == WeaponClass.Ultimate ? 15f : 42f;
             Rotate(spine, Quaternion.Euler(-p * 0.25f + crouch * 14f, -Mathf.Sin(phase) * 5f * moveBlend, 0f));
-            Rotate(chest, Quaternion.Euler(-p * 0.35f + breathe - recoil * 6f, 0f, 0f));
-            Rotate(neck, Quaternion.Euler(-p * 0.15f, 0f, 0f));
+            Rotate(chest, Quaternion.Euler(-p * 0.35f + breathe - recoil * 6f, 0f, 0f) * Quaternion.Euler(0f, blade, 0f));
+            Rotate(neck, Quaternion.Euler(-p * 0.15f, -blade, 0f));
             Rotate(head, Quaternion.Euler(-p * 0.25f - crouch * 14f + recoil * 3f, 0f, 0f));
 
-            PlaceWeaponAndArms(crouch);
+            PlaceWeaponAndArms(cls, crouch);
         }
 
         static void Rotate(Transform t, Quaternion q)
@@ -219,30 +222,36 @@ namespace Riftline
             Rotate(foot, Quaternion.Euler(-(thighPitch + kneeBend) * 0.85f, 0f, 0f));
         }
 
-        void PlaceWeaponAndArms(float crouch)
+        void PlaceWeaponAndArms(WeaponClass cls, float crouch)
         {
             if (chest == null || weaponPivot == null) return;
             Quaternion aim = owner.AimRotation;
-            var cls = weaponDef != null ? weaponDef.Class : WeaponClass.Sidearm;
             Vector3 hold;
             switch (cls)
             {
-                case WeaponClass.Sidearm: hold = new Vector3(0.05f, 0.18f, 0.42f); break;
+                case WeaponClass.Sidearm: hold = new Vector3(-0.1f, 0.15f, 0.44f); break;
                 case WeaponClass.Melee:
-                case WeaponClass.Ultimate: hold = new Vector3(0.2f, 0.02f, 0.28f); break;
-                default: hold = new Vector3(0.13f, 0.12f, 0.3f); break;
+                case WeaponClass.Ultimate: hold = new Vector3(0.02f, -0.24f, 0.34f); break;
+                case WeaponClass.SMG: hold = new Vector3(0f, 0.09f, 0.25f); break;
+                case WeaponClass.Shotgun: hold = new Vector3(0f, 0.09f, 0.27f); break;
+                case WeaponClass.Sniper: hold = new Vector3(0f, 0.09f, 0.38f); break;
+                default: hold = new Vector3(0f, 0.09f, 0.32f); break;
             }
             hold.z -= recoil * 0.05f;
-            weaponPivot.position = chest.position + aim * hold;
-            weaponPivot.rotation = cls == WeaponClass.Melee ? aim * Quaternion.Euler(70f, 0f, 0f) : aim * Quaternion.Euler(-recoil * 8f, 0f, 0f);
+            weaponPivot.position = chest.TransformPoint(ShoulderPocket) + aim * hold;
+            bool melee = cls == WeaponClass.Melee || cls == WeaponClass.Ultimate;
+            weaponPivot.rotation = aim * Quaternion.Euler(melee ? 40f : -recoil * 8f, 0f, 0f);
 
             Quaternion w = weaponPivot.rotation;
-            Vector3 rightWrist = weaponPivot.position + w * new Vector3(0f, -0.03f, -0.08f);
-            SolveArm(uArmR, lArmR, handR, rightWrist, w * new Vector3(1f, -1f, -0.5f), w * Quaternion.Euler(-90f, 0f, 0f));
-            if (weaponLeftHand != null && cls != WeaponClass.Melee)
+            Vector3 rightWrist = weaponPivot.position + w * new Vector3(0.072f, -0.065f, -0.079f);
+            SolveArm(uArmR, lArmR, handR, rightWrist, w * new Vector3(1f, -0.6f, -0.3f), w * Quaternion.Euler(-100f, -30f, 0f));
+            if (weaponLeftHand != null && !melee)
             {
-                Vector3 leftWrist = weaponLeftHand.position + w * new Vector3(-0.06f, -0.04f, -0.04f);
-                SolveArm(uArmL, lArmL, handL, leftWrist, w * new Vector3(-1f, -1.2f, 0f), w * Quaternion.Euler(0f, -60f, 90f));
+                bool pistol = cls == WeaponClass.Sidearm;
+                Vector3 grip = pistol ? new Vector3(-0.04f, 0.03f, -0.07f) : new Vector3(-0.033f, -0.076f, cls == WeaponClass.Sniper ? -0.138f : -0.028f);
+                SolveArm(uArmL, lArmL, handL, weaponLeftHand.position + w * grip,
+                    w * (pistol ? new Vector3(-1f, -1.2f, 0f) : new Vector3(-0.4f, -1f, 0f)),
+                    w * (pistol ? Quaternion.Euler(-80f, 0f, 20f) : Quaternion.Euler(0f, -40f, 120f)));
             }
             else if (uArmL != null)
             {

@@ -65,7 +65,7 @@ def make_materials():
     mdef("M_Map_FloorMid", "#EFE0EA", rough=0.8, tex="Tile", uv=0.5)
     mdef("M_Map_FloorStone", "#E9E4DB", rough=0.85, tex="Stone", uv=0.5)
     mdef("M_Map_Gravel", "#F2EEE6", rough=0.95, tex="Gravel", uv=0.5)
-    mdef("M_Map_FloorWood", "#EACFAE", rough=0.75, tex="Wood", uv=0.5)
+    mdef("M_Map_FloorWood", "#D9B48C", rough=0.75, tex="Wood", uv=0.5)
     mdef("M_Map_FloorGrate", "#C3CAD2", metallic=0.6, rough=0.45, tex="Grate", uv=1.0)
     mdef("M_Map_FloorConcrete", "#DCDAD4", rough=0.9, tex="ConcreteFloor", uv=0.25)
     mdef("M_Map_Curb", "#CFCAC0", rough=0.85, tex="Stone", uv=0.5, bevel=0.02)
@@ -98,10 +98,10 @@ def make_materials():
     mdef("M_Map_Giwa", "#6B717C", rough=0.7, tex="Roof", uv=0.5, bevel=0.02)
     mdef("M_Map_Stone", "#D5D0C7", rough=0.85, tex="Stone", uv=0.5, bevel=0.03)
     mdef("M_Map_Wood", "#FFF0DA", rough=0.75, tex="Wood", uv=0.35, bevel=0.02)
-    mdef("M_Map_Crate", "#FFE2B4", rough=0.75, tex="Wood", uv=0.3, bevel=0.02)
+    mdef("M_Map_Crate", "#FFF0D2", rough=0.75, tex="Wood", uv=0.3, bevel=0.02)
     mdef("M_Map_GlassClear", "#9EC4D8", metallic=0.2, rough=0.05, alpha=0.35)
-    mdef("M_Map_WoodDark", "#8C5C44", rough=0.7, tex="Wood", uv=0.5, bevel=0.02)
-    mdef("M_Map_HanokRed", "#9B3F30", rough=0.6, tex="Wood", uv=0.5, bevel=0.02)
+    mdef("M_Map_WoodDark", "#7A4C36", rough=0.7, tex="Wood", uv=0.5, bevel=0.02)
+    mdef("M_Map_HanokRed", "#8E3526", rough=0.6, tex="Wood", uv=0.5, bevel=0.02)
     mdef("M_Map_Dancheong", "#3F8C7D", rough=0.6, bevel=0.01)
     mdef("M_Map_HanokWall", "#F1ECE1", rough=0.9, tex="Plaster", uv=0.25, bevel=0.02)
     mdef("M_Map_Paper", "#F6EBD2", rough=0.8, emission="#FFE3B0", strength=0.5)
@@ -177,8 +177,9 @@ class World:
         # sidewalks: asphalt street cells within SIDEWALK_W of mass
         from scipy import ndimage
         street = np.isin(self.fname, SIDEWALK_FLOORS) & (g.kind == 1)
-        dist = ndimage.distance_transform_edt(~g.mass) * g.g
-        self.sidewalk = street & (dist <= SIDEWALK_W + 1e-6)
+        k = int(round(SIDEWALK_W / g.g))
+        near = ndimage.binary_dilation(g.mass, structure=np.ones((2 * k + 1, 2 * k + 1), bool))
+        self.sidewalk = street & near
         self.h = g.h.copy()
         self.h[self.sidewalk] += SIDEWALK_H
 
@@ -597,28 +598,42 @@ def lot_plan(W, rng):
         boundary = x0 <= B[0] + 0.01 or x1 >= B[2] - 0.01 or z0 <= B[1] + 0.01 or z1 >= B[3] - 0.01
         zone = zone_of(cx, cz)
         if boundary:
-            h = rng.uniform(13.0, 21.0)
+            sun_side = cx < -40 or cz < -48
+            hr = (10.0, 13.5) if sun_side else (14.0, 21.0)
         elif zone == "DS":
-            h = rng.uniform(6.5, 7.5)
+            hr = (6.5, 7.5)
         else:
-            h = rng.uniform(7.5, 11.5)
+            hr = (6.5, 10.0)
         if min(x1 - x0, z1 - z0) < 3.0 and not boundary:
-            h = min(h, 9.0)
+            hr = (hr[0], min(hr[1], 8.5))
         walls = ZONE_WALLS[zone]
-        wall = walls[rng.randrange(len(walls))]
-        info.append(dict(r=lot, h=round(h * 2) / 2, zone=zone, wall=wall, boundary=boundary))
-    # neighbours must differ in height (so bevelled seams read as separate buildings)
-    for _ in range(4):
-        for a in range(len(info)):
-            for b in range(a + 1, len(info)):
-                ra, rb = info[a]["r"], info[b]["r"]
-                touch_x = (abs(ra[2] - rb[0]) < 1e-6 or abs(rb[2] - ra[0]) < 1e-6) and min(ra[3], rb[3]) - max(ra[1], rb[1]) > 0.4
-                touch_z = (abs(ra[3] - rb[1]) < 1e-6 or abs(rb[3] - ra[1]) < 1e-6) and min(ra[2], rb[2]) - max(ra[0], rb[0]) > 0.4
-                if (touch_x or touch_z) and abs(info[a]["h"] - info[b]["h"]) < 1.2:
-                    info[b]["h"] += 2.0 if info[b]["h"] < 20 else -2.0
-                    if info[a]["wall"] == info[b]["wall"] and len(ZONE_WALLS[info[b]["zone"]]) > 1:
-                        walls = ZONE_WALLS[info[b]["zone"]]
-                        info[b]["wall"] = walls[(walls.index(info[b]["wall"]) + 1) % len(walls)]
+        info.append(dict(r=lot, h=None, hr=hr, zone=zone, wall=walls[rng.randrange(len(walls))], boundary=boundary))
+
+    def touching(ra, rb):
+        tx = (abs(ra[2] - rb[0]) < 1e-6 or abs(rb[2] - ra[0]) < 1e-6) and min(ra[3], rb[3]) - max(ra[1], rb[1]) > 0.4
+        tz = (abs(ra[3] - rb[1]) < 1e-6 or abs(rb[3] - ra[1]) < 1e-6) and min(ra[2], rb[2]) - max(ra[0], rb[0]) > 0.4
+        return tx or tz
+    nbrs = [[b for b in range(len(info)) if b != a and touching(info[a]["r"], info[b]["r"])] for a in range(len(info))]
+    for a, it in enumerate(info):
+        taken = [info[b]["h"] for b in nbrs[a] if info[b]["h"] is not None]
+        best, bestd = None, -1.0
+        for _ in range(24):
+            h = round(rng.uniform(*it["hr"]) * 2) / 2
+            d = min([abs(h - t) for t in taken] or [99.0])
+            if d >= 1.2:
+                best = h
+                break
+            if d > bestd:
+                best, bestd = h, d
+        it["h"] = best
+        # neighbouring buildings get different wall finishes where possible
+        used = [info[b]["wall"] for b in nbrs[a] if info[b]["h"] is not None]
+        walls = ZONE_WALLS[it["zone"]]
+        if it["wall"] in used and len(walls) > 1:
+            for w in walls:
+                if w not in used:
+                    it["wall"] = w
+                    break
     return info
 
 
@@ -673,7 +688,7 @@ def facade(geo, W, F, Ls, hb, top, lot, rng, deck_y=None, allow_protrude=True, k
     elif kind_hint:
         gkind = kind_hint
     elif Ls >= 3.0 and Hs > 5.5 and deck_y is None:
-        gkind = rng.choices(["shop", "shutter", "plain"], [0.55, 0.22, 0.23])[0]
+        gkind = rng.choices(["shop", "shutter", "plain"], [0.45, 0.3, 0.25])[0]
     else:
         gkind = "plain"
     if gkind in ("shop", "shutter"):
@@ -849,10 +864,10 @@ def build_covered(W, geo, lots):
                                  (x1 - 0.25, z0, x1, z1)):
             geo.box(pm, a0, H, b0, a1, H + 0.85, b1)
         # ceiling underside: light panels
-        ceil_mat = "M_Map_ShopCool" if c["n"].startswith("A") else "M_Map_NeonWhite"
+        ceil_mat = "M_Map_NeonWhite"
         F = M.Frame((0, cy - 0.02, 0), (1, 0, 0), (0, 0, -1), (0, -1, 0))
-        for xx in np.arange(x0 + 1.5, x1 - 1.0, 3.0):
-            for zz in np.arange(z0 + 1.5, z1 - 1.0, 3.5):
+        for xx in np.arange(x0 + 1.2, x1 - 0.8, 2.2):
+            for zz in np.arange(z0 + 1.2, z1 - 0.8, 2.6):
                 geo.box("M_Map_TrimDark", xx - 0.7, cy - 0.08, zz - 0.12, xx + 0.7, cy, zz + 0.12)
                 geo.box(ceil_mat, xx - 0.62, cy - 0.1, zz - 0.07, xx + 0.62, cy - 0.08, zz + 0.07)
         # facades of the overhead block where it faces open walkable space
@@ -1352,6 +1367,22 @@ def prop_foodtruck(geo, x, z, fy, sx, sy, sz, color="M_Map_AwningYellow", facing
     geo.col_box("Clip", x - sx / 2, fy + sy, z - sz / 2, x + sx / 2, fy + sy + 12.0, z + sz / 2)
 
 
+def prop_scooter(geo, x, z, fy, sx, sy, sz):
+    """Korean delivery scooter with a rear box."""
+    along_z = sz >= sx
+    F = pframe(x, fy, z, 0.0 if along_z else 90.0)
+    L_ = max(sx, sz)
+    for cw in (L_ / 2 - 0.3, -L_ / 2 + 0.3):
+        wheel(geo, F, 0.0, 0.28, cw, 0.28, 0.12)
+    geo.fbox("M_Map_White", F, -0.16, 0.16, 0.35, 0.62, -0.45, 0.55)
+    geo.fbox("M_Map_AwningRed", F, -0.2, 0.2, 0.3, 0.95, 0.35, 0.62)
+    geo.fbox("M_Map_Rubber", F, -0.14, 0.14, 0.62, 0.72, -0.35, 0.2)
+    geo.fbox("M_Map_MetalDark", F, -0.03, 0.03, 0.72, 1.05, 0.55, 0.62)
+    geo.fbox("M_Map_MetalDark", F, -0.32, 0.32, 1.02, 1.07, 0.53, 0.6)
+    geo.fbox("M_Map_DeliveryBox", F, -0.26, 0.26, 0.62, sy, -L_ / 2 + 0.05, -0.2)
+    geo.col_box("Metal", x - sx / 2, fy, z - sz / 2, x + sx / 2, fy + sy, z + sz / 2)
+
+
 def prop_shelf(geo, x, z, fy, sx, sy, sz):
     geo.box("M_Map_White", x - sx / 2, fy, z - sz / 2, x + sx / 2, fy + 0.12, z + sz / 2)
     geo.box("M_Map_White", x - 0.04, fy, z - sz / 2, x + 0.04, fy + sy, z + sz / 2)
@@ -1400,6 +1431,8 @@ def build_cover(W, geo, rng):
             prop_foodtruck(geo, cx, cz, fy, sx, sy, sz, c.get("color", "M_Map_AwningYellow"))
         elif k == "shelf":
             prop_shelf(geo, cx, cz, fy, sx, sy, sz)
+        elif k == "scooter":
+            prop_scooter(geo, cx, cz, fy, sx, sy, sz)
         else:
             geo.box("M_Map_Wood", cx - sx / 2, fy, cz - sz / 2, cx + sx / 2, fy + sy, cz + sz / 2)
             geo.col_box("Wood", cx - sx / 2, fy, cz - sz / 2, cx + sx / 2, fy + sy, cz + sz / 2)
@@ -1429,6 +1462,7 @@ def make_prop_materials():
     mdef("M_Map_Pine", "#3F6A48", rough=0.85)
     mdef("M_Map_Generator", "#8C969E", metallic=0.4, rough=0.5, tex="Metal", uv=0.5, bevel=0.02)
     mdef("M_Map_Newsstand", "#2F7A56", rough=0.5, bevel=0.02)
+    mdef("M_Map_DeliveryBox", "#E8E4DA", rough=0.5, bevel=0.02)
 
 
 # ============================================================================= signage & street dressing
@@ -1823,13 +1857,443 @@ def make_dress_materials():
     mdef("M_Map_VendRed", "#C8332E", rough=0.4, bevel=0.02)
     mdef("M_Map_VendBlue", "#2D66B6", rough=0.4, bevel=0.02)
     mdef("M_Map_VendPanel", "#F4F8FF", emission="#EAF4FF", strength=1.2)
-    mdef("M_Map_Billboard", "#FF4AA0", emission="#FF2E88", strength=3.5)
-    mdef("M_Map_BillboardCyan", "#40E8FF", emission="#00D8F0", strength=3.0)
-    mdef("M_Map_BillboardAmber", "#FFB84A", emission="#FF9A20", strength=3.0)
+    mdef("M_Map_Billboard", "#5A0C34", emission="#C0186A", strength=1.6)
+    mdef("M_Map_BillboardCyan", "#083E4E", emission="#0690A8", strength=1.6)
+    mdef("M_Map_BillboardAmber", "#5A3208", emission="#C06A10", strength=1.6)
+
+
+# ============================================================================= skyline
+def build_skyline(geo, rng):
+    """Seoul skyline beyond the boundary: tower rings with lit window bands, Namsan hill + tower,
+    distant mountain ring. Region 'Sky' (merged into few objects, no collision)."""
+    geo.region_override = "Sky"
+    B = L.BOUNDS
+    placed = []
+
+    def free(x, z, r):
+        if B[0] - r - 4 < x < B[2] + r + 4 and B[1] - r - 4 < z < B[3] + r + 4:
+            return False
+        return all(math.hypot(x - px, z - pz) > r + pr + 3 for (px, pz, pr) in placed)
+    towers = []
+    for ring, (dmin, dmax, hmin, hmax, count) in enumerate(((82, 130, 26, 58, 46), (140, 230, 45, 110, 40),
+                                                             (240, 360, 60, 150, 30))):
+        tries = 0
+        while count > 0 and tries < 4000:
+            tries += 1
+            a = rng.uniform(0, 2 * math.pi)
+            d = rng.uniform(dmin, dmax)
+            x, z = math.cos(a) * d, math.sin(a) * d * 1.05
+            w, dp = rng.uniform(12, 26), rng.uniform(12, 24)
+            if math.hypot(x + 55, z - 250) < 140:        # keep Namsan clear
+                continue
+            if not free(x, z, max(w, dp) * 0.6):
+                continue
+            placed.append((x, z, max(w, dp) * 0.6))
+            h = rng.uniform(hmin, hmax)
+            towers.append((x, z, w, dp, h, ring))
+            count -= 1
+    mats = ["M_Map_SkyA", "M_Map_SkyB", "M_Map_SkyC", "M_Map_SkyD"]
+    for (x, z, w, dp, h, ring) in towers:
+        m = mats[rng.randrange(len(mats))]
+        geo.box(m, x - w / 2, -2.0, z - dp / 2, x + w / 2, h, z + dp / 2)
+        if rng.random() < 0.5:     # setback crown
+            geo.box(m, x - w * 0.35, h, z - dp * 0.35, x + w * 0.35, h + rng.uniform(4, 10), z + dp * 0.35)
+        if rng.random() < 0.35:
+            geo.box("M_Map_MetalDark", x - 0.3, h, z - 0.3, x + 0.3, h + rng.uniform(6, 14), z + 0.3)
+        # window bands on the faces that look towards the map
+        for (px, pz, n, span) in ((x, z - dp / 2, (0.0, -1.0), w), (x, z + dp / 2, (0.0, 1.0), w),
+                                  (x - w / 2, z, (-1.0, 0.0), dp), (x + w / 2, z, (1.0, 0.0), dp)):
+            if n[0] * (-x) + n[1] * (-z) <= 0:
+                continue
+            F = M.facade_frame(px, 0.0, pz, n)
+            F = M.Frame(F.world_u(-span / 2, 0, 0), F.U, F.V, F.N)
+            y = 8.0 if ring == 0 else 4.0
+            while y < h - 3.0:
+                geo.fquad("M_Map_SkyGlass", F, 0.8, span - 0.8, y, y + 1.3, 0.02)
+                # lit window runs
+                a = 0.8
+                while a < span - 1.5:
+                    ln = rng.uniform(1.5, 5.0)
+                    if rng.random() < 0.28:
+                        lit = "M_Map_SkyWindow" if rng.random() < 0.75 else "M_Map_SkyWindowCool"
+                        geo.fquad(lit, F, a, min(a + ln, span - 0.8), y + 0.1, y + 1.2, 0.03)
+                    a += ln + rng.uniform(0.3, 2.0)
+                y += 3.6
+        if rng.random() < 0.18 and ring == 0:
+            geo.box("M_Map_NeonRed", x - 0.4, h + 0.2, z - 0.4, x + 0.4, h + 0.9, z + 0.4)
+    # Namsan hill + N Seoul Tower silhouette (north-west, on the attackers' horizon)
+    hx, hz, hr, hh = -55.0, 250.0, 120.0, 72.0
+    import bmesh
+    seg, rings_ = 28, 7
+    verts, faces = [], []
+    for k in range(rings_ + 1):
+        t = k / rings_
+        rad = hr * (1 - t ** 1.6)
+        yy = hh * (1 - (1 - t) ** 2)
+        for i in range(seg):
+            a = 2 * math.pi * i / seg
+            jitter = 1.0 + 0.07 * math.sin(3 * a + k) if k < rings_ else 1.0
+            verts.append((hx + math.cos(a) * rad * jitter, yy - 3.0, hz + math.sin(a) * rad * jitter * 0.8))
+    for k in range(rings_):
+        for i in range(seg):
+            a0 = k * seg + i
+            a1 = k * seg + (i + 1) % seg
+            b0 = (k + 1) * seg + i
+            b1 = (k + 1) * seg + (i + 1) % seg
+            faces.append((a0, b0, b1, a1))
+    geo.mesh_local("M_Map_Hill", M.Frame((0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1)), verts, [f[::-1] for f in faces])
+    ty = hh - 4.0
+    geo.cyl("M_Map_TowerWhite", hx, ty, hz, 8.0, 14.0, seg=12, r2=6.0)
+    geo.cyl("M_Map_TowerWhite", hx, ty + 14.0, hz, 4.5, 66.0, seg=12, r2=3.6)
+    geo.cyl("M_Map_TowerWhite", hx, ty + 76.0, hz, 10.5, 12.0, seg=16, r2=12.0)
+    geo.cyl("M_Map_SkyWindow", hx, ty + 79.0, hz, 12.1, 3.5, seg=16)
+    geo.cyl("M_Map_TowerWhite", hx, ty + 88.0, hz, 12.0, 5.0, seg=16, r2=5.0)
+    geo.cyl("M_Map_MetalDark", hx, ty + 93.0, hz, 2.6, 40.0, seg=8, r2=0.7)
+    for k in range(5):
+        geo.box("M_Map_NeonRed", hx - 1.1, ty + 100.0 + k * 7.0, hz - 1.1, hx + 1.1, ty + 101.2 + k * 7.0, hz + 1.1)
+    # distant mountain ring
+    verts, faces = [], []
+    n = 96
+    for i in range(n):
+        a = 2 * math.pi * i / n
+        d = 820.0 + 60 * math.sin(5 * a)
+        hgt = 70 + 60 * (0.5 + 0.5 * math.sin(3.1 * a + 1.3)) + 45 * (0.5 + 0.5 * math.sin(7.3 * a))
+        verts.append((math.cos(a) * d, -5.0, math.sin(a) * d))
+        verts.append((math.cos(a) * d, hgt, math.sin(a) * d))
+    for i in range(n):
+        j = (i + 1) % n
+        faces.append((2 * i, 2 * i + 1, 2 * j + 1, 2 * j))
+    geo.mesh_local("M_Map_Mountain", M.Frame((0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1)), verts, faces)
+    # ground apron beyond the block
+    F = M.Frame((0, -0.6, 0), (1, 0, 0), (0, 0, 1), (0, 1, 0))
+    geo.fquad("M_Map_SkyGround", F, -900, 900, -900, 900, 0.0)
+    geo.region_override = None
+    log(f"skyline: {len(towers)} towers")
+
+
+def make_sky_materials():
+    mdef("M_Map_SkyA", "#8C9AB2", rough=0.8, bevel=0.0)
+    mdef("M_Map_SkyB", "#A3A8BA", rough=0.8)
+    mdef("M_Map_SkyC", "#7A889E", rough=0.8)
+    mdef("M_Map_SkyD", "#B7B2B0", rough=0.8)
+    mdef("M_Map_SkyGlass", "#44546A", metallic=0.4, rough=0.15)
+    mdef("M_Map_SkyWindow", "#FFE2B0", emission="#FFC87A", strength=2.2)
+    mdef("M_Map_SkyWindowCool", "#D8F0FF", emission="#A8DCFF", strength=2.0)
+    mdef("M_Map_Hill", "#5E6E5A", rough=0.95)
+    mdef("M_Map_TowerWhite", "#E6E7EC", rough=0.5, smooth=True)
+    mdef("M_Map_Mountain", "#7C8CA6", rough=1.0)
+    mdef("M_Map_SkyGround", "#4A4C52", rough=1.0)
+
+
+# ============================================================================= gameplay data (JSON)
+MINIMAP_MIN = (-64.0, -64.0)
+MINIMAP_MAX = (64.0, 64.0)
+ENV = {"sunColor": "#FFCF94", "sunIntensity": 1.6, "ambientSky": "#8FA6C8", "ambientEquator": "#C7A58A",
+       "ambientGround": "#3A332E", "fogColor": "#C9B8A6", "fogDensity": 0.004, "skyTop": "#3C6EA8",
+       "skyHorizon": "#F4B37A"}
+
+
+def mat_hex(name):
+    d = R.MATS.get(name, {})
+    c = d.get("emission") or d.get("color") or [1, 1, 1]
+    return "#%02X%02X%02X" % tuple(int(round(v * 255)) for v in c[:3])
+
+
+def rnd(v, n=2):
+    return [round(float(a), n) for a in v]
+
+
+class PointCheck:
+    def __init__(self, W):
+        self.W = W
+        g = W.grid
+        g.build_graph()
+        self.g = g
+        atk = L.SPAWNS["attack"]
+        dfn = L.SPAWNS["defend"]
+        self.da = g.dists_from(g.node(sum(p[0] for p in atk) / 6, sum(p[1] for p in atk) / 6))
+        self.dd = g.dists_from(g.node(sum(p[0] for p in dfn) / 6, sum(p[1] for p in dfn) / 6))
+        self.problems = []
+        self.count = 0
+
+    def __call__(self, label, x, z, upper=False):
+        g = self.g
+        self.count += 1
+        i, j = g.idx(x, z)
+        ok_cell = (not np.isnan(g.up[i, j])) if upper else (not g.mass[i, j] and g.cover[i, j] <= 0)
+        n = g.node(x, z, upper=upper, search=2)
+        reach = n is not None and np.isfinite(self.da[n]) and np.isfinite(self.dd[n])
+        if not ok_cell or not reach:
+            self.problems.append(f"{label} ({x:.1f},{z:.1f}) walkable={ok_cell} reachable={reach}")
+        return self.W.y_at(x, z, upper)
+
+
+def P3(chk, label, p):
+    upper = isinstance(p[-1], str) and p[-1] == "U"
+    y = chk(label, p[0], p[1], upper)
+    return [round(p[0], 2), round(y, 2), round(p[1], 2)]
+
+
+def P4(chk, label, p):
+    v = P3(chk, label, p)
+    return v + [float(p[2])]
+
+
+def select_lights(max_n=24):
+    imp = [l for l in LIGHTS if l[3] != "M_Map_LampHead"]
+    lamps = [l for l in LIGHTS if l[3] == "M_Map_LampHead"]
+    # deduplicate close lights of the same colour
+    sel = []
+    for l in imp:
+        if all(math.dist((l[0], l[2]), (s_[0], s_[2])) > 5.0 for s_ in sel):
+            sel.append(l)
+    sel = sel[:max_n - 6]
+    while len(sel) < max_n and lamps:
+        best = max(lamps, key=lambda l: min(math.dist((l[0], l[2]), (s_[0], s_[2])) for s_ in sel) if sel else 0)
+        lamps.remove(best)
+        sel.append(best)
+    out = []
+    for (x, y, z, m, inten, rng_) in sel[:max_n]:
+        out.append({"type": "point", "pos": rnd((x, y, z)), "color": mat_hex(m), "intensity": round(inten, 2),
+                    "range": round(rng_, 1)})
+    return out
+
+
+def write_json(W):
+    chk = PointCheck(W)
+    spawns = {k: [P4(chk, f"spawn {k}", (x, z, yaw)) for (x, z, yaw) in v] for k, v in L.SPAWNS.items()}
+    barriers = {}
+    for k, rects in L.SPAWN_BARRIERS.items():
+        lst = []
+        for (x0, z0, x1, z1) in rects:
+            cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
+            fy = W.y_at(cx, cz)
+            lst.append({"center": rnd((cx, fy + 4.0, cz)), "size": rnd((x1 - x0, 8.0, z1 - z0))})
+        barriers[k] = lst
+    sites = []
+    for sid in ("A", "B"):
+        s_ = L.SITES[sid]
+        T = L.TACTICAL[sid]
+        x0, z0, x1, z1 = s_["plant"]
+        cx, cz = s_["center"]
+        fy = W.y_at(cx, cz)
+        site = {"id": sid, "center": [round(cx, 2), round(fy, 2), round(cz, 2)],
+                "plantZone": {"center": rnd(((x0 + x1) / 2, fy + 2.0, (z0 + z1) / 2)),
+                              "size": rnd((x1 - x0, 4.0, z1 - z0))}}
+        for key in ("plantSpots", "attackerStaging", "entryPoints", "smokeTargets", "retakeStaging"):
+            site[key] = [P3(chk, f"{sid}.{key}", p) for p in T[key]]
+        for key in ("defenderHolds", "postPlant"):
+            site[key] = [P4(chk, f"{sid}.{key}", p) for p in T[key]]
+        # plant spots must be inside the plant zone
+        for p in T["plantSpots"]:
+            if not (x0 < p[0] < x1 and z0 < p[1] < z1):
+                chk.problems.append(f"plant spot outside zone {p}")
+        sites.append(site)
+        order = ["id", "center", "plantZone", "plantSpots", "defenderHolds", "attackerStaging", "entryPoints",
+                 "smokeTargets", "postPlant", "retakeStaging"]
+        sites[-1] = {k: site[k] for k in order}
+    zones = []
+    for (name, (x0, z0, x1, z1), y0, y1) in L.ZONES:
+        zones.append({"name": name, "center": rnd(((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)),
+                      "size": rnd((x1 - x0, y1 - y0, z1 - z0))})
+    data = {
+        "name": "HANSEONG",
+        "model": "Map/Map_Hanseong",
+        "minimap": {"image": "Minimap_Hanseong", "min": list(MINIMAP_MIN), "max": list(MINIMAP_MAX)},
+        "environment": {"sunEuler": [float(SUN_EULER[0]), float(SUN_EULER[1])], **ENV},
+        "spawns": spawns,
+        "spawnBarriers": barriers,
+        "sites": sites,
+        "zones": zones,
+        "midHolds": [P4(chk, "midHold", p) for p in L.MID_HOLDS],
+        "lurkSpots": [P4(chk, "lurk", p) for p in L.LURK_SPOTS],
+        "rangeTargets": [P3(chk, "rangeTarget", p) for p in L.RANGE_TARGETS],
+        "rangeFiringLine": P4(chk, "rangeFiringLine", L.RANGE_FIRING_LINE),
+        "lights": select_lights(24),
+        "probes": [{"pos": rnd((c[0], W.y_at(*c) + 2.5, c[1])), "size": rnd(sz)} for (_n, c, sz) in L.PROBES],
+        "killY": -20,
+    }
+    path = os.path.join(R.DATA_DIR, "map_hanseong.json")
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=1, ensure_ascii=False)
+    log(f"wrote {path}: {chk.count} points checked, {len(chk.problems)} problems, {len(data['lights'])} lights")
+    for pr in chk.problems:
+        log("   POINT PROBLEM:", pr)
+    return data
+
+
+# ============================================================================= minimap
+def minimap(W, path, size=1024, ss=4):
+    from PIL import Image, ImageDraw, ImageFilter
+    g = W.grid
+    N = size * ss
+    ppm = N / (MINIMAP_MAX[0] - MINIMAP_MIN[0])
+    cell = g.g
+    # resample the grid into the minimap square at 0.25 m
+    nx = int(round((MINIMAP_MAX[0] - MINIMAP_MIN[0]) / cell))
+    nz = int(round((MINIMAP_MAX[1] - MINIMAP_MIN[1]) / cell))
+    xs = MINIMAP_MIN[0] + (np.arange(nx) + 0.5) * cell
+    zs = MINIMAP_MIN[1] + (np.arange(nz) + 0.5) * cell
+    gi = np.clip(((xs - g.x0) / cell).astype(int), 0, g.nx - 1)
+    gj = np.clip(((zs - g.z0) / cell).astype(int), 0, g.nz - 1)
+    inside_x = (xs > g.x0) & (xs < g.x1)
+    inside_z = (zs > g.z0) & (zs < g.z1)
+    II, JJ = np.meshgrid(gi, gj, indexing="ij")
+    inside = np.outer(inside_x, inside_z)
+    walk = inside & ~g.mass[II, JJ]
+    top = np.where(np.isnan(g.up[II, JJ]), W.h[II, JJ], g.up[II, JJ])
+    cover = np.where(inside, g.cover[II, JJ], 0.0) * np.isnan(g.up[II, JJ])
+    stairs = inside & (g.kind[II, JJ] == 2)
+    # colours
+    t = np.clip((np.nan_to_num(top) + 1.5) / 4.5, 0, 1)[..., None]
+    lo = np.array([128, 140, 160.0])
+    hi = np.array([236, 240, 246.0])
+    col = lo + (hi - lo) * t
+    stripe = (((np.arange(nx)[:, None] + np.arange(nz)[None, :]) // 3) % 2 == 0) & stairs
+    col[stripe] *= 0.9
+    rgba = np.zeros((nx, nz, 4))
+    rgba[walk, :3] = col[walk]
+    rgba[walk, 3] = 255
+    # cover
+    cv = walk & (cover > 0)
+    ccol = np.where((cover >= 1.7)[..., None], [[[70, 78, 94]]], [[[104, 112, 128]]])
+    rgba[cv, :3] = ccol[cv]
+    # walls: mass cells within 1.0 m of walkable space -> dark border
+    from scipy import ndimage
+    near = ndimage.binary_dilation(walk, iterations=4) & ~walk & inside
+    rgba[near, :3] = (34, 38, 46)
+    rgba[near, 3] = 235
+    # spawn tints
+    for (rects, tint) in ((("AS", "AS_W", "AS_N", "AS_E"), (255, 110, 70)), (("DS", "DS_Wing_W", "DS_Wing_E", "DS_W", "DS_S", "DS_E"), (70, 220, 200))):
+        m = np.zeros_like(walk)
+        for f in L.FLOORS:
+            if f["n"] in rects:
+                x0, z0, x1, z1 = f["r"]
+                m |= np.outer((xs > x0) & (xs < x1), (zs > z0) & (zs < z1))
+        m &= walk & (cover <= 0)
+        rgba[m, :3] = rgba[m, :3] * 0.72 + np.array(tint) * 0.28
+    # plant zones tint
+    for sid, tint in (("A", (255, 176, 32)), ("B", (0, 220, 240))):
+        x0, z0, x1, z1 = L.SITES[sid]["plant"]
+        m = np.outer((xs > x0) & (xs < x1), (zs > z0) & (zs < z1)) & walk & (cover <= 0)
+        rgba[m, :3] = rgba[m, :3] * 0.8 + np.array(tint) * 0.2
+    img = Image.fromarray(np.transpose(rgba, (1, 0, 2))[::-1].astype(np.uint8), "RGBA")
+    img = img.resize((N, N), Image.NEAREST)
+    dr = ImageDraw.Draw(img)
+
+    def px(x, z):
+        return ((x - MINIMAP_MIN[0]) * ppm, (MINIMAP_MAX[1] - z) * ppm)
+    fnt = M.font(int(9 * ppm))
+    fsm = M.font(int(3.2 * ppm))
+    for sid, tint in (("A", (255, 190, 60, 255)), ("B", (40, 230, 250, 255))):
+        cx, cz = L.SITES[sid]["center"]
+        dr.text(px(cx, cz), sid, font=fnt, fill=(255, 255, 255, 250), anchor="mm", stroke_width=int(0.7 * ppm),
+                stroke_fill=(30, 34, 42, 255))
+    img = img.resize((size, size), Image.LANCZOS)
+    img.save(path)
+    return img
+
+
+# ============================================================================= top-down debug
+def topdown_debug(W, raw_path, out_path, res, routes):
+    from PIL import Image, ImageDraw
+    base = Image.open(raw_path).convert("RGB")
+    wimg, himg = base.size
+    ext_z = 132.0
+    ppm = himg / ext_z
+    canvas = Image.new("RGB", (wimg + 560, himg), (24, 26, 32))
+    canvas.paste(base, (0, 0))
+    dr = ImageDraw.Draw(canvas, "RGBA")
+
+    def P(x, z):
+        return (wimg / 2 + x * ppm, himg / 2 - z * ppm)
+    f_s = M.font(11)
+    f_m = M.font(13)
+    f_b = M.font(30)
+    for (name, (x0, z0, x1, z1), y0, y1) in L.ZONES:
+        if name.endswith("Hell"):
+            continue
+        dr.rectangle([P(x0, z1), P(x1, z0)], outline=(255, 255, 255, 110), width=1)
+        dr.text(P((x0 + x1) / 2, (z0 + z1) / 2 + (1.2 if "Heaven" in name else 0)), name, font=f_m,
+                fill=(255, 255, 255, 255), anchor="mm", stroke_width=2, stroke_fill=(0, 0, 0, 255))
+    for sid, col in (("A", (255, 176, 32)), ("B", (0, 230, 255))):
+        x0, z0, x1, z1 = L.SITES[sid]["plant"]
+        dr.rectangle([P(x0, z1), P(x1, z0)], fill=col + (45,), outline=col + (255,), width=2)
+    # routes
+    for (pts, col, lab) in routes:
+        dr.line([P(x, z) for (x, z, *_r) in pts], fill=col, width=2)
+    cols = {"plantSpots": (255, 60, 60), "defenderHolds": (60, 170, 255), "attackerStaging": (255, 140, 40),
+            "entryPoints": (255, 255, 255), "smokeTargets": (170, 170, 170), "postPlant": (255, 90, 200),
+            "retakeStaging": (90, 255, 200)}
+    for sid in ("A", "B"):
+        T = L.TACTICAL[sid]
+        for key, col in cols.items():
+            for p in T[key]:
+                x, z = P(p[0], p[1])
+                r = 4
+                if key == "smokeTargets":
+                    dr.ellipse([x - 9, z - 9, x + 9, z + 9], fill=(200, 200, 200, 90), outline=(230, 230, 230, 200))
+                elif key == "entryPoints":
+                    dr.line([x - 5, z - 5, x + 5, z + 5], fill=col, width=3)
+                    dr.line([x - 5, z + 5, x + 5, z - 5], fill=col, width=3)
+                else:
+                    dr.ellipse([x - r, z - r, x + r, z + r], fill=col + (255,), outline=(0, 0, 0, 255))
+                if key in ("defenderHolds", "postPlant"):
+                    yaw = math.radians(p[2])
+                    dr.line([x, z, x + math.sin(yaw) * 14, z - math.cos(yaw) * 14], fill=col, width=2)
+    for p in L.MID_HOLDS:
+        x, z = P(p[0], p[1])
+        dr.rectangle([x - 4, z - 4, x + 4, z + 4], fill=(255, 60, 170, 255), outline=(0, 0, 0, 255))
+        yaw = math.radians(p[2])
+        dr.line([x, z, x + math.sin(yaw) * 14, z - math.cos(yaw) * 14], fill=(255, 60, 170), width=2)
+    for p in L.LURK_SPOTS:
+        x, z = P(p[0], p[1])
+        dr.polygon([(x, z - 6), (x + 5, z + 4), (x - 5, z + 4)], fill=(200, 120, 255, 255), outline=(0, 0, 0, 255))
+    for p in L.RANGE_TARGETS:
+        x, z = P(p[0], p[1])
+        dr.ellipse([x - 3, z - 3, x + 3, z + 3], outline=(255, 255, 0, 255), width=2)
+    fx, fz = P(L.RANGE_FIRING_LINE[0], L.RANGE_FIRING_LINE[1])
+    dr.rectangle([fx - 8, fz - 2, fx + 8, fz + 2], fill=(255, 255, 0, 255))
+    for side, col in (("attack", (255, 110, 60)), ("defend", (60, 220, 255))):
+        for (x, z, yaw) in L.SPAWNS[side]:
+            X, Z = P(x, z)
+            dr.ellipse([X - 5, Z - 5, X + 5, Z + 5], fill=col + (255,), outline=(0, 0, 0, 255))
+            a = math.radians(yaw)
+            dr.line([X, Z, X + math.sin(a) * 12, Z - math.cos(a) * 12], fill=col, width=2)
+        for (x0, z0, x1, z1) in L.SPAWN_BARRIERS[side]:
+            dr.rectangle([P(x0 - 0.2, z1 + 0.2), P(x1 + 0.2, z0 - 0.2)], fill=col + (200,))
+    for sid in ("A", "B"):
+        cx, cz = L.SITES[sid]["center"]
+        dr.text(P(cx + 6.5, cz + 6.5), sid, font=f_b, fill=(255, 255, 255, 255), anchor="mm", stroke_width=3,
+                stroke_fill=(0, 0, 0, 255))
+    # legend
+    lx = wimg + 18
+    y0 = 16
+    dr.text((lx, y0), "HANSEONG — layout debug (Unity XZ, north up)", font=f_m, fill=(255, 255, 255))
+    y0 += 26
+    for lab, col in (("plant spot", cols["plantSpots"]), ("defender hold (+look)", cols["defenderHolds"]),
+                     ("attacker staging", cols["attackerStaging"]), ("entry point / choke", cols["entryPoints"]),
+                     ("smoke target", cols["smokeTargets"]), ("post-plant (+look)", cols["postPlant"]),
+                     ("retake staging", cols["retakeStaging"]), ("mid hold", (255, 60, 170)),
+                     ("lurk spot", (200, 120, 255)), ("range targets / firing line", (255, 255, 0)),
+                     ("attacker spawns + barriers", (255, 110, 60)), ("defender spawns + barriers", (60, 220, 255))):
+        dr.ellipse([lx, y0 + 2, lx + 10, y0 + 12], fill=col + (255,))
+        dr.text((lx + 18, y0), lab, font=f_s, fill=(230, 230, 230))
+        y0 += 18
+    y0 += 10
+    dr.text((lx, y0), "Routes (6.75 m/s)  centroid / barrier", font=f_m, fill=(255, 255, 255))
+    y0 += 22
+    for line in ROUTE_LINES:
+        dr.text((lx, y0), line, font=f_s, fill=(220, 220, 220))
+        y0 += 16
+    canvas.save(out_path)
+
+
+ROUTE_LINES = []
 
 
 # ============================================================================= rendering
-SUN_EULER = (22.0, 58.0)        # Unity directional light: pitch (down), yaw (travel direction)
+SUN_EULER = (34.0, 60.0)        # Unity directional light: pitch (down), yaw (travel direction)
 
 
 def sun_dir_unity():
@@ -1837,32 +2301,65 @@ def sun_dir_unity():
     return (math.sin(y) * math.cos(p), -math.sin(p), math.cos(y) * math.cos(p))
 
 
-def setup_world(strength=0.55):
+def setup_world(strength=1.7):
+    """Stylised golden-hour sky matching the JSON skyTop/skyHorizon gradient + a warm sun glow,
+    plus a warm sun lamp (Unity: directional light from environment.sunEuler)."""
     scn = bpy.context.scene
     w = bpy.data.worlds.new("GoldenHour")
     w.use_nodes = True
     nt = w.node_tree
-    sky = nt.nodes.new("ShaderNodeTexSky")
-    sky.sky_type = "NISHITA"
+    nodes, links = nt.nodes, nt.links
+    tc = nodes.new("ShaderNodeTexCoord")
+    sep = nodes.new("ShaderNodeSeparateXYZ")
+    links.new(tc.outputs["Generated"], sep.inputs[0])
+    ramp = nodes.new("ShaderNodeValToRGB")
+    cr = ramp.color_ramp
+    def lin(hx):
+        return tuple(R.srgb_to_lin(c) for c in R.hexcol(hx)) + (1.0,)
+    cr.elements[0].position = 0.0
+    cr.elements[0].color = lin("#6E625C")                 # ground haze below horizon
+    e = cr.elements.new(0.5)
+    e.color = lin(ENV["skyHorizon"])                      # horizon
+    e = cr.elements.new(0.56)
+    e.color = lin("#E8C8A8")
+    e = cr.elements.new(0.72)
+    e.color = lin("#8FB0D4")
+    cr.elements[-1].position = 1.0
+    cr.elements[-1].color = lin(ENV["skyTop"])
+    mr = nodes.new("ShaderNodeMapRange")
+    mr.inputs["From Min"].default_value = -1.0
+    mr.inputs["From Max"].default_value = 1.0
+    links.new(sep.outputs["Z"], mr.inputs["Value"])
+    links.new(mr.outputs["Result"], ramp.inputs["Fac"])
+    # sun glow
     d = sun_dir_unity()
     to_sun = M.ub_dir(-d[0], -d[1], -d[2])
-    elev = math.asin(max(-1.0, min(1.0, to_sun[2])))
-    sky.sun_elevation = elev
-    # Nishita: rotation measured from +Y towards +X (verified by an equirect test render)
-    sky.sun_rotation = math.atan2(to_sun[0], to_sun[1])
-    sky.sun_disc = False
-    sky.air_density = 1.4
-    sky.dust_density = 3.0
-    sky.ozone_density = 1.2
-    sky.altitude = 50.0
-    bg = nt.nodes["Background"]
-    nt.links.new(sky.outputs["Color"], bg.inputs["Color"])
+    dot = nodes.new("ShaderNodeVectorMath")
+    dot.operation = "DOT_PRODUCT"
+    dot.inputs[1].default_value = to_sun
+    links.new(tc.outputs["Generated"], dot.inputs[0])
+    pw = nodes.new("ShaderNodeMath")
+    pw.operation = "POWER"
+    mx = nodes.new("ShaderNodeMath")
+    mx.operation = "MAXIMUM"
+    mx.inputs[1].default_value = 0.0
+    links.new(dot.outputs["Value"], mx.inputs[0])
+    links.new(mx.outputs[0], pw.inputs[0])
+    pw.inputs[1].default_value = 12.0
+    mixc = nodes.new("ShaderNodeMix")
+    mixc.data_type = "RGBA"
+    mixc.blend_type = "ADD"
+    links.new(pw.outputs[0], mixc.inputs["Factor"])
+    links.new(ramp.outputs["Color"], mixc.inputs[6])
+    mixc.inputs[7].default_value = lin("#FFB070")
+    bg = nodes["Background"]
+    links.new(mixc.outputs[2], bg.inputs["Color"])
     bg.inputs["Strength"].default_value = strength
     scn.world = w
     sun = bpy.data.lights.new("Sun", "SUN")
-    sun.energy = 4.6
-    sun.color = (1.0, 0.78, 0.55)
-    sun.angle = math.radians(1.2)
+    sun.energy = 5.0
+    sun.color = (1.0, 0.76, 0.52)
+    sun.angle = math.radians(1.5)
     ob = bpy.data.objects.new("Sun", sun)
     scn.collection.objects.link(ob)
     ob.rotation_euler = Vector(M.ub_dir(*d)).to_track_quat("-Z", "Y").to_euler()
@@ -1883,8 +2380,8 @@ def setup_render(samples=48, res=(1600, 900)):
     scn.render.resolution_x, scn.render.resolution_y = res
     scn.render.resolution_percentage = 100
     scn.view_settings.view_transform = "AgX"
-    scn.view_settings.look = "AgX - Punchy"
-    scn.view_settings.exposure = 0.25
+    scn.view_settings.look = "AgX - Medium High Contrast"
+    scn.view_settings.exposure = 0.35
     scn.render.film_transparent = False
 
 
@@ -1916,6 +2413,10 @@ def render(path):
 
 
 # ============================================================================= main
+def tri_count(objs):
+    return sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in objs if o.type == "MESH")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--views", default="none")
@@ -1924,6 +2425,7 @@ def main():
     ap.add_argument("--res", default="1600x900")
     ap.add_argument("--blend", default="")
     ap.add_argument("--noexport", action="store_true")
+    ap.add_argument("--sunmap", action="store_true")
     args = ap.parse_args(sys.argv[1:] if "--" not in sys.argv else sys.argv[sys.argv.index("--") + 1:])
     R.reset()
     R.ensure_dirs()
@@ -1932,6 +2434,7 @@ def main():
     make_detail_materials()
     make_prop_materials()
     make_dress_materials()
+    make_sky_materials()
     W = World()
     log("layout rasterised")
     geo = M.Geo()
@@ -1945,34 +2448,83 @@ def main():
     build_covered(W, geo, lots)
     build_cover(W, geo, rng)
     dress(W, geo, rng)
+    build_skyline(geo, random.Random(99))
     root = R.empty("Map_Hanseong", size=1.0)
     vis = M.build_objects(geo, root, MAT_BEVEL, MAT_UV, R, SMOOTH)
     cols = M.build_collision(geo, root)
-    log(f"objects: {len(vis)} visual, {len(cols)} collision")
+    tris = tri_count(vis)
+    tris_play = tri_count([o for o in vis if not o.name.endswith("_Sky")])
+    ncol = {}
+    for o in cols:
+        k = o.name.split("_")[1]
+        ncol[k] = ncol.get(k, 0) + 1
+    log(f"objects: {len(vis)} visual, {len(cols)} collision {ncol}; tris {tris} (skyline {tris - tris_play})")
+    STATS.update(dict(visual=len(vis), collision=len(cols), col_by_surface=ncol, tris=tris, tris_skyline=tris - tris_play))
+    if not args.noexport:
+        path = R.export_fbx("Map_Hanseong", [root], "Map")
+        log(f"exported {path} ({os.path.getsize(path) / 1e6:.1f} MB)")
+        log(f"materials -> {R.save_material_defs('map')}")
+    write_json(W)
+    mm = os.path.join(R.UI_DIR, "Minimap_Hanseong.png")
+    minimap(W, mm)
+    shutil.copy(mm, os.path.join(R.PREVIEW_DIR, "map_minimap.png"))
+    log("minimap written")
+    # route analysis (printed + used in the debug preview)
+    _grid, res, lines = M.analyze(L, png=None, verbose=False, lanes=True)
+    ROUTE_LINES.clear()
+    for ln in lines:
+        log("  " + ln)
+        if " m " in ln and " s" in ln:
+            ROUTE_LINES.append(" ".join(ln.split()))
+    routes = []
+    rc = {"main": (255, 170, 40, 255), "mid": (255, 60, 170, 255), "def": (60, 220, 255, 255), "rot": (140, 255, 120, 255)}
+    for key, (d, pts) in res.items():
+        if not pts or ("barrier" in key and "ATK" in key) or "mid court" in key:
+            continue
+        c = rc["main"] if "(main)" in key else rc["mid"] if "mid link" in key else rc["rot"] if "Rotate" in key else rc["def"]
+        routes.append((pts, c, None))
     if args.blend:
         bpy.ops.wm.save_as_mainfile(filepath=args.blend)
-    res = tuple(int(v) for v in args.res.split("x"))
+    res_ = tuple(int(v) for v in args.res.split("x"))
     if args.topdown or args.views != "none":
         setup_world()
         for o in cols:
             o.hide_render = True
+    if args.sunmap:
+        setup_world()
+        for o in cols:
+            o.hide_render = True
+        setup_render(8, (470, 500))
+        cam = camera("TopS", (0.0, 120.0, 0.0), None, ortho=132.0)
+        cam.data.clip_start = 120.0 - 6.0
+        render(os.path.join(R.PREVIEW_DIR, "map_sunmap_tmp.png"))
     if args.topdown:
         setup_render(24, (940, 1000))
-        camera("Top", (0.0, 120.0, 0.0), None, ortho=132.0)
-        render(os.path.join(R.PREVIEW_DIR, "map_topdown_raw.png"))
+        cam = camera("Top", (0.0, 120.0, 0.0), None, ortho=132.0)
+        cam.data.clip_start = 120.0 - 6.0
+        raw = os.path.join(R.PREVIEW_DIR, "map_topdown_raw.png")
+        render(raw)
+        topdown_debug(W, raw, os.path.join(R.PREVIEW_DIR, "map_topdown_debug.png"), (940, 1000), routes)
     if args.views != "none":
-        setup_render(args.samples, res)
+        setup_render(args.samples, res_)
         for n, (pos, look, fov) in VIEWS.items():
             if args.views == "all" or str(n) in args.views.split(","):
                 camera(f"View{n}", pos, look, fov)
                 render(os.path.join(R.PREVIEW_DIR, f"map_view_{n}.png"))
 
 
+STATS = {}
+
+
 VIEWS = {
-    1: ((-42.3, 1.6, 16.0), (-30.0, 1.8, 24.0), 74),        # A site from the A Long door
-    2: ((-1.5, 1.6, -10.6), (2.0, 0.5, 8.0), 74),           # mid courtyard from Mid Bottom stairs
-    3: ((28.5, 1.6, 33.5), (40.0, 1.2, 18.0), 74),          # B site from B Back (defender side)
-    4: ((9.5, 1.6, 17.0), (2.0, 2.5, 34.0), 74),            # mid top plaza towards the pavilion gate
+    1: ((-42.0, 1.6, 17.3), (-28.0, 2.6, 26.0), 72),        # A site from A Main (A Long door)
+    2: ((11.8, 0.1, -7.5), (-12.0, 3.6, 3.5), 72),          # mid courtyard (subway kiosk, billboard, A link)
+    3: ((28.5, 1.6, 33.5), (40.0, 1.2, 18.0), 72),          # B site from the defender side (B Back)
+    4: ((5.5, 1.6, -52.8), (-11.5, 2.2, -43.5), 72),        # attacker spawn exit (bus terminal)
+    5: ((-45.2, 1.6, -19.2), (-45.0, 2.4, 20.0), 64),       # A Long sniper lane
+    6: ((1.0, 0.1, -8.0), (-15.0, 90.0, 200.0), 80),        # skyline from the mid courtyard (Namsan tower)
+    7: ((-4.6, 1.6, 29.6), (4.5, 2.2, 33.5), 74),           # pavilion garden (defender side of mid)
+    8: ((44.0, 1.6, -3.5), (41.0, 2.0, 16.0), 72),          # B Long towards the B site choke
 }
 
 if __name__ == "__main__":

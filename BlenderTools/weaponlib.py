@@ -74,9 +74,18 @@ def axis_vec(a):
 
 
 # ----------------------------------------------------------------------------- object creation
+def convexify(bm):
+    """Split concave n-gons into convex pieces (keeps bevel + triangulation robust)."""
+    concave = [f for f in bm.faces if len(f.verts) > 3]
+    if concave:
+        bmesh.ops.connect_verts_concave(bm, faces=concave)
+    return bm
+
+
 def obj(name, bm, mat=None, bevel=0.0, seg=2, angle=35.0, harden=True, recalc=True, smooth_all=False):
     if recalc:
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    convexify(bm)
     me = bpy.data.meshes.new(name)
     bm.to_mesh(me)
     bm.free()
@@ -318,6 +327,79 @@ def loft_y_sub(name, stations, mat=None, bevel=0.0, seg=2, angle=35.0, step=0.02
     return loft_y(name, out, mat, bevel, seg, angle, yfun0, yfun1)
 
 
+def bm_revolve(pts_yr, cx=0.0, cz=0.0, verts=20, axis="Y"):
+    """Revolve a profile [(t, r), ...] around an axis through (cx, cz) (axis 'Y': t = y).
+    Rings with r ~ 0 collapse to a pole; open ends are capped."""
+    bm = bmesh.new()
+    rings = []
+    for t, r in pts_yr:
+        if r < 1e-6:
+            rings.append([bm.verts.new((cx, t, cz))])
+        else:
+            rings.append([bm.verts.new((cx + r * math.cos(2 * math.pi * i / verts), t,
+                                        cz + r * math.sin(2 * math.pi * i / verts))) for i in range(verts)])
+    for a, b in zip(rings[:-1], rings[1:]):
+        if len(a) == 1 and len(b) == 1:
+            continue
+        for i in range(verts):
+            j = (i + 1) % verts
+            if len(a) == 1:
+                bm.faces.new((a[0], b[i], b[j]))
+            elif len(b) == 1:
+                bm.faces.new((a[i], a[j], b[0]))
+            else:
+                bm.faces.new((a[i], a[j], b[j], b[i]))
+    if len(rings[0]) > 1:
+        bm.faces.new(list(reversed(rings[0])))
+    if len(rings[-1]) > 1:
+        bm.faces.new(rings[-1])
+    if axis != "Y":
+        raise ValueError("only Y axis supported")
+    return bm
+
+
+def revolve(name, pts_yr, cx=0.0, cz=0.0, mat=None, verts=20, bevel=0.0, seg=1, angle=35.0):
+    return obj(name, bm_revolve(pts_yr, cx, cz, verts), mat, bevel, seg, angle)
+
+
+def grooved_profile(y0, y1, r, grooves, gw=0.003, gd=0.0018, bore=None, bore_depth=0.02, front_ch=0.002):
+    """(y, r) revolve profile for a grooved can from y0 (rear) to y1 (front, more negative),
+    ring grooves at the given y's, optional front bore (radius) with depth."""
+    pts = [(y0, 0.0), (y0, r - front_ch), (y0 - front_ch, r)]
+    for g in sorted(grooves, reverse=True):
+        pts += [(g + gw / 2, r), (g + gw / 2, r - gd), (g - gw / 2, r - gd), (g - gw / 2, r)]
+    pts += [(y1 + front_ch, r), (y1, r - front_ch)]
+    if bore:
+        pts += [(y1, bore), (y1 + bore_depth, bore), (y1 + bore_depth, 0.0)]
+    else:
+        pts += [(y1, 0.0)]
+    return pts
+
+
+def bm_tube_loft(outer_rings, inner_rings):
+    """Hollow loft: outer + inner rings (same count, same winding), annulus quads at both ends."""
+    bm = bmesh.new()
+    ov = [[bm.verts.new(Vector(p)) for p in r] for r in outer_rings]
+    iv = [[bm.verts.new(Vector(p)) for p in r] for r in inner_rings]
+    n = len(outer_rings[0])
+    for rings, flip in ((ov, False), (iv, True)):
+        for a, b in zip(rings[:-1], rings[1:]):
+            for i in range(n):
+                j = (i + 1) % n
+                q = (a[i], a[j], b[j], b[i])
+                bm.faces.new(tuple(reversed(q)) if flip else q)
+    for o, ii, flip in ((ov[0], iv[0], True), (ov[-1], iv[-1], False)):
+        for i in range(n):
+            j = (i + 1) % n
+            q = (o[i], o[j], ii[j], ii[i])
+            bm.faces.new(tuple(reversed(q)) if flip else q)
+    return bm
+
+
+def tube_loft(name, outer_rings, inner_rings, mat=None, bevel=0.0, seg=2, angle=35.0):
+    return obj(name, bm_tube_loft(outer_rings, inner_rings), mat, bevel, seg, angle)
+
+
 def sweep(name, path, section, mat=None, bevel=0.0, seg=2, side=VX, closed=False, caps=True, angle=35.0,
           miter=True):
     return obj(name, bm_sweep(path, section, side, closed, caps, miter), mat, bevel, seg, angle)
@@ -365,6 +447,11 @@ def cut(ob, bms, op="DIFFERENCE", self_x=None):
         bpy.ops.object.modifier_apply(modifier=m.name)
     bpy.data.objects.remove(c, do_unlink=True)
     me = ob.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    convexify(bm)
+    bm.to_mesh(me)
+    bm.free()
     for p in me.polygons:
         p.use_smooth = True
     me.set_sharp_from_angle(angle=float(ob.get("angle", 35.0)) * D2R)

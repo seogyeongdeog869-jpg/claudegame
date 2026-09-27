@@ -397,6 +397,15 @@ def grille(B, joint, gc, top, phi0, phi1, w0, w1, bars=4, bar_role="trim", nu=4,
                thick=0.0055, nu=nu, nv=1, bevel=0.0, name="ventbar")
 
 
+def waist_ribs(B, z0=1.075, n=5, pitch=0.024, span=(-38, 218), role="trim"):
+    """Android flex ribs around the exposed waist (Spine joint), leaving the armoured front free."""
+    ab = B.gc["abdomen"]
+    for k in range(n):
+        w = z0 + k * pitch
+        B.shell("Spine", ab, role, span[0], span[1], w, w + pitch * 0.45, off=0.0005, thick=0.0045, nu=18, nv=1,
+                bevel=0.0, name="rib")
+
+
 def knee_gc(sx, rx=0.057, ryf=0.070, ryb=0.05, z0=0.445, z1=0.578):
     return GC(z0, z1, rx=rx, ryf=ryf, ryb=ryb, cx=0.10 * sx, cy=-0.004, n=2.4, round0=0.03, round1=0.035)
 
@@ -463,6 +472,7 @@ def jolt(B):
         B.plate("Spine", ab, "armor" if k == 1 else "trim", -140 + 5 * k, -40 - 5 * k,
                 lambda u, w0=w0: w0 - vpt(u, 0.016), lambda u, w0=w0: w0 + 0.047 - vpt(u, 0.016),
                 off=0.003, thick=0.011, dome=0.003, nu=8, nv=1, bevel=0.0035, name="abplate")
+    waist_ribs(B)
     # ---------------------------------------------------------------- belt + pelvis
     belt(B)
     B.plate("Hips", pv, "armor", lambda v: -122 + 16 * (1 - v), lambda v: -58 - 16 * (1 - v), 0.885, 0.995,
@@ -723,6 +733,7 @@ def mist(B):
     for k in range(2):
         B.plate("Spine", ab, "trim", -132, -48, 1.12 + 0.06 * k, 1.168 + 0.06 * k, off=0.003, thick=0.009, dome=0.003,
                 nu=8, nv=1, bevel=0.003, name="abplate")
+    waist_ribs(B, z0=1.07, n=6, pitch=0.022, span=(-44, 224))
     belt(B, 1.0, 1.045, thick=0.012, buckle="trim", buckle_w=0.05)
     B.plate("Hips", pv, "armor", lambda v: -118 + 14 * (1 - v), lambda v: -62 - 14 * (1 - v), 0.89, 0.99, off=0.004,
             thick=0.011, dome=0.004, nu=6, nv=2, bevel=0.004, name="groin")
@@ -916,9 +927,13 @@ def aegis(B):
                      nu=10, nv=4, bevel=0.006, name="kneepad")
         B.shell(ll, kn, "accent", -97, -83, 0.505, 0.517, off=on(kp, -0.001), thick=0.0025, nu=2, nv=1, bevel=0.0,
                 name="kneeled")
-        B.plate(ll, sh, "armor", lambda v: -176 + 20 * (1 - v), lambda v: -4 - 20 * (1 - v), 0.13,
-                lambda u: 0.425 + vpt(u, 0.02), off=0.005, thick=0.019, dome=0.008, nu=12, nv=4, bevel=0.006,
-                seg=2, name="shinguard")
+        sg = B.plate(ll, sh, "armor", lambda v: -176 + 20 * (1 - v), lambda v: -4 - 20 * (1 - v), 0.13,
+                     lambda u: 0.425 + vpt(u, 0.02), off=0.005, thick=0.019, dome=0.008, nu=12, nv=4, bevel=0.006,
+                     seg=2, name="shinguard")
+        B.shell(ll, sh, "trim", -168, -12, 0.268, 0.284, off=on(sg, -0.002), thick=0.006, nu=12, nv=1, bevel=0.002,
+                name="shinband")
+        B.shell(ll, sh, "accent", -96, -84, 0.30, 0.39, off=on(sg, -0.001), thick=0.0025, nu=2, nv=2, bevel=0.0,
+                name="shinline")
         bg = g["boot" + sfx(sx)]
         B.plate(ft, bg, "armor", -8, 188, 0.155, bg.w1 - 0.008, off=0.002, thick=0.012, dome=0.004, nu=10, nv=3,
                 bevel=0.004, name="toecap")
@@ -1089,47 +1104,108 @@ def lineup(quick=False):
                      fov_deg=30, margin=1.0)
 
 
+def _fbx_models(path):
+    """Raw FBX node transforms (what Unity reads): {name: (type, Lcl T, Lcl R, Lcl S)} + GlobalSettings."""
+    import addon_utils
+    for p in addon_utils.paths():
+        if p not in sys.path:
+            sys.path.append(p)
+    from io_scene_fbx import parse_fbx
+    root, _ = parse_fbx.parse(path)
+
+    def props70(elem):
+        out = {}
+        for c in elem.elems:
+            if c.id == b"Properties70":
+                for p in c.elems:
+                    out[p.props[0].decode()] = tuple(p.props[4:])
+        return out
+    models, gs = {}, {}
+    for e in root.elems:
+        if e.id == b"GlobalSettings":
+            gs = props70(e)
+        if e.id == b"Objects":
+            for m in e.elems:
+                if m.id == b"Model":
+                    p = props70(m)
+                    models[m.props[1].split(b"\x00")[0].decode()] = (
+                        m.props[2].decode(), p.get("Lcl Translation", (0, 0, 0)), p.get("Lcl Rotation", (0, 0, 0)),
+                        p.get("Lcl Scaling", (1, 1, 1)))
+    return models, gs
+
+
 def verify():
-    """Re-import each FBX into a fresh scene; compare joint names / world positions / rotations."""
+    """Re-import each FBX into a fresh scene (joint names, parents, world positions, rotation relative to the
+    root), and parse the raw FBX (zero Lcl Rotation, unit scale, exact Y-up local offsets) for every joint."""
     ok = True
     joint_names = {n for n, _, _ in C.JOINTS}
+    positions = {}
     for agent in AGENTS:
         R.reset()
         path = os.path.join(R.MODELS_DIR, "Characters", f"A_{agent}.fbx")
+        errs = []
+        # ---- raw FBX
+        models, gs = _fbx_models(path)
+        if gs.get("UpAxis", [None])[0] != 1:
+            errs.append(f"FBX UpAxis {gs.get('UpAxis')}")
+        for name, parent, pos in C.JOINTS:
+            if name not in models:
+                errs.append(f"{name} missing in FBX")
+                continue
+            kind, t, r, s = models[name]
+            d = Vector(pos) - (JPOS[parent] if parent else Vector((0, 0, 0)))
+            exp = Vector((d.x, d.z, -d.y))            # Blender -> FBX Y-up (x, z, -y)
+            if (Vector(t) - exp).length > 1e-4:
+                errs.append(f"{name} FBX Lcl T {tuple(round(v, 4) for v in t)} != {tuple(round(v, 4) for v in exp)}")
+            if max(abs(v) for v in r) > 1e-3 or max(abs(v - 1) for v in s) > 1e-4:
+                errs.append(f"{name} FBX Lcl R {r} S {s}")
+        for name, (kind, t, r, s) in models.items():
+            if kind == "Mesh" and (max(abs(v) for v in t) > 1e-5 or max(abs(v) for v in r) > 1e-3):
+                errs.append(f"mesh {name} not at identity under its joint: T {t} R {r}")
+        # ---- Blender re-import
         bpy.ops.import_scene.fbx(filepath=path)
         bpy.context.view_layer.update()
         objs = {o.name: o for o in bpy.context.scene.objects}
         root = objs.get(f"A_{agent}")
-        errs = []
         if root is None or root.type != "EMPTY":
             errs.append("root missing")
+            continue
+        rinv = root.matrix_world.inverted()
+        positions[agent] = {}
         for name, parent, pos in C.JOINTS:
             o = objs.get(name)
             if o is None:
                 errs.append(f"{name} missing")
                 continue
-            if o.type != "EMPTY":
-                errs.append(f"{name} not an empty")
             exp_parent = parent or f"A_{agent}"
             if o.parent is None or o.parent.name != exp_parent:
                 errs.append(f"{name} parent {o.parent.name if o.parent else None} != {exp_parent}")
             wp = o.matrix_world.translation
+            positions[agent][name] = tuple(round(v, 4) for v in wp)
             if (wp - Vector(pos)).length > 1e-4:
                 errs.append(f"{name} at {tuple(round(v, 4) for v in wp)} != {pos}")
-            rot = o.matrix_world.to_euler()
-            if max(abs(r) for r in rot) > 1e-4:
-                errs.append(f"{name} rotated {tuple(round(math.degrees(r), 3) for r in rot)}")
+            rel = (rinv @ o.matrix_world).to_euler()
+            if max(abs(v) for v in rel) > 1e-4:
+                errs.append(f"{name} rotated relative to root {tuple(round(math.degrees(v), 3) for v in rel)}")
         meshes = [o for o in objs.values() if o.type == "MESH"]
         bad_parent = [m.name for m in meshes if m.parent is None or m.parent.name not in joint_names]
         tris = sum(sum(len(p.vertices) - 2 for p in m.data.polygons) for m in meshes)
         mats = sorted({s.material.name for m in meshes for s in m.material_slots if s.material})
-        print(f"[verify] A_{agent}: {len(meshes)} meshes, {tris} tris, materials {mats}")
+        print(f"[verify] A_{agent}: {len(meshes)} meshes, {tris} tris, materials {mats}, "
+              f"uv={all(len(m.data.uv_layers) for m in meshes)} custom_normals={all(m.data.has_custom_normals for m in meshes)}")
         if bad_parent:
             errs.append(f"meshes not under a joint: {bad_parent}")
         for e in errs:
             print("   ERROR", e)
         ok = ok and not errs
     print("[verify]", "ALL OK" if ok else "FAILED")
+    if positions:
+        ref = positions[AGENTS[0]]
+        same = all(positions[a] == ref for a in positions)
+        print(f"[verify] joint world positions after re-import (Blender xyz; identical for all agents: {same}):")
+        for name, _, _ in C.JOINTS:
+            b = ref[name]
+            print(f"   {name:11s} blender {b}   unity {(-b[0] + 0.0, b[2], -b[1] + 0.0)}")
     return ok
 
 

@@ -318,7 +318,7 @@ def t_wood():
     g = noise(75, 1, 40, 1.2, ax=0.08, ay=1.0)
     g2 = noise(76, 4, 120, 0.9, ax=0.1, ay=1.0)
     grain = 0.5 + 0.5 * np.sin(2 * np.pi * ((ly / ch) * 5.0 + 1.4 * g + pv[pid] * 7))
-    base = np.array([0.60, 0.42, 0.27])
+    base = np.array([0.86, 0.68, 0.47])
     tone = 0.88 + 0.22 * pv[pid] + 0.04 * noise(77, 1, 8, 1.5)
     v = tone * (1.0 - 0.16 * grain + 0.05 * g2)
     v += 0.08 * (1 - bevel) * inside
@@ -330,7 +330,7 @@ def t_wood():
             nx = ((XX - jj - ofs + N / 2) % N) - N / 2
             for ny0 in (-ch * 0.25, ch * 0.25):
                 nail = np.maximum(nail, 1 - smoothstep(2.0, 4.0, np.sqrt(nx ** 2 + (ly - ny0) ** 2)))
-    gapcol = np.array([0.16, 0.11, 0.08])
+    gapcol = np.array([0.30, 0.22, 0.16])
     alb = mix(gapcol, alb, inside)
     alb = mix(alb, np.array([0.30, 0.28, 0.26]), nail * 0.8)
     h = 0.006 * bevel + 0.0006 * grain * inside + 0.0004 * g2 - 0.001 * nail

@@ -12,6 +12,7 @@ import math
 import os
 import random
 import sys
+import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -182,7 +183,7 @@ def build_talon():
                                (-0.600, W.sec_rect(0.033, B - 0.017, B + 0.017, 0.009, 0.009))], GM, bevel=0.0016, seg=1)
     cuts = W.slots_x([-0.531, -0.550, -0.569], B - 0.0115, B + 0.0115, 0.06, w=0.0085)
     cuts.append(W.bm_cyl(0.0068, 0.04, 14, axis="Y", center=(0, -0.60, B)))
-    cuts += [W.bm_box((0.013, 0.008, 0.02), W.mrot(loc=(0, y, B + 0.02))) for y in (-0.541, -0.56)]
+    cuts += [W.bm_box((0.013, 0.008, 0.014), W.mrot(loc=(0, y, B + 0.0205))) for y in (-0.541, -0.56)]
     W.cut(brake, cuts)
     k.add(brake)
     col = W.sec_rect(0.034, B - 0.018, B + 0.018, 0.009, 0.009)
@@ -309,26 +310,22 @@ def build_wraith():
 
     # ---- integrated suppressor (gunmetal) with glow rings + fluting
     sup_r = 0.0235
-    sup = W.cyl("Suppressor", sup_r, 0.29, (0, -0.505, B), "Y", GM, verts=20, bevel=0.002, seg=2)
-    cuts = []
-    for y in (-0.44, -0.47, -0.50, -0.53, -0.56, -0.59):
-        cuts.append(W.bm_groove(sup_r - 0.0018, sup_r + 0.01, 0.0032, (0, y, B)))
-    cuts.append(W.bm_cyl(0.0065, 0.04, 14, axis="Y", center=(0, -0.65, B)))
-    W.cut(sup, cuts)
-    k.add(sup)
-    k.add(W.cyl("SupCap", sup_r + 0.0012, 0.022, (0, -0.638, B), "Y", OW, verts=20, bevel=0.002, seg=2))
-    W.cut(k.roles["Body"][-1], [W.bm_cyl(0.0068, 0.04, 14, axis="Y", center=(0, -0.65, B))])
-    k.add(W.cyl("SupGlow", sup_r + 0.0006, 0.004, (0, -0.618, B), "Y", GL, verts=20), "Accent")
-    k.add(W.cyl("SupGlow2", sup_r + 0.0006, 0.004, (0, -0.402, B), "Y", GL, verts=20), "Accent")
+    k.add(W.revolve("Suppressor", W.grooved_profile(-0.36, -0.627, sup_r, (-0.44, -0.47, -0.50, -0.53, -0.56, -0.59),
+                                                     gw=0.0034, gd=0.0022), 0.0, B, GM, verts=20, bevel=0.0009, seg=1))
+    k.add(W.revolve("SupCap", [(-0.626, 0.0), (-0.626, sup_r + 0.0006), (-0.630, sup_r + 0.0014), (-0.645, sup_r + 0.0014),
+                               (-0.650, sup_r - 0.001), (-0.650, 0.0068), (-0.630, 0.0068), (-0.630, 0.0)],
+                    0.0, B, OW, verts=20, bevel=0.0012, seg=1))
+    k.add(W.ring_y_tube("SupGlow", sup_r + 0.0006, sup_r - 0.002, 0.004, (0, -0.618, B), GL), "Accent")
+    k.add(W.ring_y_tube("SupGlow2", sup_r + 0.0006, sup_r - 0.002, 0.004, (0, -0.402, B), GL), "Accent")
 
     # ---- holographic sight (on the rail): gunmetal base, off-white angled hood, glass, cyan reticle
     k.add(W.profile("HoloBase", [(-0.010, 0.079), (-0.092, 0.079), (-0.096, 0.088), (-0.006, 0.088)], 0.032,
                     mat=GM, bevel=0.0015, seg=1, chamfer=0.0015))
-    hood = W.loft_y("HoloHood", [(-0.020, W.sec_rect(0.036, 0.086, 0.124, 0.010, 0.003)),
-                                 (-0.086, W.sec_rect(0.036, 0.086, 0.128, 0.012, 0.003))], OW, bevel=0.002, seg=2,
-                    yfun1=lambda x, z: -(z - 0.086) * 0.25)
-    W.cut(hood, [W.bm_box((0.027, 0.12, 0.026), W.mrot(loc=(0, -0.05, 0.1045)))])
-    k.add(hood)
+    shear = lambda x, z: -(z - 0.086) * 0.25
+    win = W.sec_rect(0.027, 0.0915, 0.1175, 0.004, 0.004)
+    k.add(W.tube_loft("HoloHood", [W.ring_y(W.sec_rect(0.036, 0.086, 0.124, 0.010, 0.003), -0.020),
+                                   W.ring_y(W.sec_rect(0.036, 0.086, 0.128, 0.012, 0.003), -0.086, shear)],
+                      [W.ring_y(win, -0.020), W.ring_y(win, -0.086, shear)], OW, bevel=0.0018, seg=2))
     k.add(W.box("HoloGlassR", (0.027, 0.0016, 0.026), (0, -0.028, 0.1045), m_glass()))
     k.add(W.box("HoloGlassF", (0.027, 0.0016, 0.026), (0, -0.078, 0.1045), m_glass()))
     k.add(W.cyl("HoloDot", 0.0013, 0.001, (0, -0.0772, 0.1045), "Y", GL, verts=10), "Accent")
@@ -415,9 +412,9 @@ def build_longshot():
 
     # ---- Bolt (origin on the bolt axis): bolt body visible in the port + handle + knob
     bolt_y = 0.03
-    k.add(W.cyl("BoltBody", 0.0125, 0.075, (0, -0.012, B), "Y", m_steel(), verts=16, bevel=0.001, seg=1), "Bolt")
+    k.add(W.cyl("BoltBody", 0.0125, 0.075, (0, -0.012, B), "Y", GM, verts=16, bevel=0.001, seg=1), "Bolt")
     k.add(W.sweep("BoltArm", [(-0.010, bolt_y, B), (-0.030, bolt_y + 0.004, B - 0.006), (-0.040, bolt_y + 0.010, B - 0.017)],
-                  W.sec_circle(0.0042, 8), m_steel(), bevel=0.0, side=W.VY), "Bolt")
+                  W.sec_circle(0.0042, 8), GM, bevel=0.0, side=W.VY), "Bolt")
     k.add(W.sphere("BoltKnob", 0.0115, (-0.045, bolt_y + 0.013, B - 0.024), PO, seg=14, rings=8, scale=(1, 1, 1.1)), "Bolt")
     k.pivot("Bolt", (0, bolt_y, B))
 
@@ -445,7 +442,7 @@ def build_longshot():
     k.add(W.cyl("BipodPivot", 0.006, 0.036, (0, -0.42, -0.015), "X", GM, verts=12, bevel=0.001, seg=1))
     for s_ in (1, -1):
         k.add(W.cyl(f"Leg{s_}", 0.0056, 0.2, (s_ * 0.0115, -0.53, -0.009), "Y", GM, verts=10, bevel=0.0008, seg=1))
-        k.add(W.cyl(f"LegIn{s_}", 0.0042, 0.07, (s_ * 0.0115, -0.655, -0.009), "Y", m_steel(), verts=10, bevel=0.0006, seg=1))
+        k.add(W.cyl(f"LegIn{s_}", 0.0042, 0.07, (s_ * 0.0115, -0.655, -0.009), "Y", GM, verts=10, bevel=0.0006, seg=1))
         k.add(W.box(f"Foot{s_}", (0.012, 0.016, 0.012), (s_ * 0.0115, -0.694, -0.011), PO, bevel=0.002, seg=2))
     k.add(W.box("LegClip", (0.034, 0.01, 0.01), (0, -0.60, -0.004), GM, bevel=0.0015, seg=1))
 
@@ -459,7 +456,7 @@ def build_longshot():
     k.add(W.profile("Cheek", [(0.168, 0.058), (0.182, 0.074), (0.302, 0.074), (0.312, 0.058)], 0.032, mat=GM,
                     bevel=0.002, seg=2, chamfer=0.002))
     for y in (0.20, 0.28):
-        k.add(W.cyl(f"CheekPost{y}", 0.0045, 0.014, (0, y, 0.053), "Z", m_steel(), verts=10))
+        k.add(W.cyl(f"CheekPost{y}", 0.0045, 0.014, (0, y, 0.053), "Z", GM, verts=10))
     k.add(W.box("CheekGlow", (0.0328, 0.1, 0.0022), (0, 0.242, 0.0665), GL), "Accent")
     k.add(W.profile("ButtPad", [(0.346, 0.050), (0.364, 0.048), (0.366, -0.100), (0.346, -0.108)], 0.04,
                     mat=PO, bevel=0.003, seg=2, chamfer=0.002))
@@ -571,20 +568,20 @@ def build_hornet():
     k.pivot("Slide", (-0.0142, -0.036, 0.042))
     # ---- suppressor (thick) with ring grooves + glow ring
     sr = 0.0225
-    sup = W.cyl("Suppressor", sr, 0.16, (0, -0.27, B), "Y", GM, verts=20, bevel=0.002, seg=2)
-    W.cut(sup, [W.bm_groove(sr - 0.0018, sr + 0.01, 0.003, (0, y, B)) for y in (-0.232, -0.25, -0.268, -0.286, -0.304)]
-          + [W.bm_cyl(0.006, 0.04, 12, axis="Y", center=(0, -0.35, B))])
-    k.add(sup)
+    k.add(W.revolve("Suppressor", W.grooved_profile(-0.19, -0.336, sr, (-0.232, -0.25, -0.268, -0.286, -0.304),
+                                                     gw=0.0032, gd=0.002), 0.0, B, GM, verts=20, bevel=0.0009, seg=1))
     k.add(W.cyl("SupCollar", sr + 0.002, 0.018, (0, -0.199, B), "Y", PO, verts=20, bevel=0.0015, seg=1))
-    k.add(W.cyl("SupGlow", sr + 0.0006, 0.004, (0, -0.325, B), "Y", GL, verts=20), "Accent")
-    k.add(W.cyl("SupCap", sr + 0.001, 0.012, (0, -0.343, B), "Y", PA, verts=20, bevel=0.0015, seg=1))
-    W.cut(k.roles["Body"][-1], [W.bm_cyl(0.006, 0.04, 12, axis="Y", center=(0, -0.35, B))])
+    k.add(W.ring_y_tube("SupGlow", sr + 0.0006, sr - 0.002, 0.004, (0, -0.325, B), GL), "Accent")
+    k.add(W.revolve("SupCap", [(-0.335, 0.0), (-0.335, sr + 0.0004), (-0.338, sr + 0.0012), (-0.346, sr + 0.0012),
+                               (-0.350, sr - 0.0015), (-0.350, 0.006), (-0.334, 0.006), (-0.334, 0.0)],
+                    0.0, B, PA, verts=20, bevel=0.0012, seg=1))
     # ---- mini reflex sight
     k.add(W.box("RDBase", (0.022, 0.034, 0.008), (0, -0.035, 0.071), GM, bevel=0.0015, seg=1))
-    hood = W.profile("RDHood", [(-0.022, 0.074), (-0.050, 0.074), (-0.050, 0.098), (-0.043, 0.103), (-0.036, 0.103)],
-                     0.024, mat=PO, bevel=0.0015, seg=1, chamfer=0.0012)
-    W.cut(hood, [W.bm_box((0.018, 0.08, 0.018), W.mrot(loc=(0, -0.04, 0.0885)))])
-    k.add(hood)
+    rd_out = W.sec_rect(0.024, 0.074, 0.103, 0.006, 0.002)
+    rd_in = W.sec_rect(0.018, 0.0795, 0.0975, 0.003, 0.003)
+    k.add(W.tube_loft("RDHood", [W.ring_y(rd_out, -0.022), W.ring_y(rd_out, -0.050, lambda x, z: (z - 0.074) * 0.3)],
+                      [W.ring_y(rd_in, -0.022), W.ring_y(rd_in, -0.050, lambda x, z: (z - 0.074) * 0.3)], PO,
+                      bevel=0.0012, seg=1))
     k.add(W.box("RDGlass", (0.018, 0.0014, 0.017), (0, -0.046, 0.0885), m_glass(), rot=(-12, 0, 0)))
     k.add(W.cyl("RDDot", 0.0011, 0.001, (0, -0.0452, 0.0885), "Y", GL, verts=10), "Accent")
     k.add(W.box("RDBtn", (0.004, 0.006, 0.004), (0.0125, -0.03, 0.079), PA, bevel=0.0008, seg=1))
@@ -662,14 +659,14 @@ def build_breaker():
         k.add(W.profile(f"ShroudStripe{s_}", [(-0.19, 0.030), (-0.40, 0.030), (-0.40, 0.038), (-0.19, 0.038)], 0.004,
                         x0=s_ * 0.0255, mat=PA, bevel=0.001, seg=1))
     # ---- wide muzzle device (crenellated)
-    mz = W.loft_y("MuzzleDevice", [(-0.404, W.sec_circle(0.024, 20, 0, B)), (-0.430, W.sec_circle(0.030, 20, 0, B)),
-                             (-0.492, W.sec_circle(0.031, 20, 0, B)), (-0.500, W.sec_circle(0.029, 20, 0, B))],
-                  GM, bevel=0.0018, seg=1)
-    cuts = [W.bm_cyl(0.0205, 0.2, 20, axis="Y", center=(0, -0.5, B))]
+    mz = W.revolve("MuzzleDevice", [(-0.404, 0.0165), (-0.404, 0.024), (-0.430, 0.030), (-0.492, 0.031), (-0.500, 0.029),
+                                     (-0.500, 0.0205), (-0.470, 0.0205), (-0.470, 0.0165)], 0.0, B, GM, verts=20,
+                   bevel=0.0012, seg=1)
+    cuts = []
     for a in range(0, 360, 60):
-        M = Matrix.Translation((0, -0.495, B)) @ Matrix.Rotation(a * D2R, 4, "Y")
-        cuts.append(W.bm_box((0.014, 0.02, 0.08), M))
-    cuts += W.slots_x([-0.448, -0.468], B - 0.012, B + 0.012, 0.09, w=0.012)
+        M = Matrix.Translation((0, -0.495, B)) @ Matrix.Rotation((a + 30) * D2R, 4, "Y")
+        cuts.append(W.bm_box((0.012, 0.016, 0.08), M))
+    cuts += W.slots_x([-0.448], B - 0.011, B + 0.011, 0.09, w=0.014)
     W.cut(mz, cuts)
     k.add(mz)
     k.add(W.ring_y_tube("MuzzleGlow", 0.0306, 0.024, 0.004, (0, -0.426, B), GL), "Accent")
@@ -1301,26 +1298,71 @@ def build_forearm(M, side=-1):
               W.ring_y(W.sec_super(hw + 0.0025, hd + 0.0025, 16, 2.4), y + 0.003),
               W.ring_y(W.sec_super(hw + 0.0008, hd + 0.0008, 16, 2.4), y + 0.008)]
         parts.append(W.loft(f"Fold{y}", fr, M["sleeve"], angle=40.0))
-    # bracer: elliptic partial shell over the top / outer side
+    # bracer: two elliptic partial-shell plates over the top / outer side (segmented armor)
     c0, c1 = (35.0, 185.0) if side < 0 else (-5.0, 145.0)
-    rings = []
-    for y, rx, rz in ((0.032, 0.0265, 0.0305), (0.04, 0.0275, 0.0315), (0.19, 0.0345, 0.0355), (0.2, 0.0335, 0.0345)):
-        pts = []
-        n = 10
-        for i in range(n + 1):
-            t = (c0 + (c1 - c0) * i / n) * D2R
-            pts.append(Vector(((rx + 0.0055) * math.cos(t), y, (rz + 0.0055) * math.sin(t))))
-        for i in range(n, -1, -1):
-            t = (c0 + (c1 - c0) * i / n) * D2R
-            pts.append(Vector(((rx + 0.0005) * math.cos(t), y, (rz + 0.0005) * math.sin(t))))
-        rings.append(pts)
-    parts.append(W.loft("Bracer", rings, M["armor"], bevel=0.0018, seg=1, angle=40.0))
-    # emissive accent line along the bracer top
     tm = (100.0 if side < 0 else 80.0) * D2R
-    p0 = Vector(((0.0275 + 0.0062) * math.cos(tm), 0.05, (0.0315 + 0.0062) * math.sin(tm)))
-    p1 = Vector(((0.0345 + 0.0062) * math.cos(tm), 0.18, (0.0355 + 0.0062) * math.sin(tm)))
-    parts.append(W.sweep("AccentLine", [p0, p1], [(-0.0014, -0.0008), (0.0014, -0.0008), (0.0014, 0.0008), (-0.0014, 0.0008)],
-                         M["accent"], side=Vector((math.sin(tm), 0, -math.cos(tm)))))
+
+    def sleeve_r(y):
+        # sleeve half-sizes (hw, hd) at y (matches the sleeve loft stations)
+        pts = [(-0.006, 0.0215, 0.0265), (0.03, 0.0235, 0.0285), (0.09, 0.0275, 0.0305), (0.16, 0.0325, 0.0325),
+               (0.25, 0.0355, 0.0345), (0.32, 0.036, 0.035)]
+        for (ya, wa, da), (yb, wb, db) in zip(pts[:-1], pts[1:]):
+            if ya <= y <= yb:
+                f = (y - ya) / (yb - ya)
+                return wa + (wb - wa) * f, da + (db - da) * f
+        return pts[-1][1], pts[-1][2]
+
+    def plate(nm, y0, y1, lift=0.0005, th=0.005):
+        rings = []
+        for y, inset in ((y0, 0.0012), (y0 + 0.004, 0.0), (y1 - 0.004, 0.0), (y1, 0.0012)):
+            rx, rz = sleeve_r(y)
+            pts = []
+            n = 10
+            for i in range(n + 1):
+                t = (c0 + (c1 - c0) * i / n) * D2R
+                pts.append(Vector(((rx + lift + th - inset) * math.cos(t), y, (rz + lift + th - inset) * math.sin(t))))
+            for i in range(n, -1, -1):
+                t = (c0 + (c1 - c0) * i / n) * D2R
+                pts.append(Vector(((rx + lift) * math.cos(t), y, (rz + lift) * math.sin(t))))
+            rings.append(pts)
+        parts.append(W.loft(nm, rings, M["armor"], bevel=0.0014, seg=1, angle=40.0))
+        # accent line on the plate top
+        ya, yb = y0 + 0.012, y1 - 0.012
+        ra, rb = sleeve_r(ya), sleeve_r(yb)
+        p0 = Vector(((ra[0] + lift + th + 0.0003) * math.cos(tm), ya, (ra[1] + lift + th + 0.0003) * math.sin(tm)))
+        p1 = Vector(((rb[0] + lift + th + 0.0003) * math.cos(tm), yb, (rb[1] + lift + th + 0.0003) * math.sin(tm)))
+        parts.append(W.sweep(nm + "Line", [p0, p1], [(-0.0014, -0.0008), (0.0014, -0.0008), (0.0014, 0.0008), (-0.0014, 0.0008)],
+                             M["accent"], side=Vector((math.sin(tm), 0, -math.cos(tm)))))
+        # two screws near the plate ends (outer side)
+        for yy in (y0 + 0.008, y1 - 0.008):
+            rx, rz = sleeve_r(yy)
+            ts = (c0 + (c1 - c0) * 0.82) * D2R
+            pos = Vector(((rx + lift + th) * math.cos(ts), yy, (rz + lift + th) * math.sin(ts)))
+            parts.append(W.screw(f"{nm}Screw{yy}", pos, Vector((math.cos(ts), 0, math.sin(ts))), 0.0019, mat=M["glove"]))
+    plate("BracerA", 0.034, 0.112)
+    plate("BracerB", 0.118, 0.198)
+    # wrist device on the inner side (glowing screen)
+    ti = (-8.0 if side < 0 else 188.0) * D2R
+    rx, rz = sleeve_r(0.07)
+    nrm = Vector((math.cos(ti), 0, math.sin(ti)))
+    ctr = Vector((rx * math.cos(ti), 0.07, rz * math.sin(ti))) + nrm * 0.004
+    Md = W.frame(ctr, y=W.VY, z=nrm)
+    parts.append(W.obj("Device", W.xform(W.bm_box((0.02, 0.04, 0.008)), Md), M["armor"], bevel=0.0015, seg=1))
+    Ms = W.frame(ctr + nrm * 0.0041, y=W.VY, z=nrm)
+    parts.append(W.obj("DeviceScreen", W.xform(W.bm_box((0.013, 0.026, 0.0008)), Ms), M["accent"]))
+    # strap with buckle between bracer and elbow band
+    for y in (0.222,):
+        rx, rz = sleeve_r(y)
+        strap = [W.ring_y(W.sec_super(rx + 0.0006, rz + 0.0006, 16, 2.4), y - 0.007),
+                 W.ring_y(W.sec_super(rx + 0.0022, rz + 0.0022, 16, 2.4), y - 0.006),
+                 W.ring_y(W.sec_super(rx + 0.0022, rz + 0.0022, 16, 2.4), y + 0.006),
+                 W.ring_y(W.sec_super(rx + 0.0006, rz + 0.0006, 16, 2.4), y + 0.007)]
+        parts.append(W.loft("Strap", strap, M["glove"], angle=40.0))
+        tb = (150.0 if side < 0 else 30.0) * D2R
+        nb = Vector((math.cos(tb), 0, math.sin(tb)))
+        pb = Vector(((rx + 0.003) * math.cos(tb), y, (rz + 0.003) * math.sin(tb)))
+        parts.append(W.obj("Buckle", W.xform(W.bm_box((0.014, 0.018, 0.004)), W.frame(pb, y=W.VY, z=nb)), M["armor"],
+                           bevel=0.001, seg=1))
     # elbow band
     band = [W.ring_y(W.sec_super(0.0365, 0.0355, 16, 2.4), y) for y in (0.262, 0.266, 0.292, 0.296)]
     band[0] = W.ring_y(W.sec_super(0.0360, 0.0350, 16, 2.4), 0.262)
@@ -1488,7 +1530,7 @@ FIREARMS = ["W_Dart", "W_Warden", "W_Hornet", "W_Breaker", "W_Talon", "W_Wraith"
 LINEUP = ["W_Knife", "W_Dart", "W_Warden", "W_Hornet", "W_Breaker", "W_Talon", "W_Wraith", "W_Longshot"]
 DISPLAY = {"W_Knife": "KNIFE", "W_Dart": "DART", "W_Warden": "WARDEN", "W_Hornet": "HORNET", "W_Breaker": "BREAKER",
            "W_Talon": "TALON", "W_Wraith": "WRAITH", "W_Longshot": "LONGSHOT"}
-SCRATCH = os.environ.get("RL_SCRATCH", os.path.join(HERE, "previews"))
+SCRATCH = os.environ.get("RL_SCRATCH") or os.path.join(tempfile.gettempdir(), "riftline_weapons_tmp")
 
 
 def build_one(name, builder):
@@ -1551,7 +1593,7 @@ def render_lineup(quick=False):
     R.reset()
     setup_world()
     cols = [["W_Longshot", "W_Wraith", "W_Talon", "W_Breaker"], ["W_Hornet", "W_Warden", "W_Dart", "W_Knife"]]
-    col_x = [0.0, 1.30]          # column offsets along -Y (world)
+    col_x = [0.0, 1.14]          # column offsets along -Y (world)
     row_h = 0.34
     labels = []
     for ci, col in enumerate(cols):
@@ -1616,7 +1658,7 @@ def render_fp_fit(quick=False, gun_name="W_Talon", out_name="weapons_fp_fit"):
     smp = 16 if quick else 64
     lh = gun.markers["LeftHand"]
     views = [  # (camera, target, fov, size)
-        ("main", (-0.95, 0.40, 0.52), (0.0, lh.y * 0.45, -0.05), 42, (1280, 480)),
+        ("main", (-1.06, 0.44, 0.58), (0.0, lh.y * 0.42, -0.05), 43, (1280, 480)),
         ("right", (-0.42, 0.06, 0.02), (0.0, -0.012, -0.045), 34, (428, 320)),
         ("left", (-0.34, lh.y + 0.12, -0.20), (0.0, lh.y, 0.005), 36, (426, 320)),
         ("eye", (0.11, 0.33, 0.13), (0.03, -0.60, -0.06), 70, (426, 320)),
@@ -1644,6 +1686,11 @@ def render_fp_fit(quick=False, gun_name="W_Talon", out_name="weapons_fp_fit"):
     dr.line([(854, 480), (854, 800)], fill=(40, 44, 52), width=2)
     path = os.path.join(R.PREVIEW_DIR, out_name + ".png")
     out.save(path)
+    for nm, *_ in views:
+        try:
+            os.remove(os.path.join(SCRATCH, f"_fpfit_{nm}.png"))
+        except OSError:
+            pass
     return path
 
 

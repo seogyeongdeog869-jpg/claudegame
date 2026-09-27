@@ -1,0 +1,2618 @@
+{
+ "materials": [
+  {
+   "name": "M_Map_ACUnit",
+   "color": [
+    0.8941,
+    0.8941,
+    0.8784,
+    1.0
+   ],
+   "metallic": 0.2,
+   "smoothness": 0.5,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_Asphalt",
+   "color": [
+    0.902,
+    0.902,
+    0.9176,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.08,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": "T_Asphalt_A",
+   "normal": "T_Asphalt_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_AwningBlue",
+   "color": [
+    0.2275,
+    0.4,
+    0.651,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.2,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_AwningGreen",
+   "color": [
+    0.2902,
+    0.5882,
+    0.4157,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.2,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_AwningRed",
+   "color": [
+    0.7686,
+    0.2588,
+    0.2275,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.2,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_AwningYellow",
+   "color": [
+    0.8863,
+    0.6824,
+    0.2431,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.2,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_Bark",
+   "color": [
+    0.3569,
+    0.2745,
+    0.2157,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.1,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_Billboard",
+   "color": [
+    1.0,
+    0.2902,
+    0.6275,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.4,
+   "emission": [
+    1.0,
+    0.1804,
+    0.5333
+   ],
+   "emissionIntensity": 3.5,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_BillboardAmber",
+   "color": [
+    1.0,
+    0.7216,
+    0.2902,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.4,
+   "emission": [
+    1.0,
+    0.6039,
+    0.1255
+   ],
+   "emissionIntensity": 3.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_BillboardCyan",
+   "color": [
+    0.251,
+    0.9098,
+    1.0,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.4,
+   "emission": [
+    0.0,
+    0.8471,
+    0.9412
+   ],
+   "emissionIntensity": 3.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_Brick",
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.15,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": "T_Brick_A",
+   "normal": "T_Brick_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_BrickDark",
+   "color": [
+    0.651,
+    0.5804,
+    0.5569,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.15,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": "T_Brick_A",
+   "normal": "T_Brick_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_Bulb",
+   "color": [
+    1.0,
+    0.9059,
+    0.7216,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.4,
+   "emission": [
+    1.0,
+    0.7843,
+    0.4392
+   ],
+   "emissionIntensity": 8.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_BusGreen",
+   "color": [
+    0.2392,
+    0.6314,
+    0.3725,
+    1.0
+   ],
+   "metallic": 0.2,
+   "smoothness": 0.6,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_Cable",
+   "color": [
+    0.1098,
+    0.1176,
+    0.1333,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.4,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_Cardboard",
+   "color": [
+    0.7686,
+    0.6039,
+    0.4157,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.1,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_Chrome",
+   "color": [
+    0.7882,
+    0.8039,
+    0.8235,
+    1.0
+   ],
+   "metallic": 0.9,
+   "smoothness": 0.75,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_Concrete",
+   "color": [
+    0.8118,
+    0.7922,
+    0.7608,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.1,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": "T_Concrete_A",
+   "normal": "T_Concrete_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_ConcreteDark",
+   "color": [
+    0.5569,
+    0.5451,
+    0.5294,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.1,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": "T_Concrete_A",
+   "normal": "T_Concrete_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_ContainerBlue",
+   "color": [
+    0.2275,
+    0.4078,
+    0.5961,
+    1.0
+   ],
+   "metallic": 0.3,
+   "smoothness": 0.45,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": "T_Corrugated_A",
+   "normal": "T_Corrugated_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_ContainerGreen",
+   "color": [
+    0.3059,
+    0.4941,
+    0.3608,
+    1.0
+   ],
+   "metallic": 0.3,
+   "smoothness": 0.45,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": "T_Corrugated_A",
+   "normal": "T_Corrugated_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_ContainerOrange",
+   "color": [
+    0.8235,
+    0.4863,
+    0.2118,
+    1.0
+   ],
+   "metallic": 0.3,
+   "smoothness": 0.45,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": "T_Corrugated_A",
+   "normal": "T_Corrugated_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_ContainerRed",
+   "color": [
+    0.698,
+    0.298,
+    0.2353,
+    1.0
+   ],
+   "metallic": 0.3,
+   "smoothness": 0.45,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": "T_Corrugated_A",
+   "normal": "T_Corrugated_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_Crate",
+   "color": [
+    1.0,
+    0.9412,
+    0.8235,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.25,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": "T_Wood_A",
+   "normal": "T_Wood_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_CrateGreen",
+   "color": [
+    0.3686,
+    0.4784,
+    0.3451,
+    1.0
+   ],
+   "metallic": 0.3,
+   "smoothness": 0.4,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": "T_Metal_A",
+   "normal": "T_Metal_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_Curb",
+   "color": [
+    0.8118,
+    0.7922,
+    0.7529,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.15,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": "T_Stone_A",
+   "normal": "T_Stone_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_Dancheong",
+   "color": [
+    0.2471,
+    0.549,
+    0.4902,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.4,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_Film",
+   "color": [
+    0.8627,
+    0.8863,
+    0.902,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.75,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_FloorA",
+   "color": [
+    0.9686,
+    0.902,
+    0.7961,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.2,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": "T_Tile_A",
+   "normal": "T_Tile_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_FloorB",
+   "color": [
+    0.8863,
+    0.9137,
+    0.9333,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.15,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": "T_ConcreteFloor_A",
+   "normal": "T_ConcreteFloor_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_FloorConcrete",
+   "color": [
+    0.8627,
+    0.8549,
+    0.8314,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.1,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": "T_ConcreteFloor_A",
+   "normal": "T_ConcreteFloor_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_FloorGrate",
+   "color": [
+    0.7647,
+    0.7922,
+    0.8235,
+    1.0
+   ],
+   "metallic": 0.6,
+   "smoothness": 0.55,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": "T_Grate_A",
+   "normal": "T_Grate_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_FloorMid",
+   "color": [
+    0.9373,
+    0.8784,
+    0.9176,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.2,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": "T_Tile_A",
+   "normal": "T_Tile_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_FloorStone",
+   "color": [
+    0.9137,
+    0.8941,
+    0.8588,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.15,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": "T_Stone_A",
+   "normal": "T_Stone_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_FloorWood",
+   "color": [
+    0.851,
+    0.7059,
+    0.549,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.25,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": "T_Wood_A",
+   "normal": "T_Wood_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_Foliage",
+   "color": [
+    0.3725,
+    0.549,
+    0.2471,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.15,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_Foliage2",
+   "color": [
+    0.4824,
+    0.6353,
+    0.298,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.15,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_Generator",
+   "color": [
+    0.549,
+    0.5882,
+    0.6196,
+    1.0
+   ],
+   "metallic": 0.4,
+   "smoothness": 0.5,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": "T_Metal_A",
+   "normal": "T_Metal_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_Giwa",
+   "color": [
+    0.4196,
+    0.4431,
+    0.4863,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.3,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": "T_Roof_A",
+   "normal": "T_Roof_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_Glass",
+   "color": [
+    0.2,
+    0.2784,
+    0.3529,
+    1.0
+   ],
+   "metallic": 0.2,
+   "smoothness": 0.92,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_GlassClear",
+   "color": [
+    0.6196,
+    0.7686,
+    0.8471,
+    0.35
+   ],
+   "metallic": 0.2,
+   "smoothness": 0.95,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": true,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_Gravel",
+   "color": [
+    0.949,
+    0.9333,
+    0.902,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.05,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": "T_Gravel_A",
+   "normal": "T_Gravel_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_HanokRed",
+   "color": [
+    0.5569,
+    0.2078,
+    0.149,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.4,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": "T_Wood_A",
+   "normal": "T_Wood_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_HanokWall",
+   "color": [
+    0.9451,
+    0.9255,
+    0.8824,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.1,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": "T_Plaster_A",
+   "normal": "T_Plaster_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_Hazard",
+   "color": [
+    0.9137,
+    0.7608,
+    0.2275,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.4,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_Headlight",
+   "color": [
+    1.0,
+    0.9647,
+    0.8627,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.4,
+   "emission": [
+    1.0,
+    0.949,
+    0.8157
+   ],
+   "emissionIntensity": 3.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_Hill",
+   "color": [
+    0.3686,
+    0.4314,
+    0.3529,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.05,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_LampHead",
+   "color": [
+    1.0,
+    0.9451,
+    0.8392,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.4,
+   "emission": [
+    1.0,
+    0.851,
+    0.6275
+   ],
+   "emissionIntensity": 6.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_Metal",
+   "color": [
+    0.6039,
+    0.6353,
+    0.6745,
+    1.0
+   ],
+   "metallic": 0.6,
+   "smoothness": 0.55,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": "T_Metal_A",
+   "normal": "T_Metal_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_MetalClad",
+   "color": [
+    0.5608,
+    0.6078,
+    0.6549,
+    1.0
+   ],
+   "metallic": 0.3,
+   "smoothness": 0.45,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": "T_Corrugated_A",
+   "normal": "T_Corrugated_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_MetalDark",
+   "color": [
+    0.2941,
+    0.3176,
+    0.349,
+    1.0
+   ],
+   "metallic": 0.6,
+   "smoothness": 0.5,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": "T_Metal_A",
+   "normal": "T_Metal_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_Mountain",
+   "color": [
+    0.4863,
+    0.549,
+    0.651,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.0,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_NeonAmber",
+   "color": [
+    1.0,
+    0.6902,
+    0.1255,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.7,
+   "emission": [
+    1.0,
+    0.6902,
+    0.1255
+   ],
+   "emissionIntensity": 7.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_NeonCyan",
+   "color": [
+    0.0,
+    0.9412,
+    1.0,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.7,
+   "emission": [
+    0.0,
+    0.9412,
+    1.0
+   ],
+   "emissionIntensity": 7.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_NeonGreen",
+   "color": [
+    0.2196,
+    1.0,
+    0.5961,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.7,
+   "emission": [
+    0.2196,
+    1.0,
+    0.5961
+   ],
+   "emissionIntensity": 7.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_NeonMagenta",
+   "color": [
+    1.0,
+    0.1804,
+    0.5333,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.7,
+   "emission": [
+    1.0,
+    0.1804,
+    0.5333
+   ],
+   "emissionIntensity": 7.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_NeonRed",
+   "color": [
+    1.0,
+    0.2706,
+    0.2196,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.7,
+   "emission": [
+    1.0,
+    0.2706,
+    0.2196
+   ],
+   "emissionIntensity": 7.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_NeonWarm",
+   "color": [
+    1.0,
+    0.4784,
+    0.1647,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.7,
+   "emission": [
+    1.0,
+    0.4784,
+    0.1647
+   ],
+   "emissionIntensity": 7.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_NeonWhite",
+   "color": [
+    0.949,
+    0.9647,
+    1.0,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.7,
+   "emission": [
+    0.949,
+    0.9647,
+    1.0
+   ],
+   "emissionIntensity": 7.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_Newsstand",
+   "color": [
+    0.1843,
+    0.4784,
+    0.3373,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.5,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_PaintAmber",
+   "color": [
+    1.0,
+    0.6902,
+    0.1255,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.4,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_PaintCyan",
+   "color": [
+    0.0941,
+    0.8392,
+    0.9098,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.4,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_PaintMagenta",
+   "color": [
+    1.0,
+    0.2353,
+    0.5725,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.4,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_PaintText",
+   "color": [
+    0.9569,
+    0.9451,
+    0.9176,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.5,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_PaintWhite",
+   "color": [
+    0.949,
+    0.9412,
+    0.9098,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.4,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_PaintYellow",
+   "color": [
+    0.9412,
+    0.7608,
+    0.1961,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.4,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_Paper",
+   "color": [
+    0.9647,
+    0.9216,
+    0.8235,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.2,
+   "emission": [
+    1.0,
+    0.8902,
+    0.6902
+   ],
+   "emissionIntensity": 0.5,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_Paving",
+   "color": [
+    0.9451,
+    0.9255,
+    0.8902,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.15,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": "T_Tile_A",
+   "normal": "T_Tile_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_Pine",
+   "color": [
+    0.2471,
+    0.4157,
+    0.2824,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.15,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_Pipe",
+   "color": [
+    0.6196,
+    0.6353,
+    0.651,
+    1.0
+   ],
+   "metallic": 0.5,
+   "smoothness": 0.5,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_PlasterBlue",
+   "color": [
+    0.6667,
+    0.7373,
+    0.8157,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.1,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": "T_Plaster_A",
+   "normal": "T_Plaster_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_PlasterCream",
+   "color": [
+    0.9176,
+    0.8471,
+    0.7216,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.1,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": "T_Plaster_A",
+   "normal": "T_Plaster_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_PlasterGray",
+   "color": [
+    0.7255,
+    0.7176,
+    0.702,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.1,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": "T_Plaster_A",
+   "normal": "T_Plaster_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_PlasterMint",
+   "color": [
+    0.7176,
+    0.8196,
+    0.7569,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.1,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": "T_Plaster_A",
+   "normal": "T_Plaster_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_PlasterPeach",
+   "color": [
+    0.8941,
+    0.7137,
+    0.5961,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.1,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": "T_Plaster_A",
+   "normal": "T_Plaster_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_PlasterWhite",
+   "color": [
+    0.9294,
+    0.9176,
+    0.8902,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.1,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": "T_Plaster_A",
+   "normal": "T_Plaster_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_Plastic",
+   "color": [
+    0.2431,
+    0.4706,
+    0.7843,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.5,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_PoleConcrete",
+   "color": [
+    0.7255,
+    0.7137,
+    0.6863,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.2,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_Railing",
+   "color": [
+    0.2353,
+    0.2627,
+    0.298,
+    1.0
+   ],
+   "metallic": 0.6,
+   "smoothness": 0.6,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_RoofTop",
+   "color": [
+    0.6118,
+    0.6,
+    0.5804,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.05,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": "T_Concrete_A",
+   "normal": "T_Concrete_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_Rubber",
+   "color": [
+    0.1373,
+    0.1451,
+    0.1569,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.2,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_ShopCool",
+   "color": [
+    0.8941,
+    0.9647,
+    1.0,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.75,
+   "emission": [
+    0.549,
+    0.8471,
+    1.0
+   ],
+   "emissionIntensity": 0.5,
+   "albedo": "T_Shop_A",
+   "normal": "T_Shop_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_ShopWarm",
+   "color": [
+    1.0,
+    0.9451,
+    0.8706,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.75,
+   "emission": [
+    1.0,
+    0.7216,
+    0.4
+   ],
+   "emissionIntensity": 0.55,
+   "albedo": "T_Shop_A",
+   "normal": "T_Shop_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_Shutter",
+   "color": [
+    0.7804,
+    0.7961,
+    0.8118,
+    1.0
+   ],
+   "metallic": 0.4,
+   "smoothness": 0.5,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": "T_Shutter_A",
+   "normal": "T_Shutter_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_SignBlue",
+   "color": [
+    0.1647,
+    0.3451,
+    0.5882,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.5,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_SignBoard",
+   "color": [
+    0.1373,
+    0.1529,
+    0.1804,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.5,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_SignGreen",
+   "color": [
+    0.1843,
+    0.4784,
+    0.3373,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.5,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_SignLight",
+   "color": [
+    0.9686,
+    0.9569,
+    0.9255,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.6,
+   "emission": [
+    1.0,
+    0.9647,
+    0.902
+   ],
+   "emissionIntensity": 1.4,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_SignRed",
+   "color": [
+    0.7216,
+    0.2,
+    0.1725,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.5,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_SignYellow",
+   "color": [
+    0.851,
+    0.6627,
+    0.1804,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.5,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_SkyA",
+   "color": [
+    0.549,
+    0.6039,
+    0.698,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.2,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_SkyB",
+   "color": [
+    0.6392,
+    0.6588,
+    0.7294,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.2,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_SkyC",
+   "color": [
+    0.4784,
+    0.5333,
+    0.6196,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.2,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_SkyD",
+   "color": [
+    0.7176,
+    0.698,
+    0.6902,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.2,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_SkyGlass",
+   "color": [
+    0.2667,
+    0.3294,
+    0.4157,
+    1.0
+   ],
+   "metallic": 0.4,
+   "smoothness": 0.85,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_SkyGround",
+   "color": [
+    0.2902,
+    0.298,
+    0.3216,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.0,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_SkyWindow",
+   "color": [
+    1.0,
+    0.8863,
+    0.6902,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.4,
+   "emission": [
+    1.0,
+    0.7843,
+    0.4784
+   ],
+   "emissionIntensity": 2.2,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_SkyWindowCool",
+   "color": [
+    0.8471,
+    0.9412,
+    1.0,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.4,
+   "emission": [
+    0.6588,
+    0.8627,
+    1.0
+   ],
+   "emissionIntensity": 2.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_Soil",
+   "color": [
+    0.3529,
+    0.2745,
+    0.2118,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.0,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_Stone",
+   "color": [
+    0.8353,
+    0.8157,
+    0.7804,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.15,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": "T_Stone_A",
+   "normal": "T_Stone_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_Tarp",
+   "color": [
+    0.2275,
+    0.4157,
+    0.6588,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.3,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_TilePanel",
+   "color": [
+    0.851,
+    0.8706,
+    0.8902,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.5,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": "T_Tile_A",
+   "normal": "T_Tile_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_TowerWhite",
+   "color": [
+    0.902,
+    0.9059,
+    0.9255,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.5,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_Trim",
+   "color": [
+    0.9059,
+    0.8824,
+    0.8431,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.2,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": "T_Concrete_A",
+   "normal": "T_Concrete_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_TrimDark",
+   "color": [
+    0.251,
+    0.2745,
+    0.3059,
+    1.0
+   ],
+   "metallic": 0.5,
+   "smoothness": 0.55,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_TruckBlue",
+   "color": [
+    0.2431,
+    0.4275,
+    0.7294,
+    1.0
+   ],
+   "metallic": 0.3,
+   "smoothness": 0.6,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_VendBlue",
+   "color": [
+    0.1765,
+    0.4,
+    0.7137,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.6,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_VendPanel",
+   "color": [
+    0.9569,
+    0.9725,
+    1.0,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.4,
+   "emission": [
+    0.9176,
+    0.9569,
+    1.0
+   ],
+   "emissionIntensity": 1.2,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_VendRed",
+   "color": [
+    0.7843,
+    0.2,
+    0.1804,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.6,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_WaterTank",
+   "color": [
+    0.3529,
+    0.5412,
+    0.7216,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.5,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_White",
+   "color": [
+    0.9294,
+    0.9294,
+    0.9176,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.5,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_WindowDark",
+   "color": [
+    0.1686,
+    0.2078,
+    0.2588,
+    1.0
+   ],
+   "metallic": 0.3,
+   "smoothness": 0.88,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_WindowLit",
+   "color": [
+    1.0,
+    0.9412,
+    0.8471,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.75,
+   "emission": [
+    1.0,
+    0.6902,
+    0.3765
+   ],
+   "emissionIntensity": 0.7,
+   "albedo": "T_Blinds_A",
+   "normal": "T_Blinds_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_Wood",
+   "color": [
+    1.0,
+    0.9412,
+    0.8549,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.25,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": "T_Wood_A",
+   "normal": "T_Wood_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_WoodDark",
+   "color": [
+    0.4784,
+    0.298,
+    0.2118,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.3,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": "T_Wood_A",
+   "normal": "T_Wood_N",
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  }
+ ]
+}

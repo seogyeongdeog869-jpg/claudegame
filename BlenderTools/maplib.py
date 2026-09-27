@@ -339,7 +339,8 @@ def draw_debug(grid, path, ppm=8, routes=(), lanes=(), points=(), labels=True, z
     f_mid = font(max(12, int(ppm * 1.6)))
     f_big = font(max(18, int(ppm * 4)))
     if zones:
-        for name, r in L.ZONES:
+        for zz in L.ZONES:
+            name, r = zz[0], zz[1]
             x0, z0, x1, z1 = r
             dr.rectangle([P(x0, z1), P(x1, z0)], outline=(255, 255, 255, 70), width=1)
             cx, cz = (x0 + x1) / 2, (z0 + z1) / 2

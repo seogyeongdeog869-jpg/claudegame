@@ -132,7 +132,7 @@ namespace Riftline
             var lArm = Spawn("FP/FP_Arm_L", leftHand != null ? leftHand : item.transform);
             if (lArm != null)
             {
-                if (leftHand == null) lArm.transform.localPosition = new Vector3(0f, -0.02f, 0.22f);
+                if (leftHand == null) lArm.transform.localPosition = new Vector3(0f, 0.03f, 0.28f);
                 forearmL = CharacterBody.FindChild(lArm.transform, "Forearm");
             }
         }
@@ -184,7 +184,7 @@ namespace Riftline
             var orb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             Destroy(orb.GetComponent<Collider>());
             orb.transform.SetParent(item.transform, false);
-            orb.transform.localPosition = new Vector3(-0.02f, 0.05f, 0.06f);
+            orb.transform.localPosition = new Vector3(-0.03f, 0.03f, 0.055f);
             orb.transform.localScale = Vector3.one * 0.075f;
             var r = orb.GetComponent<Renderer>();
             r.sharedMaterial = MaterialLibrary.Emissive("AbilityOrb_" + ColorUtility.ToHtmlStringRGB(color), color, 6f);
@@ -203,8 +203,8 @@ namespace Riftline
                 var b = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 Destroy(b.GetComponent<Collider>());
                 b.transform.SetParent(item.transform, false);
-                b.transform.localPosition = new Vector3((i - 1) * 0.035f, 0.1f, 0.02f);
-                b.transform.localRotation = Quaternion.Euler(20f, 0f, (i - 1) * -18f);
+                b.transform.localPosition = new Vector3((i - 1) * 0.03f, 0.052f, 0.052f);
+                b.transform.localRotation = Quaternion.Euler(30f, 0f, (i - 1) * -22f);
                 b.transform.localScale = new Vector3(0.012f, 0.16f, 0.004f);
                 var r = b.GetComponent<Renderer>();
                 r.sharedMaterial = mat;
@@ -281,7 +281,7 @@ namespace Riftline
             float bob = Mathf.Clamp01(speed / 6.75f) * (1f - ads * 0.85f);
             float breathe = Mathf.Sin(Time.time * 1.6f) * 0.004f * (1f - ads);
 
-            Vector3 hip = def != null && kind != Kind.Spike && kind != Kind.Ability ? def.HipPosition : new Vector3(0.12f, -0.2f, 0.34f);
+            Vector3 hip = def != null && kind != Kind.Spike && kind != Kind.Ability ? def.HipPosition : new Vector3(0.23f, -0.18f, 0.4f);
             Quaternion hipRot = def != null && kind == Kind.Knife ? Quaternion.Euler(def.HipEuler) : Quaternion.identity;
             Vector3 adsPos = sightCam != null ? -sightCam.localPosition : new Vector3(0f, -0.07f, 0.24f);
             Vector3 pos = Vector3.Lerp(hip, adsPos, ads);

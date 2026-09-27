@@ -1900,8 +1900,6 @@ def dress(W, geo, rng):
         xx = 23.0 + k * 2.6
         paint("M_Map_PaintWhite", xx, -42.4, xx + 0.12, -38.0)
     for (tx, tz, face) in ((-45.0, 0.0, 0.0), (44.0, -2.0, 0.0)):     # readable for players heading north
-        Fp = M.Frame((tx, y(tx, tz) + 0.01, tz), (math.cos(math.radians(face)), 0, -math.sin(math.radians(face))),
-                     (0, 0, 1) if face == 0.0 else (0, 0, -1), (0, 1, 0))
         Fp = M.Frame((tx, y(tx, tz) + 0.01, tz), (1, 0, 0) if face == 0.0 else (-1, 0, 0),
                      (0, 0, 1) if face == 0.0 else (0, 0, -1), (0, 1, 0))
         sign_text(geo, Fp, "천천히", 0.0, 0.0, 0.0, 0.95, "M_Map_PaintWhite", depth=0.004)
@@ -1910,7 +1908,8 @@ def dress(W, geo, rng):
     for (mx_, mz_) in ((-45.0, -8.0), (-25.0, -36.0), (32.0, -25.0), (44.0, 1.0), (1.5, -24.0), (-30.0, 25.5),
                        (30.0, 30.5), (5.0, 17.5), (-20.5, 45.0), (20.0, 52.0)):
         fy = y(mx_, mz_)
-        geo.cyl("M_Map_MetalDark", mx_, fy - 0.02, mz_, 0.42, 0.035, seg=14)
+        # 1.5 cm proud of the floor; sunk 6 cm so the 2 cm top/bottom bevels never overlap (clean rim normals)
+        geo.cyl("M_Map_MetalDark", mx_, fy - 0.06, mz_, 0.42, 0.075, seg=14)
     # ---------------- mid court dressing
     for (bx, bz, yaw) in ((-10.5, 4.5, 90.0), (10.5, -6.0, 270.0), (-6.0, -9.74, 0.0)):
         bench(geo, bx, bz, y(bx, bz), yaw)

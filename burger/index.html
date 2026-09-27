@@ -3,156 +3,228 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>불꽃버거 BLAZE BURGER</title>
+<title>불꽃버거 BLAZE BURGER — 참숯 직화 수제버거</title>
+<meta name="description" content="매일 갈아 만든 한우 패티를 800℃ 참숯에 구워내는 수제버거 전문점, 불꽃버거.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://images.unsplash.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
 <style>
 :root{
-  --bg:#0e0c0b;--bg2:#171412;--card:#1f1b18;--line:#2e2824;
-  --text:#f5efe8;--muted:#a89b8f;--accent:#ff6a1a;--accent2:#ffc53d;--ok:#4ade80;--err:#f87171;
-  --radius:16px;
+  --bg:#0b0908;--bg2:#141110;--card:#1b1715;--line:#2c2522;
+  --text:#f7f1ea;--muted:#a3968a;--accent:#ff5a1f;--accent2:#ffb627;--ok:#4ade80;--err:#f87171;
+  --radius:20px;--display:"Anton","Noto Sans KR",sans-serif;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth}
-body{background:var(--bg);color:var(--text);font-family:"Pretendard","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;line-height:1.6;overflow-x:hidden}
+body{background:var(--bg);color:var(--text);font-family:"Noto Sans KR","Apple SD Gothic Neo",system-ui,sans-serif;line-height:1.65;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:300;opacity:.05;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
 a{color:inherit;text-decoration:none}
 button{font:inherit;cursor:pointer;border:none}
-.wrap{max-width:1120px;margin:0 auto;padding:0 16px}
-section{padding:88px 0}
-h2{font-size:clamp(1.7rem,4vw,2.4rem);line-height:1.2;margin-bottom:10px}
-.eyebrow{color:var(--accent);font-weight:700;letter-spacing:.12em;font-size:.8rem;text-transform:uppercase;margin-bottom:8px}
-.sub{color:var(--muted);margin-bottom:36px}
-.btn{display:inline-flex;align-items:center;gap:8px;padding:14px 24px;border-radius:999px;font-weight:700;transition:transform .15s,box-shadow .15s,background .15s}
-.btn-primary{background:var(--accent);color:#fff;box-shadow:0 6px 24px -6px var(--accent)}
-.btn-primary:hover{transform:translateY(-2px);box-shadow:0 10px 30px -6px var(--accent)}
-.btn-ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
-.btn-ghost:hover{border-color:var(--accent)}
+img{display:block;max-width:100%}
+.wrap{max-width:1200px;margin:0 auto;padding:0 16px}
+section{padding:120px 0}
+.eyebrow{display:inline-flex;align-items:center;gap:10px;color:var(--accent);font-weight:700;letter-spacing:.2em;font-size:.78rem;text-transform:uppercase;margin-bottom:14px}
+.eyebrow::before{content:"";width:28px;height:2px;background:var(--accent)}
+h2{font-size:clamp(2rem,5vw,3.4rem);line-height:1.15;font-weight:900;letter-spacing:-.02em;margin-bottom:14px}
+.sub{color:var(--muted);margin-bottom:48px;max-width:560px;font-size:1.05rem}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:16px 28px;border-radius:999px;font-weight:700;transition:transform .2s,box-shadow .2s,background .2s,border-color .2s}
+.btn-primary{background:var(--accent);color:#fff;box-shadow:0 10px 30px -8px var(--accent)}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 16px 40px -8px var(--accent)}
+.btn-ghost{background:rgba(255,255,255,.06);color:var(--text);border:1px solid rgba(255,255,255,.2);backdrop-filter:blur(8px)}
+.btn-ghost:hover{border-color:var(--text)}
+
+/* photo base + fallback */
+.ph{position:relative;overflow:hidden;background:radial-gradient(circle at 50% 40%,#3a241a,#15100d)}
+.ph img{width:100%;height:100%;object-fit:cover;transition:transform .8s cubic-bezier(.2,.7,.2,1),opacity .6s;opacity:0}
+.ph img.loaded{opacity:1}
+.ph.failed::after{content:attr(data-fallback);position:absolute;inset:0;display:grid;place-items:center;font-size:4rem}
 
 /* nav */
-header{position:sticky;top:0;z-index:50;background:rgba(14,12,11,.85);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
-nav{display:flex;align-items:center;justify-content:space-between;height:64px}
-.logo{font-weight:900;font-size:1.2rem;display:flex;align-items:center;gap:8px}
+header{position:fixed;inset:0 0 auto;z-index:50;transition:background .3s,border-color .3s;border-bottom:1px solid transparent}
+header.scrolled{background:rgba(11,9,8,.82);backdrop-filter:blur(14px);border-color:var(--line)}
+nav{display:flex;align-items:center;justify-content:space-between;height:72px}
+.logo{font-family:var(--display);font-size:1.6rem;letter-spacing:.04em;display:flex;align-items:center;gap:8px}
 .logo span{color:var(--accent)}
-.links{display:flex;gap:24px;color:var(--muted);font-size:.95rem}
+.links{display:flex;gap:32px;font-size:.95rem;color:rgba(247,241,234,.75)}
+.links a{position:relative}
+.links a::after{content:"";position:absolute;left:0;bottom:-4px;width:0;height:2px;background:var(--accent);transition:width .25s}
 .links a:hover{color:var(--text)}
-.cart-btn{position:relative;background:var(--card);color:var(--text);padding:10px 16px;border-radius:999px;border:1px solid var(--line)}
-.cart-count{position:absolute;top:-6px;right:-6px;background:var(--accent);color:#fff;font-size:.7rem;font-weight:800;min-width:20px;height:20px;border-radius:10px;display:grid;place-items:center;padding:0 5px}
+.links a:hover::after{width:100%}
+.cart-btn{position:relative;background:var(--accent);color:#fff;padding:11px 20px;border-radius:999px;font-weight:700}
+.cart-count{position:absolute;top:-6px;right:-6px;background:var(--text);color:var(--bg);font-size:.7rem;font-weight:900;min-width:22px;height:22px;border-radius:11px;display:grid;place-items:center;padding:0 5px}
 .cart-count[data-n="0"]{display:none}
+.bump{animation:bump .4s}
+@keyframes bump{40%{transform:scale(1.25)}}
 
 /* hero */
-.hero{padding:72px 0 88px;background:radial-gradient(ellipse at 75% 30%,rgba(255,106,26,.22),transparent 60%)}
-.hero-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center}
-.badge{display:inline-flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:999px;font-size:.85rem;margin-bottom:20px}
+.hero{position:relative;min-height:100svh;display:flex;align-items:flex-end;padding:140px 0 90px;isolation:isolate}
+.hero .ph{position:absolute;inset:0;z-index:-2}
+.hero .ph img{transform:scale(1.08);animation:heroZoom 14s ease-out forwards}
+@keyframes heroZoom{to{transform:scale(1)}}
+.hero::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(11,9,8,.95) 0%,rgba(11,9,8,.7) 45%,rgba(11,9,8,.15) 100%),linear-gradient(0deg,var(--bg) 0%,transparent 35%)}
+.badge{display:inline-flex;align-items:center;gap:8px;background:rgba(0,0,0,.45);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.15);padding:7px 16px;border-radius:999px;font-size:.85rem;margin-bottom:26px}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
-.dot.open{background:var(--ok);box-shadow:0 0 10px var(--ok)}
-.hero h1{font-size:clamp(2.3rem,6.5vw,4.2rem);line-height:1.08;font-weight:900;margin-bottom:18px}
+.dot.open{background:var(--ok);box-shadow:0 0 12px var(--ok);animation:pulse 2s infinite}
+@keyframes pulse{50%{opacity:.4}}
+.hero h1{font-size:clamp(2.8rem,8vw,6.2rem);line-height:1.02;font-weight:900;letter-spacing:-.03em;margin-bottom:22px;max-width:760px}
 .hero h1 em{font-style:normal;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
-.hero p{color:var(--muted);font-size:1.08rem;margin-bottom:28px;max-width:480px}
+.hero p{color:rgba(247,241,234,.8);font-size:1.12rem;margin-bottom:34px;max-width:500px}
 .hero-cta{display:flex;gap:12px;flex-wrap:wrap}
-.stats{display:flex;gap:28px;margin-top:36px;flex-wrap:wrap}
-.stats b{display:block;font-size:1.5rem;color:var(--accent2)}
-.stats small{color:var(--muted)}
-.hero-art{font-size:clamp(9rem,26vw,16rem);text-align:center;filter:drop-shadow(0 20px 40px rgba(255,106,26,.35));animation:float 4s ease-in-out infinite}
-@keyframes float{50%{transform:translateY(-12px) rotate(-3deg)}}
+.stats{display:flex;gap:44px;margin-top:56px;flex-wrap:wrap}
+.stats b{display:block;font-family:var(--display);font-size:2.4rem;line-height:1;color:var(--text);letter-spacing:.02em}
+.stats small{color:var(--muted);font-size:.85rem}
+.scroll-hint{position:absolute;bottom:28px;right:16px;writing-mode:vertical-rl;font-size:.72rem;letter-spacing:.3em;color:var(--muted)}
 
-/* promo */
-.promo{background:linear-gradient(90deg,var(--accent),#ff3d1a);padding:18px 0}
-.promo .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;font-weight:700}
-.coupon{background:rgba(0,0,0,.25);border:1px dashed rgba(255,255,255,.7);padding:8px 16px;border-radius:10px;letter-spacing:.1em;color:#fff}
+/* marquee */
+.marquee{background:var(--accent);color:#fff;overflow:hidden;padding:16px 0;transform:rotate(-1.5deg);margin:-10px -20px 0;position:relative;z-index:2}
+.marquee-track{display:flex;gap:48px;width:max-content;animation:marquee 28s linear infinite;font-family:var(--display);font-size:1.6rem;letter-spacing:.06em;white-space:nowrap}
+.marquee-track span::after{content:"✦";margin-left:48px;color:var(--accent2)}
+@keyframes marquee{to{transform:translateX(-50%)}}
+
+/* signature */
+.sig-grid{display:grid;grid-template-columns:1.15fr 1fr;gap:64px;align-items:center}
+.sig-photo{aspect-ratio:4/5;border-radius:28px;box-shadow:0 40px 80px -30px rgba(255,90,31,.35)}
+.sig-photo:hover img{transform:scale(1.05)}
+.sig-tag{position:absolute;left:20px;bottom:20px;background:rgba(11,9,8,.8);backdrop-filter:blur(10px);border:1px solid var(--line);padding:14px 18px;border-radius:14px;z-index:1}
+.sig-tag b{font-family:var(--display);font-size:1.8rem;color:var(--accent2);display:block;line-height:1}
+.sig-tag small{color:var(--muted)}
+.layers{list-style:none;margin:28px 0 36px;display:grid;gap:14px}
+.layers li{display:flex;gap:16px;align-items:center;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.layers li b{font-family:var(--display);color:var(--accent);font-size:1.2rem;width:32px}
+.layers li span{color:var(--muted);margin-left:auto;font-size:.88rem;text-align:right}
 
 /* menu */
-.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:28px}
-.tab{background:var(--card);color:var(--muted);padding:9px 18px;border-radius:999px;border:1px solid var(--line)}
+.menu-sec{background:var(--bg2)}
+.menu-head{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap;margin-bottom:40px}
+.menu-head .sub{margin-bottom:0}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}
+.tab{background:transparent;color:var(--muted);padding:10px 20px;border-radius:999px;border:1px solid var(--line);transition:all .2s}
+.tab:hover{color:var(--text)}
 .tab.active{background:var(--text);color:var(--bg);border-color:var(--text)}
-.menu-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:18px}
-.item{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:22px;display:flex;flex-direction:column;transition:transform .2s,border-color .2s}
-.item:hover{transform:translateY(-4px);border-color:var(--accent)}
-.item .emoji{font-size:3.2rem;margin-bottom:10px}
-.item h3{font-size:1.1rem;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-.tag{font-size:.7rem;font-weight:800;padding:2px 8px;border-radius:6px;background:rgba(255,106,26,.15);color:var(--accent)}
-.tag.hot{background:rgba(248,113,113,.15);color:var(--err)}
-.item p{color:var(--muted);font-size:.9rem;margin:6px 0 16px;flex:1}
+.menu-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:22px}
+.item{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;display:flex;flex-direction:column;transition:transform .3s,border-color .3s,box-shadow .3s;animation:fadeUp .5s both}
+.item:hover{transform:translateY(-6px);border-color:rgba(255,90,31,.5);box-shadow:0 24px 50px -20px rgba(0,0,0,.8)}
+.item:hover .ph img{transform:scale(1.08)}
+.item .ph{aspect-ratio:4/3}
+.item .tag{position:absolute;top:14px;left:14px;z-index:1;font-size:.7rem;font-weight:900;letter-spacing:.08em;padding:5px 10px;border-radius:8px;background:var(--text);color:var(--bg)}
+.item .tag.hot{background:var(--accent);color:#fff}
+.item .tag.new{background:var(--accent2);color:#1b1715}
+.item-body{padding:20px 22px 22px;display:flex;flex-direction:column;flex:1}
+.item h3{font-size:1.15rem;margin-bottom:4px}
+.item p{color:var(--muted);font-size:.9rem;flex:1;margin-bottom:18px}
 .item-foot{display:flex;justify-content:space-between;align-items:center}
-.price{font-weight:800;font-size:1.1rem}
-.add{background:var(--accent);color:#fff;width:40px;height:40px;border-radius:50%;font-size:1.3rem;font-weight:700;transition:transform .15s}
-.add:active{transform:scale(.88)}
+.price{font-family:var(--display);font-size:1.45rem;letter-spacing:.02em}
+.add{background:var(--accent);color:#fff;height:42px;padding:0 18px;border-radius:999px;font-weight:700;font-size:.9rem;transition:transform .15s,background .2s}
+.add:hover{background:#ff7340}
+.add:active{transform:scale(.92)}
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}}
 
-/* why */
-.why{background:var(--bg2)}
-.why-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px}
-.why-card{padding:26px;border-radius:var(--radius);background:var(--card);border:1px solid var(--line)}
-.why-card .ico{font-size:2rem;margin-bottom:10px}
+/* story */
+.story{position:relative;padding:160px 0;isolation:isolate;overflow:hidden}
+.story .ph{position:absolute;inset:-15% 0;z-index:-2}
+.story::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,var(--bg) 0%,rgba(11,9,8,.72) 25%,rgba(11,9,8,.72) 75%,var(--bg) 100%)}
+.story-quote{font-size:clamp(1.6rem,4vw,2.8rem);font-weight:900;line-height:1.35;max-width:860px;letter-spacing:-.02em}
+.story-quote em{font-style:normal;color:var(--accent2)}
+.why-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:18px;margin-top:64px}
+.why-card{padding:28px;border-radius:var(--radius);background:rgba(20,17,16,.7);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.1)}
+.why-card .num{font-family:var(--display);color:var(--accent);font-size:2.4rem;line-height:1;margin-bottom:14px}
 .why-card h3{margin-bottom:6px}
 .why-card p{color:var(--muted);font-size:.92rem}
 
+/* gallery */
+.gallery{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:220px;gap:14px}
+.gallery .ph{border-radius:16px}
+.gallery .ph:hover img{transform:scale(1.06)}
+.g1{grid-column:span 2;grid-row:span 2}
+.g4{grid-column:span 2}
+
 /* reviews */
-.reviews{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
-.review{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:24px}
-.stars{color:var(--accent2);letter-spacing:2px;margin-bottom:10px}
-.review p{margin-bottom:14px}
-.review small{color:var(--muted)}
+.reviews{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px}
+.review{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:30px;position:relative}
+.review::before{content:"“";position:absolute;top:6px;right:24px;font-family:var(--display);font-size:5rem;color:var(--line);line-height:1}
+.stars{color:var(--accent2);letter-spacing:3px;margin-bottom:14px}
+.review p{margin-bottom:20px;font-size:1.02rem}
+.who{display:flex;align-items:center;gap:12px}
+.avatar{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:900;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff}
+.who small{color:var(--muted);display:block;line-height:1.3}
 
 /* visit */
 .visit{background:var(--bg2)}
-.visit-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px}
-.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:28px}
-.panel h3{margin-bottom:16px}
-.hours li{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);list-style:none;color:var(--muted)}
+.visit-grid{display:grid;grid-template-columns:1fr 1.1fr;gap:24px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:32px}
+.panel h3{margin-bottom:18px;font-size:1.2rem}
+.store-photo{aspect-ratio:16/9;border-radius:14px;margin-bottom:22px}
+.hours li{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);list-style:none;color:var(--muted);font-size:.95rem}
 .hours li.today{color:var(--text);font-weight:700}
-.info{margin-top:18px;color:var(--muted);font-size:.95rem}
-.info div{margin-bottom:6px}
-form{display:grid;gap:14px}
+.info{margin-top:20px;color:var(--muted);font-size:.95rem;display:grid;gap:6px}
+form{display:grid;gap:16px}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 label{font-size:.85rem;color:var(--muted);display:block;margin-bottom:6px}
-input,select,textarea{width:100%;background:var(--bg);border:1px solid var(--line);color:var(--text);padding:12px 14px;border-radius:10px;font:inherit}
+input,select,textarea{width:100%;background:var(--bg);border:1px solid var(--line);color:var(--text);padding:13px 15px;border-radius:12px;font:inherit;transition:border-color .2s}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .invalid{border-color:var(--err)!important}
 .err{color:var(--err);font-size:.78rem;min-height:1em;margin-top:4px}
-.form-msg{padding:12px 14px;border-radius:10px;background:rgba(74,222,128,.12);color:var(--ok);display:none}
+.form-msg{padding:14px 16px;border-radius:12px;background:rgba(74,222,128,.12);color:var(--ok);display:none}
 .form-msg.show{display:block}
 
-footer{padding:36px 0;border-top:1px solid var(--line);color:var(--muted);font-size:.85rem;text-align:center}
+/* cta + footer */
+.cta{position:relative;padding:140px 0;text-align:center;isolation:isolate;overflow:hidden}
+.cta .ph{position:absolute;inset:0;z-index:-2}
+.cta::before{content:"";position:absolute;inset:0;z-index:-1;background:rgba(11,9,8,.72)}
+.cta h2{font-family:var(--display);font-size:clamp(2.6rem,9vw,6rem);letter-spacing:.02em;font-weight:400;line-height:1}
+.cta p{color:rgba(247,241,234,.8);margin:18px 0 32px}
+footer{padding:48px 0;border-top:1px solid var(--line);color:var(--muted);font-size:.85rem}
+.foot{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 
 /* cart drawer */
-.overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);opacity:0;pointer-events:none;transition:opacity .25s;z-index:90}
-.drawer{position:fixed;top:0;right:0;height:100%;width:min(400px,100%);background:var(--bg2);border-left:1px solid var(--line);z-index:100;transform:translateX(100%);transition:transform .3s ease;display:flex;flex-direction:column}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.65);opacity:0;pointer-events:none;transition:opacity .3s;z-index:90}
+.drawer{position:fixed;top:0;right:0;height:100%;width:min(420px,100%);background:var(--bg2);border-left:1px solid var(--line);z-index:100;transform:translateX(100%);transition:transform .35s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column}
+body.cart-open{overflow:hidden}
 body.cart-open .overlay{opacity:1;pointer-events:auto}
 body.cart-open .drawer{transform:none}
-.drawer-head{display:flex;justify-content:space-between;align-items:center;padding:20px;border-bottom:1px solid var(--line)}
-.close{background:none;color:var(--muted);font-size:1.6rem}
-.cart-list{flex:1;overflow-y:auto;padding:12px 20px}
-.cart-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
-.cart-row .e{font-size:1.8rem}
-.cart-row .n{flex:1}
+.drawer-head{display:flex;justify-content:space-between;align-items:center;padding:22px;border-bottom:1px solid var(--line)}
+.close{background:none;color:var(--muted);font-size:1.8rem;line-height:1}
+.cart-list{flex:1;overflow-y:auto;padding:8px 22px}
+.cart-row{display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid var(--line)}
+.cart-row .ph{width:60px;height:60px;border-radius:12px;flex-shrink:0}
+.cart-row .ph.failed::after{font-size:1.6rem}
+.cart-row .n{flex:1;font-size:.95rem}
 .cart-row .n small{display:block;color:var(--muted)}
-.qty{display:flex;align-items:center;gap:8px}
-.qty button{width:28px;height:28px;border-radius:50%;background:var(--card);color:var(--text);border:1px solid var(--line)}
-.empty{text-align:center;color:var(--muted);padding:60px 0}
-.empty div{font-size:3rem;margin-bottom:8px}
-.drawer-foot{padding:20px;border-top:1px solid var(--line);display:grid;gap:10px}
+.qty{display:flex;align-items:center;gap:10px}
+.qty button{width:30px;height:30px;border-radius:50%;background:var(--card);color:var(--text);border:1px solid var(--line)}
+.empty{text-align:center;color:var(--muted);padding:70px 0}
+.empty div{font-size:3rem;margin-bottom:10px}
+.drawer-foot{padding:22px;border-top:1px solid var(--line);display:grid;gap:10px}
 .coupon-row{display:flex;gap:8px}
 .coupon-row input{flex:1}
-.coupon-row button{background:var(--card);color:var(--text);border:1px solid var(--line);padding:0 16px;border-radius:10px}
+.coupon-row button{background:var(--card);color:var(--text);border:1px solid var(--line);padding:0 18px;border-radius:12px}
 .sum{display:flex;justify-content:space-between;color:var(--muted)}
-.sum.total{color:var(--text);font-weight:800;font-size:1.15rem}
+.sum.total{color:var(--text);font-weight:900;font-size:1.2rem}
 .sum.disc{color:var(--ok)}
-.drawer-foot .btn{justify-content:center}
 .drawer-foot .btn:disabled{opacity:.4;pointer-events:none}
 .reset{background:none;color:var(--muted);font-size:.85rem;text-decoration:underline}
 
-.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,120px);background:var(--text);color:var(--bg);padding:12px 20px;border-radius:999px;font-weight:700;z-index:200;transition:transform .3s;white-space:nowrap}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,140px);background:var(--text);color:var(--bg);padding:13px 22px;border-radius:999px;font-weight:700;z-index:200;transition:transform .35s cubic-bezier(.2,.8,.2,1);max-width:calc(100% - 32px);text-align:center}
 .toast.show{transform:translate(-50%,0)}
 
-.reveal{opacity:0;transform:translateY(24px);transition:opacity .6s,transform .6s}
+.reveal{opacity:0;transform:translateY(30px);transition:opacity .8s,transform .8s cubic-bezier(.2,.7,.2,1)}
 .reveal.in{opacity:1;transform:none}
 
-@media (max-width:820px){
+@media (max-width:900px){
   .links{display:none}
-  .hero-grid,.visit-grid{grid-template-columns:1fr}
-  .hero-art{order:-1}
-  section{padding:64px 0}
+  .sig-grid,.visit-grid{grid-template-columns:1fr;gap:40px}
+  .gallery{grid-template-columns:repeat(2,1fr);grid-auto-rows:160px}
+  .g4{grid-column:span 2}
+  section{padding:88px 0}
+  .scroll-hint{display:none}
 }
 @media (max-width:480px){
   .row{grid-template-columns:1fr}
-  .promo .wrap{justify-content:center;text-align:center}
+  .stats{gap:28px}
+  .stats b{font-size:1.9rem}
+  .panel{padding:24px}
+  .hero::before{background:linear-gradient(0deg,var(--bg) 5%,rgba(11,9,8,.75) 60%,rgba(11,9,8,.45) 100%)}
 }
 @media (prefers-reduced-motion:reduce){
   *{animation:none!important;transition:none!important}
@@ -162,88 +234,124 @@ body.cart-open .drawer{transform:none}
 </head>
 <body>
 
-<header>
+<header id="hdr">
   <nav class="wrap">
-    <a href="#top" class="logo">🔥 불꽃<span>버거</span></a>
+    <a href="#top" class="logo">BLAZE<span>🔥</span>BURGER</a>
     <div class="links">
-      <a href="#menu">메뉴</a><a href="#why">우리의 고집</a><a href="#reviews">후기</a><a href="#visit">방문·예약</a>
+      <a href="#signature">시그니처</a><a href="#menu">메뉴</a><a href="#story">우리의 고집</a><a href="#reviews">후기</a><a href="#visit">방문·예약</a>
     </div>
-    <button class="cart-btn" id="openCart" aria-label="장바구니 열기">🛒 주문 <span class="cart-count" id="cartCount" data-n="0">0</span></button>
+    <button class="cart-btn" id="openCart" aria-label="장바구니 열기">주문하기 <span class="cart-count" id="cartCount" data-n="0">0</span></button>
   </nav>
 </header>
 
 <main id="top">
   <section class="hero">
-    <div class="wrap hero-grid">
-      <div>
-        <div class="badge"><span class="dot" id="openDot"></span><span id="openText">영업 정보 확인 중</span></div>
-        <h1>직화로 굽는<br><em>진짜 불맛</em> 버거</h1>
-        <p>매일 아침 갈아 만든 한우 패티를 참숯 위에서 구워냅니다. 첫 입에 느껴지는 스모키함, 한번 먹으면 다시 찾게 됩니다.</p>
-        <div class="hero-cta">
-          <a href="#menu" class="btn btn-primary">메뉴 보고 주문하기 →</a>
-          <a href="#visit" class="btn btn-ghost">테이블 예약</a>
-        </div>
-        <div class="stats">
-          <div><b>4.9★</b><small>리뷰 평점</small></div>
-          <div><b>1,200+</b><small>하루 판매량</small></div>
-          <div><b>100%</b><small>한우 패티</small></div>
-        </div>
+    <div class="ph" data-img="1568901346375-23c9450c58cd" data-w="2000" data-fallback="🍔"></div>
+    <div class="wrap">
+      <div class="badge"><span class="dot" id="openDot"></span><span id="openText">영업 정보 확인 중</span></div>
+      <h1>800℃ 참숯이 만든<br><em>진짜 불맛</em>.</h1>
+      <p>매일 아침 갈아낸 한우 패티를 참숯 위에서 90초. 첫 입에 퍼지는 스모키함이 다시 찾게 만듭니다.</p>
+      <div class="hero-cta">
+        <a href="#menu" class="btn btn-primary">메뉴 보고 주문하기 →</a>
+        <a href="#visit" class="btn btn-ghost">테이블 예약</a>
       </div>
-      <div class="hero-art" aria-hidden="true">🍔</div>
+      <div class="stats">
+        <div><b>4.9★</b><small>리뷰 2,300+건</small></div>
+        <div><b>1,200+</b><small>하루 판매량</small></div>
+        <div><b>100%</b><small>국내산 한우 패티</small></div>
+      </div>
+    </div>
+    <div class="scroll-hint">SCROLL ↓</div>
+  </section>
+
+  <div class="marquee" aria-hidden="true">
+    <div class="marquee-track" id="marquee"></div>
+  </div>
+
+  <section id="signature">
+    <div class="wrap sig-grid">
+      <div class="ph sig-photo reveal" data-img="1550547660-d9450f859349" data-w="1100" data-fallback="🍔">
+        <div class="sig-tag"><b>No.1</b><small>누적 판매 38만 개</small></div>
+      </div>
+      <div class="reveal">
+        <div class="eyebrow">Signature</div>
+        <h2>블레이즈 클래식,<br>여섯 겹의 완벽함</h2>
+        <p class="sub" style="margin-bottom:0">처음 오셨다면 무조건 이것부터. 모든 재료가 하나의 맛을 위해 계산되어 있습니다.</p>
+        <ul class="layers">
+          <li><b>01</b>브리오슈 번<span>매장 제빵 · 버터 토스팅</span></li>
+          <li><b>02</b>한우 패티 150g<span>당일 분쇄 · 참숯 직화</span></li>
+          <li><b>03</b>숙성 체다<span>12개월 숙성</span></li>
+          <li><b>04</b>캐러멜 어니언<span>4시간 저온 볶음</span></li>
+          <li><b>05</b>시그니처 소스<span>훈연 파프리카 · 피클</span></li>
+        </ul>
+        <button class="btn btn-primary" data-add="b1">클래식 담기 · 9,800원</button>
+      </div>
     </div>
   </section>
 
-  <div class="promo">
+  <section id="menu" class="menu-sec">
     <div class="wrap">
-      <span>🎉 첫 주문 20% 할인! 장바구니에서 쿠폰 코드를 입력하세요</span>
-      <span class="coupon">BLAZE20</span>
-    </div>
-  </div>
-
-  <section id="menu">
-    <div class="wrap">
-      <div class="eyebrow">Menu</div>
-      <h2>오늘 뭐 먹지? 고민 끝.</h2>
-      <p class="sub">+ 버튼으로 담고, 오른쪽 위 주문 버튼으로 포장 주문하세요.</p>
-      <div class="tabs" id="tabs"></div>
+      <div class="menu-head">
+        <div>
+          <div class="eyebrow">Menu</div>
+          <h2>오늘 뭐 먹지? 고민 끝.</h2>
+          <p class="sub">담기 버튼으로 담고, 오른쪽 위 주문하기에서 포장 주문하세요.</p>
+        </div>
+        <div class="tabs" id="tabs"></div>
+      </div>
       <div class="menu-grid" id="menuGrid"></div>
     </div>
   </section>
 
-  <section id="why" class="why">
+  <section id="story" class="story">
+    <div class="ph" data-img="1529692236671-f1f6cf9683ba" data-w="2000" data-fallback="🔥" data-parallax></div>
     <div class="wrap">
-      <div class="eyebrow">Why Blaze</div>
-      <h2>우리가 포기하지 않는 4가지</h2>
-      <p class="sub">빠르게 만들 수는 있지만, 대충 만들지는 않습니다.</p>
+      <div class="eyebrow">Our Story</div>
+      <p class="story-quote reveal">“빠르게 만들 수는 있어도,<br><em>대충 만들 수는 없었습니다.</em>”</p>
       <div class="why-grid">
-        <div class="why-card reveal"><div class="ico">🥩</div><h3>당일 손질 한우</h3><p>냉동 패티는 쓰지 않습니다. 매일 오전 9시, 그날 쓸 만큼만 갈아요.</p></div>
-        <div class="why-card reveal"><div class="ico">🔥</div><h3>참숯 직화</h3><p>800℃ 참숯에서 90초. 겉은 바삭, 속은 촉촉한 불맛의 비결.</p></div>
-        <div class="why-card reveal"><div class="ico">🍞</div><h3>매장 제빵 번</h3><p>버터 브리오슈 번을 매장에서 직접 굽고 주문 즉시 토스팅합니다.</p></div>
-        <div class="why-card reveal"><div class="ico">🥬</div><h3>로컬 채소</h3><p>인근 농장에서 받은 채소만. 양상추는 주문 후 바로 씻어 올려요.</p></div>
+        <div class="why-card reveal"><div class="num">01</div><h3>당일 손질 한우</h3><p>냉동 패티는 쓰지 않습니다. 매일 오전 9시, 그날 쓸 만큼만 갈아요.</p></div>
+        <div class="why-card reveal"><div class="num">02</div><h3>참숯 직화</h3><p>800℃ 참숯에서 90초. 겉은 바삭하고 속은 촉촉하게.</p></div>
+        <div class="why-card reveal"><div class="num">03</div><h3>매장 제빵 번</h3><p>버터 브리오슈를 매장에서 굽고 주문 즉시 토스팅합니다.</p></div>
+        <div class="why-card reveal"><div class="num">04</div><h3>로컬 채소</h3><p>인근 농장 채소만 사용하고, 양상추는 주문 후 바로 씻어 올려요.</p></div>
       </div>
     </div>
   </section>
 
-  <section id="reviews">
+  <section id="gallery">
+    <div class="wrap">
+      <div class="eyebrow">Gallery</div>
+      <h2>눈으로 먼저 드세요</h2>
+      <p class="sub">인스타그램 @blaze.burger 에서 더 많은 사진을 볼 수 있어요.</p>
+      <div class="gallery">
+        <div class="ph g1 reveal" data-img="1571091718767-18b5b1457add" data-w="1200" data-fallback="🍔"></div>
+        <div class="ph reveal" data-img="1573080496219-bb080dd4f877" data-w="600" data-fallback="🍟"></div>
+        <div class="ph reveal" data-img="1572490122747-3968b75cc699" data-w="600" data-fallback="🥤"></div>
+        <div class="ph g4 reveal" data-img="1552566626-52f8b828add9" data-w="1200" data-fallback="🏠"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="reviews" class="menu-sec">
     <div class="wrap">
       <div class="eyebrow">Reviews</div>
       <h2>먼저 드셔본 분들 이야기</h2>
       <p class="sub">지도 앱 리뷰 2,300여 건 중 일부입니다.</p>
       <div class="reviews">
-        <div class="review reveal"><div class="stars">★★★★★</div><p>"패티에서 진짜 숯불 향이 나요. 동네에 이런 버거집이 생겨서 행복합니다."</p><small>— 김** · 단골 3개월차</small></div>
-        <div class="review reveal"><div class="stars">★★★★★</div><p>"트러플 감자튀김은 무조건 추가하세요. 버거보다 이게 생각나서 또 왔어요."</p><small>— 이** · 포장 주문</small></div>
-        <div class="review reveal"><div class="stars">★★★★☆</div><p>"점심엔 웨이팅이 좀 있지만 예약하고 가면 바로 앉을 수 있어요. 맛은 확실!"</p><small>— 박** · 직장인</small></div>
+        <div class="review reveal"><div class="stars">★★★★★</div><p>패티에서 진짜 숯불 향이 나요. 동네에 이런 버거집이 생겨서 행복합니다.</p><div class="who"><span class="avatar">김</span><div>김** <small>단골 3개월차</small></div></div></div>
+        <div class="review reveal"><div class="stars">★★★★★</div><p>트러플 프라이는 무조건 추가하세요. 버거보다 이게 생각나서 또 왔어요.</p><div class="who"><span class="avatar">이</span><div>이** <small>포장 주문</small></div></div></div>
+        <div class="review reveal"><div class="stars">★★★★☆</div><p>점심엔 웨이팅이 좀 있지만 예약하면 바로 앉아요. 맛은 확실합니다!</p><div class="who"><span class="avatar">박</span><div>박** <small>근처 직장인</small></div></div></div>
       </div>
     </div>
   </section>
 
-  <section id="visit" class="visit">
+  <section id="visit">
     <div class="wrap">
       <div class="eyebrow">Visit</div>
       <h2>방문 & 테이블 예약</h2>
-      <p class="sub">주말 저녁은 예약 손님 우선 입장입니다.</p>
+      <p class="sub">주말 저녁은 예약 손님이 우선 입장합니다.</p>
       <div class="visit-grid">
         <div class="panel reveal">
+          <div class="ph store-photo" data-img="1555396273-367ea4eb4db5" data-w="900" data-fallback="🏠"></div>
           <h3>영업 시간</h3>
           <ul class="hours" id="hours"></ul>
           <div class="info">
@@ -264,18 +372,30 @@ body.cart-open .drawer{transform:none}
               <div><label for="rTime">시간</label><select id="rTime"></select><div class="err"></div></div>
             </div>
             <div><label for="rPeople">인원</label><select id="rPeople"></select><div class="err"></div></div>
-            <div><label for="rNote">요청사항 (선택)</label><textarea id="rNote" rows="2" maxlength="200" placeholder="유아 의자 필요, 기념일 등"></textarea></div>
-            <button type="submit" class="btn btn-primary" style="justify-content:center">예약 신청</button>
+            <div><label for="rNote">요청사항 (선택)</label><textarea id="rNote" rows="3" maxlength="200" placeholder="유아 의자 필요, 기념일 등"></textarea></div>
+            <button type="submit" class="btn btn-primary">예약 신청</button>
             <div class="form-msg" id="resMsg" role="status"></div>
           </form>
         </div>
       </div>
     </div>
   </section>
+
+  <section class="cta">
+    <div class="ph" data-img="1586190848861-99aa4a171e90" data-w="2000" data-fallback="🍔"></div>
+    <div class="wrap">
+      <h2>FIRST BITE −20%</h2>
+      <p>첫 주문이라면 장바구니에서 쿠폰 <b>BLAZE20</b> 을 입력하세요.</p>
+      <a href="#menu" class="btn btn-primary">지금 주문하기 →</a>
+    </div>
+  </section>
 </main>
 
 <footer>
-  <div class="wrap">© 2026 불꽃버거 BLAZE BURGER · 이 사이트는 가상의 매장을 위한 데모입니다.</div>
+  <div class="wrap foot">
+    <span>© 2026 BLAZE BURGER · 이 사이트는 가상의 매장을 위한 데모입니다.</span>
+    <span>Photos: Unsplash</span>
+  </div>
 </footer>
 
 <div class="overlay" id="overlay"></div>
@@ -292,35 +412,62 @@ body.cart-open .drawer{transform:none}
   </div>
 </aside>
 
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status"></div>
 
 <script>
 const MENU = [
-  {id:'b1',cat:'버거',e:'🍔',name:'블레이즈 클래식',desc:'한우 패티, 체다, 캐러멜 어니언, 시그니처 소스',price:9800,tag:'BEST'},
-  {id:'b2',cat:'버거',e:'🌶️',name:'헬파이어 버거',desc:'할라피뇨·고스트페퍼 소스, 페퍼잭 치즈',price:10800,tag:'HOT'},
-  {id:'b3',cat:'버거',e:'🥓',name:'더블 베이컨 스택',desc:'패티 2장, 훈연 베이컨, 아메리칸 치즈 2장',price:13500},
-  {id:'b4',cat:'버거',e:'🍄',name:'트러플 머쉬룸',desc:'구운 양송이, 트러플 마요, 스위스 치즈',price:11900,tag:'NEW'},
-  {id:'b5',cat:'버거',e:'🥑',name:'가든 비건',desc:'식물성 패티, 아보카도, 토마토 렐리쉬',price:10500},
-  {id:'s1',cat:'사이드',e:'🍟',name:'트러플 프라이',desc:'트러플 오일과 파마산을 듬뿍',price:5500,tag:'BEST'},
-  {id:'s2',cat:'사이드',e:'🧅',name:'어니언 링',desc:'맥주 반죽으로 튀긴 두툼한 링',price:4800},
-  {id:'s3',cat:'사이드',e:'🍗',name:'버팔로 윙 6pc',desc:'매콤달콤 버팔로 소스 + 랜치',price:7900},
-  {id:'d1',cat:'음료',e:'🥤',name:'수제 레모네이드',desc:'생레몬 착즙, 탄산 추가 가능',price:4500},
-  {id:'d2',cat:'음료',e:'🍫',name:'초코 쉐이크',desc:'벨기에 초콜릿 + 바닐라 아이스크림',price:6200},
-  {id:'d3',cat:'음료',e:'🥤',name:'콜라',desc:'리필 1회 무료',price:2500},
+  {id:'b1',cat:'버거',e:'🍔',img:'1550547660-d9450f859349',name:'블레이즈 클래식',desc:'한우 패티, 숙성 체다, 캐러멜 어니언, 시그니처 소스',price:9800,tag:'BEST'},
+  {id:'b2',cat:'버거',e:'🌶️',img:'1553979459-d2229ba7433b',name:'헬파이어 버거',desc:'할라피뇨 · 고스트페퍼 소스, 페퍼잭 치즈',price:10800,tag:'HOT'},
+  {id:'b3',cat:'버거',e:'🥓',img:'1594212699903-ec8a3eca50f5',name:'더블 베이컨 스택',desc:'패티 2장, 훈연 베이컨, 아메리칸 치즈 2장',price:13500},
+  {id:'b4',cat:'버거',e:'🍄',img:'1571091718767-18b5b1457add',name:'트러플 머쉬룸',desc:'구운 양송이, 트러플 마요, 스위스 치즈',price:11900,tag:'NEW'},
+  {id:'b5',cat:'버거',e:'🥑',img:'1572802419224-296b0aeee0d9',name:'가든 비건',desc:'식물성 패티, 아보카도, 토마토 렐리쉬',price:10500},
+  {id:'s1',cat:'사이드',e:'🍟',img:'1573080496219-bb080dd4f877',name:'트러플 프라이',desc:'트러플 오일과 파마산을 듬뿍',price:5500,tag:'BEST'},
+  {id:'s2',cat:'사이드',e:'🧅',img:'1639024471283-03518883512d',name:'어니언 링',desc:'맥주 반죽으로 튀긴 두툼한 링',price:4800},
+  {id:'s3',cat:'사이드',e:'🍗',img:'1608039755401-742074f0548d',name:'버팔로 윙 6pc',desc:'매콤달콤 버팔로 소스 + 랜치',price:7900},
+  {id:'d1',cat:'음료',e:'🍋',img:'1621263764928-df1444c5e859',name:'수제 레모네이드',desc:'생레몬 착즙, 탄산 추가 가능',price:4500},
+  {id:'d2',cat:'음료',e:'🍫',img:'1572490122747-3968b75cc699',name:'초코 쉐이크',desc:'벨기에 초콜릿 + 바닐라 아이스크림',price:6200},
+  {id:'d3',cat:'음료',e:'🥤',img:'1622483767028-3f66f32aef97',name:'콜라',desc:'리필 1회 무료',price:2500},
 ];
 const COUPONS = {BLAZE20:0.2};
-const HOURS = [ // 0=일요일, [open, close] in hours
+const HOURS = [ // 인덱스 0=일요일, [이름, 오픈시, 마감시]
   ['일',11,21],['월',null,null],['화',11,22],['수',11,22],['목',11,22],['금',11,23],['토',11,23]
 ];
 const STORE_KEY = 'blazeBurgerCart';
 const won = n => n.toLocaleString('ko-KR') + '원';
 const $ = id => document.getElementById(id);
+const imgUrl = (id, w) => `https://images.unsplash.com/photo-${id}?w=${w}&q=80&auto=format&fit=crop`;
+const photo = (id, w, fb, cls = '') => `<div class="ph ${cls}" data-img="${id}" data-w="${w}" data-fallback="${fb}"></div>`;
+
+// ---------- 사진 로딩 (실패 시 이모지 대체) ----------
+function hydratePhotos(root = document){
+  root.querySelectorAll('.ph[data-img]:not([data-done])').forEach(el => {
+    el.dataset.done = 1;
+    const img = new Image();
+    img.alt = ''; img.loading = el.closest('.hero') ? 'eager' : 'lazy'; img.decoding = 'async';
+    img.onload = () => img.classList.add('loaded');
+    img.onerror = () => { img.remove(); el.classList.add('failed'); };
+    img.src = imgUrl(el.dataset.img, el.dataset.w);
+    el.prepend(img);
+  });
+}
+
+// ---------- 헤더 · 패럴랙스 ----------
+const parallax = document.querySelector('[data-parallax]');
+function onScroll(){
+  $('hdr').classList.toggle('scrolled', scrollY > 40);
+  const r = parallax.parentElement.getBoundingClientRect();
+  if(r.bottom > 0 && r.top < innerHeight) parallax.style.transform = `translateY(${(r.top / innerHeight) * -60}px)`;
+}
+addEventListener('scroll', onScroll, {passive:true});
+
+// ---------- 마키 ----------
+const words = ['참숯 직화','BLAZE BURGER','당일 손질 한우','매장 제빵 번','FIRST BITE −20%'];
+$('marquee').innerHTML = [...words, ...words].map(w => `<span>${w}</span>`).join('');
 
 // ---------- 영업 상태 & 시간표 ----------
 function renderHours(){
   const now = new Date(), day = now.getDay(), h = now.getHours() + now.getMinutes()/60;
-  const order = [1,2,3,4,5,6,0];
-  $('hours').innerHTML = order.map(d => {
+  $('hours').innerHTML = [1,2,3,4,5,6,0].map(d => {
     const [n,o,c] = HOURS[d];
     return `<li class="${d===day?'today':''}"><span>${n}요일${d===day?' (오늘)':''}</span><span>${o===null?'정기 휴무':`${o}:00 – ${c}:00`}</span></li>`;
   }).join('');
@@ -339,21 +486,25 @@ function renderTabs(){
 }
 function renderMenu(){
   const list = MENU.filter(m => activeCat === '전체' || m.cat === activeCat);
-  $('menuGrid').innerHTML = list.map(m => `
-    <article class="item">
-      <div class="emoji">${m.e}</div>
-      <h3>${m.name}${m.tag?`<span class="tag ${m.tag==='HOT'?'hot':''}">${m.tag}</span>`:''}</h3>
-      <p>${m.desc}</p>
-      <div class="item-foot"><span class="price">${won(m.price)}</span><button class="add" data-id="${m.id}" aria-label="${m.name} 담기">+</button></div>
+  $('menuGrid').innerHTML = list.map((m, i) => `
+    <article class="item" style="animation-delay:${i*60}ms">
+      <div class="ph" data-img="${m.img}" data-w="700" data-fallback="${m.e}">
+        ${m.tag ? `<span class="tag ${m.tag.toLowerCase()}">${m.tag}</span>` : ''}
+      </div>
+      <div class="item-body">
+        <h3>${m.name}</h3>
+        <p>${m.desc}</p>
+        <div class="item-foot"><span class="price">${won(m.price)}</span><button class="add" data-add="${m.id}" aria-label="${m.name} 담기">+ 담기</button></div>
+      </div>
     </article>`).join('');
+  hydratePhotos($('menuGrid'));
 }
 $('tabs').addEventListener('click', e => {
   const t = e.target.closest('.tab'); if(!t) return;
   activeCat = t.dataset.cat; renderTabs(); renderMenu();
 });
-$('menuGrid').addEventListener('click', e => {
-  const b = e.target.closest('.add'); if(!b) return;
-  addToCart(b.dataset.id);
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-add]'); if(b) addToCart(b.dataset.add);
 });
 
 // ---------- 장바구니 ----------
@@ -371,7 +522,8 @@ function saveCart(){
 function addToCart(id){
   state.items[id] = (state.items[id] || 0) + 1;
   saveCart(); renderCart();
-  toast(`${MENU.find(m=>m.id===id).name} 담았어요 🍔`);
+  const c = $('cartCount'); c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump');
+  toast(`${MENU.find(m=>m.id===id).name} 담았어요`);
 }
 function changeQty(id, d){
   const q = (state.items[id] || 0) + d;
@@ -385,9 +537,10 @@ function renderCart(){
 
   $('cartList').innerHTML = entries.length ? entries.map(([id,q]) => {
     const m = MENU.find(x => x.id === id);
-    return `<div class="cart-row"><span class="e">${m.e}</span><div class="n">${m.name}<small>${won(m.price*q)}</small></div>
+    return `<div class="cart-row">${photo(m.img, 160, m.e)}<div class="n">${m.name}<small>${won(m.price*q)}</small></div>
       <div class="qty"><button data-id="${id}" data-d="-1" aria-label="빼기">−</button><span>${q}</span><button data-id="${id}" data-d="1" aria-label="더하기">+</button></div></div>`;
-  }).join('') : `<div class="empty"><div>🛒</div>아직 담은 메뉴가 없어요.<br>메뉴에서 + 를 눌러보세요!</div>`;
+  }).join('') : `<div class="empty"><div>🛒</div>아직 담은 메뉴가 없어요.<br>메뉴에서 담기를 눌러보세요!</div>`;
+  hydratePhotos($('cartList'));
 
   const sub = entries.reduce((a,[id,q]) => a + MENU.find(m=>m.id===id).price*q, 0);
   const disc = state.coupon ? Math.round(sub * COUPONS[state.coupon] / 10) * 10 : 0;
@@ -409,14 +562,13 @@ $('applyCoupon').addEventListener('click', () => {
   state.coupon = code; saveCart(); renderCart();
   toast(`${COUPONS[code]*100}% 할인 적용 완료!`);
 });
+function clearCart(){ state = {items:{}, coupon:null}; saveCart(); renderCart(); }
 $('checkout').addEventListener('click', () => {
-  const num = String(Math.floor(100 + Math.random()*900));
-  state = {items:{}, coupon:null}; saveCart(); renderCart(); setCart(false);
+  const num = 100 + Math.floor(Math.random()*900);
+  clearCart(); setCart(false);
   toast(`주문 접수! 주문번호 #${num} · 약 15분 뒤 픽업하세요`);
 });
-$('resetCart').addEventListener('click', () => {
-  state = {items:{}, coupon:null}; saveCart(); renderCart();
-});
+$('resetCart').addEventListener('click', clearCart);
 const setCart = open => document.body.classList.toggle('cart-open', open);
 $('openCart').addEventListener('click', () => setCart(true));
 $('closeCart').addEventListener('click', () => setCart(false));
@@ -470,11 +622,12 @@ function toast(t){
   const el = $('toast'); el.textContent = t; el.classList.add('show');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
 }
-const io = new IntersectionObserver(es => es.forEach(e => { if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } }), {threshold:.15});
+const io = new IntersectionObserver(es => es.forEach(e => { if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } }), {threshold:.12});
 document.querySelectorAll('.reveal').forEach(el => io.observe(el));
 
+hydratePhotos();
 renderHours(); setInterval(renderHours, 60000);
-renderTabs(); renderMenu(); renderCart(); initForm();
+renderTabs(); renderMenu(); renderCart(); initForm(); onScroll();
 </script>
 </body>
 </html>

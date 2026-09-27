@@ -10,6 +10,14 @@ COL_Clip player clips, then exports
 and preview renders to BlenderTools/previews/map_*.png
 
 usage: python build_map.py [--views 1,2,..|all|none] [--topdown] [--samples N] [--res WxH] [--blend path]
+                          [--noexport] [--sunmap]
+  (default)   build + validate (collision/nav/points) + export FBX, materials_map.json, map_hanseong.json,
+              minimap, and print route timings / sightline report
+  --topdown   also render previews/map_topdown_debug.png (clipped ortho render + annotations)
+  --views     perspective previews at player eye height (floor/balcony + 1.6 m), see VIEWS
+  --noexport  skip the FBX/material export (JSON + minimap are still written)
+  --sunmap    quick low-res top-down render to check which play spaces get direct sun
+Run build_textures.py first (materials reference T_*_A / T_*_N).
 """
 import argparse
 import json
@@ -50,7 +58,7 @@ def mdef(name, color, metallic=0.0, rough=0.6, tex=None, uv=0.5, bevel=0.0, emis
           albedo=f"T_{tex}_A" if tex else None, normal=f"T_{tex}_N" if tex else None,
           normal_strength=normal_strength, alpha=alpha)
     MAT_UV[name] = uv
-    MAT_BEVEL[name] = bevel
+    MAT_BEVEL[name] = max(bevel, 0.02) if bevel > 0 else 0.0     # level geometry: 0.02-0.06 m bevels
     if smooth:
         SMOOTH.add(name)
     return name
@@ -470,10 +478,10 @@ def build_decks(W, geo):
             geo.box(slab_mat, ax0, y - t, az0, ax1, y - 0.02, az1)
             F = M.Frame((0, y, 0), (1, 0, 0), (0, 0, 1), (0, 1, 0))
             geo.fquad(top_mat, F, ax0, ax1, az0, az1, 0.0)
-            geo.col_box(colsurf, ax0, y - t, az0, ax1, y, az1)
-            # joists under the slab
+            geo.col_box(colsurf, ax0, y - t - 0.08, az0, ax1, y, az1)
+            # shallow joists under the slab (inside the collision slab; hell clearance stays 2.62 m)
             for zz in np.arange(az0 + 0.6, az1, 1.2):
-                geo.box(slab_mat, ax0, y - t - 0.18, zz - 0.06, ax1, y - t, zz + 0.06)
+                geo.box(slab_mat, ax0, y - t - 0.08, zz - 0.06, ax1, y - t, zz + 0.06)
         for (px, pz) in d.get("pillars", []):
             fy = W.y_at(px, pz)
             if wood:
@@ -731,6 +739,7 @@ def facade(geo, W, F, Ls, hb, top, lot, rng, deck_y=None, allow_protrude=True, k
             aw = ["M_Map_AwningRed", "M_Map_AwningBlue", "M_Map_AwningYellow", "M_Map_AwningGreen"][rng.randrange(4)]
             Fa = M.Frame(F.world_u(0, 0, 0), F.N, F.V, F.U)   # a->N (out), b->V, c->U
             geo.fprism(aw, Fa, [(0.0, 2.95), (0.0, 2.8), (1.05, 2.55), (1.05, 2.62)], 0.25, Ls - 0.25)
+            geo.col_fbox("Metal", F, 0.25, Ls - 0.25, 2.55, 2.95, 0.0, 1.05)
     elif gkind == "hanok":
         # stone base + white plaster + timber frame
         geo.fbox("M_Map_Stone", F, 0.0, Ls, 0.0, 1.1, 0.0, 0.08)
@@ -753,6 +762,11 @@ def facade(geo, W, F, Ls, hb, top, lot, rng, deck_y=None, allow_protrude=True, k
                 if abs(aa - (Ls / 2)) < 0.6:
                     continue
                 window(geo, F, aa, 1.6, 0.9, 0.8, False, sill=False)
+                if rng.random() < 0.6:      # security grille (bang-beom-chang), flush (< 10 cm)
+                    for gx in np.linspace(aa - 0.45, aa + 0.45, 6):
+                        geo.fbox("M_Map_Railing", F, gx - 0.012, gx + 0.012, 1.55, 2.45, 0.05, 0.08)
+                    for gy in (1.6, 2.0, 2.4):
+                        geo.fbox("M_Map_Railing", F, aa - 0.5, aa + 0.5, gy - 0.012, gy + 0.012, 0.05, 0.08)
     if gkind != "hanok":
         geo.fbox(trim, F, -0.03, Ls + 0.03, ground_top - 0.02, ground_top + 0.14, 0.0, 0.07)
     # ------------------------------------------------------------------ upper storeys
@@ -768,6 +782,14 @@ def facade(geo, W, F, Ls, hb, top, lot, rng, deck_y=None, allow_protrude=True, k
             for q in range(m):
                 a = 0.3 + sp * (q + 0.5)
                 window(geo, F, a, y + 0.9, w, 1.45, rng.random() < lit_p)
+                if allow_protrude and w > 1.0 and rng.random() < 0.14:
+                    bw = w + 0.6
+                    geo.fbox("M_Map_Trim", F, a - bw / 2, a + bw / 2, y + 0.72, y + 0.86, 0.0, 0.85)
+                    geo.fbox("M_Map_Railing", F, a - bw / 2, a + bw / 2, y + 1.78, y + 1.84, 0.8, 0.86)
+                    for aa in np.arange(a - bw / 2 + 0.02, a + bw / 2, 0.14):
+                        geo.fbox("M_Map_Railing", F, aa - 0.012, aa + 0.012, y + 0.86, y + 1.8, 0.81, 0.84)
+                    geo.fbox("M_Map_Railing", F, a - bw / 2, a - bw / 2 + 0.04, y + 0.86, y + 1.84, 0.0, 0.86)
+                    geo.fbox("M_Map_Railing", F, a + bw / 2 - 0.04, a + bw / 2, y + 0.86, y + 1.84, 0.0, 0.86)
                 if allow_protrude and rng.random() < 0.16 and w > 0.9:
                     geo.fbox("M_Map_ACUnit", F, a - 0.42, a + 0.42, y + 0.12, y + 0.72, 0.05, 0.38)
                     geo.fcyl("M_Map_TrimDark", F, a + 0.12, y + 0.42, 0.38, 0.40, 0.2, seg=10)
@@ -1453,7 +1475,6 @@ def make_prop_materials():
     mdef("M_Map_ContainerBlue", "#3A6898", metallic=0.3, rough=0.55, tex="Corrugated", uv=0.5, bevel=0.02)
     mdef("M_Map_ContainerRed", "#B24C3C", metallic=0.3, rough=0.55, tex="Corrugated", uv=0.5, bevel=0.02)
     mdef("M_Map_ContainerOrange", "#D27C36", metallic=0.3, rough=0.55, tex="Corrugated", uv=0.5, bevel=0.02)
-    mdef("M_Map_ContainerGreen", "#4E7E5C", metallic=0.3, rough=0.55, tex="Corrugated", uv=0.5, bevel=0.02)
     mdef("M_Map_TruckBlue", "#3E6DBA", metallic=0.3, rough=0.4, bevel=0.03)
     mdef("M_Map_BusGreen", "#3DA15F", metallic=0.2, rough=0.4, bevel=0.03)
     mdef("M_Map_White", "#EDEDEA", rough=0.5, bevel=0.015)
@@ -1578,18 +1599,6 @@ def utility_pole(geo, x, z, fy, h=9.0):
     geo.cyl("M_Map_Metal", x - 0.3, fy + h - 3.2, z - 0.25, 0.22, 0.8, seg=10)
     geo.col_box("Concrete", x - 0.2, fy, z - 0.2, x + 0.2, fy + h, z + 0.2)
     return (x, fy + h - 0.9, z)
-
-
-def pole_lamp(geo, x, z, fy, yaw, h=5.2):
-    F = pframe(x, fy, z, yaw)
-    geo.cyl("M_Map_MetalDark", x, fy, z, 0.08, h, seg=8)
-    geo.fbox("M_Map_MetalDark", F, -0.03, 0.03, h - 0.1, h - 0.02, 0.0, 1.1)
-    geo.fbox("M_Map_MetalDark", F, -0.16, 0.16, h - 0.2, h - 0.06, 0.85, 1.35)
-    geo.fbox("M_Map_LampHead", F, -0.13, 0.13, h - 0.23, h - 0.2, 0.88, 1.32)
-    geo.box("M_Map_Concrete", x - 0.18, fy, z - 0.18, x + 0.18, fy + 0.3, z + 0.18)
-    geo.col_box("Metal", x - 0.18, fy, z - 0.18, x + 0.18, fy + h, z + 0.18)
-    w = F.world_u(0, h - 0.4, 1.1)
-    return w
 
 
 def vending(geo, x, z, fy, yaw, color="M_Map_VendRed"):
@@ -1718,7 +1727,7 @@ def dress(W, geo, rng):
         if fc:
             painted_callout(geo, fc, t, letter, col, y=yy, size=size, arrow=arrow)
     # ---------------- blade signs (landmark neon per area)
-    blades = [(-41.0, 24.0, "치킨", "M_Map_NeonRed", "M_Map_SignBoard"),
+    blades = [(-27.5, 12.0, "치킨", "M_Map_NeonRed", "M_Map_SignBoard", (0.0, 1.0)),
               (-24.0, 28.0, "호프", "M_Map_NeonAmber", "M_Map_SignBoard"),
               (-42.0, -6.0, "분식", "M_Map_NeonAmber", "M_Map_SignRed"),
               (-29.0, -25.0, "만두", "M_Map_NeonWarm", "M_Map_SignBoard"),
@@ -1727,14 +1736,20 @@ def dress(W, geo, rng):
               (14.0, 8.0, "카페", "M_Map_NeonMagenta", "M_Map_SignBoard"),
               (-7.0, -40.0, "24시", "M_Map_NeonWhite", "M_Map_SignBlue"),
               (24.0, 12.0, "PC방", "M_Map_NeonCyan", "M_Map_SignBoard"),
-              (45.0, 27.0, "노래방", "M_Map_NeonCyan", "M_Map_SignBoard"),
+              (38.5, 16.5, "노래방", "M_Map_NeonCyan", "M_Map_SignBoard", (0.0, 1.0)),
               (36.0, -24.0, "세탁", "M_Map_NeonCyan", "M_Map_SignBlue"),
               (41.0, 4.0, "24시", "M_Map_NeonCyan", "M_Map_SignBoard"),
               (17.5, -40.0, "당구장", "M_Map_NeonWhite", "M_Map_SignBoard")]
-    for (bx, bz, txt, neon, board) in blades:
-        fc, t = nearest_facade(bx, bz, max_d=4.0)
+    placed_blades = []
+    for bl in blades:
+        bx, bz, txt, neon, board = bl[:5]
+        fc, t = nearest_facade(bx, bz, max_d=4.0, face=bl[5] if len(bl) > 5 else None)
         if fc and not fc["near_deck"] and fc["deck"] is None:
             blade_sign(geo, fc, t, txt, neon, board)
+            placed_blades.append(txt)
+        else:
+            log(f"   blade sign '{txt}' skipped (no suitable facade near {bx},{bz})")
+    log(f"   blade signs placed: {', '.join(placed_blades)}")
     # ---------------- wall lamps along streets / sites (warm)
     lamp_spots = [(-48, -10), (-42, 5), (-48, 20), (-30, -38), (-20, -44), (-37, -25), (-26, -18), (-41, 26),
                   (-24, 14), (-8, -42), (-10, -30), (3.5, -20), (-14, 6), (14, -3), (12, 18), (30, -38),
@@ -1817,6 +1832,33 @@ def dress(W, geo, rng):
     if fc:
         wall_panel_sign(geo, fc, t, "한성물류", "M_Map_NeonCyan", "M_Map_SignBoard", 4.6, 5.0, 1.2, 0.75)
         LIGHTS.append((44.0, 5.0, 22.0, "M_Map_NeonCyan", 3.0, 10.0))
+    # ---------------- road markings (flush decals, no collision)
+    def paint(mat, x0, z0, x1, z1):
+        fy = y((x0 + x1) / 2, (z0 + z1) / 2)
+        Fp = M.Frame((0, fy + 0.008, 0), (1, 0, 0), (0, 0, 1), (0, 1, 0))
+        geo.fquad(mat, Fp, x0, x1, z0, z1, 0.0)
+    for k in range(7):                                    # zebra crossings in both lobbies
+        xx = -31.5 + k * 1.1
+        paint("M_Map_PaintWhite", xx, -39.6, xx + 0.55, -36.4)
+        paint("M_Map_PaintWhite", -xx - 0.55, -39.6, -xx, -36.4)
+    for (x0, z0, x1, z1) in ((-6.6, -59.2, 6.6, -59.05), (-6.6, -54.95, 6.6, -54.8), (-6.6, -59.2, -6.45, -54.8),
+                             (6.45, -59.2, 6.6, -54.8)):
+        paint("M_Map_PaintYellow", x0, z0, x1, z1)
+    for k in range(5):                                    # parking bays, B lobby
+        xx = 23.0 + k * 2.6
+        paint("M_Map_PaintWhite", xx, -42.4, xx + 0.12, -38.0)
+    for (tx, tz, face) in ((-45.0, 0.0, 180.0), (44.0, -2.0, 0.0)):
+        Fp = M.Frame((tx, y(tx, tz) + 0.01, tz), (math.cos(math.radians(face)), 0, -math.sin(math.radians(face))),
+                     (0, 0, 1) if face == 0.0 else (0, 0, -1), (0, 1, 0))
+        Fp = M.Frame((tx, y(tx, tz) + 0.01, tz), (1, 0, 0) if face == 0.0 else (-1, 0, 0),
+                     (0, 0, 1) if face == 0.0 else (0, 0, -1), (0, 1, 0))
+        sign_text(geo, Fp, "천천히", 0.0, 0.0, 0.0, 0.95, "M_Map_PaintWhite", depth=0.004)
+    Fp = M.Frame((0.0, 0.012, -53.6), (1, 0, 0), (0, 0, 1), (0, 1, 0))
+    sign_text(geo, Fp, "버스 BUS", 0.0, 0.0, 0.0, 0.8, "M_Map_PaintYellow", depth=0.004)
+    for (mx_, mz_) in ((-45.0, -8.0), (-25.0, -36.0), (32.0, -25.0), (44.0, 1.0), (1.5, -24.0), (-30.0, 25.5),
+                       (30.0, 30.5), (5.0, 17.5), (-20.5, 45.0), (20.0, 52.0)):
+        fy = y(mx_, mz_)
+        geo.cyl("M_Map_MetalDark", mx_, fy - 0.02, mz_, 0.42, 0.035, seg=14)
     # ---------------- mid court dressing
     for (bx, bz, yaw) in ((-10.5, 4.5, 90.0), (10.5, -6.0, 270.0), (-6.0, -9.74, 0.0)):
         bench(geo, bx, bz, y(bx, bz), yaw)
@@ -1853,7 +1895,77 @@ def dress(W, geo, rng):
     log("dressing done")
 
 
+def clutter(geo, fc, t, kind, rng):
+    """Small street clutter group flush against a facade; one enclosing collision box."""
+    F = fc["F"]
+    hb = fc["hb"]
+    if kind == "trash":
+        w, h, d = 1.4, 0.95, 0.75
+        geo.fbox("M_Map_BinGreen", F, t - w / 2, t - w / 2 + 0.6, 0.0, 0.95, 0.02, 0.72)
+        geo.fbox("M_Map_BinGreen", F, t - w / 2 - 0.02, t - w / 2 + 0.62, 0.95, 1.0, 0.0, 0.74)
+        for k in range(3):
+            ico(geo, "M_Map_TrashBag" if k != 1 else "M_Map_TrashBlue",
+                *F.world_u(t - w / 2 + 0.85 + k * 0.2 - (0 if k < 2 else 0.25), hb + 0.28 + (0.3 if k == 2 else 0), 0.35 - (0.05 if k else 0)),
+                0.3, 0.28, 0.3, 1, seed=int(t * 100) + k)
+    elif kind == "crates":
+        w, h, d = 1.3, 0.96, 0.45
+        cols = ["M_Map_Plastic", "M_Map_AwningRed", "M_Map_AwningYellow"]
+        for col_ in range(2):
+            for k in range(rng.randint(2, 3)):
+                a0 = t - w / 2 + col_ * 0.66
+                geo.fbox(cols[(k + col_) % 3], F, a0, a0 + 0.62, k * 0.32, k * 0.32 + 0.3, 0.02, 0.44)
+        h = 0.96
+    elif kind == "pots":
+        w, h, d = 1.8, 0.9, 0.5
+        for k in range(3):
+            aa = t - w / 2 + 0.3 + k * 0.6
+            Fp = M.Frame(F.world_u(aa, 0.0, 0.25), (1, 0, 0), (0, 0, 1), (0, 1, 0))
+            poly = [(0.2 * math.cos(2 * math.pi * i / 10), 0.2 * math.sin(2 * math.pi * i / 10)) for i in range(10)]
+            geo.fprism("M_Map_Pot", Fp, poly, 0.0, 0.42)
+            ico(geo, "M_Map_Foliage2" if k % 2 else "M_Map_Foliage", *F.world_u(aa, hb + 0.62, 0.25), 0.26, 0.28, 0.26,
+                1, seed=int(t * 10) + k)
+    elif kind == "cones":
+        w, h, d = 1.2, 0.72, 0.45
+        for k in range(2):
+            aa = t - 0.3 + k * 0.6
+            wx, wy, wz = F.world_u(aa, 0.0, 0.25)
+            geo.box("M_Map_TrimDark", wx - 0.2, hb, wz - 0.2, wx + 0.2, hb + 0.04, wz + 0.2)
+            geo.cyl("M_Map_Cone", wx, hb + 0.04, wz, 0.16, 0.66, seg=10, r2=0.03)
+    else:  # boxes
+        w, h, d = 1.2, 0.9, 0.62
+        geo.fbox("M_Map_Cardboard", F, t - 0.6, t + 0.05, 0.0, 0.5, 0.02, 0.6)
+        geo.fbox("M_Map_Cardboard", F, t + 0.08, t + 0.6, 0.0, 0.42, 0.05, 0.55)
+        geo.fbox("M_Map_Cardboard", F, t - 0.45, t + 0.1, 0.5, 0.88, 0.08, 0.5)
+    geo.col_fbox("Wood" if kind in ("crates", "boxes") else "Concrete", F, t - w / 2, t + w / 2, 0.0, h, 0.0, d)
+
+
+def place_clutter(geo, rng, n=34):
+    kinds = ["trash", "crates", "pots", "cones", "boxes", "crates", "pots", "trash"]
+    cands = [fc for fc in FACADES if fc["Ls"] >= 4.0 and fc["deck"] is None and not fc["near_deck"]
+             and fc["hb"] < 0.5 and fc["zone"] != "DS"]
+    rng.shuffle(cands)
+    placed = 0
+    used = []
+    avoid = [(-41.5, 17.5), (-23.5, 18.5), (43.0, 15.5), (25.5, 18.8), (-17.5, 7.5), (0.0, -38.0)]  # chokes/doors
+    for fc in cands:
+        if placed >= n:
+            break
+        t = rng.uniform(1.2, fc["Ls"] - 1.2)
+        wx, _, wz = fc["F"].world_u(t, 0, 0)
+        if any(math.hypot(wx - ax, wz - az) < 4.5 for ax, az in avoid + used):
+            continue
+        clutter(geo, fc, t, kinds[placed % len(kinds)], rng)
+        used.append((wx, wz))
+        placed += 1
+    log(f"clutter groups: {placed}")
+
+
 def make_dress_materials():
+    mdef("M_Map_BinGreen", "#3F7A4E", rough=0.5, bevel=0.015)
+    mdef("M_Map_TrashBag", "#2A2C30", rough=0.4)
+    mdef("M_Map_TrashBlue", "#4A7AB8", rough=0.4)
+    mdef("M_Map_Pot", "#B8745A", rough=0.8)
+    mdef("M_Map_Cone", "#F07A2A", rough=0.5, smooth=True)
     mdef("M_Map_LampHead", "#FFF1D6", emission="#FFD9A0", strength=6.0)
     mdef("M_Map_Bulb", "#FFE7B8", emission="#FFC870", strength=8.0)
     mdef("M_Map_PaintAmber", "#FFB020", rough=0.6)
@@ -2039,7 +2151,12 @@ def validate_collision(W, geo):
     from scipy import ndimage
     edge = ndimage.binary_dilation(g.mass | (g.kind == 2), iterations=2)
     bad_body = walk & body & ~covered & ~edge
-    mass_bad = g.mass & (wall < 4.5)
+    mass_bad = g.mass & (wall < L.MIN_WALL)
+    ring = np.zeros(g.h.shape, bool)
+    k = int(round(1.0 / g.g))
+    ring[:k, :] = ring[-k:, :] = True
+    ring[:, :k] = ring[:, -k:] = True
+    boundary_low = int((ring & (wall < L.MIN_BOUNDARY)).sum())
     up_bad = ~np.isnan(g.up) & (upslab < 0)
     # navigation on the REAL collision set (layout cover + dressing props + railings + pillars)
     hull_body = np.zeros(g.h.shape, bool)
@@ -2070,7 +2187,8 @@ def validate_collision(W, geo):
     narrow_runs = int(sum(1 for sz in sizes if sz >= 3))
     STATS["nav_blocked"] = blocked
     g.build_graph()
-    res = dict(missing_floor=int(miss_floor.sum()), low_walls=int(mass_bad.sum()), balcony_no_slab=int(up_bad.sum()),
+    res = dict(missing_floor=int(miss_floor.sum()), low_walls=int(mass_bad.sum()), boundary_below_8m=boundary_low,
+               balcony_no_slab=int(up_bad.sum()),
                unreachable_ground=int(unreach.sum()), unreachable_balcony=int(unreach_up.sum()),
                narrow_runs=narrow_runs)
     if narrow_runs:
@@ -2548,7 +2666,14 @@ def main():
     build_covered(W, geo, lots)
     build_cover(W, geo, rng)
     dress(W, geo, rng)
+    place_clutter(geo, random.Random(4242))
     build_skyline(geo, random.Random(99))
+    # out-of-bounds cage: ceiling clip + side walls around the whole block
+    B_ = L.BOUNDS
+    geo.col_box("Clip", B_[0] - 2, 40.0, B_[1] - 2, B_[2] + 2, 44.0, B_[3] + 2)
+    for (x0, z0, x1, z1) in ((B_[0] - 2, B_[1] - 2, B_[0], B_[3] + 2), (B_[2], B_[1] - 2, B_[2] + 2, B_[3] + 2),
+                             (B_[0], B_[1] - 2, B_[2], B_[1]), (B_[0], B_[3], B_[2], B_[3] + 2)):
+        geo.col_box("Clip", x0, -3.0, z0, x1, 44.0, z1)
     validate_collision(W, geo)
     root = R.empty("Map_Hanseong", size=1.0)
     vis = M.build_objects(geo, root, MAT_BEVEL, MAT_UV, R, SMOOTH)
@@ -2608,29 +2733,33 @@ def main():
         topdown_debug(W, raw, os.path.join(R.PREVIEW_DIR, "map_topdown_debug.png"), (940, 1000), routes)
     if args.views != "none":
         setup_render(args.samples, res_)
-        for n, (pos, look, fov) in VIEWS.items():
+        for n, ((vx, vz), look, fov, flag) in VIEWS.items():
             if args.views == "all" or str(n) in args.views.split(","):
-                camera(f"View{n}", pos, look, fov)
+                vy = W.y_at(vx, vz, upper=(flag == "U")) + EYE
+                camera(f"View{n}", (vx, vy, vz), look, fov)
+                log(f"view {n}: eye at ({vx}, {vy:.2f}, {vz})")
                 render(os.path.join(R.PREVIEW_DIR, f"map_view_{n}.png"))
 
 
 STATS = {}
 
 
+EYE = 1.6
+# (x, z) of the player's feet, look-at target (Unity), fov; "U" = standing on a heaven balcony.
+# Camera height = walk surface under the feet (floor / sidewalk / stairs / balcony) + 1.6 m eye height.
 VIEWS = {
-    1: ((-42.0, 1.6, 17.3), (-28.0, 2.6, 26.0), 72),        # A site from A Main (A Long door)
-    2: ((11.8, 0.1, -7.5), (-12.0, 3.6, 3.5), 72),          # mid courtyard (subway kiosk, billboard, A link)
-    3: ((28.5, 1.6, 33.5), (40.0, 1.2, 18.0), 72),          # B site from the defender side (B Back)
-    4: ((5.5, 1.6, -52.8), (-11.5, 2.2, -43.5), 72),        # attacker spawn exit (bus terminal)
-    5: ((-45.2, 1.6, -19.2), (-45.0, 2.4, 20.0), 64),       # A Long sniper lane
-    6: ((1.0, 0.1, -8.0), (-15.0, 90.0, 200.0), 80),        # skyline from the mid courtyard (Namsan tower)
-    7: ((-4.6, 1.6, 29.6), (4.5, 2.2, 33.5), 74),           # pavilion garden (defender side of mid)
-    8: ((44.0, 1.6, -3.5), (41.0, 2.0, 16.0), 72),          # B Long towards the B site choke
-    9: ((0.0, 1.6, 49.2), (0.0, 3.6, 57.0), 74),            # review: defender spawn gatehouse
-    10: ((-38.5, 4.6, 29.2), (-29.0, 1.0, 16.0), 74),       # review: A heaven over the site
-    11: ((-18.6, 1.6, 9.6), (-23.5, 1.2, 4.0), 74),         # review: A link store interior
-    12: ((30.0, 1.6, -12.5), (46.0, 1.4, -15.0), 74),       # review: garage interior
-    13: ((-6.0, 1.6, -58.6), (2.0, 2.6, -44.0), 74),        # review: attacker spawn yard
+    1: ((-42.0, 17.3), (-28.0, 2.6, 26.0), 72, ""),         # A site from A Main (A Long door)
+    2: ((11.8, -7.5), (-12.0, 3.6, 3.5), 72, ""),           # mid courtyard (subway kiosk, billboard, A link)
+    3: ((28.5, 33.5), (40.0, 1.2, 18.0), 72, ""),           # B site from the defender side (B Back)
+    4: ((-11.2, -52.6), (-12.8, 2.3, -39.0), 72, ""),       # attacker spawn: west exit towards A lobby
+    5: ((-45.2, -18.9), (-45.0, 2.4, 20.0), 64, ""),        # A Long sniper lane
+    6: ((1.0, -5.2), (-15.0, 90.0, 200.0), 80, ""),         # skyline from the mid courtyard (Namsan tower)
+    7: ((-4.6, 29.6), (4.5, 2.2, 33.5), 74, ""),            # pavilion garden (defender side of mid)
+    8: ((44.0, -3.5), (41.0, 2.0, 16.0), 72, ""),           # B Long towards the B site choke
+    9: ((-9.5, 48.8), (1.0, 4.2, 57.5), 74, ""),            # defender spawn gatehouse
+    10: ((-38.5, 29.2), (-29.0, 1.0, 16.0), 74, "U"),       # A heaven balcony over the site
+    11: ((-18.6, 9.6), (-23.5, 1.2, 4.0), 74, ""),          # A link convenience store interior
+    12: ((30.0, -12.5), (46.0, 1.4, -15.0), 74, ""),        # B garage interior
 }
 
 if __name__ == "__main__":

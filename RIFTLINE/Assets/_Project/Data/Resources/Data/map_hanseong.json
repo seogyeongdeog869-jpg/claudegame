@@ -983,6 +983,17 @@
   {
    "type": "point",
    "pos": [
+    -27.5,
+    4.9,
+    12.65
+   ],
+   "color": "#FF4538",
+   "intensity": 2.5,
+   "range": 7.0
+  },
+  {
+   "type": "point",
+   "pos": [
     -24.65,
     4.9,
     28.0
@@ -1010,17 +1021,6 @@
     -25.0
    ],
    "color": "#FF7A2A",
-   "intensity": 2.5,
-   "range": 7.0
-  },
-  {
-   "type": "point",
-   "pos": [
-    -24.65,
-    4.9,
-    15.5
-   ],
-   "color": "#38FF98",
    "intensity": 2.5,
    "range": 7.0
   },
@@ -1063,6 +1063,17 @@
     23.35,
     5.1,
     12.0
+   ],
+   "color": "#00F0FF",
+   "intensity": 2.5,
+   "range": 7.0
+  },
+  {
+   "type": "point",
+   "pos": [
+    38.5,
+    5.38,
+    17.15
    ],
    "color": "#00F0FF",
    "intensity": 2.5,
@@ -1144,17 +1155,6 @@
    "color": "#F2F6FF",
    "intensity": 2.0,
    "range": 7.0
-  },
-  {
-   "type": "point",
-   "pos": [
-    37.0,
-    3.5,
-    -14.0
-   ],
-   "color": "#F2F6FF",
-   "intensity": 2.5,
-   "range": 12.0
   },
   {
    "type": "point",

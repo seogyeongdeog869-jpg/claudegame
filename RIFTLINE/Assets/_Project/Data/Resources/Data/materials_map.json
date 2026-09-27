@@ -157,19 +157,19 @@
   {
    "name": "M_Map_Billboard",
    "color": [
-    1.0,
-    0.2902,
-    0.6275,
+    0.3529,
+    0.0471,
+    0.2039,
     1.0
    ],
    "metallic": 0.0,
    "smoothness": 0.4,
    "emission": [
-    1.0,
-    0.1804,
-    0.5333
+    0.7529,
+    0.0941,
+    0.4157
    ],
-   "emissionIntensity": 3.5,
+   "emissionIntensity": 1.6,
    "albedo": null,
    "normal": null,
    "normalStrength": 1.0,
@@ -183,19 +183,19 @@
   {
    "name": "M_Map_BillboardAmber",
    "color": [
-    1.0,
-    0.7216,
-    0.2902,
+    0.3529,
+    0.1961,
+    0.0314,
     1.0
    ],
    "metallic": 0.0,
    "smoothness": 0.4,
    "emission": [
-    1.0,
-    0.6039,
-    0.1255
+    0.7529,
+    0.4157,
+    0.0627
    ],
-   "emissionIntensity": 3.0,
+   "emissionIntensity": 1.6,
    "albedo": null,
    "normal": null,
    "normalStrength": 1.0,
@@ -209,19 +209,41 @@
   {
    "name": "M_Map_BillboardCyan",
    "color": [
-    0.251,
-    0.9098,
-    1.0,
+    0.0314,
+    0.2431,
+    0.3059,
     1.0
    ],
    "metallic": 0.0,
    "smoothness": 0.4,
    "emission": [
-    0.0,
-    0.8471,
-    0.9412
+    0.0235,
+    0.5647,
+    0.6588
    ],
-   "emissionIntensity": 3.0,
+   "emissionIntensity": 1.6,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_BinGreen",
+   "color": [
+    0.2471,
+    0.4784,
+    0.3059,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.5,
+   "emission": null,
+   "emissionIntensity": 0.0,
    "albedo": null,
    "normal": null,
    "normalStrength": 1.0,
@@ -435,6 +457,28 @@
    "doubleSided": false
   },
   {
+   "name": "M_Map_Cone",
+   "color": [
+    0.9412,
+    0.4784,
+    0.1647,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.5,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
    "name": "M_Map_ContainerBlue",
    "color": [
     0.2275,
@@ -598,6 +642,28 @@
    ],
    "metallic": 0.0,
    "smoothness": 0.4,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_DeliveryBox",
+   "color": [
+    0.9098,
+    0.8941,
+    0.8549,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.5,
    "emission": null,
    "emissionIntensity": 0.0,
    "albedo": null,
@@ -1773,6 +1839,28 @@
    "doubleSided": false
   },
   {
+   "name": "M_Map_Pot",
+   "color": [
+    0.7216,
+    0.4549,
+    0.3529,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.2,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
    "name": "M_Map_Railing",
    "color": [
     0.2353,
@@ -2330,6 +2418,50 @@
    ],
    "metallic": 0.0,
    "smoothness": 0.5,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_TrashBag",
+   "color": [
+    0.1647,
+    0.1725,
+    0.1882,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.6,
+   "emission": null,
+   "emissionIntensity": 0.0,
+   "albedo": null,
+   "normal": null,
+   "normalStrength": 1.0,
+   "tiling": [
+    1.0,
+    1.0
+   ],
+   "transparent": false,
+   "doubleSided": false
+  },
+  {
+   "name": "M_Map_TrashBlue",
+   "color": [
+    0.2902,
+    0.4784,
+    0.7216,
+    1.0
+   ],
+   "metallic": 0.0,
+   "smoothness": 0.6,
    "emission": null,
    "emissionIntensity": 0.0,
    "albedo": null,

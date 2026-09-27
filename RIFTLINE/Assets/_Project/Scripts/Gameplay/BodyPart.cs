@@ -36,7 +36,7 @@ namespace Riftline
             Box("Spine", "Hips", HitZone.Body, new Vector3(0f, 0.1f, 0f), new Vector3(0.32f, 0.24f, 0.22f), 10f),
             Box("Chest", "Spine", HitZone.Body, new Vector3(0f, 0.08f, 0f), new Vector3(0.44f, 0.34f, 0.26f), 14f),
             Box("Neck", null, HitZone.Body, new Vector3(0f, 0.04f, 0f), new Vector3(0.14f, 0.1f, 0.14f), 0f),
-            new BodyPart("Head", "Chest", HitZone.Head, Shape.Sphere, new Vector3(0f, 0.12f, 0.02f), new Vector3(0.14f, 0f, 0f), 5f),
+            new BodyPart("Head", "Chest", HitZone.Head, Shape.Sphere, new Vector3(0f, 0.12f, 0.025f), new Vector3(0.15f, 0f, 0f), 5f),
             Cap("UpperArm_L", "Chest", HitZone.Body, new Vector3(0f, -0.14f, 0f), 0.06f, 0.32f, 3f),
             Cap("LowerArm_L", "UpperArm_L", HitZone.Body, new Vector3(0f, -0.15f, 0f), 0.055f, 0.36f, 2f),
             Cap("UpperArm_R", "Chest", HitZone.Body, new Vector3(0f, -0.14f, 0f), 0.06f, 0.32f, 3f),

@@ -10,7 +10,7 @@ namespace Riftline
     /// </summary>
     public class CharacterBody : MonoBehaviour
     {
-        static readonly Vector3 HeadOffset = new Vector3(0f, 0.12f, 0.02f);
+        static readonly Vector3 HeadOffset = new Vector3(0f, 0.12f, 0.025f);
         static Transform corpseRoot;
 
         Combatant owner;

@@ -5,6 +5,14 @@
 
 > 이 저장소의 `index.html`은 이전 작업물(SMASH ARENA, 브라우저 게임)입니다. RIFTLINE은 `RIFTLINE/` 폴더입니다.
 
+| 요원 4명 | 무기 8종 |
+|---|---|
+| ![agents](BlenderTools/previews/char_lineup.png) | ![weapons](BlenderTools/previews/weapons_lineup.png) |
+| **1인칭 화면 (허리 사격 구도)** | **맵 한성 (A 사이트)** |
+| ![viewmodel](BlenderTools/previews/vm_hip_sheet.png) | ![map](BlenderTools/previews/map_view_1.png) |
+
+위 이미지는 게임에 들어가는 FBX를 Blender(Cycles)로 렌더한 미리보기입니다. 더 많은 컷은 `BlenderTools/previews/`에 있습니다.
+
 ---
 
 ## 1. 빠른 시작 (5분)
@@ -67,7 +75,17 @@
 
 첫 발 정확도, 이동/점프 시 탄 퍼짐, 카운터 스트레이핑, 무기별 반동 패턴(수직 상승 → 좌우 흔들림), 벽 관통, 헤드샷 배율이 구현되어 있습니다.
 
-## 6. 폴더 구조
+## 6. 맵: 한성 (HANSEONG)
+
+서울 도심 골목을 모티브로 한 2사이트 맵입니다 (한성역 2호선, 한글 네온 간판, 노점, 남산타워 스카이라인).
+
+* **구성**: 공격 스폰(남) → A 로비/A 메인/A 롱 · 미드(스퀘어 → 반지하 코트야드 → 탑) · B 로비/B 메인/B 개러지/B 롱 → 수비 스폰(북). A·B 사이트에 헤븐(2층)과 헬.
+* **동선**: 수비 배리어 → 사이트 약 6초, 공격 배리어 → 사이트 입구 약 13초, 수비 로테이션 A→B 약 16초 (6.75 m/s 기준).
+* **시야**: 가장 긴 라인은 미드 약 53 m, A 롱 약 43 m. 모든 통로 폭 1.4 m 이상, 천장 2.6 m 이상.
+* **데이터**: 스폰·설치 지점·봇 전술 포인트·구역 이름·조명·반사 프로브는 `Data/Resources/Data/map_hanseong.json`, 미니맵은 `Art/Resources/UI/Minimap_Hanseong.png`.
+* **충돌**: 보이는 메시와 별도로 `COL_<재질>_n` 박스(발소리·탄착 효과 재질 구분)와 `COL_Clip_n`(캐릭터만 막는 투명 벽, 총알·시야는 통과).
+
+## 7. 폴더 구조
 
 ```
 RIFTLINE/                      ← Unity 프로젝트 (이 폴더를 Unity Hub로 열기)
@@ -82,7 +100,7 @@ Tools/audio/                   ← 사운드 합성 스크립트
 licenses/                      ← 폰트 라이선스 (SIL OFL 1.1)
 ```
 
-## 7. Blender로 에셋 수정·재생성
+## 8. Blender로 에셋 수정·재생성
 
 모든 모델은 `BlenderTools/build_*.py`에서 코드로 만들어집니다. 수치(길이, 색, 베벨 등)를 고친 뒤 다시 실행하면 FBX가 Unity 프로젝트 안으로 바로 덮어써집니다.
 
@@ -96,13 +114,14 @@ blender -b -P BlenderTools/build_map.py
 # 방법 B: 파이썬 모듈 (Python 3.11)
 pip install bpy==4.5.* numpy pillow scipy
 python BlenderTools/build_weapons.py
+python BlenderTools/build_map.py --views 1,2,3   # 맵 + 미리보기 렌더
 ```
 
 규칙은 `BlenderTools/SPEC.md` (축: 앞 = Blender −Y, 위 = +Z, 1 unit = 1 m, 마커 이름 등). 재생성 후 Unity에서 **RIFTLINE → Rebuild Materials From Blender Data** 를 실행하면 머티리얼이 갱신됩니다.
 
 사운드: `pip install numpy scipy soundfile` 후 `python Tools/audio/gen_audio.py`.
 
-## 8. 문제 해결
+## 9. 문제 해결
 
 | 증상 | 해결 |
 |---|---|
@@ -112,7 +131,14 @@ python BlenderTools/build_weapons.py
 | 봇이 움직이지 않음 | 맵 NavMesh는 실행 시 비동기로 굽습니다 — 메인 메뉴에서 1~2초 후 시작하세요 |
 | 맵이 회색 박스 | 맵 에셋 누락 시 자동으로 대체 블록아웃 맵이 사용됩니다. `Art/Resources/Models/Map/Map_Hanseong.fbx`와 `Data/.../map_hanseong.json` 확인 |
 
-## 9. 라이선스
+## 10. 검증 범위와 알려진 제한
+
+* **검증한 것**: C# 전체를 Unity 6 참조 어셈블리로 컴파일(Input System / 레거시 입력 / 에디터 4가지 구성, 에러·경고 0). FBX는 다시 파싱해 계층·마커·관절 위치를 확인했고, 1인칭 뷰모델 배치와 3인칭 무기 파지 자세는 C# 로직을 Blender로 그대로 재현해 렌더로 검증했습니다(화면비 4종, 약 60개 동작 상태). 맵은 충돌·도달 가능성·동선을 스크립트로 검사했습니다.
+* **Unity 에디터 안에서의 실행 테스트는 아직 하지 않았습니다** (이 작업 환경에 Unity가 없음). 처음 열 때 콘솔 경고나 수치 조정이 필요할 수 있습니다.
+* 싱글플레이(봇 대전) 전용이며 온라인 멀티플레이는 없습니다.
+* 봇은 헤븐에서 뛰어내리는 지름길을 쓰지 않고 계단으로 이동합니다.
+
+## 11. 라이선스
 
 코드·에셋: 이 저장소 소유자. 폰트: Pretendard, Bebas Neue, Barlow Condensed — SIL Open Font License 1.1 (`licenses/`).
 발로란트(VALORANT)는 Riot Games의 상표이며, 이 프로젝트는 게임 메커니즘을 참고한 독립 제작물로 원작의 이름·에셋을 사용하지 않습니다.

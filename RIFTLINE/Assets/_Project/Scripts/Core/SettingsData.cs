@@ -11,6 +11,7 @@ namespace Riftline
         public float touchSensitivity = 1f;
         public bool invertY;
 
+        public bool muted;
         public float masterVolume = 0.9f;
         public float sfxVolume = 1f;
         public float musicVolume = 0.5f;

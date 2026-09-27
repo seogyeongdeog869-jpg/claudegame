@@ -8,7 +8,7 @@ namespace Riftline
     /// plant/defuse progress, spectator label and FPS counter.</summary>
     public class OverlayWidget : MonoBehaviour
     {
-        Image flash, nearsight, scopeMask, progressBack, progressFill;
+        Image flash, nearsight, progressBack, progressFill;
         RectTransform scope;
         TextMeshProUGUI prompt, progressLabel, spectate, fps;
         float fpsTimer, fpsAccum;
@@ -22,8 +22,7 @@ namespace Riftline
 
             w.scope = UIFactory.Rect("Scope", rt);
             UIFactory.Fill(w.scope);
-            w.scopeMask = UIFactory.Image(w.scope, "Lens", Color.black, ScopeSprite());
-            var lens = w.scopeMask.rectTransform;
+            var lens = UIFactory.Image(w.scope, "Lens", Color.black, ScopeSprite()).rectTransform;
             lens.anchorMin = new Vector2(0.5f, 0f);
             lens.anchorMax = new Vector2(0.5f, 1f);
             lens.offsetMin = lens.offsetMax = Vector2.zero;

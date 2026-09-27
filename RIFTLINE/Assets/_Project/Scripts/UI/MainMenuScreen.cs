@@ -55,6 +55,11 @@ namespace Riftline
             s.records.lineSpacing = 12f;
             s.records.richText = true;
 
+            var mute = UIFactory.Button(R, SaveSystem.Settings.muted ? "SOUND OFF" : "SOUND ON", null, new Vector2(220f, 56f), 22);
+            UIFactory.Place((RectTransform)mute.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-40f, -40f), new Vector2(220f, 56f));
+            var muteLabel = mute.GetComponentInChildren<TextMeshProUGUI>();
+            mute.onClick.AddListener(() => muteLabel.text = AudioManager.Instance.ToggleMute() ? "SOUND OFF" : "SOUND ON");
+
             var hint = UIFactory.Label(R, "Hint", "WASD MOVE  ·  SHIFT WALK  ·  CTRL CROUCH  ·  C Q E X ABILITIES  ·  B BUY  ·  F PLANT/DEFUSE/PICK UP  ·  TAB SCORES",
                 18, UITheme.TextDim, TextAlignmentOptions.Bottom);
             UIFactory.Place(hint.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 20f), new Vector2(1800f, 30f));

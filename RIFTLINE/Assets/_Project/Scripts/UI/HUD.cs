@@ -15,10 +15,10 @@ namespace Riftline
         DamageIndicatorWidget damageIndicators;
         DamageNumbersWidget damageNumbers;
         BannerWidget banner;
-        OverlayWidget overlays;
         BuyMenu buyMenu;
         ScoreTable scoreboard;
         Match match;
+        int pendingKillCount;
 
         public bool BuyMenuOpen => buyMenu.gameObject.activeSelf;
 
@@ -27,7 +27,8 @@ namespace Riftline
             var rt = UIFactory.Rect("HUD", parent);
             UIFactory.Fill(rt);
             var h = rt.gameObject.AddComponent<HUD>();
-            h.overlays = OverlayWidget.Create(rt);
+            OverlayWidget.Create(rt);
+            NameplatesWidget.Create(rt);
             h.damageNumbers = DamageNumbersWidget.Create(rt);
             h.crosshair = CrosshairWidget.Create(rt);
             h.damageIndicators = DamageIndicatorWidget.Create(rt);
@@ -135,8 +136,6 @@ namespace Riftline
         }
 
         void OnMultiKill(Combatant killer, int count) => pendingKillCount = count;
-
-        int pendingKillCount;
 
         void OnDamaged(Combatant victim, DamageInfo info, float dealt)
         {

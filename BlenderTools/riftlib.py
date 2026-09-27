@@ -18,6 +18,7 @@ import os
 
 import bpy  # must be imported before bmesh/mathutils when running as the pip `bpy` module
 import bmesh
+from bpy_extras.io_utils import axis_conversion
 from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -366,25 +367,61 @@ def _collect(objs):
 
 
 def export_fbx(filename, objs, subdir=""):
-    """Export objs (and all their children) to Art/Resources/Models/<subdir>/<filename>.fbx"""
+    """Export objs (and all their children) to Art/Resources/Models/<subdir>/<filename>.fbx as Y-up/-Z-forward
+    with clean transforms at any hierarchy depth. Blender's own "Apply Transform" (bake_space_transform) breaks
+    objects nested two or more levels deep, so the conversion is baked here into temporary copies instead:
+    every local matrix L becomes G·L·G⁻¹ and every mesh gets G applied (modifiers evaluated first)."""
     ensure_dirs()
     folder = os.path.join(MODELS_DIR, subdir)
     os.makedirs(folder, exist_ok=True)
     path = os.path.join(folder, filename + ".fbx")
+    g = axis_conversion(to_forward="-Z", to_up="Y").to_4x4()
+    gi = g.inverted()
+    dg = bpy.context.evaluated_depsgraph_get()
+    originals = _collect(objs)
+    copies = {}
+    for o in originals:
+        if o.type in {"MESH", "CURVE", "SURFACE", "META", "FONT"}:
+            me = bpy.data.meshes.new_from_object(o.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
+            me.transform(g)
+            c = bpy.data.objects.new(o.name + "__fbx", me)
+        else:
+            c = bpy.data.objects.new(o.name + "__fbx", None)
+        bpy.context.scene.collection.objects.link(c)
+        copies[o] = c
+    for o, c in copies.items():
+        if o.parent in copies:
+            c.parent = copies[o.parent]
+            c.matrix_parent_inverse = Matrix.Identity(4)
+            c.matrix_basis = g @ o.matrix_parent_inverse @ o.matrix_basis @ gi
+        else:
+            c.matrix_basis = world_matrix(o) @ gi
+    names = {o: o.name for o in originals}
+    for o in originals:
+        o.name = o.name + "__src"
+    for o, c in copies.items():
+        c.name = names[o]
     for o in bpy.context.scene.objects:
         o.select_set(False)
-    sel = _collect(objs)
-    for o in sel:
-        o.hide_set(False)
-        o.select_set(True)
-    bpy.context.view_layer.objects.active = sel[0]
-    bpy.ops.export_scene.fbx(
-        filepath=path, use_selection=True, object_types={"EMPTY", "MESH"},
-        apply_unit_scale=True, apply_scale_options="FBX_SCALE_ALL",
-        axis_forward="-Z", axis_up="Y", bake_space_transform=True,
-        use_mesh_modifiers=True, mesh_smooth_type="OFF", use_tspace=False,
-        add_leaf_bones=False, bake_anim=False, use_custom_props=False,
-        path_mode="STRIP", embed_textures=False)
+    for c in copies.values():
+        c.select_set(True)
+    bpy.context.view_layer.objects.active = copies[originals[0]]
+    try:
+        bpy.ops.export_scene.fbx(
+            filepath=path, use_selection=True, object_types={"EMPTY", "MESH"},
+            apply_unit_scale=True, apply_scale_options="FBX_SCALE_ALL",
+            axis_forward="-Z", axis_up="Y", bake_space_transform=False,
+            use_mesh_modifiers=False, mesh_smooth_type="OFF", use_tspace=False,
+            add_leaf_bones=False, bake_anim=False, use_custom_props=False,
+            path_mode="STRIP", embed_textures=False)
+    finally:
+        for c in copies.values():
+            data = c.data
+            bpy.data.objects.remove(c)
+            if data is not None:
+                bpy.data.meshes.remove(data)
+        for o in originals:
+            o.name = names[o]
     return path
 
 

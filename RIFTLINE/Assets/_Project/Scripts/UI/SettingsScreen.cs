@@ -85,6 +85,7 @@ namespace Riftline
             UIFactory.Stepper(left, "Touch controls", new[] { "AUTO", "ON", "OFF" }, st.touchMode, i => st.touchMode = i, row);
 
             Section(left, "AUDIO", row.x);
+            UIFactory.Stepper(left, "Mute all", offOn, st.muted ? 1 : 0, i => { st.muted = i == 1; AudioManager.Instance?.ApplyVolumes(); }, row);
             UIFactory.Slider(left, "Master", 0f, 1f, st.masterVolume, v => { st.masterVolume = v; AudioManager.Instance?.ApplyVolumes(); }, Pct, row);
             UIFactory.Slider(left, "Effects", 0f, 1f, st.sfxVolume, v => { st.sfxVolume = v; AudioManager.Instance?.ApplyVolumes(); }, Pct, row);
             UIFactory.Slider(left, "Music", 0f, 1f, st.musicVolume, v => { st.musicVolume = v; AudioManager.Instance?.ApplyVolumes(); }, Pct, row);

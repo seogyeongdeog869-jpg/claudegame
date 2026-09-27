@@ -80,6 +80,7 @@ namespace Riftline
             Body.Init(this);
             Motor.Footstep += OnFootstep;
             Motor.Landed += OnLanded;
+            Motor.Jumped += OnJumped;
             if (!isLocal)
             {
                 Brain = gameObject.AddComponent<BotBrain>();
@@ -97,6 +98,12 @@ namespace Riftline
             if (IsLocalPlayer) AudioManager.Instance?.PlayLocal(clip, 0.3f, 0.08f);
             else AudioManager.Instance?.Play3D(clip, pos, 0.95f, 0.08f, 1.5f, 34f);
             MatchEvents.RaiseNoise(pos, 28f, this);
+        }
+
+        void OnJumped()
+        {
+            if (IsLocalPlayer) AudioManager.Instance?.PlayLocal("jump", 0.35f, 0.08f);
+            else AudioManager.Instance?.Play3D("jump", transform.position, 0.6f, 0.08f, 1.5f, 18f);
         }
 
         void OnLanded(float fallSpeed)
@@ -205,6 +212,7 @@ namespace Riftline
             foreach (var kv in damageTakenFrom)
                 if (kv.Key != null && kv.Key != info.Attacker && kv.Value >= 20f)
                     assists.Add(kv.Key);
+            if (IsLocalPlayer) AudioManager.Instance?.PlayLocal("pl_death", 0.9f, 0f);
             Weapons.OnDeath(info);
             Abilities.OnDeath();
             Body.Ragdoll(info);

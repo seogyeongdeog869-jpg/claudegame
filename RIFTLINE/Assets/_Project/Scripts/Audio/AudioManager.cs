@@ -108,22 +108,32 @@ namespace Riftline
         public void ApplyVolumes()
         {
             var s = SaveSystem.Settings;
+            float master = s.muted ? 0f : s.masterVolume;
             if (mixer != null)
             {
                 AudioListener.volume = 1f;
-                mixer.SetFloat("MasterVolume", ToDb(s.masterVolume));
+                mixer.SetFloat("MasterVolume", ToDb(master));
                 mixer.SetFloat("SfxVolume", ToDb(s.sfxVolume));
                 mixer.SetFloat("MusicVolume", ToDb(s.musicVolume));
                 mixer.SetFloat("UiVolume", ToDb(s.uiVolume));
             }
             else
             {
-                AudioListener.volume = s.masterVolume;
+                AudioListener.volume = master;
             }
             musicTargetVolume = 0.8f * (mixer != null ? 1f : s.musicVolume);
         }
 
         static float ToDb(float v) => v <= 0.0001f ? -80f : Mathf.Log10(v) * 20f;
+
+        /// <summary>Quick mute toggle (menus). Returns the new muted state.</summary>
+        public bool ToggleMute()
+        {
+            var s = SaveSystem.Settings;
+            s.muted = !s.muted;
+            SaveSystem.SaveSettings();
+            return s.muted;
+        }
 
         AnimationCurve Rolloff(float minDist, float maxDist)
         {

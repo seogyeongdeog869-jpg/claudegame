@@ -22,6 +22,9 @@ namespace Riftline
                 s.Hide();
                 GameDirector.Instance.ShowSettings(() => s.Show());
             }, size, 30);
+            var mute = UIFactory.Button(col, SaveSystem.Settings.muted ? "SOUND OFF" : "SOUND ON", null, size, 30);
+            var muteLabel = mute.GetComponentInChildren<TextMeshProUGUI>();
+            mute.onClick.AddListener(() => muteLabel.text = AudioManager.Instance.ToggleMute() ? "SOUND OFF" : "SOUND ON");
             UIFactory.Button(col, "LEAVE MATCH", () => GameDirector.Instance.LeaveMatch(), size, 30);
             return s;
         }

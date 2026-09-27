@@ -2767,7 +2767,7 @@ VIEWS = {
     3: ((28.5, 33.5), (40.0, 1.2, 18.0), 72, ""),           # B site from the defender side (B Back)
     4: ((-11.2, -52.6), (-12.8, 2.3, -39.0), 72, ""),       # attacker spawn: west exit towards A lobby
     5: ((-45.2, -18.9), (-45.0, 2.4, 20.0), 64, ""),        # A Long sniper lane
-    6: ((1.0, -5.2), (-15.0, 90.0, 200.0), 80, ""),         # skyline from the mid courtyard (Namsan tower)
+    6: ((8.0, -9.3), (-33.5, 97.0, 160.8), 80, ""),         # skyline from the mid courtyard (Namsan tower)
     7: ((-4.6, 29.6), (4.5, 2.2, 33.5), 74, ""),            # pavilion garden (defender side of mid)
     8: ((44.0, -3.5), (41.0, 2.0, 16.0), 72, ""),           # B Long towards the B site choke
     9: ((-9.5, 48.8), (1.0, 4.2, 57.5), 74, ""),            # defender spawn gatehouse

@@ -248,9 +248,9 @@ namespace Riftline
             if (weaponLeftHand != null && !melee)
             {
                 bool pistol = cls == WeaponClass.Sidearm;
-                Vector3 grip = pistol ? new Vector3(-0.048f, 0.017f, -0.064f) : new Vector3(-0.038f, -0.072f, cls == WeaponClass.Sniper ? -0.142f : -0.032f);
-                SolveArm(uArmL, lArmL, handL, weaponLeftHand.position + w * grip,
-                    w * (pistol ? new Vector3(-1f, -1.2f, 0f) : new Vector3(-0.7f, -1f, 0f)),
+                Vector3 leftWrist = weaponLeftHand.position + w * (pistol ? new Vector3(-0.048f, 0.017f, -0.064f)
+                    : new Vector3(-0.038f, -0.072f, cls == WeaponClass.Sniper ? -0.142f : -0.032f));
+                SolveArm(uArmL, lArmL, handL, leftWrist, w * (pistol ? new Vector3(-1f, -1.2f, 0f) : new Vector3(-0.7f, -1f, 0f)),
                     w * (pistol ? Quaternion.Euler(-95f, 10f, 20f) : Quaternion.Euler(0f, -40f, 115f)));
             }
             else if (uArmL != null)

@@ -621,7 +621,11 @@ def lot_plan(W, rng):
         if min(x1 - x0, z1 - z0) < 3.0 and not boundary:
             hr = (hr[0], min(hr[1], 8.5))
         walls = ZONE_WALLS[zone]
-        info.append(dict(r=lot, h=None, hr=hr, zone=zone, wall=walls[rng.randrange(len(walls))], boundary=boundary))
+        special = "hanok_hall" if (abs(cx) < 0.1 and z0 >= 53.0 and z1 <= 61.5 and zone == "DS") else None
+        if special:
+            hr = (HANOK_EAVE, HANOK_EAVE)
+        info.append(dict(r=lot, h=None, hr=hr, zone=zone, wall=walls[rng.randrange(len(walls))], boundary=boundary,
+                         special=special))
 
     def touching(ra, rb):
         tx = (abs(ra[2] - rb[0]) < 1e-6 or abs(rb[2] - ra[0]) < 1e-6) and min(ra[3], rb[3]) - max(ra[1], rb[1]) > 0.4
@@ -629,6 +633,9 @@ def lot_plan(W, rng):
         return tx or tz
     nbrs = [[b for b in range(len(info)) if b != a and touching(info[a]["r"], info[b]["r"])] for a in range(len(info))]
     for a, it in enumerate(info):
+        if it.get("special"):
+            it["h"] = it["hr"][0]
+            continue
         taken = [info[b]["h"] for b in nbrs[a] if info[b]["h"] is not None]
         best, bestd = None, -1.0
         for _ in range(24):
@@ -810,6 +817,7 @@ def facade(geo, W, F, Ls, hb, top, lot, rng, deck_y=None, allow_protrude=True, k
 
 FACADES = []
 LOTS = []
+HANOK_EAVE = 4.2
 LIGHTS = []          # (x, y, z, hex colour, intensity, range) candidates for the JSON
 
 
@@ -822,6 +830,10 @@ def build_lots(W, geo, rng):
         x0, z0, x1, z1 = lot["r"]
         H = lot["h"]
         wall = lot["wall"]
+        if lot.get("special") == "hanok_hall":
+            geo.box(wall, x0, -3.0, z0, x1, H, z1)                  # hidden under the giwa roof
+            geo.col_box("Wood", x0, -3.0, z0, x1, H, z1)
+            continue                                                # hanok_hall() adds details + eave clip
         geo.box(wall, x0, -3.0, z0, x1, H, z1)
         geo.col_box(WALL_COL.get(wall, "Concrete"), x0, -3.0, z0, x1, H, z1)
         geo.col_box("Clip", x0, H, z0, x1, 40.0, z1)
@@ -1214,6 +1226,29 @@ def giwa_roof(geo, cx, cz, y0, L_, D_, rise, oh=1.0, lift=0.45, thick=0.28, n=6,
         geo.fbox(ridge_mat, F, sgn * (rx + 0.1) - 0.2, sgn * (rx + 0.1) + 0.2, yr - 0.05, yr + 0.55, -0.2, 0.2)
 
 
+def roof_hull(geo, cx, cz, y0, L_, D_, rise, oh=1.0, lift=0.45, thick=0.28, along="x", surf="Concrete"):
+    """Convex collision for a giwa roof (eave rectangle -> ridge); blocks bullets like the visual roof."""
+    if along == "z":
+        L_, D_ = D_, L_
+    hx, hz = L_ / 2 + oh, D_ / 2 + oh
+    rx = max(0.0, L_ / 2 - D_ / 2)
+    yr = y0 + rise
+    pts = []
+    for sx_ in (-1, 1):
+        for sz_ in (-1, 1):
+            a, c = sx_ * hx, sz_ * hz
+            if along == "z":
+                a, c = c, a
+            pts.append((cx + a, y0 - thick, cz + c))
+            pts.append((cx + a, y0 + lift, cz + c))
+    for sx_ in (-1, 1):
+        a, c = sx_ * rx, 0.0
+        if along == "z":
+            a, c = c, a
+        pts.append((cx + a, yr + 0.3, cz + c))
+    geo.col_hull(surf, pts)
+
+
 def prop_pavilion(geo, x, z, fy, sx, sy, sz):
     """Hanok jeongja: stone plinth, red columns, lattice paper screens, curved giwa roof."""
     pl = 0.6
@@ -1249,6 +1284,7 @@ def prop_pavilion(geo, x, z, fy, sx, sy, sz):
         screen(F, 0.33, span / 2 - 0.15)
         screen(F, span / 2 + 0.15, span - 0.33)
     giwa_roof(geo, x, z, top + 0.05, sx, sz, 2.3, oh=1.1, lift=0.5)
+    roof_hull(geo, x, z, top + 0.05, sx, sz, 2.3, oh=1.1, lift=0.5)
     geo.col_box("Wood", x - sx / 2, fy, z - sz / 2, x + sx / 2, fy + sy, z + sz / 2)
     geo.col_box("Clip", x - sx / 2 - 1.2, top - 0.1, z - sz / 2 - 1.2, x + sx / 2 + 1.2, fy + 20.0, z + sz / 2 + 1.2)
     geo.col_box("Clip", x - sx / 2, fy + sy, z - sz / 2, x + sx / 2, top, z + sz / 2)
@@ -1328,7 +1364,8 @@ def prop_kiosk(geo, x, z, fy, sx, sy, sz):
         geo.fbox("M_Map_SignBoard", F, -1.6, 1.6, 0.45, 1.2, -0.1, 0.1)
         sign_text(geo, F, "지하철", 0.0, 0.83, 0.1, 0.45, "M_Map_NeonWhite", maxw=2.8)
     geo.col_box("Concrete", x0, fy, z0, x1, fy + sy, z1)
-    geo.col_box("Clip", x0 - 0.45, fy + sy, z0 - 0.45, x1 + 0.45, fy + 15.0, z1 + 0.45)
+    geo.col_box("Metal", x0 - 0.4, fy + sy, z0 - 0.4, x1 + 0.4, fy + sy + 0.5, z1 + 0.4)
+    geo.col_box("Clip", x0 - 0.45, fy + sy + 0.5, z0 - 0.45, x1 + 0.45, fy + 15.0, z1 + 0.45)
 
 
 def prop_bus(geo, x, z, fy, sx, sy, sz):
@@ -1655,7 +1692,7 @@ def hanok_hall(geo, lot):
     x0, z0, x1, z1 = lot["r"]
     cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
     fy = 0.0
-    top = 4.2
+    top = HANOK_EAVE
     geo.box("M_Map_Stone", x0, -3.0, z0, x1, fy + 0.9, z1)
     geo.box("M_Map_HanokWall", x0 + 0.05, fy + 0.9, z0 + 0.05, x1 - 0.05, top - 0.3, z1 - 0.05)
     # columns + lattice doors facing the yard (south + sides)
@@ -1679,12 +1716,12 @@ def hanok_hall(geo, lot):
             for bb in np.arange(1.35, top - 0.6, 0.4):
                 geo.fbox("M_Map_WoodDark", F, a0, a1, bb - 0.02, bb + 0.02, 0.0, 0.1)
     giwa_roof(geo, cx, cz, top + 0.05, x1 - x0, z1 - z0, 3.0, oh=1.5, lift=0.6, n=8)
+    roof_hull(geo, cx, cz, top + 0.05, x1 - x0, z1 - z0, 3.0, oh=1.5, lift=0.6)
     # name plaque (hyeonpan)
     F = M.facade_frame(cx, fy, z0 - 0.2, (0.0, -1.0))
     geo.fbox("M_Map_WoodDark", F, -1.1, 1.1, top + 0.15, top + 1.05, 0.0, 0.12)
     geo.fbox("M_Map_SignYellow", F, -1.18, 1.18, top + 0.1, top + 0.15, 0.0, 0.13)
     sign_text(geo, F, "한성", 0.0, top + 0.6, 0.12, 0.62, "M_Map_NeonAmber")
-    geo.col_box("Wood", x0, -3.0, z0, x1, top, z1)
     geo.col_box("Clip", x0 - 1.6, top, z0 - 1.6, x1 + 1.6, 40.0, z1 + 1.6)
     LIGHTS.append((cx, top + 0.3, z0 - 1.0, "M_Map_NeonAmber", 2.0, 8.0))
 
@@ -1892,14 +1929,14 @@ def dress(W, geo, rng):
         geo.col_box("Wood", gx - 0.18 if gx > 8 else gx, 0.0, 21.6, gx if gx > 8 else gx + 0.18, 3.6, 21.95)
     geo.box("M_Map_Dancheong", 7.3, 3.4, 21.5, 12.2, 3.7, 22.05)
     giwa_roof(geo, 9.75, 21.8, 3.75, 4.6, 0.6, 1.1, oh=0.7, lift=0.3, thick=0.2, n=4)
+    roof_hull(geo, 9.75, 21.8, 3.75, 4.6, 0.6, 1.1, oh=0.7, lift=0.3, thick=0.2)
     geo.col_box("Clip", 6.6, 3.6, 20.4, 12.9, 20.0, 23.2)
     F = M.facade_frame(9.75, 0.0, 21.45, (0.0, -1.0))
     geo.fbox("M_Map_WoodDark", F, -0.8, 0.8, 2.75, 3.35, 0.0, 0.08)
     sign_text(geo, F, "정원", 0.0, 3.05, 0.08, 0.36, "M_Map_NeonAmber")
     # ---------------- defender spawn: gatehouse + lanterns + pines
     for lot in LOTS:
-        x0, z0, x1, z1 = lot["r"]
-        if abs((x0 + x1) / 2) < 0.1 and z0 >= 53.0 and z1 <= 61.5:
+        if lot.get("special") == "hanok_hall":
             hanok_hall(geo, lot)
     for (lx, lz) in ((-11.5, 49.5), (11.5, 49.5)):
         stone_lantern(geo, lx, lz, y(lx, lz))
@@ -2165,6 +2202,13 @@ def validate_collision(W, geo):
     from scipy import ndimage
     edge = ndimage.binary_dilation(g.mass | (g.kind == 2), iterations=2)
     bad_body = walk & body & ~covered & ~edge
+    for (surf, x0, y0, z0, x1, y1, z1, hull) in boxes:      # giwa roof hulls continue a wall upwards
+        if hull and surf != "Clip" and (y1 - y0) < 6.0 and y0 > 2.0:
+            i0, i1 = max(0, int(math.ceil((x0 - g.x0) / g.g - 0.5))), min(g.nx, int(math.floor((x1 - g.x0) / g.g - 0.5)) + 1)
+            j0, j1 = max(0, int(math.ceil((z0 - g.z0) / g.g - 0.5))), min(g.nz, int(math.floor((z1 - g.z0) / g.g - 0.5)) + 1)
+            if i1 > i0 and j1 > j0:
+                sub = wall[i0:i1, j0:j1]
+                wall[i0:i1, j0:j1] = np.where(sub >= y0 - 0.3, np.maximum(sub, y1), sub)
     mass_bad = g.mass & (wall < L.MIN_WALL)
     ring = np.zeros(g.h.shape, bool)
     k = int(round(1.0 / g.g))

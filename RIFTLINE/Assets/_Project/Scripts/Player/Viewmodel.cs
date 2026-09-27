@@ -282,7 +282,7 @@ namespace Riftline
             float breathe = Mathf.Sin(Time.time * 1.6f) * 0.004f * (1f - ads);
 
             bool held = def != null && kind != Kind.Spike && kind != Kind.Ability;
-            Vector3 hip = held ? def.HipPosition : kind == Kind.Spike ? new Vector3(0.23f, -0.18f, 0.4f) : new Vector3(0.23f, -0.18f, 0.4f);
+            Vector3 hip = held ? def.HipPosition : kind == Kind.Spike ? new Vector3(0.26f, -0.18f, 0.44f) : new Vector3(0.19f, -0.17f, 0.36f);
             Quaternion hipRot = held ? Quaternion.Slerp(Quaternion.Euler(def.HipEuler), Quaternion.identity, ads) : Quaternion.identity;
             Vector3 adsPos = sightCam != null ? -sightCam.localPosition : new Vector3(0f, -0.07f, 0.24f);
             Vector3 pos = Vector3.Lerp(hip, adsPos, ads);
@@ -360,7 +360,7 @@ namespace Riftline
         {
             // shoulders sit below/behind the camera; forearms point from the wrist toward them
             if (forearmR != null) Aim(forearmR, transform.TransformPoint(new Vector3(0.32f, -0.42f, -0.15f)));
-            if (forearmL != null) Aim(forearmL, transform.TransformPoint(new Vector3(-0.25f, -0.65f, 0f)));
+            if (forearmL != null) Aim(forearmL, transform.TransformPoint(new Vector3(-0.15f, -0.7f, 0.05f)));
         }
 
         void Aim(Transform forearm, Vector3 shoulder)

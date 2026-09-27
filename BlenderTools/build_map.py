@@ -622,8 +622,6 @@ def lot_plan(W, rng):
             hr = (hr[0], min(hr[1], 8.5))
         walls = ZONE_WALLS[zone]
         special = "hanok_hall" if (abs(cx) < 0.1 and z0 >= 53.0 and z1 <= 61.5 and zone == "DS") else None
-        if special:
-            hr = (HANOK_EAVE, HANOK_EAVE)
         info.append(dict(r=lot, h=None, hr=hr, zone=zone, wall=walls[rng.randrange(len(walls))], boundary=boundary,
                          special=special))
 
@@ -633,9 +631,6 @@ def lot_plan(W, rng):
         return tx or tz
     nbrs = [[b for b in range(len(info)) if b != a and touching(info[a]["r"], info[b]["r"])] for a in range(len(info))]
     for a, it in enumerate(info):
-        if it.get("special"):
-            it["h"] = it["hr"][0]
-            continue
         taken = [info[b]["h"] for b in nbrs[a] if info[b]["h"] is not None]
         best, bestd = None, -1.0
         for _ in range(24):
@@ -655,6 +650,11 @@ def lot_plan(W, rng):
                 if w not in used:
                     it["wall"] = w
                     break
+    # set-piece lots keep their random draws above (deterministic layout for all other lots) but are
+    # capped to the set piece's own height afterwards
+    for it in info:
+        if it.get("special") == "hanok_hall":
+            it["h"] = HANOK_EAVE
     return info
 
 
@@ -833,6 +833,7 @@ def build_lots(W, geo, rng):
         if lot.get("special") == "hanok_hall":
             geo.box(wall, x0, -3.0, z0, x1, H, z1)                  # hidden under the giwa roof
             geo.col_box("Wood", x0, -3.0, z0, x1, H, z1)
+            rng.random()                                            # keep the RNG stream aligned
             continue                                                # hanok_hall() adds details + eave clip
         geo.box(wall, x0, -3.0, z0, x1, H, z1)
         geo.col_box(WALL_COL.get(wall, "Concrete"), x0, -3.0, z0, x1, H, z1)

@@ -46,7 +46,7 @@ namespace Riftline
                 BaseSpread = 0.4f, WalkSpread = 0.8f, RunSpread = 1.4f, AirSpread = 5f, BloomPerShot = 0.35f, MaxBloom = 2.5f, BloomRecovery = 6f,
                 RecoilPerShot = 0.9f, ClimbShots = 4, SwayAmplitude = 0.5f, RecoilRecovery = 14f,
                 MoveSpeed = 5.73f, TracerColor = new Color(1f, 0.9f, 0.6f), ShakeOnFire = 0.05f,
-                HipPosition = new Vector3(0.15f, -0.115f, 0.36f), KickBack = 0.03f, KickPitch = 7f,
+                HipPosition = new Vector3(0.16f, -0.115f, 0.34f), HipEuler = new Vector3(2f, -6f, -3f), KickBack = 0.03f, KickPitch = 7f,
             });
 
             Add(new WeaponDef
@@ -61,7 +61,7 @@ namespace Riftline
                 RecoilPerShot = 2.6f, ClimbShots = 3, SwayAmplitude = 0.8f, RecoilRecovery = 16f, ViewKickRatio = 0.5f,
                 ZoomLevels = new[] { 1.25f }, AdsSpreadMultiplier = 0.8f,
                 MoveSpeed = 5.73f, TracerColor = new Color(1f, 0.8f, 0.5f), ShakeOnFire = 0.14f,
-                HipPosition = new Vector3(0.15f, -0.115f, 0.36f), KickBack = 0.05f, KickPitch = 14f,
+                HipPosition = new Vector3(0.16f, -0.115f, 0.34f), HipEuler = new Vector3(2f, -6f, -3f), KickBack = 0.05f, KickPitch = 14f,
             });
 
             Add(new WeaponDef
@@ -76,7 +76,7 @@ namespace Riftline
                 RecoilPerShot = 0.3f, ClimbShots = 8, SwayAmplitude = 1.2f, SwayPeriod = 10f, RecoilRecovery = 12f,
                 ZoomLevels = new[] { 1.15f },
                 MoveSpeed = 5.73f, Silenced = true, TracerChance = 0.35f, TracerColor = new Color(1f, 0.4f, 0.75f), ShakeOnFire = 0.035f,
-                HipPosition = new Vector3(0.16f, -0.17f, 0.30f), KickBack = 0.018f, KickPitch = 2.2f,
+                HipPosition = new Vector3(0.19f, -0.12f, 0.28f), HipEuler = new Vector3(6f, -6f, -4f), KickBack = 0.018f, KickPitch = 2.2f,
             });
 
             Add(new WeaponDef
@@ -90,7 +90,7 @@ namespace Riftline
                 BaseSpread = 0f, WalkSpread = 0.3f, RunSpread = 0.6f, AirSpread = 2f, BloomPerShot = 0.6f, MaxBloom = 1.5f,
                 RecoilPerShot = 2.2f, ClimbShots = 3, SwayAmplitude = 1.2f, RecoilRecovery = 10f, ViewKickRatio = 0.55f,
                 MoveSpeed = 5.4f, TracerChance = 0.25f, TracerColor = new Color(1f, 0.6f, 0.3f), ShakeOnFire = 0.2f,
-                HipPosition = new Vector3(0.165f, -0.185f, 0.27f), KickBack = 0.07f, KickPitch = 11f,
+                HipPosition = new Vector3(0.185f, -0.125f, 0.26f), HipEuler = new Vector3(6f, -6f, -4f), KickBack = 0.07f, KickPitch = 11f,
             });
 
             Add(new WeaponDef
@@ -105,7 +105,7 @@ namespace Riftline
                 RecoilPerShot = 0.62f, ClimbShots = 9, SwayAmplitude = 1.8f, SwayPeriod = 9f, RecoilRecovery = 11f,
                 ZoomLevels = new[] { 1.25f },
                 MoveSpeed = 5.4f, TracerColor = new Color(1f, 0.75f, 0.35f), ShakeOnFire = 0.07f,
-                HipPosition = new Vector3(0.165f, -0.19f, 0.27f), KickBack = 0.028f, KickPitch = 3.2f,
+                HipPosition = new Vector3(0.185f, -0.125f, 0.255f), HipEuler = new Vector3(6f, -6f, -4f), KickBack = 0.028f, KickPitch = 3.2f,
             });
 
             Add(new WeaponDef
@@ -120,7 +120,7 @@ namespace Riftline
                 RecoilPerShot = 0.5f, ClimbShots = 9, SwayAmplitude = 1.5f, SwayPeriod = 10f, RecoilRecovery = 12f,
                 ZoomLevels = new[] { 1.25f },
                 MoveSpeed = 5.4f, Silenced = true, TracerChance = 0.4f, TracerColor = new Color(0.45f, 0.95f, 1f), ShakeOnFire = 0.05f,
-                HipPosition = new Vector3(0.165f, -0.19f, 0.27f), KickBack = 0.022f, KickPitch = 2.4f,
+                HipPosition = new Vector3(0.19f, -0.13f, 0.26f), HipEuler = new Vector3(6f, -6f, -4f), KickBack = 0.022f, KickPitch = 2.4f,
             });
 
             Add(new WeaponDef
@@ -135,7 +135,7 @@ namespace Riftline
                 RecoilPerShot = 4f, ClimbShots = 1, RecoilRecovery = 9f, ViewKickRatio = 0.6f,
                 ZoomLevels = new[] { 2.5f, 5f }, Scoped = true, AdsSpreadMultiplier = 1f, AdsFireRateMultiplier = 1f, AdsMoveMultiplier = 0.45f, AdsTime = 0.35f,
                 MoveSpeed = 5.13f, TracerColor = new Color(0.5f, 1f, 0.85f), ShakeOnFire = 0.35f,
-                HipPosition = new Vector3(0.165f, -0.185f, 0.23f), KickBack = 0.09f, KickPitch = 12f,
+                HipPosition = new Vector3(0.185f, -0.13f, 0.21f), HipEuler = new Vector3(4f, -6f, -6f), KickBack = 0.09f, KickPitch = 12f,
             });
 
             Add(new WeaponDef

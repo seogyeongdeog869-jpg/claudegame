@@ -190,6 +190,7 @@
     var g = {
       v: 1, seed: seed, rng: seed, mode: mode, diff: diffId,
       tick: 0, time: 0, speed: 1, paused: false,
+      offline: false,              // p2p host whose guest was replaced by the bot (set by the app) → pause allowed
       phase: 'ready', readyT: BAL.READY_TIME, result: null,
       wave: { n: 0, t: 0, dur: 0, boss: false, spawnLeft: 0, spawnT: 0, final: D.DIFFICULTY[diffId].final,
               tpl: '', name: '', every: 0, hpMul: 1, warned: false, bossDown: false, bossType: null, focus: false },
@@ -1254,7 +1255,7 @@
     },
 
     pause: function (g, P, c) {
-      if (g.mode === 'p2p') return fail(g, P.idx, '온라인 협동 중에는 일시정지할 수 없어요.');
+      if (g.mode === 'p2p' && !g.offline) return fail(g, P.idx, '온라인 협동 중에는 일시정지할 수 없어요.');
       var v = c.v === true || c.v === 1 ? true : (c.v === false || c.v === 0 ? false : null);
       if (v === null) return fail(g, P.idx, '잘못된 요청이에요.');
       g.paused = v;
@@ -1486,7 +1487,7 @@
   }
   function createView() {
     var v = {
-      v: 1, seed: 0, rng: 0, mode: 'p2p', diff: 'normal', tick: 0, time: 0, speed: 1, paused: false,
+      v: 1, seed: 0, rng: 0, mode: 'p2p', diff: 'normal', tick: 0, time: 0, speed: 1, paused: false, offline: false,
       phase: 'ready', readyT: BAL.READY_TIME, result: null,
       wave: { n: 0, t: 0, dur: 0, boss: false, spawnLeft: 0, spawnT: 0, final: D.DIFFICULTY.normal.final,
               tpl: '', name: '', every: 0, hpMul: 1, warned: false, bossDown: false, bossType: null, focus: false },

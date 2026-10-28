@@ -788,7 +788,14 @@ test('co-op: gift, emote, partner field, solo restrictions, speed & pause', () =
   eq(S.command(g, 0, { c: 'summon' }).err, '일시정지 중이에요.');
   ok(S.command(g, 0, { c: 'pause', v: false }).ok);
   const p2 = fresh({ mode: 'p2p' });
+  eq(p2.offline, false, 'a new game is online');
   eq(S.command(p2, 0, { c: 'pause', v: true }).ok, false); eq(p2.paused, false);
+  // the app marks a P2P host game offline once the bot replaced the dropped guest → pause works like solo
+  p2.offline = true;
+  ok(S.command(p2, 0, { c: 'pause', v: true }).ok); ok(p2.paused); eq(lastEv(p2, 'pause').v, true);
+  const t2 = p2.tick; S.step(p2); eq(p2.tick, t2, 'offline p2p paused');
+  ok(S.command(p2, 0, { c: 'pause', v: false }).ok); eq(p2.paused, false);
+  eq(S.createView().offline, false, 'view carries the field too');
   // partner full → gift refused
   const f = fresh({ mode: 'p2p' });
   const ids = D.UNIT_LIST.slice(0, 18).map((u) => u.id);

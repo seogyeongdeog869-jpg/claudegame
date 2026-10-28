@@ -19,7 +19,7 @@
   }
   function defaultSettings() {
     return { master: 0.8, music: 0.6, sfx: 0.85, muted: false, dmgNumbers: true, shake: !reducedMotion(),
-             quality: 'high', lastDiff: 'normal', method: 'peer', tips: true };
+             quality: 'high', lastDiff: 'normal', method: 'peer', tips: true, diffChosen: false };
   }
   function defaultName() { return '운빨러' + (1000 + Math.floor(Math.random() * 9000)); }
   function defaults() {
@@ -55,6 +55,7 @@
     if (typeof s.dmgNumbers === 'boolean') S.dmgNumbers = s.dmgNumbers;
     if (typeof s.shake === 'boolean') S.shake = s.shake;
     if (typeof s.tips === 'boolean') S.tips = s.tips;
+    if (typeof s.diffChosen === 'boolean') S.diffChosen = s.diffChosen;
     if (s.quality === 'high' || s.quality === 'low') S.quality = s.quality;
     if (DIFFS.indexOf(s.lastDiff) >= 0) S.lastDiff = s.lastDiff;
     if (METHODS.indexOf(s.method) >= 0) S.method = s.method;
@@ -75,24 +76,92 @@
     return d;
   }
   var saveTimer = 0;
+  // ── several tabs (incl. the 'local' P2P method = two tabs of one browser) share one save ──
+  // Every tab remembers what it last read / wrote (`synced`). save() re-reads the stored save and folds this tab's
+  // own changes since then into it: counters add their delta, best waves / wins / flags take the max / union,
+  // name and settings take this tab's value only where this tab changed them. 'storage' events adopt the other
+  // tab's writes the same way, so a long-lived tab never overwrites a result, best wave or codex entry.
+  var synced = null;
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function readStored() {
+    var d = defaults();
+    try {
+      var raw = HAS_DOM && window.localStorage ? window.localStorage.getItem(SAVE_KEY) : null;
+      if (raw) mergeSave(d, JSON.parse(raw));
+      else return null;
+    } catch (e) { return null; }
+    return d;
+  }
+  /** fresh (stored) + this tab's changes since `base` → merged copy (fresh is not modified) */
+  function foldSave(fresh, mine, base) {
+    var out = clone(fresh), b = base || defaults(), k;
+    var delta = function (m, bv) { return Math.max(0, (m | 0) - (bv | 0)); };
+    if (mine.name !== b.name) out.name = mine.name;
+    for (k in mine.settings) if (Object.prototype.hasOwnProperty.call(mine.settings, k) && mine.settings[k] !== b.settings[k]) out.settings[k] = mine.settings[k];
+    for (k in out.stats) out.stats[k] = (out.stats[k] | 0) + delta(mine.stats[k], b.stats[k]);
+    DIFFS.forEach(function (d) {
+      var m = mine.best[d], f = out.best[d], bb = b.best[d] || { wave: 0, win: false, time: 0, wins: 0, plays: 0 };
+      if (!m) return;
+      if (!f) { out.best[d] = clone(m); return; }
+      if (m.wave > f.wave) { f.wave = m.wave; f.time = m.time; }
+      f.win = !!(f.win || m.win);
+      f.wins += delta(m.wins, bb.wins);
+      f.plays += delta(m.plays, bb.plays);
+    });
+    // sets (codex, seen tips): what this tab added is added, what it removed (초보 도움말 다시 보기) is removed
+    var set3 = function (o, m, bs) {
+      var id;
+      for (id in m) if (!bs[id]) o[id] = 1;
+      for (id in bs) if (!m[id]) delete o[id];
+    };
+    set3(out.codex.units, mine.codex.units, b.codex.units);
+    set3(out.codex.monsters, mine.codex.monsters, b.codex.monsters);
+    set3(out.tut.seen, mine.tut.seen, b.tut.seen);
+    return out;
+  }
+  /** replace Save.data's contents in place (callers may hold Save.data / Save.data.settings) */
+  function adopt(d) {
+    var D0 = Save.data;
+    D0.v = d.v; D0.name = d.name;
+    ['settings', 'best', 'codex', 'stats', 'tut'].forEach(function (k) {
+      var o = D0[k];
+      if (!o || typeof o !== 'object') { D0[k] = d[k]; return; }
+      Object.keys(o).forEach(function (x) { delete o[x]; });
+      Object.keys(d[k]).forEach(function (x) { o[x] = d[k][x]; });
+    });
+  }
   var Save = {
     key: SAVE_KEY,
     data: defaults(),
     load: function () {
-      var d = defaults();
-      try {
-        var raw = HAS_DOM && window.localStorage ? window.localStorage.getItem(SAVE_KEY) : null;
-        if (raw) mergeSave(d, JSON.parse(raw));
-      } catch (e) { /* corrupt / blocked storage → defaults */ }
+      var d = readStored() || defaults();
       Save.data = d;
+      synced = clone(d);
       return d;
     },
     save: function () {
       if (saveTimer) { clearTimeout(saveTimer); saveTimer = 0; }
       try {
-        if (HAS_DOM && window.localStorage) { window.localStorage.setItem(SAVE_KEY, JSON.stringify(Save.data)); return true; }
+        if (HAS_DOM && window.localStorage) {
+          var fresh = readStored();
+          if (fresh && synced) adopt(foldSave(fresh, Save.data, synced));
+          window.localStorage.setItem(SAVE_KEY, JSON.stringify(Save.data));
+          synced = clone(Save.data);
+          return true;
+        }
       } catch (e) { /* quota / private mode */ }
       return false;
+    },
+    /** another tab wrote the save ('storage' event): take its data plus this tab's unsaved changes */
+    sync: function () {
+      try {
+        var fresh = readStored();
+        if (!fresh) return false;
+        var before = JSON.stringify(Save.data.settings) + Save.data.name;
+        adopt(foldSave(fresh, Save.data, synced || defaults()));
+        synced = fresh;
+        return before !== JSON.stringify(Save.data.settings) + Save.data.name;
+      } catch (e) { return false; }
     },
     saveSoon: function () {
       if (saveTimer || !HAS_DOM) return;
@@ -121,6 +190,7 @@
       var out = { newBest: false, prev: null, best: null };
       try {
         r = r || {};
+        Save.sync();                                         // another tab may have played meanwhile (best / NEW 기록)
         var diff = DIFFS.indexOf(r.diff) >= 0 ? r.diff : 'normal';
         var b = Save.data.best[diff] || (Save.data.best[diff] = { wave: 0, win: false, time: 0, wins: 0, plays: 0 });
         out.prev = { wave: b.wave, win: b.win };
@@ -133,8 +203,8 @@
         st.games++; if (win) st.wins++;
         st.kills += nonNeg(r.kills); st.summons += nonNeg(r.summons); st.myths += nonNeg(r.myths);
         st.gambles += nonNeg(r.gambles); st.time += nonNeg(r.time);
-        out.best = b;
         Save.save();
+        out.best = Save.data.best[diff] || b;
       } catch (e) { if (UB.reportError) UB.reportError(e, 'Save.recordResult'); }
       return out;
     },
@@ -151,6 +221,7 @@
     resetTips: function () { try { Save.data.tut.seen = {}; Save.saveSoon(); } catch (e) { /* ignore */ } },
     reset: function () {
       Save.data = defaults();
+      synced = clone(Save.data);
       try { if (HAS_DOM && window.localStorage) window.localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ }
       return Save.data;
     }
@@ -185,8 +256,8 @@
   function fmtBig(n) { return UB.Util && UB.Util.fmt ? UB.Util.fmt(n) : fmtNum(n); }
   function fmtTime(sec) {
     sec = Math.max(0, Math.round(sec || 0));
-    var m = Math.floor(sec / 60), s = sec % 60;
-    return m + ':' + (s < 10 ? '0' : '') + s;
+    var h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+    return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (s < 10 ? '0' : '') + s;   // 3:25:45 past an hour
   }
   /** Korean particle by the final consonant: josa('미믹','이','가') → '미믹이', josa('고블린 킹','은','는') … */
   function josa(word, withBatchim, without) {
@@ -317,14 +388,14 @@
   var counters = null;
   var sumHold = null;
   var banner = { cur: null, q: [] };
-  var lastTimeStop = -1e9;
+  var timeStopShown = false;
   var gameSeq = 0;
-  var mergeFromPanel = -1;
   var lastCmdBtn = null, lastCmdAt = 0;
   var lastResultKey = null;
   var baseFieldH = 0, lastPanelClose = -1e9, lastFieldSample = 0;   // unfocused field height (renderer), for sheet caps
   var dockSide = 0;      // > 0: vertical side dock (short landscape solo) — its width incl. margins
   var boxSummon = 0;     // pending "행운 상자 무료 소환" toast (waits for the unit's summon event)
+  var sumBtnW = 0;       // 소환 button width (measure()) — narrow co-op docks get the short hint
 
   function cmd(c, btn) {
     if (btn) { lastCmdBtn = btn; lastCmdAt = now(); }
@@ -504,10 +575,11 @@
     setText(r.lead, diffMode === 'ai' ? 'AI 냥이와 두 필드를 함께 지켜요. 난이도를 골라 주세요!' : '난이도를 골라 주세요. 최고 기록이 저장돼요!');
     var fresh = !(Save.data.stats && Save.data.stats.games > 0);
     DIFFS.forEach(function (k) {
-      var b = Save.best(k), el = r['best_' + k];
+      var b = Save.best(k), el = r['best_' + k], rec = !b.win && !b.wave && fresh && k === 'easy';
       var html = b.win ? '<em class="df-clear">' + ico('crown', 18) + 'CLEAR</em><small>최고 W' + b.wave + '</small>'
-        : (b.wave ? '<small>최고 기록</small><b>W' + b.wave + '</b>' : (fresh && k === 'easy' ? '<em class="df-rec">처음이라면<br>추천!</em>' : '<small>기록 없음</small>'));
+        : (b.wave ? '<small>최고 기록</small><b>W' + b.wave + '</b>' : (rec ? '<em class="df-rec">처음이라면 추천!</em>' : '<small>기록 없음</small>'));
       setHTML(el, html);
+      setCls(el, 'rec', rec);                     // a sticker on the card's top edge: the text keeps the full width
     });
     var cards = S.difficulty.el.querySelectorAll('.df-card');
     for (var i = 0; i < cards.length; i++) setCls(cards[i], 'on', cards[i].getAttribute('data-arg') === diffPick);
@@ -1076,7 +1148,7 @@
       '<section class="gl" data-screen="game">' +
       '<div class="hud" data-ref="hud">' +
         '<div class="hud-r1">' +
-          '<button class="hbtn hud-pause" data-act="hud-pause" aria-label="일시정지">' + ico('pause', 24) + '</button>' +
+          '<button class="hbtn hud-pause" data-act="hud-pause" data-ref="pauseBtn" aria-label="일시정지">' + ico('pause', 24) + '</button>' +
           '<div class="hud-wave" data-ref="wave">' +
             '<div class="hw-top"><span class="hw-lbl" data-ref="waveLbl">WAVE</span><b class="hw-n" data-ref="waveN">1</b><span class="hw-f" data-ref="waveF">/60</span>' +
               '<span class="hw-name" data-ref="waveName"></span><span class="hw-aim">' + SVG.aim + '</span><span class="hw-sec" data-ref="waveSec"></span></div>' +
@@ -1189,17 +1261,53 @@
   }
 
   // ── summon button: tap + long-press repeat ──
+  // Summons in flight (P2P guest): the guest's view lags the host by RTT + the playout delay and a sent command
+  // changes nothing locally ({ok, pending}), so repeats (hold / key repeat) project what is already on the way and
+  // wait instead of overshooting into the host's "코인이 부족해요!" refusals. Exact on the host (nothing pending).
+  var sumFly = { base: 0, sent: 0, t: 0, quiet: 0 };
+  function flyReset(P) { sumFly.sent = 0; sumFly.base = P ? P.summons | 0 : 0; }
+  function inFlight(P) {
+    if (!sumFly.sent || !P) return 0;
+    var n = sumFly.sent - ((P.summons | 0) - sumFly.base);
+    if (n <= 0 || now() - sumFly.t > 2500) { flyReset(P); return 0; }   // confirmed (or lost on the way)
+    return n;
+  }
+  function noteSummonSent(res) {
+    if (!res || !res.pending) return;
+    var P = myP();
+    if (!sumFly.sent) sumFly.base = P ? P.summons | 0 : 0;
+    sumFly.sent++; sumFly.t = now();
+  }
+  /** the next repeat may go out: the view allows it AND it still holds once the summons in flight have landed */
+  function canSummonProjected() {
+    if (!canSummonNow()) return false;
+    var P = myP(), n = inFlight(P);
+    if (!n) return true;
+    var BAL = D().BAL || {}, step = BAL.SUMMON_STEP || 1, cost = P.summonCost | 0, spent = 0;
+    for (var i = 0; i < n; i++) spent += cost + i * step;
+    if (P.coins - spent < cost + n * step) return false;              // coins already promised
+    var room = summonRoomOf(G, P);
+    return room.empty - n > 0;                                         // assume each roll takes an empty slot
+  }
+  function sendSummon(btn) { var r = cmd({ c: 'summon' }, btn); noteSummonSent(r); return r; }
+  function stopHold() {
+    if (!sumHold) return;
+    clearTimeout(sumHold.t); clearTimeout(sumHold.iv);
+    if (H) { setCls(H.summon, 'press', false); setCls(H.summon, 'hold', false); }
+    sumHold = null;
+  }
+  /** an explicit press the rules refuse: the sim's own err explains it (coins / no room) — once per press */
+  function summonRefused(b) {
+    if (summonBlockedByRules()) cmd({ c: 'summon' }, b);
+    else { shake(b); sfx('error'); }
+  }
   function bindSummon() {
     var b = H.summon;
-    var stop = function () {
-      if (!sumHold) return;
-      clearTimeout(sumHold.t); clearInterval(sumHold.iv);
-      setCls(b, 'press', false); setCls(b, 'hold', false);
-      sumHold = null;
-    };
+    // true = sent · 'wait' = projected refusal while summons are in flight (guest) · false = refused
     var fire = function () {
-      if (!canSummonNow()) { if (sumHold && sumHold.n > 0) stop(); return false; }
-      cmd({ c: 'summon' }, b);
+      if (!canSummonNow()) return false;
+      if (sumHold && sumHold.n > 0 && !canSummonProjected()) return 'wait';
+      sendSummon(b);
       if (sumHold) sumHold.n++;
       return true;
     };
@@ -1207,15 +1315,10 @@
       if (e.button !== undefined && e.button !== 0) return;
       e.preventDefault();
       try { b.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
-      stop();
+      stopHold();
       sumHold = { n: 0, t: 0, iv: 0, id: e.pointerId };
       setCls(b, 'press', true);
-      if (!fire()) {
-        // one explanatory toast per press (coins / no room) — the sim's own 'err' message, never spammed by holds
-        if (summonBlockedByRules()) cmd({ c: 'summon' }, b);
-        else { shake(b); sfx('error'); }
-        return;
-      }
+      if (!fire()) { summonRefused(b); return; }   // one explanatory toast per press, never spammed by holds
       sfx('click');
       sumHold.t = setTimeout(function () {
         if (!sumHold) return;
@@ -1223,19 +1326,20 @@
         var gap = 170;
         var loop = function () {
           if (!sumHold) return;
-          if (!fire()) { stop(); return; }
-          gap = Math.max(85, gap * 0.9);
+          var f = fire();
+          if (!f) { stopHold(); return; }          // holds stop quietly at the first refusal
+          gap = f === 'wait' ? 60 : Math.max(85, gap * 0.9);
           sumHold.iv = setTimeout(loop, gap);
         };
         loop();
       }, 420);
     });
-    b.addEventListener('pointerup', stop);
-    b.addEventListener('pointercancel', stop);
-    b.addEventListener('lostpointercapture', stop);
+    b.addEventListener('pointerup', stopHold);
+    b.addEventListener('pointercancel', stopHold);
+    b.addEventListener('lostpointercapture', stopHold);
     b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     b.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (!e.repeat) summonPress(); }
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); summonPress(e.repeat); }
     });
   }
   function canSummonNow() {
@@ -1259,14 +1363,31 @@
     var c = 0; for (var i = 0; i < P.slots.length; i++) if (!P.slots[i].u) c++;
     return c;
   }
-  /** keyboard / programmatic summon with button feedback */
-  function summonPress() {
+  /** keyboard / programmatic summon with button feedback. rep = auto-repeat of a held key: a repeat never sends a
+   *  command the view (plus what is in flight) says will be refused — only the initial press explains a refusal */
+  function summonPress(rep) {
     var b = H.summon;
+    if (rep) {
+      if (!canSummonProjected()) return;
+    } else if (!canSummonNow()) {
+      setCls(b, 'press', true);
+      setTimeout(function () { if (!sumHold) setCls(b, 'press', false); }, 110);
+      summonRefused(b);
+      return;
+    }
     setCls(b, 'press', true);
     setTimeout(function () { if (!sumHold) setCls(b, 'press', false); }, 110);
-    if (canSummonNow()) { cmd({ c: 'summon' }, b); sfx('click'); }
-    else { var P = myP(); if (P) cmd({ c: 'summon' }, b); shake(b); }
+    sendSummon(b); sfx('click');
   }
+  /** 합성 for the selected unit (panel button / M key): the panel then follows to the merge result */
+  function mergeSel(b) {
+    if (!sel || sel.p !== ME) return;
+    var slot = sel.slot;
+    expectFollow('merge', slot, -1);
+    var r = cmd({ c: 'merge', s: slot }, b);
+    if (r && r.ok === false && !r.pending) followDrop();
+  }
+  function isSummonErr(msg) { return typeof msg === 'string' && (msg.indexOf('코인이 부족') === 0 || msg.indexOf('자리가 없어요') === 0); }
   function shake(el) {
     if (!el) return;
     el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
@@ -1284,6 +1405,7 @@
   function openPanel(name, opts) {
     if (!PANEL_META[name] || !P_[name]) return;
     if (cur !== 'game' || over) return;
+    if ((H.pause && H.pause._on) || modalOpen()) return;   // never behind the pause menu / a confirm dialog
     closeEmotes();
     if (name === 'gamble') coachDone('gamble');
     if (coach.k) coach.lastCheck = 0;
@@ -1337,8 +1459,10 @@
       var ok = f && f.h > 0 && f.w > 0;
       var ov = function (a0, a1, b0, b1) { return Math.max(0, Math.min(a1, b1) - Math.max(a0, b0)); };
       var sideOK = vw >= 640 && vw >= vh * 1.15, compact = vh <= 700;
-      if (sideOK && dockSide) {
-        mode = 'right';                                    // a drawer sliding out of the side dock
+      if (dockSide) {
+        // a drawer sliding out of the side dock — on every screen that has one (also < 640 px wide landscape:
+        // the bottom-sheet geometry below assumes a bottom dock and would slide under the side dock)
+        mode = 'right';
       } else if (sideOK) {
         var pw = (vh < 560 ? Math.min(300, vw * 0.36) : Math.min(400, vw * 0.34)) + 16;
         mode = 'right';
@@ -1352,6 +1476,8 @@
         var cap = Math.floor(vh - dockH + 14 - reservedCache.top - 0.74 * fh - 6);
         var capped = !coop() && cap < vh * 0.47;           // short phone, or a tall (upright) board on any phone
         compact = compact || (capped && cap < 340);
+        // measure in the phone layout: a side card left over from before a rotation has another width (taller rows)
+        setCls(sh, 'side', false); setCls(sh, 'left', false); setCls(sh, 'narrow', false);
         setCls(sh, 'compact', compact);                    // before measuring heights
         if (capped) {
           // never below what the panel needs to stay usable: the unit panel's 합성/판매 row and the gamble cards must
@@ -1370,16 +1496,21 @@
         }
       }
       setCls(sh, 'compact', compact);
+      var side = mode === 'left' || mode === 'right';
+      // a side card never uses the phone cap (a cap left over from a bottom sheet before a rotation must not survive)
+      if (side) { sh.style.removeProperty('--sheet-max'); sh['_v--sheet-max'] = null; }
       if (snap || sh._mode !== mode) {
         if (snap) sh.classList.add('notrans');
         setCls(sh, 'top', mode === 'top');
-        setCls(sh, 'side', mode === 'left' || mode === 'right');
+        setCls(sh, 'side', side);
         setCls(sh, 'left', mode === 'left');
         sh._mode = mode; sh._top = mode === 'top';
         setCls(S.game.el, 'side-r', mode === 'right');
         setCls(S.game.el, 'side-l', mode === 'left');
         if (snap) { void sh.offsetWidth; sh.classList.remove('notrans'); }
       }
+      // narrow side cards (short landscape phones, < 280 px): rows wrap, buttons get their own line (style.css)
+      setCls(sh, 'narrow', side && sh.getBoundingClientRect().width < 280);
       ['--bn-top', '--bn-bot', '--bn-left', '--bn-right'].forEach(function (k) { root.style.removeProperty(k); });
       var rect = sh.getBoundingClientRect();
       // w = width covered from that screen edge — with the side dock the drawer sits next to it, so both count
@@ -1403,7 +1534,7 @@
     H.sheet.style.transform = '';
     var btns = H.dock.querySelectorAll('.dk.active');
     for (var i = 0; i < btns.length; i++) setCls(btns[i], 'active', false);
-    if (was === 'unit' && sel) setSelection(null, true);
+    if (was === 'unit') { followDrop(); if (sel) setSelection(null, true); }
     if (was === 'gamble') reelReset();
     if (!silent) sfx('close');
   }
@@ -1601,11 +1732,11 @@
   function reelRender() {
     var hgt = P_.gamble.r.win.clientHeight || 96;
     var center = hgt / 2;
-    var base = Math.floor(reel.pos) - 2;
+    var base = Math.floor(reel.pos) - 2, th = reel.th || REEL_TILE;      // the real tile size (compact sheet: 54 px)
     for (var i = 0; i < reel.tiles.length; i++) {
       var k = base + i, T = reel.tiles[((k % 5) + 5) % 5];
       if (T.k !== k) { T.k = k; T.el.innerHTML = tileHTML(reelContent(k)); }
-      var y = center + (k - reel.pos) * REEL_TILE - REEL_TILE / 2;
+      var y = center + (k - reel.pos) * th - th / 2;
       T.el.style.transform = 'translateY(' + y.toFixed(1) + 'px)';
     }
   }
@@ -1634,6 +1765,7 @@
     var r = P_.gamble.r;
     reel.state = 'spin'; reel.tier = tier; reel.r = T.r; reel.res = null; reel.land = null; reel.v = 6;
     reel.seed = (Math.random() * 1e9) >>> 0;
+    reel.th = reel.tiles[0].el.offsetHeight || REEL_TILE;
     reel.start = reel.t = now();
     for (var i = 0; i < reel.tiles.length; i++) reel.tiles[i].k = -999;
     r.machine.className = 'gb-machine spinning r' + T.r;
@@ -1860,7 +1992,11 @@
     var P = G.players[sel.p];
     if (!P) { setSelection(null); return; }
     var sl = P.slots[sel.slot];
-    if (!sl || !sl.u) { setSelection(null); return; }
+    if (!sl || !sl.u) {
+      // emptied by the snapshot before the move / merge event arrived: keep showing the unit, lock its buttons
+      if (followHolds()) { setDis(r.bMerge, true); setDis(r.bSell, true); setDis(r.bGift, true); return; }
+      setSelection(null); return;
+    }
     var u = unitDef(sl.u);
     if (!u) return;
     var mine = sel.p === ME, R = rarity(u.r), Dd = D();
@@ -1892,10 +2028,11 @@
     var stt = null;
     try { stt = UB.Sim && UB.Sim.unitStats ? UB.Sim.unitStats(G, sel.p, u.id, sel.slot) : null; } catch (e) { stt = null; }
     stt = stt || { atk: u.atk, aspd: u.aspd, range: u.range, dps: Math.round(u.atk * u.aspd), dmgMul: 1, aspdMul: 1, buffs: [] };
-    setHTML(r.atk, fmtNum(stt.atk) + (stt.dmgMul > 1.001 ? '<i class="up">+' + Math.round((stt.dmgMul - 1) * 100) + '%</i>' : ''));
-    setHTML(r.aspd, stt.aspd + '<small>/s</small>' + (stt.aspdMul > 1.001 ? '<i class="up">+' + Math.round((stt.aspdMul - 1) * 100) + '%</i>' : ''));
+    // the bonus sits on its own line under the value ("3,703" / "+429%") so long values never spill out of the cell
+    setHTML(r.atk, fmtNum(stt.atk) + (stt.dmgMul > 1.001 ? '<i class="up blk">+' + Math.round((stt.dmgMul - 1) * 100) + '%</i>' : ''));
+    setHTML(r.aspd, stt.aspd + '<small>/s</small>' + (stt.aspdMul > 1.001 ? '<i class="up blk">+' + Math.round((stt.aspdMul - 1) * 100) + '%</i>' : ''));
     setText(r.range, String(stt.range));
-    setText(r.dps, fmtBig(stt.dps * sl.n));
+    setText(r.dps, fmtNum(stt.dps * sl.n));             // same format as 공격력 (compact from 100,000)
     var ex = [];
     ex.push('<span class="dmg ' + (u.dmg || 'phys') + '">' + (DMG_NAME[u.dmg] || '물리') + ' 피해</span>');
     if (u.crit) ex.push('치명 ' + Math.round(u.crit * 100) + '% ×' + u.critMul);
@@ -1928,6 +2065,38 @@
   }
 
   // ═════════════════════════════════ selection ═════════════════════════════════
+  // Selection follow: the unit panel stays on the unit across a move (drag) or a merge (panel button / M key). On the
+  // host the sim's event arrives synchronously inside the command; on a P2P guest the board snapshot can land a few
+  // frames before the event — so from the command until its event (≤ 1.5 s, or an err) the selection is protected
+  // from the "slot emptied → close" checks and already follows the unit once the view shows it at its new slot.
+  var follow = null;     // {kind:'move'|'merge', p, from, to, at, dest, u, t}
+  function expectFollow(kind, from, to) {
+    follow = null;
+    var P = myP();
+    if (!sel || sel.p !== ME || !P) return;
+    var a = P.slots[from], b = to >= 0 ? P.slots[to] : null, dest = -1;
+    if (kind === 'merge') { if (sel.slot !== from) return; }
+    else if (!a || !a.u || !b) return;
+    else if (sel.slot === from) dest = to;                                   // the dragged unit (also a stack pour)
+    else if (sel.slot === to) dest = a.u === b.u ? to : from;                // the unit it swapped with
+    else return;
+    var at = P.slots[sel.slot];
+    follow = { kind: kind, p: ME, from: from, to: to, at: sel.slot, dest: dest, u: at ? at.u : null, t: now() };
+  }
+  function followLive() { if (follow && now() - follow.t > 1500) follow = null; return follow; }
+  function followDrop() { follow = null; }
+  /** the selected slot is waiting for its follow event (don't close the panel if the view emptied it meanwhile) */
+  function followHolds() {
+    var f = followLive();
+    return !!(f && sel && sel.p === f.p && (sel.slot === f.at || sel.slot === f.dest));
+  }
+  /** per frame: the view already shows the followed unit at its destination → move the selection there now */
+  function followEarly() {
+    var f = followLive();
+    if (!f || f.dest < 0 || !sel || sel.p !== f.p || sel.slot !== f.at || f.dest === f.at || !G || !G.players[f.p]) return;
+    var d = G.players[f.p].slots[f.dest];
+    if (d && d.u && d.u === f.u) setSelection({ p: f.p, slot: f.dest }, true);
+  }
   function setSelection(s, fromPanel) {
     if (s && (typeof s.p !== 'number' || typeof s.slot !== 'number')) s = null;
     var same = sel && s && sel.p === s.p && sel.slot === s.slot;
@@ -1945,6 +2114,7 @@
   }
   function select(s) {
     if (!inited) return;
+    followDrop();                                            // the player picked something else
     if (s && G) {
       var P = G.players[s.p], sl = P && P.slots[s.slot];
       if (!sl || !sl.u) s = null;
@@ -1981,7 +2151,34 @@
     try { refreshPanel(false); } catch (e) { rep(e, 'ui.update.panel'); }
     try { updatePause(g); } catch (e) { rep(e, 'ui.update.pause'); }
     try { updateCoach(g, P); } catch (e) { rep(e, 'ui.update.coach'); }
+    try { checkViewport(); } catch (e) { rep(e, 'ui.update.viewport'); }
     try { sampleField(); } catch (e) { rep(e, 'ui.update.field'); }
+  }
+  /** rotation / window resize: an open sheet is re-placed for the new screen (side ↔ bottom ↔ top, caps, compact).
+   *  Runs from update(), i.e. after main has already re-laid the renderer out for the new size in the same frame
+   *  (measure() itself must not do this: reserved() calls it repeatedly). */
+  var lastVK = '';
+  function checkViewport() {
+    var vk = window.innerWidth + 'x' + window.innerHeight;
+    if (vk === lastVK) return;
+    var first = !lastVK;
+    lastVK = vk;
+    if (!first) relayout();
+  }
+  function relayout() {
+    baseFieldH = 0; lastFieldSample = 0;                  // the old orientation's unfocused field height is meaningless now
+    if (!panelName) return;
+    closeEmotes();
+    if (!coop() && UB.Render && UB.Render.setFocus && UB.Render.fieldRect) {
+      // measure the new unfocused field for the phone cap: snap it back for a moment — the 'ui:sheet' that
+      // placeSheet emits makes main focus it into the new free area right away (animated from there)
+      try {
+        UB.Render.setFocus(null, true);
+        var fr = UB.Render.fieldRect(ME);
+        if (fr && fr.h > 0) baseFieldH = fr.h;
+      } catch (e) { rep(e, 'ui.relayout'); }
+    }
+    placeSheet(true);
   }
   /** ~3×/s: remember the field's height while no sheet has been open for a moment (= not zoomed by a sheet) */
   function sampleField() {
@@ -2017,7 +2214,8 @@
     setCls(H.wave, 'urgent', boss && !W.bossDown && secs <= 10);
     setStyle(H.waveBar, 'transform', 'scaleX(' + (Math.round(frac * 400) / 400) + ')');
     // speed
-    var sp = g.speed || 1;
+    var sp = g.speed || 1, ended = g.phase === 'won' || g.phase === 'lost';
+    setDis(H.pauseBtn, ended); setDis(H.speed, ended);      // nothing to pause / speed up once the game is over
     setText(H.speedTxt, sp + 'x');
     setCls(H.speed, 's1', sp === 1); setCls(H.speed, 's2', sp === 2); setCls(H.speed, 's3', sp === 3);
     // monsters
@@ -2045,8 +2243,8 @@
     // full board: the hint says what can still happen (stack onto a partial stack / the kept roll / nothing)
     var hint = '', pu = room.pending ? unitDef(room.pending) : null;
     if (pu) hint = noRoom ? pu.name : pu.name + ' 대기';         // label "자리 없음" + the kept unit's name
-    else if (full && !noRoom) hint = '겹치기 ' + Math.max(1, Math.round(room.chance * 100)) + '%';
-    else if (noRoom) hint = '합성·판매 필요';
+    else if (full && !noRoom) hint = '겹치기 ' + stackPct(room.chance) + '%';
+    else if (noRoom) hint = sumBtnW && sumBtnW < 92 ? '합성·판매!' : '합성·판매 필요';   // co-op 360 px: an 83 px button
     setText(H.sumHint, hint);
     setCls(H.summon, 'hinted', !!hint);
     setCls(H.summon, 'off', !can);
@@ -2098,14 +2296,24 @@
     setDis(H.dkHunt, ended);
     setCls(H.dkEmote, 'hide', !(g.players.length > 1));
     setDis(H.dkEmote, ended);
-    // selection validity
+    // selection validity (a pending move / merge follow keeps it while its event is on the way)
+    followEarly();
     if (sel && G.players[sel.p]) {
       var ss = G.players[sel.p].slots[sel.slot];
-      if (!ss || !ss.u) setSelection(null);
+      if ((!ss || !ss.u) && !followHolds()) setSelection(null);
     }
   }
+  /** "겹치기 N%": never 100 % unless certain (a miss keeps a sticky roll), never "1 %" for a 0.2 % chance */
+  function stackPct(ch) {
+    if (ch >= 1) return '100';
+    var pc = ch * 100;
+    return pc >= 99 ? '99' : (pc < 1 ? '<1' : String(Math.round(pc)));
+  }
+  /** live online co-op: the game can't stop, ⏸ opens a menu only (a takeover game — guest replaced by the bot — pauses like solo) */
+  function p2pLive(g) { return !!g && g.mode === 'p2p' && !g.offline; }
   function updatePause(g) {
-    var p2p = g.mode === 'p2p';
+    var p2p = p2pLive(g);
+    if (!p2p) pauseMenuP2P = false;
     var showIt = !!g.paused || (p2p && pauseMenuP2P);
     if (g.phase === 'won' || g.phase === 'lost') showIt = false;
     if (over) showIt = false;
@@ -2116,10 +2324,10 @@
         closePanel(true); closeEmotes();
         var DF = D().DIFFICULTY || {};
         setText(H.pzTitle, p2p ? '메뉴' : '일시정지');
-        setText(H.pzSub, 'WAVE ' + Math.max(1, (g.wave && g.wave.n) || 1) + ' · ' + ((DF[g.diff] && DF[g.diff].name) || '') +
-          (p2p ? ' · 온라인 협동 중에는 게임이 멈추지 않아요' : ''));
+        setHTML(H.pzSub, 'WAVE ' + Math.max(1, (g.wave && g.wave.n) || 1) + ' · ' + esc((DF[g.diff] && DF[g.diff].name) || '') +
+          (p2p ? '<span class="ov-note">온라인 협동 중에는 게임이 멈추지 않아요</span>' : ''));
         setHTML(H.pzResume, ico('play', 26) + '<span>' + (p2p ? '돌아가기' : '계속하기') + '</span>');
-        show_(H.pzRestart, !p2p);
+        show_(H.pzRestart, g.mode !== 'p2p');
         var c = H.pause.querySelector('.ov-card'); c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop');
       }
     }
@@ -2127,10 +2335,14 @@
   var pauseMenuP2P = false;
   function requestPause(v) {
     if (!G) return;
-    if (G.mode === 'p2p') { pauseMenuP2P = !!v; sfx(v ? 'open' : 'close'); updatePause(G); return; }
+    if (modalOpen()) return;                                 // P / ⏸ under the quit / restart confirm: the dialog answers first
+    if (G.phase === 'won' || G.phase === 'lost') return;     // the 1.3 s between the end and the result screen
+    if (p2pLive(G)) { pauseMenuP2P = !!v; sfx(v ? 'open' : 'close'); updatePause(G); return; }
     action('pause', { v: !!v });
   }
 
+  /** P2P game whose partner field is played by the AI now (the friend disconnected) */
+  function botStandIn() { return !!(netInfo.ai && G && G.mode === 'p2p'); }
   function setNet(o) {
     if (!o || typeof o !== 'object') return;
     if ('rtt' in o) netInfo.rtt = o.rtt;
@@ -2240,17 +2452,44 @@
     else if (k === 'boss') el = H.wave;
     else if (k === 'speed') el = H.speed;
     if (el) { var r = el.getBoundingClientRect(); rect = { x: r.left, y: r.top, w: r.width, h: r.height }; }
-    return rect && rect.w > 0 && rect.h > 0 ? { r: rect, txt: txt, sub: sub, dom: !!el, dockBtn: !!el && H.dock.contains(el) } : null;
+    return rect && rect.w > 0 && rect.h > 0 ? { r: rect, txt: txt, sub: sub, dom: !!el, dockBtn: !!el && H.dock.contains(el), inSheet: !!el && H.sheet.contains(el) } : null;
+  }
+  function overlapArea(a, b) {
+    return Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+  }
+  /** no free band beside the board (tall upright board on a phone): the bubble goes over the board at the height that
+   *  hides the fewest units — never the slot it points at, never under the HUD. Returns the bubble's top y. */
+  function coachInBoardY(P, x, bw, bh, y0, y1, R) {
+    var slots = [], s, best = y0, bestScore = Infinity;
+    for (s = 0; s < P.slots.length; s++) {
+      var sr = null;
+      try { sr = UB.Render.slotRect(ME, s); } catch (e) { sr = null; }
+      // the target slot keeps a 6 px moat: the bubble's height is rounded (offsetHeight), its y is rounded and its
+      // spring-in overshoots ~2 % — none of that may let its edge touch the slot it points at
+      if (sr && s === coach.slot) sr = { x: sr.x - 6, y: sr.y - 6, w: sr.w + 12, h: sr.h + 12 };
+      if (sr) slots.push({ r: sr, w: s === coach.slot ? 60 : (P.slots[s].u ? 1 : 0.15) });
+    }
+    var ty = R.y + R.h / 2;
+    for (var y = y0; y <= Math.max(y0, y1); y += 4) {
+      var b = { x: x, y: y, w: bw, h: bh }, score = 0;
+      for (s = 0; s < slots.length; s++) score += overlapArea(b, slots[s].r) * slots[s].w;
+      score += Math.abs(y + bh / 2 - ty) * 0.6;          // prefer close to the target
+      if (score < bestScore) { bestScore = score; best = y; }
+    }
+    return best;
   }
   function placeCoach(g, P) {
     var T = coachTarget(g, P);
-    // a dock tip waits while a sheet is open (its bubble would sit on the sheet); tips inside the sheet still show
-    if (!T || (panelName && T.dockBtn)) { hideCoach(); return; }
+    // a dock tip waits while a sheet or the emote picker is open (its bubble would sit on them); tips inside the
+    // sheet still show
+    var emoOpen = !H.emotes.classList.contains('hide');
+    if (!T || ((panelName || emoOpen) && T.dockBtn)) { hideCoach(); return; }
     var vw = window.innerWidth, vh = window.innerHeight, R = T.r;
     var inHud = T.dom && R.y < reservedCache.top;
     if (inHud && panelName && H.sheet._mode === 'top') { hideCoach(); return; }
+    var sideCard = T.inSheet && (H.sheet._mode === 'right' || H.sheet._mode === 'left');
     var key = coach.k + '|' + T.sub + '|' + Math.round(R.x) + ',' + Math.round(R.y) + ',' + Math.round(R.w) + ',' + Math.round(R.h) + '|' + vw + 'x' + vh +
-      '|' + (panelName || '') + (H.sheet._mode || '');
+      '|' + (panelName || '') + (H.sheet._mode || '') + (emoOpen ? '|emo' : '');
     if (key === coach.key) return;
     var first = !coach.key || coach.key.split('|')[0] !== coach.k;
     coach.key = key;
@@ -2261,24 +2500,37 @@
     setStyle(H.coRing, 'width', Math.round(R.w + pad * 2) + 'px');
     setStyle(H.coRing, 'height', Math.round(R.h + pad * 2) + 'px');
     setCls(H.coRing, 'slot', !T.dom);
-    // bubble: next to a DOM target (above / below / left of it in the side dock); for a slot it stays OFF the field
-    // (above or below the island, else in the side margin) so it never hides the board it talks about
+    // bubble: next to a DOM target (above / below / left of it in the side dock, beside a side card); for a slot it
+    // stays OFF the field (above or below the island, in the side margin, over the partner field) — on boards that
+    // leave no such band it sits over the board where it hides the fewest units, never over the target slot
     var bw = Math.min(300, vw - 24), gap = 14, x, y, side, narrow = false;
     var inDock = dockSide && R.x > vw - dockSide - 4;
-    var f = null;
+    var f = null, sr0 = sideCard ? H.sheet.getBoundingClientRect() : null;
     if (!T.dom) { try { f = UB.Render && UB.Render.fieldRect ? UB.Render.fieldRect(ME) : null; } catch (e) { f = null; } }
     var free0 = reservedCache.top + 2, free1 = vh - reservedCache.bottom - 2;
     if (panelName && H.sheet._mode === 'bottom') free1 = Math.min(free1, H.sheet.getBoundingClientRect().top - 4);
     if (panelName && H.sheet._mode === 'top') free0 = Math.max(free0, H.sheet.getBoundingClientRect().bottom + 4);
+    if (emoOpen) free1 = Math.min(free1, H.emotes.getBoundingClientRect().top - 4);
     var fy0 = 0, fy1 = 0, fx0 = 0;
     if (f) { fy0 = f.y - 18 * f.scale; fy1 = f.y + f.h + 50 * f.scale; fx0 = f.x - 16 * f.scale; }
+    var boxed = f && fy0 - gap - 72 < free0 && fy1 + gap + 72 > free1;   // no band above / below the island
     if (inDock) { bw = Math.min(250, R.x - 24); narrow = bw < 230; }
-    else if (f && fy0 - gap - 72 < free0 && fy1 + gap + 72 > free1 && fx0 - 16 >= 150) { bw = Math.min(260, fx0 - 16); narrow = bw < 230; }
+    else if (sideCard) {
+      var room = H.sheet._mode === 'right' ? sr0.left - gap - 10 : vw - sr0.right - gap - 10;
+      bw = Math.max(150, Math.min(260, room)); narrow = bw < 230;
+    }
+    else if (boxed && fx0 - 16 >= 150) { bw = Math.min(260, fx0 - 16); narrow = bw < 230; }
+    else if (boxed) { bw = Math.min(270, vw - 24); narrow = true; }                 // over the board: keep it small
     setCls(H.coBub, 'narrow', narrow);
     setStyle(H.coBub, 'width', bw + 'px');
     var bh = H.coBub.offsetHeight || 64;
     if (inDock) { side = 'left'; x = R.x - gap - bw; y = R.y + R.h / 2 - bh / 2; }
     else if (inHud) { side = 'down'; x = R.x + R.w / 2 - bw / 2; y = Math.max(R.y + R.h + gap, reservedCache.top + 10); }   // below the whole HUD: never hides the monster / coin pills
+    else if (sideCard) {
+      // a button inside a side card: the bubble sits beside the card (never over the card's own stats / rows)
+      if (H.sheet._mode === 'right') { side = 'left'; x = sr0.left - gap - bw; } else { side = 'right'; x = sr0.right + gap; }
+      y = R.y + R.h / 2 - bh / 2;
+    }
     else if (f) {
       x = R.x + R.w / 2 - bw / 2;
       var pf = null;
@@ -2288,11 +2540,18 @@
       else if (fx0 - 10 - bw >= 6) { side = 'left'; x = fx0 - 10 - bw; y = R.y + R.h / 2 - bh / 2; }
       else if (pf && pf.x > f.x + f.w * 0.5 && !panelName) { side = 'right'; x = f.x + f.w + 6; y = R.y + R.h / 2 - bh / 2; }   // over the partner's field
       else if (panelName) { show_(H.coach, false); return; }   // no spot that hides neither the board nor the sheet: wait (key kept → no churn)
-      else { side = 'up'; y = R.y - gap - bh; }
+      else {
+        x = clamp(x, 10, vw - 10 - bw);
+        y = coachInBoardY(P, x, bw, bh, free0, free1 - bh, R);
+        side = y + bh / 2 < R.y + R.h / 2 ? 'up' : 'down';
+      }
     }
     else if (R.y - gap - bh > reservedCache.top - 40 && R.y - gap - bh > 8) { side = 'up'; y = R.y - gap - bh; x = R.x + R.w / 2 - bw / 2; }
     else { side = 'down'; y = R.y + R.h + gap; x = R.x + R.w / 2 - bw / 2; }
-    x = clamp(x, 10, vw - 10 - bw); y = clamp(y, 6, vh - bh - 6);
+    x = clamp(x, 10, vw - 10 - bw);
+    // a slot tip stays in the free band (never under the HUD pills or the dock); DOM tips just stay on screen
+    if (!T.dom) y = clamp(y, free0, Math.max(free0, free1 - bh));
+    else y = clamp(y, inHud || T.inSheet ? 6 : Math.min(free0, R.y), vh - bh - 6);
     var ax = side === 'left' || side === 'right' ? clamp(R.y + R.h / 2 - y, 18, bh - 18) : clamp(R.x + R.w / 2 - x, 22, bw - 22);
     setStyle(H.coBub, 'transform', 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)');
     setVar(H.coBub, '--ax', Math.round(ax) + 'px');
@@ -2328,12 +2587,36 @@
                      double: 6, fail: 5, timestop: 4, bossKill: 7, trap: 5, info: 3, bossFocus: 8 };
   var BANNER_DUR = { countdown: 850, wave: 1500, bossWave: 2200, bossWarn: 2600, legend: 2100, myth: 2900, 'myth-gamble': 2600,
                      'myth-summon': 2700, double: 1700, fail: 1400, timestop: 1100, bossKill: 2000, trap: 1800, info: 1600, bossFocus: 1900 };
+  var BANNER_MAX_WAIT = 4000;   // a queued banner older than this is dropped, whatever its priority
+  /** how long a banner stays: real-time ms, except the boss WARNING, which must end when the boss wave starts —
+   *  BOSS_WARN is sim time, so at 2x / 3x it is shorter */
+  function bannerDur(b) {
+    var ms = BANNER_DUR[b.kind] || 1500;
+    if (b.kind === 'bossWarn') {
+      var w = ((D().BAL && D().BAL.BOSS_WARN) || 3) * 1000 / ((G && G.speed) || 1);
+      ms = Math.max(700, Math.min(ms, w - 150));
+    }
+    return ms;
+  }
+  /** is a (queued) banner still about the current game moment? */
+  function bannerStale(b) {
+    if (now() - b.at > BANNER_MAX_WAIT) return true;
+    var W = G && G.wave;
+    if (!W) return false;
+    if (b.kind === 'bossWarn') return W.n + 1 !== b.d.n || !!W.boss;
+    if (b.kind === 'bossWave') return W.n !== b.d.n || !!W.bossDown;
+    if (b.kind === 'wave') return W.n !== b.d.n;
+    if (b.kind === 'bossFocus') return W.n !== b.d.n || !!W.bossDown;
+    return false;
+  }
   function showBanner(kind, d) {
     if (!H || cur !== 'game') return;
     d = d || {};
     var b = { kind: kind, d: d, pri: BANNER_PRI[kind] || 3, at: now() };
     var c = banner.cur;
-    if (c && c.pri > b.pri && now() - c.at < (BANNER_DUR[c.kind] || 1500) * 0.75) {
+    // a higher-priority banner (or an equal one that has only just appeared) keeps the stage; this one waits
+    var cRun = c ? (now() - c.at) / bannerDur(c) : 1;
+    if (c && ((c.pri > b.pri && cRun < 0.75) || (c.pri === b.pri && cRun < 0.4))) {
       if (kind === 'wave') { banner.q = banner.q.filter(function (x) { return x.kind !== 'wave'; }); }
       banner.q.push(b);
       if (banner.q.length > 4) banner.q.shift();
@@ -2341,6 +2624,8 @@
     }
     renderBanner(b);
   }
+  /** drop queued banners of these kinds (they would only play late) */
+  function pruneBanners(kinds) { banner.q = banner.q.filter(function (x) { return kinds.indexOf(x.kind) < 0; }); }
   function renderBanner(b) {
     var c = banner.cur;
     if (c) { killBanner(c); }
@@ -2390,7 +2675,7 @@
     H.banners.appendChild(el);
     b.el = el;
     if (b.kind === 'legend' || b.kind.indexOf('myth') === 0 || b.kind === 'double') sparkBurst(el, b.kind === 'legend' ? '#ffd84a' : (b.kind === 'double' ? '#7dff9a' : '#ff8ad8'), 14);
-    b.timer = setTimeout(function () { endBanner(b); }, BANNER_DUR[b.kind] || 1500);
+    b.timer = setTimeout(function () { endBanner(b); }, bannerDur(b));
   }
   function killBanner(b) {
     clearTimeout(b.timer);
@@ -2405,6 +2690,8 @@
     if (banner.cur) return;
     while (banner.q.length) {
       var n = banner.q.shift();
+      // stale ones (the boss is already dead, the wave has moved on, waited > 4 s) never play late
+      if (bannerStale(n)) continue;
       if (now() - n.at < 2600 || n.pri >= 7) { renderBanner(n); return; }
     }
   }
@@ -2460,7 +2747,14 @@
     // `while (children > 3) drop(first)` spun forever when > 3 toasts arrived within that window (page freeze).
     var live = [];
     for (var ci = 0; ci < host.children.length; ci++) if (!host.children[ci]._gone) live.push(host.children[ci]);
-    while (live.length > 3) dropToast(live.shift(), true);
+    // portrait phones keep 2 (slim) toasts: the stack sits on the board's top edge and a third covered the first slot
+    // row; the oldest non-error toast goes first (an error explains what the player just tried)
+    var maxLive = host === H.toasts && window.innerWidth <= 520 && window.innerHeight > window.innerWidth ? 2 : 3;
+    while (live.length > maxLive) {
+      var di = 0;
+      for (var dj = 0; dj < live.length - 1; dj++) if (!live[dj].classList.contains('t-err')) { di = dj; break; }
+      dropToast(live.splice(di, 1)[0], true);
+    }
     el._timer = setTimeout(function () { dropToast(el); }, opts.dur || (kind === 'err' ? 1800 : 2300));
   }
   function dropToast(el, fast) {
@@ -2491,9 +2785,12 @@
         if (ev.n === 3) warmImages();
         break;
       case 'wave':
+        pruneBanners(['wave', 'bossWarn']);                  // an older wave's banner never plays after this one
         if (ev.boss) {
           var bt = G && G.wave && G.wave.bossType ? G.wave.bossType : bossType(ev.n);
-          showBanner('bossWave', { n: ev.n, type: bt });
+          // the boss is here: its WARNING (still up at 2x / 3x, or queued) gives way at once
+          if (banner.cur && banner.cur.kind === 'bossWarn') renderBanner({ kind: 'bossWave', d: { n: ev.n, type: bt }, pri: BANNER_PRI.bossWave, at: now() });
+          else showBanner('bossWave', { n: ev.n, type: bt });
         } else showBanner('wave', { n: ev.n, name: G && G.wave && G.wave.n === ev.n ? G.wave.name : '' });
         break;
       case 'bossWarn':
@@ -2520,10 +2817,11 @@
         Save.discover(ev.u);
         u = unitDef(ev.u);
         if (u && u.r === 3) showBanner('legend', { u: ev.u, title: '전설 합성!' });
-        if (sel && sel.p === ev.p && sel.slot === ev.from) {
-          if (mergeFromPanel === ev.from && ev.s >= 0) { mergeFromPanel = -1; setSelection({ p: ev.p, slot: ev.s }); }
-          else setSelection(null);
-        }
+        var fm = followLive();
+        if (fm && fm.kind === 'merge' && ev.p === fm.p && ev.from === fm.from) {
+          follow = null;                                   // merged from the panel / M: show the new unit
+          if (ev.s >= 0) setSelection({ p: ev.p, slot: ev.s }); else setSelection(null);
+        } else if (sel && sel.p === ev.p && sel.slot === ev.from) setSelection(null);
         break;
       case 'myth':
         if (mine) {
@@ -2552,32 +2850,53 @@
           refreshPanel(true);
         }
         break;
-      case 'move':
-        if (sel && sel.p === ev.p) {
-          var P = G && G.players[ev.p];
+      case 'move': {
+        var P = G && G.players[ev.p], fv = followLive();
+        if (fv && fv.kind === 'move' && ev.p === fv.p && ev.from === fv.from && ev.to === fv.to) {
+          // the move this panel expected (host: synchronous; guest: after the snapshot) — never the swap partner
+          follow = null;
+          var d = fv.dest >= 0 && P && P.slots[fv.dest] && P.slots[fv.dest].u ? fv.dest : (P && P.slots[fv.at] && P.slots[fv.at].u ? fv.at : -1);
+          if (d >= 0) setSelection({ p: ev.p, slot: d }, true); else setSelection(null);
+          P_.unit.key = '';
+          refreshPanel(true);
+        } else if (sel && sel.p === ev.p) {
           if (sel.slot === ev.from) setSelection({ p: ev.p, slot: P && P.slots[ev.to] && P.slots[ev.to].u ? ev.to : ev.from }, true);
           else if (sel.slot === ev.to && P && P.slots[ev.from] && P.slots[ev.from].u) setSelection({ p: ev.p, slot: ev.from }, true);
           P_.unit.key = '';
           refreshPanel(true);
         }
         break;
+      }
       case 'gift':
         u = unitDef(ev.u);
-        if (ev.to === ME && !mine) { Save.discover(ev.u); toast('친구가 선물을 보냈어요! ' + (u ? u.name : ''), 'gift', { por: ev.u }); }
+        // after a P2P friend left, the AI that took over their field sends these (the field plate says "AI 대신")
+        if (ev.to === ME && !mine) { Save.discover(ev.u); toast((botStandIn() ? 'AI가 선물을 보냈어요! ' : '친구가 선물을 보냈어요! ') + (u ? u.name : ''), 'gift', { por: ev.u }); }
         else if (mine) toast('선물을 보냈어요! ' + (u ? u.name : ''), 'good', { por: ev.u });
         break;
       case 'emote':
         if (!mine) {
           var E = D().EMOTES || [];
           var nm = G && G.players[ev.p] ? G.players[ev.p].name : '친구';
+          if (botStandIn()) nm = 'AI 대신 · ' + nm;
           toast(nm + ': ' + (E[ev.e] || ''), 'emote', { icon: 'chat', dur: 2600 });
         }
         break;
       case 'err':
         if (ev.p === ME || ev.p === -1) {
-          toast(ev.msg || '할 수 없어요', 'err');
-          sfx('error');
-          if (lastCmdBtn && now() - lastCmdAt < 600) shake(lastCmdBtn);
+          followDrop();
+          // a refused summon while summons were in flight (guest): stop the hold; the first refusal explains it,
+          // the rest of that burst stays quiet (no ×N toast, sfx and shakes)
+          var quiet = false;
+          if (ev.p === ME && sumFly.t && now() - sumFly.t < 2500 && isSummonErr(ev.msg)) {
+            stopHold(); flyReset(myP());
+            quiet = now() < sumFly.quiet;
+            sumFly.quiet = now() + 2500;
+          }
+          if (!quiet) {
+            toast(ev.msg || '할 수 없어요', 'err');
+            sfx('error');
+            if (lastCmdBtn && now() - lastCmdAt < 600) shake(lastCmdBtn);
+          }
           if (reel && reel.state === 'spin') reelAbort(ev.msg);
         }
         break;
@@ -2607,10 +2926,18 @@
         } else if (ev.st === 'expire') toast('행운 상자가 사라졌어요…', 'info', { icon: 'box' });
         break;
       case 'skill':
-        if (ev.k === 'timestop' && mine && now() - lastTimeStop > 15000) { lastTimeStop = now(); showBanner('timestop', {}); }
+        // TIME STOP: the centre banner introduces it once per game — after that the in-field clock says it
+        // (시간술사 casts it every 8 sim-seconds; a banner each time buried the wave banners and blocked the tips)
+        if (ev.k === 'timestop' && mine && !timeStopShown) { timeStopShown = true; showBanner('timestop', {}); }
         break;
       case 'kill':
-        if (ev.boss && mine) showBanner('bossKill', { g: ev.g });
+        if (ev.boss && mine) {
+          // the boss is down: its WARNING / BOSS banners (up or queued) are over — 보스 격파 plays right now
+          pruneBanners(['bossWarn', 'bossWave', 'bossFocus']);
+          var bc = banner.cur;
+          if (bc && (bc.kind === 'bossWarn' || bc.kind === 'bossWave' || bc.kind === 'bossFocus')) renderBanner({ kind: 'bossKill', d: { g: ev.g }, pri: BANNER_PRI.bossKill, at: now() });
+          else showBanner('bossKill', { g: ev.g });
+        }
         break;
       case 'warn':
         if (mine) toast(ev.n >= 90 ? '위험! 몬스터가 ' + ev.n + '마리를 넘었어요!' : '몬스터가 ' + ev.n + '마리예요! 서둘러요', 'warn');
@@ -2620,7 +2947,7 @@
         break;
       case 'end':
         closePanel(true); closeEmotes(); setSelection(null); pauseMenuP2P = false;
-        if (sumHold) { clearTimeout(sumHold.t); clearTimeout(sumHold.iv); sumHold = null; }
+        stopHold(); followDrop();
         break;
     }
   }
@@ -2655,7 +2982,7 @@
     var el = tpl(
       '<section class="scr scr-result" data-screen="result">' +
       '<div class="rs-fx" data-ref="fx"></div>' +
-      '<div class="rs-wrap scroll"><div class="rs-card" data-ref="card">' +
+      '<div class="rs-wrap scroll"><div class="rs-card" data-ref="card"><div class="rs-col rs-ca">' +
         '<div class="rs-head" data-ref="head"><div class="rs-rays"></div><div class="rs-emb" data-ref="emb"></div>' +
           '<h2 class="rs-title" data-ref="title"></h2><p class="rs-reason" data-ref="reason"></p></div>' +
         '<div class="rs-best hide" data-ref="best"><b>NEW</b><span>최고 기록!</span></div>' +
@@ -2663,7 +2990,7 @@
         '<div class="rs-stats">' +
           '<div><span>' + ico('monster', 18) + '도달 웨이브</span><b data-ref="wave">0</b></div><div><span>' + ico('clock', 18) + '플레이 시간</span><b data-ref="time">0:00</b></div>' +
           '<div><span>' + ico('skull', 18) + '처치</span><b data-ref="kills">0</b></div><div><span>' + ico('summon', 18) + '소환</span><b data-ref="sums">0</b></div>' +
-        '</div>' +
+        '</div></div><div class="rs-col rs-cb">' +     // two columns on short landscape screens (style.css), one otherwise
         '<div class="rs-chips" data-ref="chips"></div>' +
         '<p class="rs-tip hide" data-ref="tip"></p>' +
         '<div class="rs-mvp hide" data-ref="mvp"><span class="rs-mvp-tag">MVP</span><span class="rs-mvp-por" data-ref="mvpPor"></span>' +
@@ -2671,7 +2998,7 @@
         '<div class="rs-team hide" data-ref="team"></div>' +
         '<div class="rs-btns"><button class="btn btn-glass" data-act="rs-menu">메인</button>' +
           '<button class="btn btn-gold big" data-act="rs-restart" data-ref="again">' + ico('play', 26) + '<span>다시하기</span></button></div>' +
-      '</div></div></section>');
+      '</div></div></div></section>');
     root.appendChild(el);
     S.result = { el: el, r: refs(el) };
   }
@@ -2798,6 +3125,7 @@
     modalAlert = true;
     show_(r.cancel, false); setCls(r.ok, 'btn-red', false); setCls(r.ok, 'btn-gold', true);
   }
+  function modalOpen() { return !!(S.modal && !S.modal.el.classList.contains('hide')); }
   function closeModal(ok) {
     if (!S.modal || S.modal.el.classList.contains('hide')) return false;
     show_(S.modal.el, false);
@@ -2841,7 +3169,9 @@
       closePanel(true); setSelection(null); clearBanners();
       if (name === 'difficulty') {
         if (data.mode) diffMode = data.mode === 'ai' ? 'ai' : 'solo';
-        diffPick = DIFFS.indexOf(data.diff) >= 0 ? data.diff : (Save.data.settings.lastDiff || 'normal');
+        // a new player starts on 쉬움 (the card that says "처음이라면 추천!") until they pick one themselves
+        var Ss = Save.data.settings, fresh = (Save.data.stats.games | 0) === 0 && !Ss.diffChosen;
+        diffPick = DIFFS.indexOf(data.diff) >= 0 ? data.diff : (fresh ? 'easy' : (Ss.lastDiff || 'normal'));
         refreshDifficulty();
       } else if (name === 'lobby') {
         if (data.method && METHODS.indexOf(data.method) >= 0 && (!lobbyM || !lobbyM.role)) { lobbyM = lobbyDefaults(data.method); }
@@ -2886,7 +3216,8 @@
     counters.coins.ready = false; counters.stones.ready = false;
     H.toasts.innerHTML = '';
     if (reel && reel.state !== 'idle') reelAbort();
-    lastTimeStop = -1e9;
+    timeStopShown = false;
+    follow = null; deferClose = null; stopHold(); sumFly.sent = 0; sumFly.t = 0; sumFly.quiet = 0;
     netInfo = { rtt: null, unstable: false, ai: false };
     var co = data.mode ? data.mode !== 'solo' : (data.game ? data.game.players.length > 1 : coopShown);
     if (co !== coopShown && co != null) { coopShown = !!co; setCls(S.game.el, 'coop', coopShown); }
@@ -2895,6 +3226,7 @@
     lastResultKey = null;
     coachReset();
     baseFieldH = 0; lastFieldSample = 0;
+    lastVK = window.innerWidth + 'x' + window.innerHeight;
     warmImages();
   }
   function current() { return over || cur; }
@@ -2912,7 +3244,7 @@
       if (panelName) { closePanel(); return true; }
       if (sel) { setSelection(null); sfx('close'); return true; }
       if (G && G.phase !== 'won' && G.phase !== 'lost') {
-        var paused = G.mode === 'p2p' ? pauseMenuP2P : G.paused;
+        var paused = p2pLive(G) ? pauseMenuP2P : G.paused;
         requestPause(!paused);
         return true;
       }
@@ -2935,13 +3267,35 @@
       var t = e.target;
       if (!H.emotes.classList.contains('hide') && !H.emotes.contains(t) && !H.dkEmote.contains(t)) closeEmotes();
       if (panelName && panelName !== 'unit' && !H.sheet.contains(t) && !H.dock.contains(t) && !H.hud.contains(t) &&
-          !(S.modal && S.modal.el.contains(t))) closePanel();
+          !(S.modal && S.modal.el.contains(t))) {
+        // pressing one of my units may start a drag: closing now would re-zoom the board under the finger (the
+        // unit would land in another slot than the one drawn) — close when the gesture ends instead (a tap opens
+        // the unit panel, which replaces this sheet anyway)
+        if (pressOnOwnUnit(e)) deferClose = { id: e.pointerId, panel: panelName };
+        else closePanel();
+      }
     }, true);
+    var endPress = function (e) {
+      if (!deferClose || e.pointerId !== deferClose.id) return;
+      var dc = deferClose; deferClose = null;
+      if (panelName === dc.panel) closePanel();              // still the sheet that was open (no tap → unit panel)
+    };
+    document.addEventListener('pointerup', endPress);       // bubble phase: after UB.Input handled the drop / tap
+    document.addEventListener('pointercancel', endPress);
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' || e.key === 'Esc') {
-        if (isTyping(e.target) && e.target.blur) { e.target.blur(); }
+        // Esc in a text field only leaves the field (it must not also leave the room / the settings screen)
+        if (isTyping(e.target)) { if (e.target.blur) e.target.blur(); e.preventDefault(); return; }
         if (back()) e.preventDefault();
       }
+    });
+    // another tab saved (two windows, or the 'local' P2P method): adopt its data, keep this tab's unsaved changes
+    window.addEventListener('storage', function (e) {
+      if (e.key !== SAVE_KEY && e.key !== null) return;
+      if (!Save.sync()) return;
+      applySettings(false);
+      if ((cur === 'settings' || over === 'settings') && !isTyping()) refreshSettings();
+      else if (cur === 'title') refreshTitleFoot();
     });
     window.addEventListener('resize', function () { measure(); });
     window.addEventListener('orientationchange', function () { setTimeout(measure, 250); });
@@ -2949,6 +3303,16 @@
     document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
     document.addEventListener('dblclick', function (e) { if (!isTyping(e.target)) e.preventDefault(); }, { passive: false });
     root.addEventListener('contextmenu', function (e) { if (!isTyping(e.target)) e.preventDefault(); });
+  }
+  var deferClose = null;
+  function pressOnOwnUnit(e) {
+    try {
+      var cv = e.target;
+      if (!cv || cv.tagName !== 'CANVAS' || !UB.Render || !UB.Render.hitTest || !G) return false;
+      var r = cv.getBoundingClientRect(), h = UB.Render.hitTest(e.clientX - r.left, e.clientY - r.top);
+      var sl = h && typeof h.slot === 'number' && h.p === ME && G.players[ME] ? G.players[ME].slots[h.slot] : null;
+      return !!(sl && sl.u && !G.paused);
+    } catch (err) { return false; }
   }
   function isTyping(t) {
     t = t || document.activeElement;
@@ -2987,9 +3351,9 @@
       case 'set-quality':
         Save.data.settings.quality = arg === 'low' ? 'low' : 'high'; sfx('toggle'); refreshSettings(); applySettings(true, true); break;
       // HUD
-      case 'hud-pause': sfx('click'); requestPause(true); break;
+      case 'hud-pause': if (G && G.phase !== 'won' && G.phase !== 'lost') { sfx('click'); requestPause(true); } break;
       case 'hud-speed':
-        if (!G) break;
+        if (!G || G.phase === 'won' || G.phase === 'lost') break;   // game over (result screen pending)
         var nv = ((G.speed || 1) % 3) + 1;
         cmd({ c: 'speed', v: nv }, b); sfx('toggle');
         break;
@@ -3008,7 +3372,7 @@
       case 'upgrade': cmd({ c: 'upgrade', k: arg }, b); sfx('click'); break;
       case 'myth': cmd({ c: 'myth', id: arg }, b); sfx('click'); break;
       case 'hunt': cmd({ c: 'hunt', tier: +arg }, b); sfx('click'); break;
-      case 'un-merge': if (sel && sel.p === ME) { mergeFromPanel = sel.slot; cmd({ c: 'merge', s: sel.slot }, b); sfx('click'); } break;
+      case 'un-merge': if (sel && sel.p === ME) { mergeSel(b); sfx('click'); } break;
       case 'un-sell': if (sel && sel.p === ME) { cmd({ c: 'sell', s: sel.slot }, b); sfx('click'); } break;
       case 'un-gift': if (sel && sel.p === ME) { cmd({ c: 'gift', s: sel.slot }, b); sfx('click'); } break;
       case 'un-myth': openPanel('myth', { focus: arg }); break;
@@ -3029,7 +3393,7 @@
       case 'pz-settings': sfx('click'); show('settings', { overGame: true }); break;
       case 'pz-codex': sfx('click'); show('codex', { overGame: true }); break;
       case 'pz-quit':
-        confirmBox('정말 나갈까요?', G && G.mode === 'p2p' ? (ME === 0 ? '방을 닫으면 친구의 게임도 끝나요.' : '게임에서 나가면 AI가 대신 플레이해요.') : '진행 중인 게임은 저장되지 않아요.', '나가기', function () {
+        confirmBox('정말 나갈까요?', p2pLive(G) ? (ME === 0 ? '방을 닫으면 친구의 게임도 끝나요.' : '게임에서 나가면 AI가 대신 플레이해요.') : '진행 중인 게임은 저장되지 않아요.', '나가기', function () {
           pauseMenuP2P = false; action('quit', {});
         });
         break;
@@ -3042,7 +3406,7 @@
     }
   }
   function startFromDiff() {
-    Save.data.settings.lastDiff = diffPick; Save.saveSoon();
+    Save.data.settings.lastDiff = diffPick; Save.data.settings.diffChosen = true; Save.saveSoon();
     action(diffMode === 'ai' ? 'startAI' : 'startSolo', { diff: diffPick });
   }
 
@@ -3056,6 +3420,7 @@
       // 0.5 s dockIn entry (translateY 40px) used to under-reserve the bottom band by up to 40 px.
       var vw = window.innerWidth || document.documentElement.clientWidth;
       var top = Math.ceil(hb.bottom), bottom, dockH, dockW = 0;
+      sumBtnW = sb.width;
       // short landscape phones (solo): the dock is a vertical side dock on the right (see style.css) — it reserves no
       // bottom band; instead the bottom band grows just enough that the centred field never slides under the dock.
       var side = db.width > 0 && db.width < vw * 0.45 && db.height > db.width;
@@ -3117,7 +3482,11 @@
     alert: function (title, text, okLabel, cb) { if (inited) alertBox(title, text, okLabel, cb); },
     banner: function (kind, data) { showBanner(kind, data); },
     pulse: pulse,
-    summon: function () { summonPress(); },
+    summon: function (rep) { summonPress(!!rep); },
+    /** Input: a drag move / M merge is about to be sent — the unit panel follows the unit (see expectFollow) */
+    expectMove: function (from, to) { if (inited) expectFollow('move', from | 0, to | 0); },
+    expectMerge: function (slot) { if (inited) expectFollow('merge', slot | 0, -1); },
+    modalOpen: function () { return modalOpen(); },
     requestPause: function (v) { if (cur === 'game' && !over) requestPause(v); },
     pauseMenuOpen: function () { return !!(H && H.pause._on); },
     applySettings: function () { applySettings(false); },

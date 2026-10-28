@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /* Runs every integration e2e test in sequence against one dev server and prints a summary
- * (solo · ai · p2p local/manual · PeerJS failure · audio in game · robustness loops · guest smoothness · dist · shots).
+ * (solo · ai · p2p local/manual · co-op lobby/rematch/connection-state regressions · PeerJS failure · audio in game ·
+ * robustness loops · guest smoothness · dist · shots).
  *   node unbbal/tests/e2e-all.js [--quick]      (--quick: shorter play sessions)   PORT env (default 8110)
  * Screenshots land in $TMPDIR/ubzm-e2e/<suite>/ unless --shots=DIR is given (forwarded to every suite). */
 'use strict';
@@ -14,6 +15,7 @@ const SUITES = [
   ['e2e-solo.js', quick ? ['--secs', '30'] : []],
   ['e2e-ai.js', quick ? ['--secs', '25'] : []],
   ['e2e-p2p.js', quick ? ['--secs', '25'] : []],
+  ['e2e-coop.js', []],
   ['e2e-peer.js', []],
   ['e2e-audio.js', quick ? ['--secs', '12'] : []],
   ['e2e-robust.js', quick ? ['--loops', '4'] : []],

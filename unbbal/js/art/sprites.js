@@ -2208,7 +2208,15 @@
 
   // ═════════════════════════════ MONSTERS ═════════════════════════════
   var MDEF = {}, MON_ORDER = [];
-  function MON(id, d) { d.id = id; d.box = d.box || [-56, -100, 56, 8]; MDEF[id] = d; MON_ORDER.push(id); }
+  /* `hw` = horizontal reach of the drawn art from the anchor x, art units (= % of size), either facing: body + outline
+   * at small sizes, gait sway/squash, animated parts and status overlays (shield bubble, aura). Measured from real
+   * draws; tests/sprites-test.js re-measures it and fails when the art outgrows (or drifts well inside) the value.
+   * Without one it is estimated from the boxes. Read by the renderer to keep big sprites inside the visible field. */
+  function MON(id, d) {
+    d.id = id; d.box = d.box || [-56, -100, 56, 8];
+    if (!(d.hw > 0)) { var ub = unionBox(d, 6); d.hw = Math.max(-ub[0], ub[2]) + 6; }
+    MDEF[id] = d; MON_ORDER.push(id);
+  }
 
   // ── status overlay sprites (built per rig bucket, cached on the rig) ──
   function stSprite(rig, name, def) {
@@ -2377,7 +2385,7 @@
     if (o.mouth) mouth(c, o.mouth, x + 2.5 * (o.gap || 1), y + (o.my || 12) * (o.s || 1), o.ms || o.s || 1);
   }
 
-  MON('slime', { name: '슬라임', gait: 'hop', hopH: 11, stride: 0.55, shadow: 0.9, hb: [40, 64], head: [2, -62], box: [-48, -84, 48, 6],
+  MON('slime', { name: '슬라임', gait: 'hop', hopH: 11, stride: 0.55, shadow: 0.9, hb: [40, 64], hw: 54, head: [2, -62], box: [-48, -84, 48, 6],
     draw: function (c, L) {
       var GR = '#62dc5a';
       var body = sh().M(-41, -7).C(-45, -30, -30, -53, -11, -60).Q(-3, -64, 1, -76).Q(6, -65, 13, -60).C(31, -53, 45, -30, 41, -7).Q(39, 1, 28, 1).L(-28, 1).Q(-39, 1, -41, -7).Z();
@@ -2394,7 +2402,7 @@
       ink(c, body, 0);
     } });
 
-  MON('bat', { name: '박쥐', gait: 'fly', lift: 14, stride: 0.5, shadow: 0.6, hb: [24, 64], head: [0, -78], box: [-26, -100, 26, -30],
+  MON('bat', { name: '박쥐', gait: 'fly', lift: 14, stride: 0.5, shadow: 0.6, hb: [24, 64], hw: 86, head: [0, -78], box: [-26, -100, 26, -30],
     parts: [-1, 1].map(function (sd) {
       return { z: -1, pv: [sd * 13, -62], box: sd < 0 ? [-82, -96, -8, -36] : [8, -96, 82, -36], anim: sd < 0 ? 'wingL' : 'wingR', draw: function (c) {
         var X = function (v) { return v * sd; };
@@ -2421,7 +2429,7 @@
       mface(c, -1, -60, { s: 1.05, iris: '#ff3a6a', mouth: 'fang', my: 12, blush: 0.6 });
     } });
 
-  MON('goblin', { name: '고블린', gait: 'walk', hopH: 5, stride: 0.42, shadow: 0.7, hb: [30, 86], head: [2, -84], box: [-50, -98, 50, 6],
+  MON('goblin', { name: '고블린', gait: 'walk', hopH: 5, stride: 0.42, shadow: 0.7, hb: [30, 86], hw: 61, head: [2, -84], box: [-50, -98, 50, 6],
     draw: function (c, L) {
       var SK = '#7cc44a', SD = '#3f8a3a';
       arm(c, -9, -40, -16, -26, SK, SK, { r: 4 });
@@ -2445,7 +2453,7 @@
       arm(c, 10, -40, 21, -31, SK, SK, { r: 4 });
     } });
 
-  MON('turtle', { name: '거북기사', gait: 'heavy', hopH: 2, tilt: 0.05, stride: 0.5, shadow: 0.95, hb: [40, 70], head: [36, -66], box: [-52, -92, 60, 6],
+  MON('turtle', { name: '거북기사', gait: 'heavy', hopH: 2, tilt: 0.05, stride: 0.5, shadow: 0.95, hb: [40, 70], hw: 74, head: [36, -66], box: [-52, -92, 60, 6],
     draw: function (c, L) {
       var SK = '#8fd16a', SD = '#4a9a4a', ST = '#aab6c6', i;
       [[-30, -10], [-16, -8], [18, -8], [30, -10]].forEach(function (p, j) { cel(c, sh().K(p[0], -20, p[0] + 2, -4, 6, 5.4), SK, { off: 1.4, dark: SD }); cel(c, sh().E(p[0] + 3, -2.5, 7, 3.4), SK, { off: 1, dark: SD }); });
@@ -2471,7 +2479,7 @@
       metal(c, sh().M(52, -62).Q(58, -64, 62, -60).Q(58, -58, 52, -59).Z(), '#7d8899', { off: 0.6 });
     } });
 
-  MON('ghost', { name: '유령', gait: 'float', lift: 10, stride: 0.5, shadow: 0.62, alpha: 0.86, hb: [30, 80], head: [0, -84], box: [-44, -100, 44, 2],
+  MON('ghost', { name: '유령', gait: 'float', lift: 10, stride: 0.5, shadow: 0.62, alpha: 0.86, hb: [30, 80], hw: 56, head: [0, -84], box: [-44, -100, 44, 2],
     draw: function (c, L) {
       glowDot(L.B(), 0, -50, 48, '#d8d0ff', 0.35);
       var g = sh().M(-30, -54).C(-30, -82, -14, -94, 2, -94).C(18, -94, 32, -82, 32, -54).L(34, -16).Q(28, -10, 23, -16).Q(17, -8, 11, -15).Q(5, -7, -1, -15).Q(-7, -7, -13, -15).Q(-19, -8, -24, -16).Q(-29, -10, -32, -16).Z();
@@ -2489,7 +2497,7 @@
       cel(c, sh().E(3.6, -43, 3, 3.4), '#ff8aa8', { off: 0.8, lw: 0.6 });
     } });
 
-  MON('mushroom', { name: '독버섯', gait: 'hop', hopH: 8, stride: 0.5, shadow: 0.85, hb: [38, 84], head: [0, -88], box: [-48, -98, 48, 6],
+  MON('mushroom', { name: '독버섯', gait: 'hop', hopH: 8, stride: 0.5, shadow: 0.85, hb: [38, 84], hw: 58, head: [0, -88], box: [-48, -98, 48, 6],
     draw: function (c, L) {
       var CAP = '#e8333a';
       both(function (sd) { cel(c, sh().E(sd * 9 + 1, -4, 8, 4.6), '#f2dcc0', { off: 1.2, dk: 0.3 }); });
@@ -2506,7 +2514,7 @@
       flat(c, sh().M(-36, -47).Q(1, -38, 38, -47).Q(1, -43, -36, -47).Z(), '#f6c8b0', 0.6);
     } });
 
-  MON('sporeling', { name: '포자', gait: 'roll', stride: 0.4, shadow: 0.6, hb: [30, 66], head: [0, -70], box: [-44, -86, 44, 4],
+  MON('sporeling', { name: '포자', gait: 'roll', stride: 0.4, shadow: 0.6, hb: [30, 66], hw: 54, head: [0, -70], box: [-44, -86, 44, 4],
     draw: function (c, L) {
       var P = '#ff9ad6';
       var pts = [], i, n = 14;
@@ -2519,7 +2527,7 @@
       mface(c, 0, -38, { iris: '#4a1a3a', s: 1.15, mouth: 'o', my: 12, blush: 0.7 });
     } });
 
-  MON('imp', { name: '꼬마악마', gait: 'walk', hopH: 7, stride: 0.38, shadow: 0.66, hb: [28, 88], head: [2, -88], box: [-30, -104, 52, 6],
+  MON('imp', { name: '꼬마악마', gait: 'walk', hopH: 7, stride: 0.38, shadow: 0.66, hb: [28, 88], hw: 61, head: [2, -88], box: [-30, -104, 52, 6],
     parts: [-1, 1].map(function (sd) {
       return { z: -1, pv: [sd * 8, -46], box: sd < 0 ? [-38, -66, -2, -30] : [2, -66, 38, -30], anim: sd < 0 ? 'wingL' : 'wingR', draw: function (c) {
         var X = function (v) { return v * sd; };
@@ -2550,7 +2558,7 @@
       arm(c, 10, -40, 24, -33, R, R, { r: 3.8 });
     } });
 
-  MON('golemite', { name: '바위돌이', gait: 'heavy', hopH: 2.5, tilt: 0.07, stride: 0.5, shadow: 0.95, hb: [40, 76], head: [0, -80], box: [-50, -90, 52, 6],
+  MON('golemite', { name: '바위돌이', gait: 'heavy', hopH: 2.5, tilt: 0.07, stride: 0.5, shadow: 0.95, hb: [40, 76], hw: 54, head: [0, -80], box: [-50, -90, 52, 6],
     draw: function (c, L) {
       var RK = '#9a9cae', RD = '#5a5a70', MOSS = '#5cb84a';
       both(function (sd) { cel(c, sh().P([sd * 8 - 7, -16, sd * 8 + 7, -16, sd * 9 + 9, -1, sd * 9 - 8, -1]), RK, { off: 2, dark: RD }); });
@@ -2573,7 +2581,7 @@
       line(c, sh().M(-4, -36).Q(3, -33, 10, -36), OUT, 1);
     } });
 
-  MON('skeleton', { name: '해골병사', gait: 'walk', hopH: 4, stride: 0.4, shadow: 0.7, hb: [30, 90], head: [2, -92], box: [-46, -104, 46, 6],
+  MON('skeleton', { name: '해골병사', gait: 'walk', hopH: 4, stride: 0.4, shadow: 0.7, hb: [30, 90], hw: 62, head: [2, -92], box: [-46, -104, 46, 6],
     draw: function (c, L) {
       var BONE = '#f4f1ea', BD = '#b8aea0';
       metal(c, sh().P([-14, -34, -12, -36, -30, -62, -32, -60]), '#a8a090', { off: 0.6 });
@@ -2604,7 +2612,7 @@
       cel(c, sh().O(22, -32, 3.6), '#c9a24a', { off: 0.6 });
     } });
 
-  MON('goldgoblin', { name: '황금 고블린', gait: 'walk', hopH: 6, stride: 0.38, shadow: 0.8, hunt: 0, hb: [34, 90], head: [4, -86], box: [-56, -102, 52, 6],
+  MON('goldgoblin', { name: '황금 고블린', gait: 'walk', hopH: 6, stride: 0.38, shadow: 0.8, hunt: 0, hb: [34, 90], hw: 62, head: [4, -86], box: [-56, -102, 52, 6],
     fx: [{ x: -30, y: -74, s: 10, c: '#fff3a0', sp: 4 }, { x: 22, y: -86, s: 8, c: '#ffffff', sp: 5 }],
     draw: function (c, L) {
       var SK = '#ffc93a', SD = '#c87a10';
@@ -2633,7 +2641,7 @@
       coinArt(c, null, 26, -36, 6.4);
     } });
 
-  MON('mimic', { name: '미믹', gait: 'hop', hopH: 9, stride: 0.6, shadow: 0.95, hunt: 1, hb: [40, 74], head: [0, -78], box: [-46, -90, 50, 6],
+  MON('mimic', { name: '미믹', gait: 'hop', hopH: 9, stride: 0.6, shadow: 0.95, hunt: 1, hb: [40, 74], hw: 54, head: [0, -78], box: [-46, -90, 50, 6],
     fx: [{ x: 32, y: -60, s: 8, c: '#fff3a0', sp: 4 }],
     parts: [{ z: 1, pv: [-36, -40], box: [-46, -72, 46, -34], anim: 'chomp', draw: function (c, L) {
       var lid = sh().M(-38, -40).L(-38, -56).Q(-36, -68, -20, -70).L(22, -70).Q(38, -68, 40, -56).L(40, -40).Z();
@@ -2663,7 +2671,7 @@
       both(function (sd) { cel(c, sh().E(sd * 24 + 1, -1, 7, 3.4), '#5a3018', { off: 0.8 }); });
     } });
 
-  MON('luckydragon', { name: '행운룡', gait: 'float', lift: 12, stride: 0.5, shadow: 0.85, hunt: 2, hb: [42, 82], head: [34, -92], box: [-58, -106, 64, 4],
+  MON('luckydragon', { name: '행운룡', gait: 'float', lift: 12, stride: 0.5, shadow: 0.85, hunt: 2, hb: [42, 82], hw: 73, head: [34, -92], box: [-58, -106, 64, 4],
     fx: [{ x: 42, y: -30, s: 11, c: '#fff3a0', sp: 4 }, { x: -38, y: -44, s: 7, c: '#ffffff', sp: 5 }],
     draw: function (c, L) {
       var J = '#3ad08a', JD = '#16805a', GO = '#ffd84a', i;
@@ -2699,7 +2707,7 @@
     } });
 
   // ───── BOSSES ─────
-  MON('kingslime', { name: '킹슬라임', boss: 1, gait: 'squish', stride: 0.7, shadow: 1.05, hb: [46, 84], head: [0, -100], box: [-56, -112, 56, 6], pScale: 0.7,
+  MON('kingslime', { name: '킹슬라임', boss: 1, gait: 'squish', stride: 0.7, shadow: 1.05, hb: [46, 84], hw: 59, head: [0, -100], box: [-56, -112, 56, 6], pScale: 0.7,
     draw: function (c, L) {
       var GR = '#4fd86a', i;
       var body = sh().M(-48, -8).C(-53, -42, -36, -70, -12, -77).Q(1, -81, 14, -77).C(38, -70, 53, -42, 48, -8).Q(46, 1, 32, 1).L(-32, 1).Q(-46, 1, -48, -8).Z();
@@ -2721,7 +2729,7 @@
       twinkle(L.F(), -20, -100, 4); twinkle(L.F(), 28, -92, 3.4);
     } });
 
-  MON('stonegolem', { name: '스톤 골렘', boss: 1, gait: 'heavy', hopH: 2, tilt: 0.045, stride: 0.6, shadow: 1.15, hb: [52, 94], head: [2, -104], box: [-64, -114, 64, 6], pScale: 0.72,
+  MON('stonegolem', { name: '스톤 골렘', boss: 1, gait: 'heavy', hopH: 2, tilt: 0.045, stride: 0.6, shadow: 1.15, hb: [52, 94], hw: 75, head: [2, -104], box: [-64, -114, 64, 6], pScale: 0.72,
     live: function (ctx, t) {
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha *= 0.35 + 0.25 * Math.sin(t * 3);
@@ -2763,7 +2771,7 @@
       line(F, sh().M(-30, -74).L(-24, -70).L(-28, -64).M(30, -72).L(24, -66).L(30, -60), RUNE, 1.1);
     } });
 
-  MON('vampire', { name: '뱀파이어 백작', boss: 1, gait: 'float', lift: 7, stride: 0.6, shadow: 0.95, hb: [44, 98], head: [2, -104], box: [-66, -120, 66, 6], pScale: 0.74,
+  MON('vampire', { name: '뱀파이어 백작', boss: 1, gait: 'float', lift: 7, stride: 0.6, shadow: 0.95, hb: [44, 98], hw: 77, head: [2, -104], box: [-66, -120, 66, 6], pScale: 0.74,
     parts: [-1, 1].map(function (sd) {
       return { z: -1, pv: [sd * 10, -58], box: sd < 0 ? [-66, -66, 2, 2] : [-2, -66, 66, 2], anim: sd < 0 ? 'slowL' : 'slowR', draw: function (c) {
         var X = function (v) { return v * sd; };
@@ -2799,7 +2807,7 @@
       flat(c, sh().P([HX + 6, HY + 15, HX + 7.4, HY + 15.4, HX + 6.8, HY + 18.6]), '#ffffff', 0.45);
     } });
 
-  MON('lich', { name: '리치', boss: 1, gait: 'float', lift: 12, stride: 0.6, shadow: 0.9, hb: [42, 98], head: [2, -104], box: [-58, -126, 64, 4], pScale: 0.72,
+  MON('lich', { name: '리치', boss: 1, gait: 'float', lift: 12, stride: 0.6, shadow: 0.9, hb: [42, 98], hw: 66, head: [2, -104], box: [-58, -126, 64, 4], pScale: 0.72,
     parts: [{ z: 1, pv: [38, -92], box: [24, -126, 54, -86], anim: function (t, a, o) { o.sx = 1 + 0.09 * Math.sin(t * 12) + a * 0.3; o.sy = 1 + 0.13 * Math.sin(t * 10 + 1) + a * 0.3; }, draw: function (c, L) {
       glowDot(L.B(), 38, -102, 20, '#6aff5a', 0.7);
       var o1 = sh().M(38, -124).C(41, -116, 46, -110, 46, -102).C(46, -94, 42, -90, 38, -90).C(34, -90, 30, -94, 30, -102).C(30, -108, 34, -112, 35, -118).Q(37, -114, 38, -124).Z();
@@ -2841,7 +2849,7 @@
       F.globalAlpha = 1;
     } });
 
-  MON('demonlord', { name: '마왕', boss: 1, gait: 'walk', hopH: 3, stride: 0.55, shadow: 1.1, hb: [48, 100], head: [2, -108], box: [-66, -128, 66, 6], pScale: 0.7,
+  MON('demonlord', { name: '마왕', boss: 1, gait: 'walk', hopH: 3, stride: 0.55, shadow: 1.1, hb: [48, 100], hw: 68, head: [2, -108], box: [-66, -128, 66, 6], pScale: 0.7,
     draw: function (c, L) {
       var AR = '#2e2040', AD = '#160e22', SKN = '#e0404a', GL = '#ff3a2a', F = L.F();
       var cape = sh().M(-18, -62).C(-40, -54, -50, -24, -54, -2).L(-44, -8).L(-38, 0).L(-30, -8).L(-22, 0).L(30, 0).L(38, -8).L(46, 0).L(52, -6).C(48, -26, 40, -54, 20, -62).Z();
@@ -2887,7 +2895,7 @@
       arm(c, 17, -48, 33, -36, AR, '#3a2a4a', { r: 5 });
     } });
 
-  MON('dicegod', { name: '운명의 주사위신', boss: 1, gait: 'float', lift: 12, stride: 0.6, shadow: 1, hb: [46, 94], head: [6, -112], box: [-60, -124, 62, 4], pScale: 0.72,
+  MON('dicegod', { name: '운명의 주사위신', boss: 1, gait: 'float', lift: 12, stride: 0.6, shadow: 1, hb: [46, 94], hw: 71, head: [6, -112], box: [-60, -124, 62, 4], pScale: 0.72,
     parts: [
       { z: -1, pv: [-44, -78], box: [-58, -92, -30, -64], anim: function (t, a, o) { o.dx = Math.cos(t * 1.6) * 6; o.dy = Math.sin(t * 1.6) * 5 - a * 4; o.r = t * 1.2; }, draw: function (c) { diceArt(c, -44, -78, 8, 0.3, '#ffcf4a', '#ffffff', 3); } },
       { z: 1, pv: [48, -30], box: [34, -44, 62, -16], anim: function (t, a, o) { o.dx = Math.cos(t * 1.9 + 2) * 6; o.dy = Math.sin(t * 1.9 + 2) * 5 - a * 4; o.r = -t * 1.4; }, draw: function (c) { diceArt(c, 48, -30, 8, -0.2, '#ff4d6d', '#ffffff', 6); } }
@@ -3922,6 +3930,8 @@
     setBuildBudget: function (ms) { BUILD_BUDGET_MS = Math.max(0, +ms || 0); },
     has: function (id) { return !!UDEF[id] && id !== 'mystery'; },
     hasMonster: function (t) { return !!MDEF[t]; },
+    /** horizontal reach of a monster's drawn art from its x, as a multiple of `size` (either facing; see MON) */
+    monsterHalfWidth: function (t) { return (MDEF[t] || MDEF.slime).hw / 100; },
     hasIcon: function (n) { return !!IDEF[n]; },
     UNIT_IDS: UNIT_ORDER.slice(),
     MONSTER_IDS: MON_ORDER.slice(),

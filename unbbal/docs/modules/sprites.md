@@ -29,6 +29,7 @@ UB.Sprites.warm({units:[cssSize], monsters:[cssSize…], bosses:[cssSize…], pa
 UB.Sprites.warmAsync(spec) → Promise<count>                       // same, in ≤8 ms slices (use on resize / during "ready")
 UB.Sprites.stats() / clearCache() / setBuildBudget(ms)
 UB.Sprites.has(id) / hasMonster(t) / hasIcon(name)
+UB.Sprites.monsterHalfWidth(t) → number               // horizontal reach of the drawn art from x, × size (see below)
 UB.Sprites.UNIT_IDS / MONSTER_IDS / ICONS            // ordered lists (units by rarity then line A–E,M)
 UB.Sprites.UNITS[id] = {id,name,r,line} ; MONSTERS[t] = {id,name,boss,hunt} ; RARITY[] ; FX {SLOW:1,…,ENRAGED:128}
 ```
@@ -50,6 +51,14 @@ UB.Sprites.UNITS[id] = {id,name,r,line} ; MONSTERS[t] = {id,name,boss,hunt} ; RA
   variants are built lazily with a pixel read-back, ≤ 10 per ~frame, so the first time stop never hitches.
 * `o.lite` (units) — the renderer's low / auto-low quality: no orbiting myth sparkles or legend twinkles and no
   cross-fade blits of the myth pedestal / rainbow rim (one frame each).
+* `monsterHalfWidth(t)` — how far a monster's art reaches sideways from the `x` it is drawn at, as a multiple of
+  `size` (the same for both facings): body + outline at small sizes, gait sway / squash, animated parts (orbiting dice,
+  capes) and status overlays (shield bubble, enrage aura). Most monsters are wider than the nominal `size` box —
+  bosses reach 0.59 (킹슬라임) to 0.77 (뱀파이어 백작) × size, the bat 0.86. Each monster def declares it as `hw`
+  (art units = % of size), measured from real draws; `tests/sprites-test.js` re-measures every monster at 64 and
+  180 px over both facings, 14 poses and the shield / enrage / freeze overlays and fails when the art exceeds the value
+  (+0.012) or sits more than 0.05 inside it — so re-measure and update `hw` when the art changes. A def without `hw`
+  gets one estimated from its boxes. The renderer uses it to keep bosses and hunt monsters inside the visible field.
 * Unknown unit id → hooded "???" figure; unknown monster → slime; unknown icon → star. Nothing throws;
   per-call errors are caught and reported via `UB.reportError`, and the caller's transform/alpha are restored.
 
@@ -92,7 +101,7 @@ Worst case 54 myth units ≈5 ms incl. raster. Cold build: all 28 units at 40 px
 * Size buckets are ~5 % steps (≈2 px at 40 px, 4 px at 80 px device size) instead of a flat 4 px, and requests within
   ±3.5 % of a bucket are drawn 1:1 (not resampled) — crisper and ~3–4× cheaper to rasterize in software.
 * Extras beyond the spec: `portrait(…, {silhouette:true})`, `warm/warmAsync`, `stats/clearCache/setBuildBudget`,
-  `has*`, metadata tables, `o.id`, 10 extra icons, `'???'` fallback unit.
+  `has*`, `monsterHalfWidth`, metadata tables, `o.id`, 10 extra icons, `'???'` fallback unit.
 * `'u'`/`'d'` directions map to left/right facing (no back views).
 
 ## Limitations
@@ -105,8 +114,9 @@ Worst case 54 myth units ≈5 ms incl. raster. Cold build: all 28 units at 40 px
 
 ```
 node unbbal/tools/serve.js 8101 &
-node unbbal/tests/sprites-test.js 8101      # 28 checks: API, coverage, every id×size×option×fx, ctx restore,
-                                            # anchor/size, DPR, flip, flash, distinctness@40px, portraits/icons, bench
+node unbbal/tests/sprites-test.js 8101      # 31 checks: API, coverage, every id×size×option×fx, ctx restore,
+                                            # anchor/size, DPR, flip, flash, distinctness@40px, portraits/icons,
+                                            # monsterHalfWidth vs the measured art of every monster, bench
 node unbbal/tests/sprites-bench.js 8101     # benchmark JSON (cold builds, 54+250 frame, all-myth worst case)
 node unbbal/tests/sprites-shot.js 8101 out 2 1.3   # screenshots of every gallery section at 2x
 open http://localhost:8101/dev/sprites-gallery.html   (?t=1.3 freezes time, ?bench=240 runs the benchmark)

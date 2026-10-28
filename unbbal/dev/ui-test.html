@@ -214,6 +214,22 @@
     drain();
     return r;
   }
+  // T.lag(cmdMs, evMs): play a P2P guest — UI / Input commands return {ok, pending} and reach the sim cmdMs later
+  // (the board the UI reads stays stale until then, like the guest's snapshot view); their events (move / merge / err …)
+  // are dispatched evMs after the board changed (the guest applies a snapshot before playing its events).
+  var lag = null;
+  function uiCmd(c) {
+    if (!lag || !game || (c && c.c === 'pause')) return runCmd(c);
+    var g = game, L = lag;
+    setTimeout(function () {
+      if (game !== g) return;
+      var pre = game.events; game.events = [];
+      UB.Sim.command(game, myIdx, c);
+      var evs = game.events; game.events = pre;
+      setTimeout(function () { if (game === g) for (var i = 0; i < evs.length; i++) dispatch(evs[i]); }, L.ev);
+    }, L.cmd);
+    return { ok: true, pending: true };
+  }
   function newGame(mode, diff) {
     quitting = false; clearTimeout(endTimer);
     cur = { mode: mode, diff: diff };
@@ -316,6 +332,7 @@
     lobby: function (s) { return UB.UI.lobby(s); },
     slotCenter: function (p, s) { var r = R.slotRect(p, s); return r ? { x: r.x + r.w / 2, y: r.y + r.h / 2 } : null; },
     newGame: newGame,
+    lag: function (cmdMs, evMs) { lag = cmdMs == null || cmdMs === false ? null : { cmd: +cmdMs || 0, ev: +evMs || 0 }; },
     errors: function () { return UB.errors.slice(); }
   };
 
@@ -354,8 +371,8 @@
     T.usingStub = R === Stub;
     UB.Save.load();
     if (Q.get('mute') === '1') UB.Save.data.settings.muted = true;
-    UB.UI.init(document.getElementById('ui'), { command: runCmd, action: onAction });
-    UB.Input.init(canvas, { getGame: function () { return game; }, myIdx: function () { return myIdx; }, command: runCmd,
+    UB.UI.init(document.getElementById('ui'), { command: uiCmd, action: onAction });
+    UB.Input.init(canvas, { getGame: function () { return game; }, myIdx: function () { return myIdx; }, command: uiCmd,
                              select: function (s) { UB.UI.select(s); } });
     UB.bus.on('ui:layout', resize);
     window.addEventListener('resize', resize);

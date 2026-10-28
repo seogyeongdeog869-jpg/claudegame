@@ -4,7 +4,7 @@
  * Protocol (one JSON object per message, field t = type):
  *   guest→host  hello{ver,proto,name} · ready{v} · cmd{cmd,n} · emote{e}
  *   host→guest  welcome{idx:1,name,ver,proto} · reject{code,ver,proto} · lobby{diff,ready:{host,guest},names:{host,guest}}
- *               start{seed,diff,names:[host,guest]} · snap{n,s,ev} (~20 Hz) · end{r} · emote{e}
+ *               start{seed,diff,names:[host,guest]} · snap{n,s,ev,a} (~20 Hz; a = last guest cmd n handled) · end{r} · emote{e}
  *   both        ping/pong + bye live in the transport framing (Conn.rtt, onClose).
  * Inbound messages are validated; malformed input is counted in stats.bad and never throws. */
 (function (UB) {
@@ -144,6 +144,8 @@
   var P = Session.prototype;
 
   Object.defineProperty(P, 'rtt', { get: function () { return this.conn && this.conn.rtt || 0; } });
+  /** guest: number `n` of the last command sent this game (compare with a snapshot's ack `a`) */
+  Object.defineProperty(P, 'cmdN', { get: function () { return this._cmdN; } });
   Object.defineProperty(P, 'open', { get: function () { return !!(this.conn && this.conn.open) && this.state !== 'closed'; } });
 
   // ── tiny event emitter ──
@@ -229,7 +231,11 @@
         return;
       }
       clearTimeout(this._hsTimer);
-      this.peerName = cleanName(m.name, '친구');
+      var nm = cleanName(m.name, '친구');
+      // two tabs of one browser profile ('같은 기기') share the saved nickname: label the guest "<name> 2P" so the
+      // lobby plates, in-game names and emote toasts stay distinguishable (start{names} carries it to the guest)
+      if (nm === this.name) nm = Array.from(nm).slice(0, SCFG.NAME_MAX - 3).join('') + ' 2P';
+      this.peerName = nm;
       this.lobby.names.guest = this.peerName;
       this.lobby.ready.guest = false;
       this._send({ t: 'welcome', idx: 1, name: this.name, ver: this.version, proto: this.protocol });
@@ -246,12 +252,11 @@
     },
     cmd: function (m) {
       if (this.state !== 'game') return;
-      var c = m.cmd;
+      var c = m.cmd, n = typeof m.n === 'number' && isFinite(m.n) ? m.n : 0;
+      if (n && n <= this._lastCmdN) this.stats.cmdsOutOfOrder++;
+      if (n > this._lastCmdN) this._lastCmdN = n;   // handled (run, refused, malformed or dropped) → acked by the next snap
       if (!isObj(c) || typeof c.c !== 'string' || !c.c || c.c.length > 24) { this.stats.bad++; return; }
       if (!this._cmdBucket.take()) { this.stats.cmdsDropped++; return; }
-      var n = typeof m.n === 'number' ? m.n : 0;
-      if (n && n <= this._lastCmdN) this.stats.cmdsOutOfOrder++;
-      if (n) this._lastCmdN = n;
       this.stats.cmdsRecv++;
       this._emit('cmd', c, { n: n });
     },
@@ -287,6 +292,7 @@
       L.ready.host = r.host === true;
       L.ready.guest = r.guest === true;
       if (typeof nm.host === 'string') { L.names.host = cleanName(nm.host, L.names.host || '호스트'); this.peerName = L.names.host; }
+      if (typeof nm.guest === 'string') L.names.guest = cleanName(nm.guest, L.names.guest || this.name);   // as the host labels me (e.g. "… 2P")
       if (this.state === 'game' || this.state === 'ended') { // host went back to the lobby (rematch)
         this._resetGame();
         this._setState('lobby');
@@ -315,13 +321,14 @@
       if (m.n <= this._lastSnapN) { this.stats.snapsStale++; return; }
       this._lastSnapN = m.n;
       var ev = Array.isArray(m.ev) ? m.ev : [];
+      var a = typeof m.a === 'number' && isFinite(m.a) && m.a > 0 ? m.a : 0;   // every cmd ≤ a is in this snapshot
       var t = now(), B = this.snaps;
       if (B.cur) B.interval += (clamp(t - B.cur.at, 10, 250) - B.interval) * 0.1;
       B.prev = B.cur;
-      B.cur = { s: m.s, ev: ev, n: m.n, at: t };
+      B.cur = { s: m.s, ev: ev, n: m.n, at: t, a: a };
       this.stats.snapsRecv++;
       this.stats.evRecv += ev.length;
-      this._emit('snap', m.s, ev, { n: m.n, at: t });
+      this._emit('snap', m.s, ev, { n: m.n, at: t, a: a });
     },
     end: function (m) {
       if (this.state !== 'game') return;
@@ -452,7 +459,8 @@
     if (!isObj(snap)) return false;
     var ev = this._pend;
     this._pend = [];
-    var ok = this.conn.send({ t: 'snap', n: ++this._snapN, s: snap, ev: ev });
+    // a = the last guest command handled before this snapshot was taken: the guest knows its view now shows the result
+    var ok = this.conn.send({ t: 'snap', n: ++this._snapN, s: snap, ev: ev, a: this._lastCmdN });
     if (ok) { this.stats.snapsSent++; this.stats.evSent += ev.length; }
     this._nextSnapAt = this._nextSnapAt && t - this._nextSnapAt < iv ? this._nextSnapAt + iv : t + iv;
     return ok;

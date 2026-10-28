@@ -156,7 +156,15 @@ behind it (SCTP head-of-line blocking). With one side simulated, RTT ≈ L + J. 
 
 Properties: `role`, `myIdx` (0/1), `state` (`handshake → lobby → game → ended → lobby…`, `closed`), `name`, `peerName`,
 `lobby {diff, ready:{host,guest}, names:{host,guest}}`, `startInfo`, `result`, `error`, `rtt`, `open`, `stats`,
-`snaps {prev, cur, interval}` (guest; `cur/prev = {s, ev, n, at}` with `at` = `performance.now()` arrival).
+`cmdN` (guest: number of the last command sent this game, 0 at start),
+`snaps {prev, cur, interval}` (guest; `cur/prev = {s, ev, n, at, a}` with `at` = `performance.now()` arrival, `a` = ack).
+
+- **Same nickname** (two tabs of one browser profile share the saved name — '같은 기기'): the host labels the guest
+  `"<name> 2P"` (base trimmed so the label fits `NAME_MAX`); the label reaches the guest in `lobby{names}` /
+  `start{names}` (`lobby.names.guest`), the guest's own `name` is unchanged.
+- **Command ack**: every `snap` carries `a` = the highest command `n` the host has *handled* before taking that
+  snapshot (run, refused, malformed or flood-dropped — all count), so the guest knows the snapshot already shows that
+  command's outcome. main uses it to drop repeat taps of one-shot commands while the first is in flight.
 
 | method | role | notes |
 |---|---|---|
@@ -169,7 +177,7 @@ Properties: `role`, `myIdx` (0/1), `state` (`handshake → lobby → game → en
 | `end(result, game?)`, `toLobby()` | host | |
 | `sendCmd(cmd) → bool` | guest | only in state `game` |
 | `alpha(nowMs?)` → 0..1 | guest | `(now − cur.at) / smoothed snapshot interval` (simple interpolation; main uses its own playout buffer instead) |
-| `snapAge(nowMs?)` | guest | ms since the latest snapshot |
+| `snapAge(nowMs?)` | guest | ms since the latest snapshot (`Infinity` before the first one of a game; main counts from the game start instead and asks only while `state === 'game'`) |
 | `emote(e)` | both | lobby/game passthrough (in game prefer sim cmd `{c:'emote', e}`) |
 | `leave()` / `close()` | both | bye + close (`close` event with reason `local`) |
 
@@ -182,14 +190,14 @@ Events (`on(type, fn)`) — remote-originated except `lobby`/`state`, which fire
 | `state` | `(state, prev)` | |
 | `start` | `{seed, diff, names:[host, guest]}` | **guest only** (host uses `start()`'s return value) |
 | `cmd` | `(cmd, {n})` | host only; validated `{c:string}`; flood guard 30/s, burst 60 |
-| `snap` | `(snapshot, events[], {n, at})` | guest only; stale/out-of-order dropped |
+| `snap` | `(snapshot, events[], {n, at, a})` | guest only; stale/out-of-order dropped; `a` = command ack |
 | `end` | `(result)` | guest only |
 | `emote` | `{e, p}` | `p` = sender's player index |
 | `error` | `{code, msg}` | fatal: `version`, `handshake` (10 s), `rejected`; `close` follows |
 | `close` | `{reason, msg, remote, inGame}` | once; `msg` is role-aware Korean ("친구가 방을 나갔어요", "호스트와 연결이 끊겼어요", version text…) |
 
 Wire messages: `hello{ver,proto,name}` → `welcome{idx:1,name,ver,proto}` | `reject{code,ver,proto}` ·
-`lobby{diff,ready,names}` · `ready{v}` · `start{seed,diff,names}` · `cmd{cmd,n}` · `snap{n,s,ev}` · `end{r}` ·
+`lobby{diff,ready,names}` · `ready{v}` · `start{seed,diff,names}` · `cmd{cmd,n}` · `snap{n,s,ev,a}` · `end{r}` ·
 `emote{e}`. Unknown types are ignored (apps may share the conn, e.g. the harness's `nt-*` messages). Version check:
 `UB.PROTOCOL` and `UB.VERSION` must match exactly; both sides show
 "친구와 게임 버전이 달라요 (내 버전 … · 상대 …). 둘 다 새로고침해 주세요" (when only the protocol differs the
@@ -202,6 +210,7 @@ versions are shown with it, e.g. "1.0.0 p1 · 상대 1.0.0 p2").
 - `join()` resolves as soon as the attempt is set up; the connection is `join.conn` (a Promise). Added `join.close()`.
 - `acceptAnswer()` resolves with the Conn when the channel is open (not merely when the answer is applied).
 - `lobby` also carries `names`; added `reject`, `toLobby()` (rematch), `setAccepting()`, host `close()`.
+- `snap` also carries the command ack `a`; a guest whose nickname equals the host's is labelled `"<name> 2P"`.
 - `start`/`end`/`cmd`/`snap` events are delivered only to the side that did not originate them.
 - Conn `onClose` also fires for a local `close()` (reason `'local'`) — filter it in UI handlers.
 - The UI's `code` field holds the offer blob for manual hosts; `answer` holds the guest's answer blob.
@@ -218,7 +227,7 @@ versions are shown with it, e.g. "1.0.0 p1 · 상대 1.0.0 p2").
 
 ## 6. How to test
 ```
-node unbbal/tests/net-unit.js        # Node: codec, JS inflate vs zlib, chunking, heartbeat, session fuzz, local, link simulator (28 tests, ~10 s)
+node unbbal/tests/net-unit.js        # Node: codec, JS inflate vs zlib, chunking, heartbeat, session (+ cmd ack, "2P" label) fuzz, local, link simulator (30 tests, ~12 s)
 node unbbal/tests/net-e2e.js         # Playwright: local + manual + peer (+PeerJS mock, hang) — 53 checks, ~135 s
      [--only local|manual|peer] [--game-ms 20000]
 node unbbal/tests/net-ui.js [outDir] # click-driven harness run + screenshots (desktop/local, phone/manual)

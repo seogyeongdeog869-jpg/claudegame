@@ -29,7 +29,8 @@
   var netOut = [], netMark = -1; // host: drained events (+ tick markers) waiting for the next snapshot
   var net = {
     role: null, method: null, host: null, join: null, s: null, lobbyDiff: 'normal',
-    statT: 0, takeover: false, raw: false, pack: 'mon', bw: { t0: 0, b0: 0, rate: 0, peak: 0, hist: [] }, unstableShown: false, joinSeq: 0
+    statT: 0, takeover: false, raw: false, pack: 'mon', bw: { t0: 0, b0: 0, rate: 0, peak: 0, hist: [] }, unstableShown: false, joinSeq: 0,
+    gameAt: 0                   // guest: when the current game started (the "불안정" hint before the first snapshot)
   };
 
   function now() { return performance.now(); }
@@ -111,15 +112,26 @@
   }
 
   // ═══════════════════════════ commands ═══════════════════════════
+  // Guest: one-shot commands still in flight. The guest's view only changes when a snapshot that includes the
+  // command's result is applied (RTT + playout delay later), so a quick second tap on the lucky box / a hunt card
+  // still sees the old view and would only earn the host's refusal (error toast + sfx + shake). Every snapshot acks
+  // the last command the host handled (snap.a); until the applied snapshot covers the first command, repeats are
+  // dropped silently — like solo, where the box vanishes / the hunt cards lock at once. (A summon refusal is kept:
+  // it explains itself and happens in solo too.)
+  var ONE_SHOT = { box: 1, hunt: 1 }, INFLIGHT_MS = 3000, inflight = {};
+  function guestCommand(c) {
+    if (c.c === 'pause') return { ok: false, err: '온라인 협동 중에는 일시정지할 수 없어요.' };
+    var f = ONE_SHOT[c.c] === 1 ? inflight[c.c] : null;
+    if (f && PO.ack < f.n && now() - f.at < INFLIGHT_MS) return { ok: true, pending: true, dup: true };
+    var sent = !!(net.s && net.s.sendCmd(c));
+    if (!sent) { toast('호스트와 연결이 끊겼어요', 'err'); return { ok: false, err: '연결이 끊겼어요' }; }
+    if (ONE_SHOT[c.c] === 1) inflight[c.c] = { n: net.s.cmdN, at: now() };
+    return { ok: true, pending: true };
+  }
   /** UI / Input command hook: the local player's command. Guest → host over the wire. */
   function uiCommand(c) {
     if (!c || typeof c !== 'object') return { ok: false, err: '잘못된 명령이에요.' };
-    if (view && net.role === 'guest') {
-      if (c.c === 'pause') return { ok: false, err: '온라인 협동 중에는 일시정지할 수 없어요.' };
-      var sent = !!(net.s && net.s.sendCmd(c));
-      if (!sent) { toast('호스트와 연결이 끊겼어요', 'err'); return { ok: false, err: '연결이 끊겼어요' }; }
-      return { ok: true, pending: true };
-    }
+    if (view && net.role === 'guest') return guestCommand(c);
     if (!game) return { ok: false, err: '게임이 없어요.' };
     return runCommand(myIdx, c);
   }
@@ -147,7 +159,7 @@
     endSeen = false; quitting = false;
     acc = 0; netOut = []; netMark = -1; bots = [null, null]; sheetRect = null;
     sentIds[0].clear(); sentIds[1].clear();
-    net.takeover = false; net.unstableShown = false;
+    net.takeover = false; net.unstableShown = false; inflight = {};
     poReset();
     safe(function () { UB.Render.setFocus && UB.Render.setFocus(null, true); }, 'render.setFocus');
     safe(function () { UB.Render.setNet && UB.Render.setNet(null); }, 'render.setNet');
@@ -181,6 +193,7 @@
     view = UB.Sim.createView();
     myIdx = 1;
     cur = { mode: 'p2p', diff: st && st.diff || 'normal' };
+    net.gameAt = now();
     enterGameScreen(view, 'p2p');
   }
   function onEndEvent(ev) {
@@ -219,7 +232,7 @@
       case 'startSolo': startGame('solo', data.diff || 'normal'); break;
       case 'startAI': startGame('ai', data.diff || 'normal'); break;
       case 'pause':
-        if (game && game.mode !== 'p2p') runCommand(myIdx, { c: 'pause', v: !!data.v });
+        if (offline()) runCommand(myIdx, { c: 'pause', v: !!data.v });
         break;
       case 'restart': onRestart(); break;
       case 'quit': onQuit(); break;
@@ -251,6 +264,7 @@
     quitting = true;
     if (cur.mode === 'p2p') {
       netLeave();
+      lobbyUI(null);                             // the next 친구와 협동 starts fresh (no dead room code / ghost peer)
       toMenu('title');
       return;
     }
@@ -258,11 +272,13 @@
     toMenu('title');
   }
   function onMenu() {                            // result → 메인 (UI already shows the title)
-    if (cur.mode === 'p2p') netLeave();
+    if (cur.mode === 'p2p') { netLeave(); lobbyUI(null); }
     toMenu(null);
   }
 
   // ═══════════════════════════ P2P ═══════════════════════════
+  // netLeave() only closes the link; callers that leave the co-op flow for the title also reset the lobby view model
+  // (lobbyUI(null)) — not inside netLeave, because p2pHost/p2pJoin call it first and keep the lobby's difficulty.
   function netReset() {
     net.role = null; net.method = null; net.host = null; net.join = null; net.s = null; net.takeover = false;
   }
@@ -361,7 +377,10 @@
     if (!game) return;
     net.takeover = true;
     bots[p] = { skill: 0.75 };
+    game.offline = true;                         // nobody left to serve: pause works, a hidden tab pauses like solo
+    stopBg();
     safe(function () { UB.UI.setNet({ ai: true, unstable: false }); UB.Render.setNet({ ai: true, takeover: true }); }, 'net.takeover');
+    if (document.hidden) hiddenPause();
   }
   function hostBackToLobby() {
     var s = net.s;
@@ -369,7 +388,12 @@
     app = 'menu';
     menuDrawUntil = now() + 600;
     safe(function () { UB.UI.show('lobby'); }, 'ui.show.lobby');
-    if (s && s.toLobby()) {
+    if (s && s.state === 'lobby') {
+      // a guest (re)joined the reopened room while this host was still on the result screen: keep it
+      var L = s.lobby, rg = !!L.ready.guest;
+      lobbyUI({ peer: s.peerName, ready: { host: false, guest: rg }, diff: L.diff, rtt: s.rtt || null, error: null,
+                status: rg ? '친구가 준비됐어요! 게임을 시작하세요' : '친구가 들어왔어요! 준비를 기다리는 중…' });
+    } else if (s && s.toLobby()) {
       lobbyUI({ ready: { host: false, guest: false }, status: '한 판 더! 친구의 준비를 기다리는 중…', error: null });
     } else {
       lobbyUI({ peer: null, ready: { host: false, guest: false }, status: '친구를 기다리는 중…', error: null });
@@ -414,6 +438,11 @@
         lobbyUI({ status: '방장이 대기실로 돌아왔어요. 준비를 눌러 주세요', error: null });
       }
     });
+    s.on('state', function (st, prev) {
+      // the host came back to the lobby while this guest already waits there (it pressed 대기실로 first); in game /
+      // on the result the 'lobby' handler below does it. ('state' fires before 'lobby'.)
+      if (st === 'lobby' && (prev === 'ended' || prev === 'game') && app === 'menu') lobbyUI({ status: '방장이 대기실로 돌아왔어요. 준비를 눌러 주세요', error: null });
+    });
     s.on('start', function (st) { startGuestGame(st); });
     s.on('snap', function (snap, events, info) { poPush(snap, events, info); });   // played back by poFrame()
     s.on('end', function (result) {
@@ -437,7 +466,7 @@
     if (game) return;                                          // (the view simply stops updating behind the dialog)
     var title = msg && msg.indexOf('버전') >= 0 ? '버전이 달라요' : '호스트와 연결이 끊겼어요';
     var text = (msg && msg !== title ? msg + '. ' : '') + '메인 화면으로 돌아갈게요.';
-    var go = function () { netLeave(); toMenu('title'); };
+    var go = function () { netLeave(); lobbyUI(null); toMenu('title'); };
     if (has('UI', 'alert')) safe(function () { UB.UI.alert(title, text, '메인으로', go); }, 'ui.alert');
     else { toast(title, 'err'); go(); }
   }
@@ -703,7 +732,12 @@
     }
     if (cur.mode !== 'p2p') return;
     if (net.takeover || !s) return;
-    var unstable = net.role === 'guest' && s.snapAge() > 1500;
+    // guest hint, only while the game is live: after 'end' (result screen, the 1.3 s before it) the host sends no
+    // more snapshots on purpose. Before a game's first snapshot the age counts from the game start (snapAge() is
+    // Infinity then). Every other second pushes unstable:false, so the plate badge clears.
+    var live = net.role === 'guest' && app === 'game' && s.state === 'game';
+    var age = s.snaps && s.snaps.cur ? s.snapAge() : now() - net.gameAt;
+    var unstable = live && age > 1500;
     var info = { rtt: s.rtt || null, unstable: unstable, ai: false };
     safe(function () { UB.UI.setNet(info); UB.Render.setNet(info); }, 'net.setNet');
     if (unstable && !net.unstableShown) { net.unstableShown = true; toast('연결이 불안정해요…', 'warn'); }
@@ -748,7 +782,7 @@
   var PO = null;
   function poReset() {
     PO = {
-      on: false, nApplied: 0, q: [], pt: 0, a: 0, b: 0, newest: 0, ev: [], evk: [], ei: 0, ghosts: [[], []],
+      on: false, nApplied: 0, q: [], pt: 0, a: 0, b: 0, newest: 0, ev: [], evk: [], ei: 0, ghosts: [[], []], ack: 0,
       iv: 50, jit: 0, gHi: 50, lastAt: 0, endRes: null, delayMs: 100,
       st: { snaps: 0, frames: 0, extrap: 0, starved: 0, jumps: 0, catchups: 0, maxQ: 0, disp: 0, dispErr: 0, dispLate: 0, ghosts: 0 }
     };
@@ -769,12 +803,12 @@
     PO.newest = Math.max(PO.newest, k);
     if (!PO.on) {
       PO.on = true;
-      poApply({ k: k, s: snap, ev: events });
+      poApply({ k: k, s: snap, ev: events, ack: info && info.a || 0 });
       PO.a = PO.b = k;
       PO.pt = k - poTargetTicks();
       return;
     }
-    PO.q.push({ k: k, s: snap, ev: events });
+    PO.q.push({ k: k, s: snap, ev: events, ack: info && info.a || 0 });
     if (PO.q.length > PO.st.maxQ) PO.st.maxQ = PO.q.length;
     if (PO.q.length > PO_MAXQ || document.hidden) poCatchUp();
   }
@@ -791,6 +825,7 @@
     var first = !V.players.length;
     for (i = 0; i < V.players.length; i++) poDropGhosts(i);
     if (!safe(function () { return UB.Sim.applySnapshot(V, item.s); }, 'sim.applySnapshot')) return;
+    if (item.ack > PO.ack) PO.ack = item.ack;                // the view now shows every command ≤ ack (guestCommand)
     if (first && V.players.length) safe(function () { UB.Render.frame(V, 1, 0); }, 'render.adopt');   // adopt before the first events
     var k = item.k, a = PO.nApplied++ ? PO.b : k, span = Math.max(0, k - a);
     // events first (they need the snapshot's own positions), with their ticks
@@ -928,7 +963,7 @@
     return { on: PO.on, q: PO.q.length, lagMs: Math.round((PO.newest - PO.pt) / (0.03 * sp)), delayMs: Math.round(PO.delayMs),
              ivMs: Math.round(PO.iv), jitMs: Math.round(PO.jit), gapHiMs: Math.round(PO.gHi), snaps: st.snaps, frames: st.frames,
              extrapPct: st.frames ? +(100 * st.extrap / st.frames).toFixed(2) : 0, starvedPct: st.frames ? +(100 * st.starved / st.frames).toFixed(2) : 0,
-             jumps: st.jumps, catchups: st.catchups, maxQ: st.maxQ, ghosts: st.ghosts,
+             jumps: st.jumps, catchups: st.catchups, maxQ: st.maxQ, ghosts: st.ghosts, ack: PO.ack,
              dispTicks: st.disp ? +(st.dispErr / st.disp).toFixed(2) : 0, dispLatePct: st.disp ? +(100 * st.dispLate / st.disp).toFixed(2) : 0 };
   }
 
@@ -980,13 +1015,17 @@
     tick(dt, true);
   }
 
-  // ── visibility: auto-pause solo/ai; a hidden P2P host keeps simulating on a timer ──
+  // ── visibility: auto-pause offline games; a hidden P2P host that serves a guest keeps simulating on a timer ──
+  /** a local game nobody else depends on: solo / ai, or a P2P host whose guest was replaced by the bot */
+  function offline() { return !!game && (game.mode !== 'p2p' || !!game.offline); }
+  function hiddenPause() {
+    if (offline() && !game.paused && (game.phase === 'playing' || game.phase === 'ready')) runCommand(myIdx, { c: 'pause', v: true });
+  }
+  function stopBg() { if (bgTimer) { clearInterval(bgTimer); bgTimer = 0; } }
   function onVisibility() {
     if (document.hidden) {
-      if (game && game.mode !== 'p2p' && !game.paused && (game.phase === 'playing' || game.phase === 'ready')) {
-        runCommand(myIdx, { c: 'pause', v: true });
-      }
-      if (game && game.mode === 'p2p' && net.role === 'host' && !bgTimer) {
+      hiddenPause();
+      if (game && !offline() && net.role === 'host' && net.s && !net.takeover && !bgTimer) {
         bgLast = now();
         bgTimer = setInterval(function () {                     // background tabs throttle timers to ~1 Hz
           var t = now(), dt = Math.min(1, (t - bgLast) / 1000);
@@ -997,7 +1036,7 @@
         }, 200);
       }
     } else {
-      if (bgTimer) { clearInterval(bgTimer); bgTimer = 0; }
+      stopBg();
       lastTs = 0;
     }
   }

@@ -47,6 +47,9 @@ body {
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
   touch-action: manipulation; -webkit-font-smoothing: antialiased;
+  /* Korean line breaking: wrap at spaces (어절), never inside a word ("주사|위신", "기절시켜|요.");
+     a single over-long word may still break so nothing overflows */
+  word-break: keep-all; overflow-wrap: break-word;
 }
 #app {
   position: fixed; inset: 0; overflow: hidden; overflow: clip;
@@ -116,6 +119,8 @@ img { -webkit-user-drag: none; user-select: none; }
 }
 .hbtn svg { width: 24px; height: 24px; }
 .hbtn:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(20, 8, 48, .95), 0 3px 6px rgba(0, 0, 0, .35), inset 0 2px 0 rgba(255, 255, 255, .3); }
+.hbtn[disabled] { cursor: default; filter: saturate(.4) brightness(.75); }
+.hbtn[disabled]:active { transform: none; }
 
 /* glass card */
 .glass, .card {
@@ -153,6 +158,8 @@ img { -webkit-user-drag: none; user-select: none; }
 .stat-grid b { display: block; font-family: var(--ft); font-size: 18px; line-height: 1.2; white-space: nowrap; font-weight: 400; }
 .stat-grid b small { font-size: 11px; opacity: .75; margin-left: 1px; }
 .stat-grid b i.up { font-style: normal; font-family: var(--fb); font-size: 11px; color: #7dff9a; margin-left: 3px; vertical-align: 2px; }
+.stat-grid b i.up.blk { display: block; margin: 0; vertical-align: 0; line-height: 1.05; }
+.stat-grid b { overflow: hidden; text-overflow: ellipsis; }
 .stat-grid .dps { background: linear-gradient(180deg, rgba(255, 216, 74, .22), rgba(255, 154, 31, .12)); border-color: rgba(255, 216, 74, .45); }
 .stat-grid .dps b { color: var(--gold); }
 
@@ -272,12 +279,14 @@ img { -webkit-user-drag: none; user-select: none; }
 .df-name { font-family: var(--ft); font-weight: 400; font-size: 24px; line-height: 1; color: #fff; text-shadow: 0 2px 0 var(--ink); }
 .df-desc { font-size: 13px; color: var(--dim); line-height: 1.3; }
 .df-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
-.df-chips i { font-style: normal; font-size: 11.5px; padding: 2px 7px; border-radius: 8px; background: rgba(0, 0, 0, .28); color: #fff; border: 1px solid rgba(255, 255, 255, .12); }
+.df-chips i { font-style: normal; font-size: 11.5px; white-space: nowrap; padding: 2px 7px; border-radius: 8px; background: rgba(0, 0, 0, .28); color: #fff; border: 1px solid rgba(255, 255, 255, .12); }
 .df-best { flex: none; display: flex; flex-direction: column; align-items: center; min-width: 58px; text-align: center; }
 .df-best small { font-size: 11px; color: var(--dim2); }
 .df-best b { font-family: var(--ft); font-weight: 400; font-size: 22px; color: var(--gold); text-shadow: 0 2px 0 var(--ink); line-height: 1.05; }
-.df-rec { font-style: normal; font-family: var(--ft); font-size: 12.5px; line-height: 1.15; padding: 4px 8px; border-radius: 10px; color: var(--ink);
-  background: linear-gradient(180deg, #b6ffc4, #4fd36b); border: 2px solid var(--ink); box-shadow: 0 3px 0 var(--ink); rotate: 4deg; animation: badgeBounce 1.6s ease-in-out infinite; }
+.df-rec { font-style: normal; font-family: var(--ft); font-size: 12.5px; line-height: 1.15; padding: 4px 9px; border-radius: 10px; color: var(--ink); white-space: nowrap;
+  background: linear-gradient(180deg, #b6ffc4, #4fd36b); border: 2px solid var(--ink); box-shadow: 0 3px 0 var(--ink); rotate: 3deg; animation: badgeBounce 1.6s ease-in-out infinite; }
+/* the 추천 badge sits on the card's top edge (left of the ✓), so the description / chips keep the card's full width */
+.df-best.rec { position: absolute; right: 30px; top: -12px; min-width: 0; z-index: 1; pointer-events: none; }
 .df-clear { display: flex; flex-direction: column; align-items: center; font-style: normal; font-family: var(--ft); font-size: 14px; color: var(--gold); text-shadow: 0 2px 0 var(--ink); }
 .df-check { position: absolute; right: -6px; top: -8px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--dc); color: var(--ink);
   border: 2.5px solid var(--ink); transform: scale(0); transition: transform .3s var(--spring); }
@@ -913,7 +922,8 @@ img { -webkit-user-drag: none; user-select: none; }
 .un-ro { margin: 10px 0 0; text-align: center; font-size: 13px; color: #bff2ff; padding: 8px; border-radius: 12px; background: rgba(62, 197, 255, .12); }
 
 /* banners */
-.banners { position: absolute; left: var(--bn-left, 0px); right: var(--bn-right, 0px); top: var(--bn-top, var(--res-top, 110px)); bottom: var(--bn-bot, var(--res-bot, 100px)); transition: top .3s, bottom .3s, left .3s, right .3s; z-index: 15; pointer-events: none; display: grid; place-items: center; overflow: hidden; }
+.banners { position: absolute; left: var(--bn-left, 0px); right: max(var(--bn-right, 0px), var(--dock-w, 0px)); top: var(--bn-top, var(--res-top, 110px)); bottom: var(--bn-bot, var(--res-bot, 100px)); transition: top .3s, bottom .3s, left .3s, right .3s; z-index: 15; pointer-events: none; display: grid; place-items: center; overflow: hidden;
+  container-type: inline-size; word-break: keep-all; }
 .bn { grid-area: 1 / 1; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; animation: bnIn .5s var(--spring) both; }
 .bn.out { animation: bnOut .26s ease-in both; }
 @keyframes bnIn { 0% { opacity: 0; transform: scale(.4); } 100% { opacity: 1; transform: none; } }
@@ -945,7 +955,8 @@ img { -webkit-user-drag: none; user-select: none; }
 .bn-warn { display: inline-flex; align-items: center; gap: 6px; }
 .bn-warn svg { width: 22px; height: 22px; }
 .bn-warn b { font-family: var(--ft); font-weight: 400; font-size: 20px; letter-spacing: .16em; color: #ffd84a; text-shadow: 0 2px 0 var(--ink); }
-.bn-boss .bn-big { font-size: 40px; text-shadow: 0 4px 0 var(--ink), 0 0 18px rgba(255, 120, 140, .9); }
+/* the boss name scales with the free banner width (a side card narrows it) and wraps between words at worst */
+.bn-boss .bn-big { font-size: clamp(24px, 8.5cqw, 40px); text-shadow: 0 4px 0 var(--ink), 0 0 18px rgba(255, 120, 140, .9); }
 .bn-boss .bn-sub { color: #ffe1e6; font-size: 14px; }
 .bn-rays { position: absolute; left: 50%; top: 50%; width: 460px; height: 460px; margin: -230px 0 0 -230px; border-radius: 50%;
   background: repeating-conic-gradient(rgba(255, 216, 74, .4) 0 10deg, transparent 10deg 22deg); -webkit-mask: radial-gradient(circle, #000 20%, transparent 66%); mask: radial-gradient(circle, #000 20%, transparent 66%);
@@ -997,8 +1008,11 @@ img { -webkit-user-drag: none; user-select: none; }
 @keyframes sparkFly { 0% { transform: translate(0, 0) scale(0); opacity: 1; } 60% { opacity: 1; } 100% { transform: translate(var(--dx), var(--dy)) scale(var(--sc)) rotate(120deg); opacity: 0; } }
 
 /* toasts */
-.toasts { position: absolute; left: 50%; top: calc(var(--bn-top, var(--res-top, 110px)) + 6px); transition: top .3s; transform: translateX(-50%); z-index: 40; display: flex; flex-direction: column; align-items: center; gap: 6px;
-  width: max-content; max-width: calc(100vw - 24px); pointer-events: none; }
+/* toasts centre in the band a side card / side dock leaves free (like the banners) */
+.toasts { --tl: var(--bn-left, 0px); --tr: max(var(--bn-right, 0px), var(--dock-w, 0px));
+  position: absolute; left: calc((var(--tl) + 100% - var(--tr)) / 2); top: calc(var(--bn-top, var(--res-top, 110px)) + 6px); transition: top .3s, left .3s; transform: translateX(-50%); z-index: 40;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  width: max-content; max-width: calc(100% - var(--tl) - var(--tr) - 24px); pointer-events: none; }
 .menu-toasts { top: calc(var(--sat) + 70px); z-index: 120; position: absolute; }
 .toast { display: flex; align-items: center; gap: 8px; min-height: 40px; max-width: 100%; padding: 6px 14px 6px 8px; border-radius: 20px; font-size: 15px; line-height: 1.25;
   background: linear-gradient(180deg, rgba(50, 28, 108, .96), rgba(28, 14, 66, .96)); border: 2px solid rgba(27, 16, 48, .9);
@@ -1018,16 +1032,26 @@ img { -webkit-user-drag: none; user-select: none; }
 .t-gift { background: linear-gradient(180deg, rgba(220, 70, 140, .96), rgba(140, 30, 90, .96)); }
 .t-warn { background: linear-gradient(180deg, rgba(220, 120, 20, .96), rgba(150, 70, 10, .96)); }
 .t-emote { background: linear-gradient(180deg, #ffffff, #e6dcff); color: var(--ink); font-family: var(--ft); font-size: 16px; }
+/* portrait phones: slim toasts (max 2, ui.js) so the stack stays on the board's top edge / path, off the slot rows */
+@media (max-width: 520px) and (orientation: portrait) {
+  .gl .toasts { gap: 4px; }
+  .gl .toast { min-height: 32px; padding: 3px 12px 3px 6px; gap: 6px; font-size: 13.5px; border-radius: 16px; }
+  .gl .t-ico { width: 22px; height: 22px; } .gl .t-ico svg, .gl .t-ico .ico { width: 20px; height: 20px; }
+  .gl .t-por { width: 24px; height: 24px; }
+  .gl .t-emote { font-size: 14.5px; }
+}
 
 /* overlays (pause) */
 .overlay { position: absolute; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 20px; pointer-events: auto;
-  background: rgba(10, 4, 28, .62); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); animation: fadeIn .25s ease both; }
+  background: rgba(10, 4, 28, .74); animation: fadeIn .25s ease both; }   /* no backdrop blur: on software-composited
+     desktops a full-screen blur over the (still drawn) canvas halved the frame rate while paused */
 @keyframes fadeIn { from { opacity: 0; } }
 .ov-card { width: 100%; max-width: 340px; display: flex; flex-direction: column; gap: 11px; padding: 22px 18px 18px; text-align: center; }
 .ov-card.pop, .md-card.pop, .cxd-card.pop { animation: popIn .42s var(--spring) both; }
 .ov-ico { display: grid; place-items: center; width: 70px; height: 70px; margin: -52px auto 0; border-radius: 22px; background: linear-gradient(180deg, #8f6aff, #5631c0); border: 3px solid var(--ink); box-shadow: 0 5px 0 var(--ink); }
 .ov-title { margin: 2px 0 0; font-family: var(--ft); font-weight: 400; font-size: 30px; text-shadow: 0 3px 0 var(--ink); }
 .ov-sub { margin: -4px 0 4px; font-size: 13.5px; color: var(--dim); }
+.ov-sub .ov-note { display: block; margin-top: 3px; font-size: 12.5px; opacity: .85; }
 .ov-row { display: flex; gap: 10px; } .ov-row .btn { flex: 1; }
 .ov-card .btn { width: 100%; }
 
@@ -1087,9 +1111,13 @@ img { -webkit-user-drag: none; user-select: none; }
 .rs-team span { flex: 1; display: flex; align-items: center; gap: 5px; text-align: left; color: #fff; }
 .rs-team svg { width: 18px; height: 18px; }
 .rs-team b { font-weight: 400; }
+.rs-col { display: contents; }
 .rs-btns { display: flex; gap: 10px; margin-top: 14px; }
 .rs-btns .btn { flex: 1; }
 .rs-btns .btn-glass { flex: 0 0 96px; }
+/* a long card (co-op MVP + tips on short phones): 다시하기 / 메인 stay reachable at the bottom of the scroll area */
+.rs-btns { position: sticky; bottom: calc(var(--sab) * -1 - 8px); z-index: 3; margin-left: -16px; margin-right: -16px; padding: 10px 16px 8px;
+  background: linear-gradient(180deg, rgba(34, 16, 78, 0), #22104e 26%); border-radius: 0 0 26px 26px; }
 .rs-fx { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
 .rs-fx i { position: absolute; top: -20px; width: 9px; height: 14px; border-radius: 2px; background: var(--c); opacity: 0; animation: confetti linear infinite; }
 .scr-result.lose .rs-fx i { width: 2px; height: 22px; border-radius: 1px; opacity: 0; animation-name: rain; }
@@ -1099,14 +1127,38 @@ img { -webkit-user-drag: none; user-select: none; }
 @keyframes breathe { 50% { transform: scale(.92); opacity: .6; } }
 
 /* ───────────────────────────── responsive ───────────────────────────── */
+/* ~390 px phones: a boss name ("운명의 주사위신") needs the room of the "/60" — the wave panel already says BOSS N */
+@media (max-width: 420px) {
+  .hud-wave.boss .hw-f { display: none; }
+  .hud-wave.boss .hw-name { font-size: 13px; letter-spacing: -.02em; }
+}
 @media (max-width: 374px) {
   .dk > span { font-size: 12px; }
   .ds-label { font-size: 23px; }
   .pill > b, .hm-txt b { font-size: 17px; }
   .hw-name { display: none; }
+  .hw-sec { margin-left: auto; }               /* no name in between: keep the timer at the right end ("BOSS 20 · 55", not "20 55") */
   .gc-chance b { font-size: 26px; }
   .up-btn { width: 82px; }
   .lb-code > i { width: 46px; height: 58px; font-size: 34px; }
+}
+/* short portrait phones (360×640): the result card fits without scrolling — stats in one row, a smaller emblem — so
+   the sticky 메인 / 다시하기 bar never sits on the MVP card */
+@media (max-height: 700px) and (orientation: portrait) {
+  .rs-emb { width: 92px; height: 92px; margin-top: -46px; border-radius: 28px; }
+  .rs-emb .ico { width: 68px; height: 68px; }
+  .rs-title { font-size: 44px; margin-top: 6px; }
+  .rs-reason { font-size: 13.5px; }
+  .rs-best { margin-top: 7px; font-size: 16px; }
+  .rs-diff { margin: 8px 0 7px; }
+  .rs-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+  .rs-stats > div { padding: 6px 2px 5px; border-radius: 12px; }
+  .rs-stats span { font-size: 11px; white-space: nowrap; letter-spacing: -.03em; }
+  .rs-stats span .ico { display: none; }
+  .rs-stats b { font-size: 21px; }
+  .rs-stats b small { font-size: 12px; }
+  .rs-mvp-por .por { width: 62px; height: 62px; }
+  .rs-btns { margin-top: 10px; }
 }
 /* compact sheets: short screens (≤ 700 px) or a capped sheet over a tall board (class set by placeSheet) */
 .sheet.compact .gb-window { height: 58px; }
@@ -1215,6 +1267,8 @@ img { -webkit-user-drag: none; user-select: none; }
   .gl:not(.coop) .dk-myth, .gl:not(.coop) .dk-hunt { order: 1; }
   .gl:not(.coop) .dk-hunt .ring { width: 32px; height: 32px; margin: -16px 0 0 -16px; -webkit-mask: radial-gradient(circle, transparent 13.5px, #000 14px); mask: radial-gradient(circle, transparent 13.5px, #000 14px); }
   .gl.dock-side .sheet.side:not(.left) { right: calc(var(--dock-w, 140px) + var(--sar)); }
+  /* the drawer next to the side dock always leaves ≥ 200 px of field (568×320: 204 px card, 667×375: 240 px) */
+  .gl.dock-side .sheet.side { width: min(300px, 36vw, calc(100vw - var(--dock-w, 140px) - 200px)); }
   .gl.dock-side .sheet.side { transform: translateX(calc(100% + var(--dock-w, 140px) + 30px)); }
   .gl.dock-side .sheet.side.open { transform: none; }
 
@@ -1253,6 +1307,41 @@ img { -webkit-user-drag: none; user-select: none; }
 }
 /* the narrow side card: let the 천장 line wrap instead of clipping */
 .sheet.side .gc-pity > span { white-space: normal; line-height: 1.1; text-align: center; }
+/* side cards under 280 px (.narrow, set by placeSheet — 568–667 px wide landscape phones): the action button of each
+   row gets its own full-width line so names, ingredients, rewards and levels keep the whole card width */
+.sheet.narrow .sh-sub { display: none; }
+.sheet.narrow .sh-head { gap: 6px; padding-left: 11px; }
+.sheet.narrow .sh-title { flex: 1; min-width: 0; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sheet.narrow .sh-body { padding: 0 8px 4px; }
+.sheet.narrow .my-row, .sheet.narrow .hn-row, .sheet.narrow .up-row { flex-wrap: wrap; row-gap: 5px; column-gap: 7px; }
+.sheet.narrow .my-btn, .sheet.narrow .hn-btn, .sheet.narrow .up-btn { order: 9; flex: 1 0 100%; width: auto; height: 34px; font-size: 16px; }
+.sheet.narrow .my-por .por, .sheet.narrow .my-por .por-fb { width: 40px; height: 40px; }
+.sheet.narrow .my-name { gap: 4px; margin-bottom: 3px; }
+.sheet.narrow .my-name b { font-size: 15px; }
+.sheet.narrow .my-ings { gap: 3px; }
+.sheet.narrow .my-ing { flex: 1 1 0; min-width: 0; max-width: 34px; }
+.sheet.narrow .my-ing .por, .sheet.narrow .my-ing .por-fb { width: 100%; height: auto; aspect-ratio: 1; }
+.sheet.narrow .my-ing .ok { width: 15px; height: 15px; right: -3px; bottom: -3px; }
+.sheet.narrow .up-ico { width: 32px; height: 32px; border-radius: 11px; }
+.sheet.narrow .up-ico svg { width: 26px; height: 26px; } .sheet.narrow .up-ico .ico { width: 22px; height: 22px; }
+.sheet.narrow .up-name b { font-size: 13.5px; }
+.sheet.narrow .up-eff { font-size: 12.5px; }
+.sheet.narrow .hn-por .por, .sheet.narrow .hn-por .por-fb { width: 40px; height: 40px; }
+.sheet.narrow .hn-info b { font-size: 15px; white-space: nowrap; }
+.sheet.narrow .hn-info small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sheet.narrow .hn-rew { font-size: 13.5px; gap: 6px; }
+.sheet.narrow .gb-cards { gap: 5px; }
+.sheet.narrow .gc-name { font-size: 12.5px; }
+.sheet.narrow .gc-chance b { font-size: 20px; }
+.sheet.narrow .gc-cost { padding: 2px 8px 2px 4px; }
+.sheet.narrow .un-top { gap: 7px; padding-right: 28px; }
+.sheet.narrow .un-por .por, .sheet.narrow .un-por .por-fb { width: 44px; height: 44px; border-radius: 11px; }
+.sheet.narrow .un-name { flex-wrap: wrap; row-gap: 0; }
+.sheet.narrow .un-name b { font-size: 16.5px; white-space: normal; word-break: keep-all; }
+.sheet.narrow .un-desc { font-size: 11.5px; }
+.sheet.narrow .un-stats { grid-template-columns: 1fr 1fr; }
+.sheet.narrow .un-btns.three { grid-template-columns: 1fr 1fr; }
+.sheet.narrow .un-btns.three .un-b:last-child { grid-column: 1 / -1; }
 .gl.coop .ds-hint { font-size: 10.5px; padding: 1px 6px; }
 
 /* short landscape phones: two-column title */
@@ -1271,22 +1360,80 @@ img { -webkit-user-drag: none; user-select: none; }
   .scr-foot .btn.big { height: 50px; font-size: 21px; }
   .df-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .df-desc { display: none; }
-  .rs-wrap { padding-top: calc(var(--sat) + 60px); }
+  /* lobby in two columns: the room code (or the manual codes) | status, players + difficulty — who joined and the
+     difficulty stay on screen without scrolling */
+  .scr-body > .lb-wrap { max-width: 820px; gap: 8px; }
+  .lb-mdesc { min-height: 0; font-size: 12.5px; }
+  .lb-choose { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
+  /* the last row takes the slack of the tall left card, so status / error / party stay packed at the top */
+  .lb-room { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; column-gap: 12px; row-gap: 8px; align-items: start; }
+  .lb-room > .lb-codecard, .lb-room > .lb-blobcard { grid-column: 1; grid-row: 1 / span 4; }
+  .lb-room > .lb-status { grid-column: 1 / -1; grid-row: 1; min-height: 22px; font-size: 14px; }
+  .lb-room > .lb-error { grid-column: 1 / -1; grid-row: 2; }
+  .lb-room > .lb-party { grid-column: 1 / -1; grid-row: 3; }
+  /* … in the right column only while a code card is on the left (a failed join shows no code: full width) */
+  .lb-room:has(> .lb-codecard:not(.hide), > .lb-blobcard:not(.hide)) > :is(.lb-status, .lb-error, .lb-party) { grid-column: 2; }
+  .lb-codecard { padding: 10px 12px 12px; gap: 9px; }
+  .lb-code { min-height: 56px; }
+  .lb-code > i { width: 46px; height: 56px; font-size: 33px; }
+  .lb-party { padding: 10px 12px; gap: 6px; }
+  .lb-tabs .seg-b { height: 34px; font-size: 15px; }
+  .lb-wrap:has(> .lb-room:not(.hide)) > .lb-mdesc { display: none; }      /* in the room the method blurb is noise */
+  /* player cards as rows: avatar | name over tag + ready */
+  .lb-pl { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; row-gap: 1px; align-items: center; justify-items: start; padding: 6px 9px; }
+  .lb-pl .lp-av { grid-row: 1 / span 2; }
+  .lb-pl b { grid-column: 2; grid-row: 1; font-size: 15px; }
+  .lb-pl em { grid-column: 2; grid-row: 2; }
+  .lb-pl .lp-ready { grid-column: 2; grid-row: 2; justify-self: end; min-height: 0; }
+  .lp-av { width: 34px; height: 34px; } .lp-av svg { width: 20px; height: 20px; }
+  .lb-vs .ico { width: 22px; height: 22px; }
+  .chip-b { height: 32px; font-size: 14px; }
+  .blob-in, .blob-out { height: 64px; padding: 6px 9px; }
+  .rs-wrap { padding-top: calc(var(--sat) + 48px); padding-bottom: calc(var(--sab) + 12px); }
+  /* the result card in two columns (header + stats | chips, MVP, buttons): 다시하기 / 메인 without scrolling */
+  .rs-card { max-width: 780px; display: flex; align-items: stretch; gap: 16px; padding: 0 14px 12px; }
+  .rs-col { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; }
+  .rs-cb { justify-content: center; padding-top: 14px; }
+  .rs-emb { width: 84px; height: 84px; margin-top: -42px; border-radius: 26px; }
+  .rs-emb .ico { width: 64px; height: 64px; }
+  .rs-title { font-size: 40px; margin-top: 6px; }
+  .rs-reason { margin-top: 4px; font-size: 13.5px; }
+  .rs-best { margin-top: 6px; align-self: center; }
+  .rs-diff { margin: 8px 0 8px; }
+  .rs-stats { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .rs-stats > div { padding: 6px 4px; }
+  .rs-stats span { font-size: 11px; gap: 2px; } .rs-stats span .ico { width: 15px; height: 15px; }
+  .rs-stats b { font-size: 22px; }
+  .rs-chips { margin-top: 0; }
+  .rs-mvp-por .por { width: 60px; height: 60px; }
+  .rs-cb .rs-btns { margin-top: auto; padding: 10px 0 0; margin-left: 0; margin-right: 0; position: static; background: none; }
+  .rs-stats span { white-space: nowrap; }
 }
+/* the smallest landscape phones (568–720 wide): player cards stacked again (a row leaves no room for the name) */
+@media (max-height: 520px) and (orientation: landscape) and (max-width: 720px) {
+  .lb-pl { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 4px; }
+  .lp-av { width: 28px; height: 28px; } .lp-av svg { width: 17px; height: 17px; }
+  .lb-pl b { font-size: 14px; }
+  .lb-code { min-height: 48px; }
+  .lb-code > i { width: 40px; height: 48px; font-size: 28px; }
+}
+@media (max-height: 520px) and (orientation: landscape) and (max-width: 760px) { .rs-stats span .ico { display: none; } }
 
 /* keyboard hints (desktop with a mouse only) */
 kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 5px; font: 10px/14px system-ui, sans-serif;
   color: rgba(255, 255, 255, .9); background: rgba(10, 4, 28, .45); border: 1px solid rgba(255, 255, 255, .25); text-shadow: none; pointer-events: none; }
 @media (hover: hover) and (pointer: fine) and (min-width: 820px) {
   kbd { display: block; }
-  .dk-summon kbd { left: auto; right: 9px; top: 7px; }
-  .hud-speed kbd { left: auto; right: 4px; top: 3px; }
+  /* corners that no label uses: 소환 bottom-right (beside the cost pill), 배속 bottom-right (beside the dots) */
+  .dk-summon kbd { left: auto; right: 9px; top: auto; bottom: 7px; }
+  .hud-speed kbd { left: auto; right: 3px; top: auto; bottom: 2px; min-width: 14px; height: 14px; padding: 0 3px; font-size: 9px; line-height: 12px; }
+  .gl.dock-side .dock kbd { display: none; }   /* the 132 px side dock has no free corner */
 }
 
 /* reduced motion: keep fades, drop shakes / spins / bounces */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
-  .bn, .toast, .scr.on, .bn-count { animation: fadeIn .2s ease both !important; }
+  .bn, .toast, .scr.on, .bn-count, .bn-band { animation: fadeIn .2s ease both !important; }
   .bn.out, .toast.out { animation: toastOut .2s ease both !important; }
   .logo-rays, .bn-rays, .rs-rays, .stars, .bg-orbs { animation: none !important; }
   .rs-fx { display: none; }
@@ -2119,6 +2266,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     var g = {
       v: 1, seed: seed, rng: seed, mode: mode, diff: diffId,
       tick: 0, time: 0, speed: 1, paused: false,
+      offline: false,              // p2p host whose guest was replaced by the bot (set by the app) → pause allowed
       phase: 'ready', readyT: BAL.READY_TIME, result: null,
       wave: { n: 0, t: 0, dur: 0, boss: false, spawnLeft: 0, spawnT: 0, final: D.DIFFICULTY[diffId].final,
               tpl: '', name: '', every: 0, hpMul: 1, warned: false, bossDown: false, bossType: null, focus: false },
@@ -3183,7 +3331,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     },
 
     pause: function (g, P, c) {
-      if (g.mode === 'p2p') return fail(g, P.idx, '온라인 협동 중에는 일시정지할 수 없어요.');
+      if (g.mode === 'p2p' && !g.offline) return fail(g, P.idx, '온라인 협동 중에는 일시정지할 수 없어요.');
       var v = c.v === true || c.v === 1 ? true : (c.v === false || c.v === 0 ? false : null);
       if (v === null) return fail(g, P.idx, '잘못된 요청이에요.');
       g.paused = v;
@@ -3415,7 +3563,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
   }
   function createView() {
     var v = {
-      v: 1, seed: 0, rng: 0, mode: 'p2p', diff: 'normal', tick: 0, time: 0, speed: 1, paused: false,
+      v: 1, seed: 0, rng: 0, mode: 'p2p', diff: 'normal', tick: 0, time: 0, speed: 1, paused: false, offline: false,
       phase: 'ready', readyT: BAL.READY_TIME, result: null,
       wave: { n: 0, t: 0, dur: 0, boss: false, spawnLeft: 0, spawnT: 0, final: D.DIFFICULTY.normal.final,
               tpl: '', name: '', every: 0, hpMul: 1, warned: false, bossDown: false, bossType: null, focus: false },
@@ -6258,7 +6406,15 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
 
   // ═════════════════════════════ MONSTERS ═════════════════════════════
   var MDEF = {}, MON_ORDER = [];
-  function MON(id, d) { d.id = id; d.box = d.box || [-56, -100, 56, 8]; MDEF[id] = d; MON_ORDER.push(id); }
+  /* `hw` = horizontal reach of the drawn art from the anchor x, art units (= % of size), either facing: body + outline
+   * at small sizes, gait sway/squash, animated parts and status overlays (shield bubble, aura). Measured from real
+   * draws; tests/sprites-test.js re-measures it and fails when the art outgrows (or drifts well inside) the value.
+   * Without one it is estimated from the boxes. Read by the renderer to keep big sprites inside the visible field. */
+  function MON(id, d) {
+    d.id = id; d.box = d.box || [-56, -100, 56, 8];
+    if (!(d.hw > 0)) { var ub = unionBox(d, 6); d.hw = Math.max(-ub[0], ub[2]) + 6; }
+    MDEF[id] = d; MON_ORDER.push(id);
+  }
 
   // ── status overlay sprites (built per rig bucket, cached on the rig) ──
   function stSprite(rig, name, def) {
@@ -6427,7 +6583,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     if (o.mouth) mouth(c, o.mouth, x + 2.5 * (o.gap || 1), y + (o.my || 12) * (o.s || 1), o.ms || o.s || 1);
   }
 
-  MON('slime', { name: '슬라임', gait: 'hop', hopH: 11, stride: 0.55, shadow: 0.9, hb: [40, 64], head: [2, -62], box: [-48, -84, 48, 6],
+  MON('slime', { name: '슬라임', gait: 'hop', hopH: 11, stride: 0.55, shadow: 0.9, hb: [40, 64], hw: 54, head: [2, -62], box: [-48, -84, 48, 6],
     draw: function (c, L) {
       var GR = '#62dc5a';
       var body = sh().M(-41, -7).C(-45, -30, -30, -53, -11, -60).Q(-3, -64, 1, -76).Q(6, -65, 13, -60).C(31, -53, 45, -30, 41, -7).Q(39, 1, 28, 1).L(-28, 1).Q(-39, 1, -41, -7).Z();
@@ -6444,7 +6600,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
       ink(c, body, 0);
     } });
 
-  MON('bat', { name: '박쥐', gait: 'fly', lift: 14, stride: 0.5, shadow: 0.6, hb: [24, 64], head: [0, -78], box: [-26, -100, 26, -30],
+  MON('bat', { name: '박쥐', gait: 'fly', lift: 14, stride: 0.5, shadow: 0.6, hb: [24, 64], hw: 86, head: [0, -78], box: [-26, -100, 26, -30],
     parts: [-1, 1].map(function (sd) {
       return { z: -1, pv: [sd * 13, -62], box: sd < 0 ? [-82, -96, -8, -36] : [8, -96, 82, -36], anim: sd < 0 ? 'wingL' : 'wingR', draw: function (c) {
         var X = function (v) { return v * sd; };
@@ -6471,7 +6627,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
       mface(c, -1, -60, { s: 1.05, iris: '#ff3a6a', mouth: 'fang', my: 12, blush: 0.6 });
     } });
 
-  MON('goblin', { name: '고블린', gait: 'walk', hopH: 5, stride: 0.42, shadow: 0.7, hb: [30, 86], head: [2, -84], box: [-50, -98, 50, 6],
+  MON('goblin', { name: '고블린', gait: 'walk', hopH: 5, stride: 0.42, shadow: 0.7, hb: [30, 86], hw: 61, head: [2, -84], box: [-50, -98, 50, 6],
     draw: function (c, L) {
       var SK = '#7cc44a', SD = '#3f8a3a';
       arm(c, -9, -40, -16, -26, SK, SK, { r: 4 });
@@ -6495,7 +6651,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
       arm(c, 10, -40, 21, -31, SK, SK, { r: 4 });
     } });
 
-  MON('turtle', { name: '거북기사', gait: 'heavy', hopH: 2, tilt: 0.05, stride: 0.5, shadow: 0.95, hb: [40, 70], head: [36, -66], box: [-52, -92, 60, 6],
+  MON('turtle', { name: '거북기사', gait: 'heavy', hopH: 2, tilt: 0.05, stride: 0.5, shadow: 0.95, hb: [40, 70], hw: 74, head: [36, -66], box: [-52, -92, 60, 6],
     draw: function (c, L) {
       var SK = '#8fd16a', SD = '#4a9a4a', ST = '#aab6c6', i;
       [[-30, -10], [-16, -8], [18, -8], [30, -10]].forEach(function (p, j) { cel(c, sh().K(p[0], -20, p[0] + 2, -4, 6, 5.4), SK, { off: 1.4, dark: SD }); cel(c, sh().E(p[0] + 3, -2.5, 7, 3.4), SK, { off: 1, dark: SD }); });
@@ -6521,7 +6677,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
       metal(c, sh().M(52, -62).Q(58, -64, 62, -60).Q(58, -58, 52, -59).Z(), '#7d8899', { off: 0.6 });
     } });
 
-  MON('ghost', { name: '유령', gait: 'float', lift: 10, stride: 0.5, shadow: 0.62, alpha: 0.86, hb: [30, 80], head: [0, -84], box: [-44, -100, 44, 2],
+  MON('ghost', { name: '유령', gait: 'float', lift: 10, stride: 0.5, shadow: 0.62, alpha: 0.86, hb: [30, 80], hw: 56, head: [0, -84], box: [-44, -100, 44, 2],
     draw: function (c, L) {
       glowDot(L.B(), 0, -50, 48, '#d8d0ff', 0.35);
       var g = sh().M(-30, -54).C(-30, -82, -14, -94, 2, -94).C(18, -94, 32, -82, 32, -54).L(34, -16).Q(28, -10, 23, -16).Q(17, -8, 11, -15).Q(5, -7, -1, -15).Q(-7, -7, -13, -15).Q(-19, -8, -24, -16).Q(-29, -10, -32, -16).Z();
@@ -6539,7 +6695,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
       cel(c, sh().E(3.6, -43, 3, 3.4), '#ff8aa8', { off: 0.8, lw: 0.6 });
     } });
 
-  MON('mushroom', { name: '독버섯', gait: 'hop', hopH: 8, stride: 0.5, shadow: 0.85, hb: [38, 84], head: [0, -88], box: [-48, -98, 48, 6],
+  MON('mushroom', { name: '독버섯', gait: 'hop', hopH: 8, stride: 0.5, shadow: 0.85, hb: [38, 84], hw: 58, head: [0, -88], box: [-48, -98, 48, 6],
     draw: function (c, L) {
       var CAP = '#e8333a';
       both(function (sd) { cel(c, sh().E(sd * 9 + 1, -4, 8, 4.6), '#f2dcc0', { off: 1.2, dk: 0.3 }); });
@@ -6556,7 +6712,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
       flat(c, sh().M(-36, -47).Q(1, -38, 38, -47).Q(1, -43, -36, -47).Z(), '#f6c8b0', 0.6);
     } });
 
-  MON('sporeling', { name: '포자', gait: 'roll', stride: 0.4, shadow: 0.6, hb: [30, 66], head: [0, -70], box: [-44, -86, 44, 4],
+  MON('sporeling', { name: '포자', gait: 'roll', stride: 0.4, shadow: 0.6, hb: [30, 66], hw: 54, head: [0, -70], box: [-44, -86, 44, 4],
     draw: function (c, L) {
       var P = '#ff9ad6';
       var pts = [], i, n = 14;
@@ -6569,7 +6725,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
       mface(c, 0, -38, { iris: '#4a1a3a', s: 1.15, mouth: 'o', my: 12, blush: 0.7 });
     } });
 
-  MON('imp', { name: '꼬마악마', gait: 'walk', hopH: 7, stride: 0.38, shadow: 0.66, hb: [28, 88], head: [2, -88], box: [-30, -104, 52, 6],
+  MON('imp', { name: '꼬마악마', gait: 'walk', hopH: 7, stride: 0.38, shadow: 0.66, hb: [28, 88], hw: 61, head: [2, -88], box: [-30, -104, 52, 6],
     parts: [-1, 1].map(function (sd) {
       return { z: -1, pv: [sd * 8, -46], box: sd < 0 ? [-38, -66, -2, -30] : [2, -66, 38, -30], anim: sd < 0 ? 'wingL' : 'wingR', draw: function (c) {
         var X = function (v) { return v * sd; };
@@ -6600,7 +6756,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
       arm(c, 10, -40, 24, -33, R, R, { r: 3.8 });
     } });
 
-  MON('golemite', { name: '바위돌이', gait: 'heavy', hopH: 2.5, tilt: 0.07, stride: 0.5, shadow: 0.95, hb: [40, 76], head: [0, -80], box: [-50, -90, 52, 6],
+  MON('golemite', { name: '바위돌이', gait: 'heavy', hopH: 2.5, tilt: 0.07, stride: 0.5, shadow: 0.95, hb: [40, 76], hw: 54, head: [0, -80], box: [-50, -90, 52, 6],
     draw: function (c, L) {
       var RK = '#9a9cae', RD = '#5a5a70', MOSS = '#5cb84a';
       both(function (sd) { cel(c, sh().P([sd * 8 - 7, -16, sd * 8 + 7, -16, sd * 9 + 9, -1, sd * 9 - 8, -1]), RK, { off: 2, dark: RD }); });
@@ -6623,7 +6779,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
       line(c, sh().M(-4, -36).Q(3, -33, 10, -36), OUT, 1);
     } });
 
-  MON('skeleton', { name: '해골병사', gait: 'walk', hopH: 4, stride: 0.4, shadow: 0.7, hb: [30, 90], head: [2, -92], box: [-46, -104, 46, 6],
+  MON('skeleton', { name: '해골병사', gait: 'walk', hopH: 4, stride: 0.4, shadow: 0.7, hb: [30, 90], hw: 62, head: [2, -92], box: [-46, -104, 46, 6],
     draw: function (c, L) {
       var BONE = '#f4f1ea', BD = '#b8aea0';
       metal(c, sh().P([-14, -34, -12, -36, -30, -62, -32, -60]), '#a8a090', { off: 0.6 });
@@ -6654,7 +6810,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
       cel(c, sh().O(22, -32, 3.6), '#c9a24a', { off: 0.6 });
     } });
 
-  MON('goldgoblin', { name: '황금 고블린', gait: 'walk', hopH: 6, stride: 0.38, shadow: 0.8, hunt: 0, hb: [34, 90], head: [4, -86], box: [-56, -102, 52, 6],
+  MON('goldgoblin', { name: '황금 고블린', gait: 'walk', hopH: 6, stride: 0.38, shadow: 0.8, hunt: 0, hb: [34, 90], hw: 62, head: [4, -86], box: [-56, -102, 52, 6],
     fx: [{ x: -30, y: -74, s: 10, c: '#fff3a0', sp: 4 }, { x: 22, y: -86, s: 8, c: '#ffffff', sp: 5 }],
     draw: function (c, L) {
       var SK = '#ffc93a', SD = '#c87a10';
@@ -6683,7 +6839,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
       coinArt(c, null, 26, -36, 6.4);
     } });
 
-  MON('mimic', { name: '미믹', gait: 'hop', hopH: 9, stride: 0.6, shadow: 0.95, hunt: 1, hb: [40, 74], head: [0, -78], box: [-46, -90, 50, 6],
+  MON('mimic', { name: '미믹', gait: 'hop', hopH: 9, stride: 0.6, shadow: 0.95, hunt: 1, hb: [40, 74], hw: 54, head: [0, -78], box: [-46, -90, 50, 6],
     fx: [{ x: 32, y: -60, s: 8, c: '#fff3a0', sp: 4 }],
     parts: [{ z: 1, pv: [-36, -40], box: [-46, -72, 46, -34], anim: 'chomp', draw: function (c, L) {
       var lid = sh().M(-38, -40).L(-38, -56).Q(-36, -68, -20, -70).L(22, -70).Q(38, -68, 40, -56).L(40, -40).Z();
@@ -6713,7 +6869,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
       both(function (sd) { cel(c, sh().E(sd * 24 + 1, -1, 7, 3.4), '#5a3018', { off: 0.8 }); });
     } });
 
-  MON('luckydragon', { name: '행운룡', gait: 'float', lift: 12, stride: 0.5, shadow: 0.85, hunt: 2, hb: [42, 82], head: [34, -92], box: [-58, -106, 64, 4],
+  MON('luckydragon', { name: '행운룡', gait: 'float', lift: 12, stride: 0.5, shadow: 0.85, hunt: 2, hb: [42, 82], hw: 73, head: [34, -92], box: [-58, -106, 64, 4],
     fx: [{ x: 42, y: -30, s: 11, c: '#fff3a0', sp: 4 }, { x: -38, y: -44, s: 7, c: '#ffffff', sp: 5 }],
     draw: function (c, L) {
       var J = '#3ad08a', JD = '#16805a', GO = '#ffd84a', i;
@@ -6749,7 +6905,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     } });
 
   // ───── BOSSES ─────
-  MON('kingslime', { name: '킹슬라임', boss: 1, gait: 'squish', stride: 0.7, shadow: 1.05, hb: [46, 84], head: [0, -100], box: [-56, -112, 56, 6], pScale: 0.7,
+  MON('kingslime', { name: '킹슬라임', boss: 1, gait: 'squish', stride: 0.7, shadow: 1.05, hb: [46, 84], hw: 59, head: [0, -100], box: [-56, -112, 56, 6], pScale: 0.7,
     draw: function (c, L) {
       var GR = '#4fd86a', i;
       var body = sh().M(-48, -8).C(-53, -42, -36, -70, -12, -77).Q(1, -81, 14, -77).C(38, -70, 53, -42, 48, -8).Q(46, 1, 32, 1).L(-32, 1).Q(-46, 1, -48, -8).Z();
@@ -6771,7 +6927,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
       twinkle(L.F(), -20, -100, 4); twinkle(L.F(), 28, -92, 3.4);
     } });
 
-  MON('stonegolem', { name: '스톤 골렘', boss: 1, gait: 'heavy', hopH: 2, tilt: 0.045, stride: 0.6, shadow: 1.15, hb: [52, 94], head: [2, -104], box: [-64, -114, 64, 6], pScale: 0.72,
+  MON('stonegolem', { name: '스톤 골렘', boss: 1, gait: 'heavy', hopH: 2, tilt: 0.045, stride: 0.6, shadow: 1.15, hb: [52, 94], hw: 75, head: [2, -104], box: [-64, -114, 64, 6], pScale: 0.72,
     live: function (ctx, t) {
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha *= 0.35 + 0.25 * Math.sin(t * 3);
@@ -6813,7 +6969,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
       line(F, sh().M(-30, -74).L(-24, -70).L(-28, -64).M(30, -72).L(24, -66).L(30, -60), RUNE, 1.1);
     } });
 
-  MON('vampire', { name: '뱀파이어 백작', boss: 1, gait: 'float', lift: 7, stride: 0.6, shadow: 0.95, hb: [44, 98], head: [2, -104], box: [-66, -120, 66, 6], pScale: 0.74,
+  MON('vampire', { name: '뱀파이어 백작', boss: 1, gait: 'float', lift: 7, stride: 0.6, shadow: 0.95, hb: [44, 98], hw: 77, head: [2, -104], box: [-66, -120, 66, 6], pScale: 0.74,
     parts: [-1, 1].map(function (sd) {
       return { z: -1, pv: [sd * 10, -58], box: sd < 0 ? [-66, -66, 2, 2] : [-2, -66, 66, 2], anim: sd < 0 ? 'slowL' : 'slowR', draw: function (c) {
         var X = function (v) { return v * sd; };
@@ -6849,7 +7005,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
       flat(c, sh().P([HX + 6, HY + 15, HX + 7.4, HY + 15.4, HX + 6.8, HY + 18.6]), '#ffffff', 0.45);
     } });
 
-  MON('lich', { name: '리치', boss: 1, gait: 'float', lift: 12, stride: 0.6, shadow: 0.9, hb: [42, 98], head: [2, -104], box: [-58, -126, 64, 4], pScale: 0.72,
+  MON('lich', { name: '리치', boss: 1, gait: 'float', lift: 12, stride: 0.6, shadow: 0.9, hb: [42, 98], hw: 66, head: [2, -104], box: [-58, -126, 64, 4], pScale: 0.72,
     parts: [{ z: 1, pv: [38, -92], box: [24, -126, 54, -86], anim: function (t, a, o) { o.sx = 1 + 0.09 * Math.sin(t * 12) + a * 0.3; o.sy = 1 + 0.13 * Math.sin(t * 10 + 1) + a * 0.3; }, draw: function (c, L) {
       glowDot(L.B(), 38, -102, 20, '#6aff5a', 0.7);
       var o1 = sh().M(38, -124).C(41, -116, 46, -110, 46, -102).C(46, -94, 42, -90, 38, -90).C(34, -90, 30, -94, 30, -102).C(30, -108, 34, -112, 35, -118).Q(37, -114, 38, -124).Z();
@@ -6891,7 +7047,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
       F.globalAlpha = 1;
     } });
 
-  MON('demonlord', { name: '마왕', boss: 1, gait: 'walk', hopH: 3, stride: 0.55, shadow: 1.1, hb: [48, 100], head: [2, -108], box: [-66, -128, 66, 6], pScale: 0.7,
+  MON('demonlord', { name: '마왕', boss: 1, gait: 'walk', hopH: 3, stride: 0.55, shadow: 1.1, hb: [48, 100], hw: 68, head: [2, -108], box: [-66, -128, 66, 6], pScale: 0.7,
     draw: function (c, L) {
       var AR = '#2e2040', AD = '#160e22', SKN = '#e0404a', GL = '#ff3a2a', F = L.F();
       var cape = sh().M(-18, -62).C(-40, -54, -50, -24, -54, -2).L(-44, -8).L(-38, 0).L(-30, -8).L(-22, 0).L(30, 0).L(38, -8).L(46, 0).L(52, -6).C(48, -26, 40, -54, 20, -62).Z();
@@ -6937,7 +7093,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
       arm(c, 17, -48, 33, -36, AR, '#3a2a4a', { r: 5 });
     } });
 
-  MON('dicegod', { name: '운명의 주사위신', boss: 1, gait: 'float', lift: 12, stride: 0.6, shadow: 1, hb: [46, 94], head: [6, -112], box: [-60, -124, 62, 4], pScale: 0.72,
+  MON('dicegod', { name: '운명의 주사위신', boss: 1, gait: 'float', lift: 12, stride: 0.6, shadow: 1, hb: [46, 94], hw: 71, head: [6, -112], box: [-60, -124, 62, 4], pScale: 0.72,
     parts: [
       { z: -1, pv: [-44, -78], box: [-58, -92, -30, -64], anim: function (t, a, o) { o.dx = Math.cos(t * 1.6) * 6; o.dy = Math.sin(t * 1.6) * 5 - a * 4; o.r = t * 1.2; }, draw: function (c) { diceArt(c, -44, -78, 8, 0.3, '#ffcf4a', '#ffffff', 3); } },
       { z: 1, pv: [48, -30], box: [34, -44, 62, -16], anim: function (t, a, o) { o.dx = Math.cos(t * 1.9 + 2) * 6; o.dy = Math.sin(t * 1.9 + 2) * 5 - a * 4; o.r = -t * 1.4; }, draw: function (c) { diceArt(c, 48, -30, 8, -0.2, '#ff4d6d', '#ffffff', 6); } }
@@ -7972,6 +8128,8 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     setBuildBudget: function (ms) { BUILD_BUDGET_MS = Math.max(0, +ms || 0); },
     has: function (id) { return !!UDEF[id] && id !== 'mystery'; },
     hasMonster: function (t) { return !!MDEF[t]; },
+    /** horizontal reach of a monster's drawn art from its x, as a multiple of `size` (either facing; see MON) */
+    monsterHalfWidth: function (t) { return (MDEF[t] || MDEF.slime).hw / 100; },
     hasIcon: function (n) { return !!IDEF[n]; },
     UNIT_IDS: UNIT_ORDER.slice(),
     MONSTER_IDS: MON_ORDER.slice(),
@@ -8790,12 +8948,16 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
   }
   // per-field number footprint (field units of one glyph line) + spawn-rate window, set by the renderer each frame
   var FGU = [24, 24, 24], FRATE = [6, 6, 6], FMINY = [-1e9, -1e9, -1e9], RN = [0, 0, 0], RT = [0, 0, 0], nClock = 0;
+  var FMINX = [-1e9, -1e9, -1e9], FMAXX = [1e9, 1e9, 1e9];
   /** f: field; gu = glyph height in field units (on-screen footprint); rate = new numbers allowed per 0.15 s;
-   *  minY = highest a number may rise to (field units) — the same clamp drawFloaters applies */
-  function setFieldMetrics(f, gu, rate, minY) {
+   *  minY = highest a number may rise to (field units) — the same clamp drawFloaters applies; minX / maxX = the
+   *  island's left / right edge (a number nudged sideways stays on it) */
+  function setFieldMetrics(f, gu, rate, minY, minX, maxX) {
     var j = f < 0 ? 2 : f;
     FGU[j] = gu > 4 ? gu : 24; FRATE[j] = rate > 0 ? rate : 6; FMINY[j] = minY == null ? -1e9 : minY;
+    FMINX[j] = minX == null ? -1e9 : minX; FMAXX[j] = maxX == null ? 1e9 : maxX;
   }
+  var GLYPH_HW = 0.3;                               // half advance of one glyph / glyph height (incl. the pop overshoot)
   function riseOf(i) { var u = FT[i] / FDUR[i]; return FRISE[i] * (1 - Math.pow(1 - Math.min(1, u * 1.25), 3)); }
   /** where number i is drawn right now (field units, y) */
   function curY(i, j) { var y = FY_[i] - riseOf(i); return y < FMINY[j] ? FMINY[j] : y; }
@@ -8805,9 +8967,28 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     if (important || FSC[i] < scale) FSC[i] = Math.max(FSC[i], scale);
     if (important) { FST[i] = st; if (bang) FBANG[i] = 1; FDUR[i] = Math.max(FDUR[i], 1.05); }
     FT[i] = Math.min(FT[i], 0.06);                  // pops again …
-    FY_[i] = cy + riseOf(i);                        // … from where it is now (no jump back down)
+    // … from where it is now (no jump back down), climbing only a little more: a hot number that re-rose its full
+    // height on every fold would climb into its neighbours and pile up with them on the top clamp line (the portal
+    // corner, where monsters die as they spawn)
+    if (FRISE[i] > 8) FRISE[i] = 8;
+    FY_[i] = cy + riseOf(i);
     FLEN[i] = fmtGlyphs(FVAL[i], FPLUS[i], FBANG[i], FGL, i * 10);
+    if (!FPLUS[i]) dropCoinsOn(i, j);
     return true;
+  }
+  /** a damage number that grew (more glyphs, crit scale) swallows the coin pops it now covers — coins are the low
+   *  priority info (the coin itself still flies to the HUD) */
+  function dropCoinsOn(i, j) {
+    var gu = FGU[j], hw = FLEN[i] * FSC[i] * GLYPH_HW * gu, y = curY(i, j), f = FF[i];
+    for (var k = fN - 1; k >= 0; k--) {
+      if (k === i || FF[k] !== f || !FPLUS[k] || FTEX[k]) continue;
+      if (Math.abs(FX_[k] - FX_[i]) < hw + FLEN[k] * FSC[k] * GLYPH_HW * gu &&
+          Math.abs(curY(k, j) - y) < gu * (FSC[i] + FSC[k]) * 0.45) {
+        var last = fN - 1;
+        killF(k);                                   // moves the last floater into slot k
+        if (i === last) i = k;
+      }
+    }
   }
   /**
    * Damage/coin number. f field, (x,y) field units, value, style key, scale (1 = normal), id (monster id for
@@ -8833,7 +9014,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     var best = -1, bd = 1e9, nl = (value >= 1e4 ? 4 : (value >= 1e3 ? 4 : (value >= 100 ? 3 : (value >= 10 ? 2 : 1)))) + isPlus + (bang ? 1 : 0);
     var pry = isPlus ? ry * 1.8 : ry, mY = FMINY[j], y0 = y < mY ? mY : y, yE = y - (important ? 34 : 26);
     if (yE < mY) yE = mY;
-    var onDmg = false, nf = 0;
+    var onDmg = false, nf = 0, clash = -1, cd = 1e9;
     for (i = fN - 1; i >= 0; i--) {
       if (FF[i] !== f || FTEX[i]) continue;
       nf++;
@@ -8842,12 +9023,34 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
       // overlap now, or later: the older number stops rising while this one still climbs into it
       var ey = FY_[i] - FRISE[i], dn = curY(i, j) - y0, de = (ey < mY ? mY : ey) - yE;
       var dy = (dn < 0) !== (de < 0) ? 0 : Math.min(Math.abs(dn), Math.abs(de));
-      if (FPLUS[i] !== isPlus || (isPlus && FST[i] !== st)) { if (isPlus && !FPLUS[i] && dy < ry) onDmg = true; continue; }
-      if (dy < pry) { var d2 = dx + dy * 1.6; if (d2 < bd) { bd = d2; best = i; } }
+      if (FPLUS[i] !== isPlus || (isPlus && FST[i] !== st)) {
+        // a number of the other kind (coin pop vs damage) can't fold into this one: remember the nearest clash
+        if (dy < ry) { if (isPlus && !FPLUS[i]) onDmg = true; if (dx < hw && dx + dy < cd) { cd = dx + dy; clash = i; } }
+        continue;
+      }
+      // vertical reach grows with the bigger of the two (a crit is 1.38× tall)
+      if (dy < pry * Math.max(1, (FSC[i] + (scale || 1)) * 0.5)) { var d2 = dx + dy * 1.6; if (d2 < bd) { bd = d2; best = i; } }
     }
     if (best >= 0) return foldInto(best, value, st, scale, important || style === 'c', bang, j);
     // a coin pop that would sit on a damage number on a crowded field is skipped (its coin still flies to the HUD)
     if (onDmg && !important && (busy || nf >= 6)) return false;
+    // otherwise a coin pop never lands on a damage number (nor damage on a coin pop, e.g. at the portal where
+    // monsters die as they spawn): it steps sideways, away from the other one, staying on the island — a coin pop
+    // with no room on either side is skipped
+    if (clash >= 0) {
+      var nhw = nl * (scale || 1) * GLYPH_HW * gu, off = FLEN[clash] * FSC[clash] * GLYPH_HW * gu + nhw + gu * 0.2;
+      var sd = x >= FX_[clash] ? 1 : -1, nx = FX_[clash] + sd * off;
+      if (nx - nhw < FMINX[j] || nx + nhw > FMAXX[j]) nx = FX_[clash] - sd * off;
+      if (nx - nhw >= FMINX[j] && nx + nhw <= FMAXX[j]) x = nx;
+      else if (isPlus && !important) return false;
+      // the new spot may hold a number of its own kind: fold into that one instead
+      for (i = fN - 1; i >= 0; i--) {
+        if (FF[i] !== f || FTEX[i] || FPLUS[i] !== isPlus || (isPlus && FST[i] !== st)) continue;
+        var dx2 = Math.abs(FX_[i] - x), hw2 = (FLEN[i] * FSC[i] + nl * (scale || 1)) * GLYPH_HW * gu + gu * 0.2;
+        var dy2 = Math.abs(curY(i, j) - y0);
+        if (dx2 < hw2 && dy2 < pry * Math.max(1, (FSC[i] + (scale || 1)) * 0.5)) return foldInto(i, value, st, scale, important || style === 'c', bang, j);
+      }
+    }
     // spawn-rate budget per field: past it, fold into the nearest fresh number (wide radius) or drop
     if (nClock - RT[j] > 0.15) { RT[j] = nClock; RN[j] = 0; }
     if (RN[j] >= FRATE[j] && !important) {
@@ -9125,10 +9328,20 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     }
     return out;
   }
+  /** dev probe: live number floaters → [{f, x, y (drawn, field units), v, len, sc, t, plus, st}] */
+  function fstats() {
+    var out = [];
+    for (var i = 0; i < fN; i++) {
+      if (FTEX[i]) continue;
+      var j = FF[i] < 0 ? 2 : FF[i];
+      out.push({ f: FF[i], x: FX_[i] + FDX[i] * (FT[i] / FDUR[i]), y: curY(i, j), v: FVAL[i], len: FLEN[i], sc: FSC[i], t: FT[i], plus: FPLUS[i], st: FST[i], gu: FGU[j], fy: FY_[i], rise: FRISE[i], id: FID[i], minY: FMINY[j] });
+    }
+    return out;
+  }
   function clear() { pN = 0; fN = 0; for (var i = 0; i < FCAP; i++) FTEX[i] = null; SH.trauma = 0; FL.length = 0; }
 
   UB.FX = {
-    init: init, clear: clear, stats: stats, _pstats: pstats, setQuality: setQuality, setPressure: setPressure, pressure: function () { return pressure; }, n: n, Q: Q,
+    init: init, clear: clear, stats: stats, _pstats: pstats, _fstats: fstats, setQuality: setQuality, setPressure: setPressure, pressure: function () { return pressure; }, n: n, Q: Q,
     sid: sid, img: img, soft: function (id) { return !!SOFT[id]; }, SOFT_PX: SOFT_PX, rgba: rgba, shade: shade, rrect: rrect, star5Path: star5Path, mk: mk,
     emit: emit, updateParticles: updateParticles, drawParticles: drawParticles, clearParticles: clearParticles, setCull: setCull, rimg: rimg, simg: simg,
     number: number, textFloat: textFloat, updateFloaters: updateFloaters, drawFloaters: drawFloaters,
@@ -10022,7 +10235,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     var e = EPOOL.pop() || {};
     e.type = type; e.p = p; e.t0 = now; e.dur = dur; e.done = false;
     e.x = 0; e.y = 0; e.x2 = 0; e.y2 = 0; e.r = 0; e.a = 0; e.b = 0; e.c = 0; e.v = 0; e.u = null; e.s = 0; e.k = null;
-    e.ref = null; e.pts = null; e.seed = (Math.random() * 1e6) | 0; e.fired = false; e.mine = false;
+    e.ref = null; e.pts = null; e.seed = (Math.random() * 1e6) | 0; e.fired = false; e.mine = false; e.big = false;
     EFX.push(e);
     return e;
   }
@@ -10058,21 +10271,42 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
   }
 
   // ═══════════════════════════ HELPERS ═══════════════════════════
+  // ── big sprites vs the visible edge ──
+  // The path runs 46 field units inside the island's outer edge, but a boss's art reaches 0.59–0.77 × its sprite size
+  // sideways (UB.Sprites.monsterHalfWidth). On the upright phone board (3 CSS px side margin), in stacked phone co-op
+  // and at the side-by-side co-op clip, the screen / clip edge would cut off its arm, cape or orbiting die. Bosses and
+  // hunt monsters are therefore DRAWN pulled inward just far enough to stay whole (+ EDGE_GAP CSS px). It is
+  // continuous along the path (they cut the corner a little), and everything anchored to the monster uses the same
+  // position: hunt ring, HP / boss bar, hunt timer, reticle, focus lines, projectile / beam targets and homing, hit
+  // sparks, damage numbers, skill FX, death pop and death burst (via RX, monPos, refPos, corpse, onKill).
+  var EDGE_GAP = 2;
+  function isBig(m) { return !!m.boss || m.hunt >= 0; }
+  /** upright u at which a big monster of type t and sprite size sz (field units) is drawn on field L */
+  function edgeU(L, t, sz, u) {
+    if (!L) return u;
+    var Sp = SPR(), hw = (Sp && Sp.monsterHalfWidth ? Sp.monsterHalfWidth(t) : 0.6) * sz + EDGE_GAP / L.s;
+    var c0 = L.clip ? L.clip[0] : 0, c1 = L.clip ? L.clip[0] + L.clip[2] : DW;   // device px (unshaken: L.ox)
+    var lo = (c0 - L.ox) / L.k + hw, hi = (c1 - L.ox) / L.k - hw;
+    if (lo > hi) return (lo + hi) / 2;
+    return u < lo ? lo : (u > hi ? hi : u);
+  }
   var MP = { x: 0, y: 0, s: 30, ok: false, dir: 'r' };
-  /** interpolated position (ground point) of monster id on field p → MP */
+  /** interpolated position (ground point, as drawn) of monster id on field p → MP */
   function monPos(p, id, fx, fy) {
     var st = PS[p], m = st && st.monMap.get(id), x, y;
     if (m) {
       x = m.px + (m.x - m.px) * curAlpha; y = m.py + (m.y - m.py) * curAlpha; MP.s = 2 * (m.size || 16); MP.ok = true; MP.dir = UDIR(p, m.dir || 'r');
     } else { x = fx || 0; y = fy || 0; MP.s = 32; MP.ok = false; MP.dir = 'r'; }
     MP.x = UX(p, x, y); MP.y = UY(p, x, y);                     // upright frame
+    if (m && isBig(m)) MP.x = edgeU(FBP[p], m.t, MP.s, MP.x);
     return MP;
   }
-  /** upright interpolated position of a live monster object on field p → RQ */
+  /** upright interpolated position (as drawn) of a live monster object on field p → RQ */
   var RQ = { x: 0, y: 0 };
   function refPos(p, m) {
     var x = m.px + (m.x - m.px) * curAlpha, y = m.py + (m.y - m.py) * curAlpha;
     RQ.x = UX(p, x, y); RQ.y = UY(p, x, y);
+    if (isBig(m)) RQ.x = edgeU(FBP[p], m.t, 2 * (m.size || 16), RQ.x);
     return RQ;
   }
   function isMine(p) { return p === viewOpt.myIdx || layoutMode === 'solo'; }
@@ -10288,7 +10522,17 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     var m = monPos(p, ev.m, ev.x, ev.y), def = UNITS[ev.u];
     var style = ev.cr ? 'c' : (def && def.dmg === 'magic' ? 'm' : (def && def.dmg === 'true' ? 't' : 'w'));
     var sc = ev.cr ? 1.38 : (def && def.r >= 4 ? 1.1 : (def && def.r === 3 ? 1.04 : 0.94));
-    X().number(p, m.x + rnd(-6, 6), m.y - m.s * 0.78 - 4, ev.d, style, sc, ev.m, false, ev.cr);
+    var ny = m.y - m.s * 0.78 - 4, mo = st.monMap.get(ev.m);
+    if (mo && mo.boss) ny = bossNumY(FBP[p], m.y, m.s, ny);
+    X().number(p, m.x + rnd(-6, 6), ny, ev.d, style, sc, ev.m, false, ev.cr);
+  }
+  /** a boss's damage numbers start above its name + HP bar (same geometry as drawBossBar), not on them — unless the
+   *  bar sits below the boss (top lane) */
+  function bossNumY(L, y, sz, ny) {
+    var k = L.k, top = y - sz * 0.72 - 18;
+    if (top < L.g.vy0 + 30) return ny;
+    var bh = Math.max(9 * dpr, 12 * k), np = Math.max(12 * dpr, 15 * k), hPx = (11.5 + 6 * clamp((L.s - 0.45) / 0.8, 0, 1)) * dpr;
+    return Math.min(ny, top - (bh + np * 1.1 + hPx * 0.6) / k);
   }
 
   // ── kills / corpses ──
@@ -10308,7 +10552,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     if (!st || !FBP[p]) return;
     var mo = st.monMap.get(ev.m), e = efx(E_CORPSE, p, (popAt - now) + 0.2);
     if (!e) return;
-    e.u = ev.mt; e.a = popAt; e.ref = mo || null;
+    e.u = ev.mt; e.a = popAt; e.ref = mo || null; e.big = mo ? isBig(mo) : (!!ev.boss || ev.hunt >= 0);
     if (mo) { e.x = UX(p, mo.x, mo.y); e.y = UY(p, mo.x, mo.y); e.s = 2 * (mo.size || 16); e.k = UDIR(p, mo.dir || 'r'); e.v = mo.fx || 0; e.b = mo.id; }
     else { e.x = UX(p, ev.x, ev.y); e.y = UY(p, ev.x, ev.y); e.s = 2 * ((MONS[ev.mt] && MONS[ev.mt].size) || 16); e.k = 'r'; e.b = ev.m; }
   }
@@ -10318,6 +10562,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     if (!deferred) corpse(ev, now);
     var mo = st.monMap.get(ev.m), sx0 = mo ? mo.x : ev.x, sy0 = mo ? mo.y : ev.y, x = UX(p, sx0, sy0), y = UY(p, sx0, sy0);
     var S2 = 2 * ((MONS[ev.mt] && MONS[ev.mt].size) || 16), cy = y - S2 * 0.3;
+    if (ev.boss || ev.hunt >= 0) x = edgeU(FBP[p], ev.mt, S2, x);
     var F = X();
     if (ev.boss) { bossDeath(p, x, cy, S2, ev); return; }
     var big = ev.hunt >= 0;
@@ -11069,7 +11314,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     var nMinY = L.g.vy0 + 4 + hPx * 0.55 / L.k;            // numbers never rise above the island (name plate)
     if (!DBG.noFloat) F.drawFloaters(ctx, p, L.k, L.dx, L.dy, hPx, L.dy + nMinY * L.k);
     // number footprint + spawn budget for the next events: ~1 new number per 120 CSS px of field width per 0.15 s
-    F.setFieldMetrics(p, hPx / L.k, clamp(Math.round(L.g.uw * L.s / 120), 3, 7), nMinY);
+    F.setFieldMetrics(p, hPx / L.k, clamp(Math.round(L.g.uw * L.s / 120), 3, 7), nMinY, L.g.vx0 + 6, L.g.vx1 - 6);
     if (st.tsI > 0.01) drawTimeStopClock(L, st);
     if (clipped) { ctx.restore(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
     pmark('floaters');
@@ -11252,7 +11497,8 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     for (var o = 0; o < n; o++) {
       i = ORDER[o];
       var mm = mons[i], sz = 2 * (mm.size || 16), rx = RX[i], ry = RY[i];
-      var special = mm.boss || mm.hunt >= 0;
+      var special = isBig(mm);
+      if (special) rx = RX[i] = edgeU(L, mm.t, sz, rx);       // RX is reused by drawBars (bars, timer, reticle)
       if (mm.hunt >= 0) drawHuntRing(L, mm, rx, ry, sz, hunt);
       var ft = st.flash.get(mm.id);
       MO.flash = ft !== undefined ? clamp(1 - (now - ft) / (special ? 0.1 : flashDur), 0, 1) * (mm.boss ? 0.55 : 1) : 0;
@@ -11268,6 +11514,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
       if (e.type !== E_CORPSE || e.p !== L.p) continue;
       var cx = e.x, cy = e.y, s2 = e.s;
       if (e.ref) { cx = UX(e.p, e.ref.x, e.ref.y); cy = UY(e.p, e.ref.x, e.ref.y); }
+      if (e.big) cx = edgeU(L, e.u, s2, cx);
       var pu = now < e.a ? 0 : (now - e.a) / 0.2;
       if (pu > 1) continue;
       var sq = 1 + 0.5 * pu, sx = sq, sy = 1 / sq;
@@ -15687,7 +15934,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
  * Protocol (one JSON object per message, field t = type):
  *   guest→host  hello{ver,proto,name} · ready{v} · cmd{cmd,n} · emote{e}
  *   host→guest  welcome{idx:1,name,ver,proto} · reject{code,ver,proto} · lobby{diff,ready:{host,guest},names:{host,guest}}
- *               start{seed,diff,names:[host,guest]} · snap{n,s,ev} (~20 Hz) · end{r} · emote{e}
+ *               start{seed,diff,names:[host,guest]} · snap{n,s,ev,a} (~20 Hz; a = last guest cmd n handled) · end{r} · emote{e}
  *   both        ping/pong + bye live in the transport framing (Conn.rtt, onClose).
  * Inbound messages are validated; malformed input is counted in stats.bad and never throws. */
 (function (UB) {
@@ -15827,6 +16074,8 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
   var P = Session.prototype;
 
   Object.defineProperty(P, 'rtt', { get: function () { return this.conn && this.conn.rtt || 0; } });
+  /** guest: number `n` of the last command sent this game (compare with a snapshot's ack `a`) */
+  Object.defineProperty(P, 'cmdN', { get: function () { return this._cmdN; } });
   Object.defineProperty(P, 'open', { get: function () { return !!(this.conn && this.conn.open) && this.state !== 'closed'; } });
 
   // ── tiny event emitter ──
@@ -15912,7 +16161,11 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
         return;
       }
       clearTimeout(this._hsTimer);
-      this.peerName = cleanName(m.name, '친구');
+      var nm = cleanName(m.name, '친구');
+      // two tabs of one browser profile ('같은 기기') share the saved nickname: label the guest "<name> 2P" so the
+      // lobby plates, in-game names and emote toasts stay distinguishable (start{names} carries it to the guest)
+      if (nm === this.name) nm = Array.from(nm).slice(0, SCFG.NAME_MAX - 3).join('') + ' 2P';
+      this.peerName = nm;
       this.lobby.names.guest = this.peerName;
       this.lobby.ready.guest = false;
       this._send({ t: 'welcome', idx: 1, name: this.name, ver: this.version, proto: this.protocol });
@@ -15929,12 +16182,11 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     },
     cmd: function (m) {
       if (this.state !== 'game') return;
-      var c = m.cmd;
+      var c = m.cmd, n = typeof m.n === 'number' && isFinite(m.n) ? m.n : 0;
+      if (n && n <= this._lastCmdN) this.stats.cmdsOutOfOrder++;
+      if (n > this._lastCmdN) this._lastCmdN = n;   // handled (run, refused, malformed or dropped) → acked by the next snap
       if (!isObj(c) || typeof c.c !== 'string' || !c.c || c.c.length > 24) { this.stats.bad++; return; }
       if (!this._cmdBucket.take()) { this.stats.cmdsDropped++; return; }
-      var n = typeof m.n === 'number' ? m.n : 0;
-      if (n && n <= this._lastCmdN) this.stats.cmdsOutOfOrder++;
-      if (n) this._lastCmdN = n;
       this.stats.cmdsRecv++;
       this._emit('cmd', c, { n: n });
     },
@@ -15970,6 +16222,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
       L.ready.host = r.host === true;
       L.ready.guest = r.guest === true;
       if (typeof nm.host === 'string') { L.names.host = cleanName(nm.host, L.names.host || '호스트'); this.peerName = L.names.host; }
+      if (typeof nm.guest === 'string') L.names.guest = cleanName(nm.guest, L.names.guest || this.name);   // as the host labels me (e.g. "… 2P")
       if (this.state === 'game' || this.state === 'ended') { // host went back to the lobby (rematch)
         this._resetGame();
         this._setState('lobby');
@@ -15998,13 +16251,14 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
       if (m.n <= this._lastSnapN) { this.stats.snapsStale++; return; }
       this._lastSnapN = m.n;
       var ev = Array.isArray(m.ev) ? m.ev : [];
+      var a = typeof m.a === 'number' && isFinite(m.a) && m.a > 0 ? m.a : 0;   // every cmd ≤ a is in this snapshot
       var t = now(), B = this.snaps;
       if (B.cur) B.interval += (clamp(t - B.cur.at, 10, 250) - B.interval) * 0.1;
       B.prev = B.cur;
-      B.cur = { s: m.s, ev: ev, n: m.n, at: t };
+      B.cur = { s: m.s, ev: ev, n: m.n, at: t, a: a };
       this.stats.snapsRecv++;
       this.stats.evRecv += ev.length;
-      this._emit('snap', m.s, ev, { n: m.n, at: t });
+      this._emit('snap', m.s, ev, { n: m.n, at: t, a: a });
     },
     end: function (m) {
       if (this.state !== 'game') return;
@@ -16135,7 +16389,8 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     if (!isObj(snap)) return false;
     var ev = this._pend;
     this._pend = [];
-    var ok = this.conn.send({ t: 'snap', n: ++this._snapN, s: snap, ev: ev });
+    // a = the last guest command handled before this snapshot was taken: the guest knows its view now shows the result
+    var ok = this.conn.send({ t: 'snap', n: ++this._snapN, s: snap, ev: ev, a: this._lastCmdN });
     if (ok) { this.stats.snapsSent++; this.stats.evSent += ev.length; }
     this._nextSnapAt = this._nextSnapAt && t - this._nextSnapAt < iv ? this._nextSnapAt + iv : t + iv;
     return ok;
@@ -16208,7 +16463,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
   }
   function defaultSettings() {
     return { master: 0.8, music: 0.6, sfx: 0.85, muted: false, dmgNumbers: true, shake: !reducedMotion(),
-             quality: 'high', lastDiff: 'normal', method: 'peer', tips: true };
+             quality: 'high', lastDiff: 'normal', method: 'peer', tips: true, diffChosen: false };
   }
   function defaultName() { return '운빨러' + (1000 + Math.floor(Math.random() * 9000)); }
   function defaults() {
@@ -16244,6 +16499,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     if (typeof s.dmgNumbers === 'boolean') S.dmgNumbers = s.dmgNumbers;
     if (typeof s.shake === 'boolean') S.shake = s.shake;
     if (typeof s.tips === 'boolean') S.tips = s.tips;
+    if (typeof s.diffChosen === 'boolean') S.diffChosen = s.diffChosen;
     if (s.quality === 'high' || s.quality === 'low') S.quality = s.quality;
     if (DIFFS.indexOf(s.lastDiff) >= 0) S.lastDiff = s.lastDiff;
     if (METHODS.indexOf(s.method) >= 0) S.method = s.method;
@@ -16264,24 +16520,92 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     return d;
   }
   var saveTimer = 0;
+  // ── several tabs (incl. the 'local' P2P method = two tabs of one browser) share one save ──
+  // Every tab remembers what it last read / wrote (`synced`). save() re-reads the stored save and folds this tab's
+  // own changes since then into it: counters add their delta, best waves / wins / flags take the max / union,
+  // name and settings take this tab's value only where this tab changed them. 'storage' events adopt the other
+  // tab's writes the same way, so a long-lived tab never overwrites a result, best wave or codex entry.
+  var synced = null;
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function readStored() {
+    var d = defaults();
+    try {
+      var raw = HAS_DOM && window.localStorage ? window.localStorage.getItem(SAVE_KEY) : null;
+      if (raw) mergeSave(d, JSON.parse(raw));
+      else return null;
+    } catch (e) { return null; }
+    return d;
+  }
+  /** fresh (stored) + this tab's changes since `base` → merged copy (fresh is not modified) */
+  function foldSave(fresh, mine, base) {
+    var out = clone(fresh), b = base || defaults(), k;
+    var delta = function (m, bv) { return Math.max(0, (m | 0) - (bv | 0)); };
+    if (mine.name !== b.name) out.name = mine.name;
+    for (k in mine.settings) if (Object.prototype.hasOwnProperty.call(mine.settings, k) && mine.settings[k] !== b.settings[k]) out.settings[k] = mine.settings[k];
+    for (k in out.stats) out.stats[k] = (out.stats[k] | 0) + delta(mine.stats[k], b.stats[k]);
+    DIFFS.forEach(function (d) {
+      var m = mine.best[d], f = out.best[d], bb = b.best[d] || { wave: 0, win: false, time: 0, wins: 0, plays: 0 };
+      if (!m) return;
+      if (!f) { out.best[d] = clone(m); return; }
+      if (m.wave > f.wave) { f.wave = m.wave; f.time = m.time; }
+      f.win = !!(f.win || m.win);
+      f.wins += delta(m.wins, bb.wins);
+      f.plays += delta(m.plays, bb.plays);
+    });
+    // sets (codex, seen tips): what this tab added is added, what it removed (초보 도움말 다시 보기) is removed
+    var set3 = function (o, m, bs) {
+      var id;
+      for (id in m) if (!bs[id]) o[id] = 1;
+      for (id in bs) if (!m[id]) delete o[id];
+    };
+    set3(out.codex.units, mine.codex.units, b.codex.units);
+    set3(out.codex.monsters, mine.codex.monsters, b.codex.monsters);
+    set3(out.tut.seen, mine.tut.seen, b.tut.seen);
+    return out;
+  }
+  /** replace Save.data's contents in place (callers may hold Save.data / Save.data.settings) */
+  function adopt(d) {
+    var D0 = Save.data;
+    D0.v = d.v; D0.name = d.name;
+    ['settings', 'best', 'codex', 'stats', 'tut'].forEach(function (k) {
+      var o = D0[k];
+      if (!o || typeof o !== 'object') { D0[k] = d[k]; return; }
+      Object.keys(o).forEach(function (x) { delete o[x]; });
+      Object.keys(d[k]).forEach(function (x) { o[x] = d[k][x]; });
+    });
+  }
   var Save = {
     key: SAVE_KEY,
     data: defaults(),
     load: function () {
-      var d = defaults();
-      try {
-        var raw = HAS_DOM && window.localStorage ? window.localStorage.getItem(SAVE_KEY) : null;
-        if (raw) mergeSave(d, JSON.parse(raw));
-      } catch (e) { /* corrupt / blocked storage → defaults */ }
+      var d = readStored() || defaults();
       Save.data = d;
+      synced = clone(d);
       return d;
     },
     save: function () {
       if (saveTimer) { clearTimeout(saveTimer); saveTimer = 0; }
       try {
-        if (HAS_DOM && window.localStorage) { window.localStorage.setItem(SAVE_KEY, JSON.stringify(Save.data)); return true; }
+        if (HAS_DOM && window.localStorage) {
+          var fresh = readStored();
+          if (fresh && synced) adopt(foldSave(fresh, Save.data, synced));
+          window.localStorage.setItem(SAVE_KEY, JSON.stringify(Save.data));
+          synced = clone(Save.data);
+          return true;
+        }
       } catch (e) { /* quota / private mode */ }
       return false;
+    },
+    /** another tab wrote the save ('storage' event): take its data plus this tab's unsaved changes */
+    sync: function () {
+      try {
+        var fresh = readStored();
+        if (!fresh) return false;
+        var before = JSON.stringify(Save.data.settings) + Save.data.name;
+        adopt(foldSave(fresh, Save.data, synced || defaults()));
+        synced = fresh;
+        return before !== JSON.stringify(Save.data.settings) + Save.data.name;
+      } catch (e) { return false; }
     },
     saveSoon: function () {
       if (saveTimer || !HAS_DOM) return;
@@ -16310,6 +16634,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
       var out = { newBest: false, prev: null, best: null };
       try {
         r = r || {};
+        Save.sync();                                         // another tab may have played meanwhile (best / NEW 기록)
         var diff = DIFFS.indexOf(r.diff) >= 0 ? r.diff : 'normal';
         var b = Save.data.best[diff] || (Save.data.best[diff] = { wave: 0, win: false, time: 0, wins: 0, plays: 0 });
         out.prev = { wave: b.wave, win: b.win };
@@ -16322,8 +16647,8 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
         st.games++; if (win) st.wins++;
         st.kills += nonNeg(r.kills); st.summons += nonNeg(r.summons); st.myths += nonNeg(r.myths);
         st.gambles += nonNeg(r.gambles); st.time += nonNeg(r.time);
-        out.best = b;
         Save.save();
+        out.best = Save.data.best[diff] || b;
       } catch (e) { if (UB.reportError) UB.reportError(e, 'Save.recordResult'); }
       return out;
     },
@@ -16340,6 +16665,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     resetTips: function () { try { Save.data.tut.seen = {}; Save.saveSoon(); } catch (e) { /* ignore */ } },
     reset: function () {
       Save.data = defaults();
+      synced = clone(Save.data);
       try { if (HAS_DOM && window.localStorage) window.localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ }
       return Save.data;
     }
@@ -16374,8 +16700,8 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
   function fmtBig(n) { return UB.Util && UB.Util.fmt ? UB.Util.fmt(n) : fmtNum(n); }
   function fmtTime(sec) {
     sec = Math.max(0, Math.round(sec || 0));
-    var m = Math.floor(sec / 60), s = sec % 60;
-    return m + ':' + (s < 10 ? '0' : '') + s;
+    var h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+    return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (s < 10 ? '0' : '') + s;   // 3:25:45 past an hour
   }
   /** Korean particle by the final consonant: josa('미믹','이','가') → '미믹이', josa('고블린 킹','은','는') … */
   function josa(word, withBatchim, without) {
@@ -16506,14 +16832,14 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
   var counters = null;
   var sumHold = null;
   var banner = { cur: null, q: [] };
-  var lastTimeStop = -1e9;
+  var timeStopShown = false;
   var gameSeq = 0;
-  var mergeFromPanel = -1;
   var lastCmdBtn = null, lastCmdAt = 0;
   var lastResultKey = null;
   var baseFieldH = 0, lastPanelClose = -1e9, lastFieldSample = 0;   // unfocused field height (renderer), for sheet caps
   var dockSide = 0;      // > 0: vertical side dock (short landscape solo) — its width incl. margins
   var boxSummon = 0;     // pending "행운 상자 무료 소환" toast (waits for the unit's summon event)
+  var sumBtnW = 0;       // 소환 button width (measure()) — narrow co-op docks get the short hint
 
   function cmd(c, btn) {
     if (btn) { lastCmdBtn = btn; lastCmdAt = now(); }
@@ -16693,10 +17019,11 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     setText(r.lead, diffMode === 'ai' ? 'AI 냥이와 두 필드를 함께 지켜요. 난이도를 골라 주세요!' : '난이도를 골라 주세요. 최고 기록이 저장돼요!');
     var fresh = !(Save.data.stats && Save.data.stats.games > 0);
     DIFFS.forEach(function (k) {
-      var b = Save.best(k), el = r['best_' + k];
+      var b = Save.best(k), el = r['best_' + k], rec = !b.win && !b.wave && fresh && k === 'easy';
       var html = b.win ? '<em class="df-clear">' + ico('crown', 18) + 'CLEAR</em><small>최고 W' + b.wave + '</small>'
-        : (b.wave ? '<small>최고 기록</small><b>W' + b.wave + '</b>' : (fresh && k === 'easy' ? '<em class="df-rec">처음이라면<br>추천!</em>' : '<small>기록 없음</small>'));
+        : (b.wave ? '<small>최고 기록</small><b>W' + b.wave + '</b>' : (rec ? '<em class="df-rec">처음이라면 추천!</em>' : '<small>기록 없음</small>'));
       setHTML(el, html);
+      setCls(el, 'rec', rec);                     // a sticker on the card's top edge: the text keeps the full width
     });
     var cards = S.difficulty.el.querySelectorAll('.df-card');
     for (var i = 0; i < cards.length; i++) setCls(cards[i], 'on', cards[i].getAttribute('data-arg') === diffPick);
@@ -17265,7 +17592,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
       '<section class="gl" data-screen="game">' +
       '<div class="hud" data-ref="hud">' +
         '<div class="hud-r1">' +
-          '<button class="hbtn hud-pause" data-act="hud-pause" aria-label="일시정지">' + ico('pause', 24) + '</button>' +
+          '<button class="hbtn hud-pause" data-act="hud-pause" data-ref="pauseBtn" aria-label="일시정지">' + ico('pause', 24) + '</button>' +
           '<div class="hud-wave" data-ref="wave">' +
             '<div class="hw-top"><span class="hw-lbl" data-ref="waveLbl">WAVE</span><b class="hw-n" data-ref="waveN">1</b><span class="hw-f" data-ref="waveF">/60</span>' +
               '<span class="hw-name" data-ref="waveName"></span><span class="hw-aim">' + SVG.aim + '</span><span class="hw-sec" data-ref="waveSec"></span></div>' +
@@ -17378,17 +17705,53 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
   }
 
   // ── summon button: tap + long-press repeat ──
+  // Summons in flight (P2P guest): the guest's view lags the host by RTT + the playout delay and a sent command
+  // changes nothing locally ({ok, pending}), so repeats (hold / key repeat) project what is already on the way and
+  // wait instead of overshooting into the host's "코인이 부족해요!" refusals. Exact on the host (nothing pending).
+  var sumFly = { base: 0, sent: 0, t: 0, quiet: 0 };
+  function flyReset(P) { sumFly.sent = 0; sumFly.base = P ? P.summons | 0 : 0; }
+  function inFlight(P) {
+    if (!sumFly.sent || !P) return 0;
+    var n = sumFly.sent - ((P.summons | 0) - sumFly.base);
+    if (n <= 0 || now() - sumFly.t > 2500) { flyReset(P); return 0; }   // confirmed (or lost on the way)
+    return n;
+  }
+  function noteSummonSent(res) {
+    if (!res || !res.pending) return;
+    var P = myP();
+    if (!sumFly.sent) sumFly.base = P ? P.summons | 0 : 0;
+    sumFly.sent++; sumFly.t = now();
+  }
+  /** the next repeat may go out: the view allows it AND it still holds once the summons in flight have landed */
+  function canSummonProjected() {
+    if (!canSummonNow()) return false;
+    var P = myP(), n = inFlight(P);
+    if (!n) return true;
+    var BAL = D().BAL || {}, step = BAL.SUMMON_STEP || 1, cost = P.summonCost | 0, spent = 0;
+    for (var i = 0; i < n; i++) spent += cost + i * step;
+    if (P.coins - spent < cost + n * step) return false;              // coins already promised
+    var room = summonRoomOf(G, P);
+    return room.empty - n > 0;                                         // assume each roll takes an empty slot
+  }
+  function sendSummon(btn) { var r = cmd({ c: 'summon' }, btn); noteSummonSent(r); return r; }
+  function stopHold() {
+    if (!sumHold) return;
+    clearTimeout(sumHold.t); clearTimeout(sumHold.iv);
+    if (H) { setCls(H.summon, 'press', false); setCls(H.summon, 'hold', false); }
+    sumHold = null;
+  }
+  /** an explicit press the rules refuse: the sim's own err explains it (coins / no room) — once per press */
+  function summonRefused(b) {
+    if (summonBlockedByRules()) cmd({ c: 'summon' }, b);
+    else { shake(b); sfx('error'); }
+  }
   function bindSummon() {
     var b = H.summon;
-    var stop = function () {
-      if (!sumHold) return;
-      clearTimeout(sumHold.t); clearInterval(sumHold.iv);
-      setCls(b, 'press', false); setCls(b, 'hold', false);
-      sumHold = null;
-    };
+    // true = sent · 'wait' = projected refusal while summons are in flight (guest) · false = refused
     var fire = function () {
-      if (!canSummonNow()) { if (sumHold && sumHold.n > 0) stop(); return false; }
-      cmd({ c: 'summon' }, b);
+      if (!canSummonNow()) return false;
+      if (sumHold && sumHold.n > 0 && !canSummonProjected()) return 'wait';
+      sendSummon(b);
       if (sumHold) sumHold.n++;
       return true;
     };
@@ -17396,15 +17759,10 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
       if (e.button !== undefined && e.button !== 0) return;
       e.preventDefault();
       try { b.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
-      stop();
+      stopHold();
       sumHold = { n: 0, t: 0, iv: 0, id: e.pointerId };
       setCls(b, 'press', true);
-      if (!fire()) {
-        // one explanatory toast per press (coins / no room) — the sim's own 'err' message, never spammed by holds
-        if (summonBlockedByRules()) cmd({ c: 'summon' }, b);
-        else { shake(b); sfx('error'); }
-        return;
-      }
+      if (!fire()) { summonRefused(b); return; }   // one explanatory toast per press, never spammed by holds
       sfx('click');
       sumHold.t = setTimeout(function () {
         if (!sumHold) return;
@@ -17412,19 +17770,20 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
         var gap = 170;
         var loop = function () {
           if (!sumHold) return;
-          if (!fire()) { stop(); return; }
-          gap = Math.max(85, gap * 0.9);
+          var f = fire();
+          if (!f) { stopHold(); return; }          // holds stop quietly at the first refusal
+          gap = f === 'wait' ? 60 : Math.max(85, gap * 0.9);
           sumHold.iv = setTimeout(loop, gap);
         };
         loop();
       }, 420);
     });
-    b.addEventListener('pointerup', stop);
-    b.addEventListener('pointercancel', stop);
-    b.addEventListener('lostpointercapture', stop);
+    b.addEventListener('pointerup', stopHold);
+    b.addEventListener('pointercancel', stopHold);
+    b.addEventListener('lostpointercapture', stopHold);
     b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     b.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (!e.repeat) summonPress(); }
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); summonPress(e.repeat); }
     });
   }
   function canSummonNow() {
@@ -17448,14 +17807,31 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     var c = 0; for (var i = 0; i < P.slots.length; i++) if (!P.slots[i].u) c++;
     return c;
   }
-  /** keyboard / programmatic summon with button feedback */
-  function summonPress() {
+  /** keyboard / programmatic summon with button feedback. rep = auto-repeat of a held key: a repeat never sends a
+   *  command the view (plus what is in flight) says will be refused — only the initial press explains a refusal */
+  function summonPress(rep) {
     var b = H.summon;
+    if (rep) {
+      if (!canSummonProjected()) return;
+    } else if (!canSummonNow()) {
+      setCls(b, 'press', true);
+      setTimeout(function () { if (!sumHold) setCls(b, 'press', false); }, 110);
+      summonRefused(b);
+      return;
+    }
     setCls(b, 'press', true);
     setTimeout(function () { if (!sumHold) setCls(b, 'press', false); }, 110);
-    if (canSummonNow()) { cmd({ c: 'summon' }, b); sfx('click'); }
-    else { var P = myP(); if (P) cmd({ c: 'summon' }, b); shake(b); }
+    sendSummon(b); sfx('click');
   }
+  /** 합성 for the selected unit (panel button / M key): the panel then follows to the merge result */
+  function mergeSel(b) {
+    if (!sel || sel.p !== ME) return;
+    var slot = sel.slot;
+    expectFollow('merge', slot, -1);
+    var r = cmd({ c: 'merge', s: slot }, b);
+    if (r && r.ok === false && !r.pending) followDrop();
+  }
+  function isSummonErr(msg) { return typeof msg === 'string' && (msg.indexOf('코인이 부족') === 0 || msg.indexOf('자리가 없어요') === 0); }
   function shake(el) {
     if (!el) return;
     el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
@@ -17473,6 +17849,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
   function openPanel(name, opts) {
     if (!PANEL_META[name] || !P_[name]) return;
     if (cur !== 'game' || over) return;
+    if ((H.pause && H.pause._on) || modalOpen()) return;   // never behind the pause menu / a confirm dialog
     closeEmotes();
     if (name === 'gamble') coachDone('gamble');
     if (coach.k) coach.lastCheck = 0;
@@ -17526,8 +17903,10 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
       var ok = f && f.h > 0 && f.w > 0;
       var ov = function (a0, a1, b0, b1) { return Math.max(0, Math.min(a1, b1) - Math.max(a0, b0)); };
       var sideOK = vw >= 640 && vw >= vh * 1.15, compact = vh <= 700;
-      if (sideOK && dockSide) {
-        mode = 'right';                                    // a drawer sliding out of the side dock
+      if (dockSide) {
+        // a drawer sliding out of the side dock — on every screen that has one (also < 640 px wide landscape:
+        // the bottom-sheet geometry below assumes a bottom dock and would slide under the side dock)
+        mode = 'right';
       } else if (sideOK) {
         var pw = (vh < 560 ? Math.min(300, vw * 0.36) : Math.min(400, vw * 0.34)) + 16;
         mode = 'right';
@@ -17541,6 +17920,8 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
         var cap = Math.floor(vh - dockH + 14 - reservedCache.top - 0.74 * fh - 6);
         var capped = !coop() && cap < vh * 0.47;           // short phone, or a tall (upright) board on any phone
         compact = compact || (capped && cap < 340);
+        // measure in the phone layout: a side card left over from before a rotation has another width (taller rows)
+        setCls(sh, 'side', false); setCls(sh, 'left', false); setCls(sh, 'narrow', false);
         setCls(sh, 'compact', compact);                    // before measuring heights
         if (capped) {
           // never below what the panel needs to stay usable: the unit panel's 합성/판매 row and the gamble cards must
@@ -17559,16 +17940,21 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
         }
       }
       setCls(sh, 'compact', compact);
+      var side = mode === 'left' || mode === 'right';
+      // a side card never uses the phone cap (a cap left over from a bottom sheet before a rotation must not survive)
+      if (side) { sh.style.removeProperty('--sheet-max'); sh['_v--sheet-max'] = null; }
       if (snap || sh._mode !== mode) {
         if (snap) sh.classList.add('notrans');
         setCls(sh, 'top', mode === 'top');
-        setCls(sh, 'side', mode === 'left' || mode === 'right');
+        setCls(sh, 'side', side);
         setCls(sh, 'left', mode === 'left');
         sh._mode = mode; sh._top = mode === 'top';
         setCls(S.game.el, 'side-r', mode === 'right');
         setCls(S.game.el, 'side-l', mode === 'left');
         if (snap) { void sh.offsetWidth; sh.classList.remove('notrans'); }
       }
+      // narrow side cards (short landscape phones, < 280 px): rows wrap, buttons get their own line (style.css)
+      setCls(sh, 'narrow', side && sh.getBoundingClientRect().width < 280);
       ['--bn-top', '--bn-bot', '--bn-left', '--bn-right'].forEach(function (k) { root.style.removeProperty(k); });
       var rect = sh.getBoundingClientRect();
       // w = width covered from that screen edge — with the side dock the drawer sits next to it, so both count
@@ -17592,7 +17978,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     H.sheet.style.transform = '';
     var btns = H.dock.querySelectorAll('.dk.active');
     for (var i = 0; i < btns.length; i++) setCls(btns[i], 'active', false);
-    if (was === 'unit' && sel) setSelection(null, true);
+    if (was === 'unit') { followDrop(); if (sel) setSelection(null, true); }
     if (was === 'gamble') reelReset();
     if (!silent) sfx('close');
   }
@@ -17790,11 +18176,11 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
   function reelRender() {
     var hgt = P_.gamble.r.win.clientHeight || 96;
     var center = hgt / 2;
-    var base = Math.floor(reel.pos) - 2;
+    var base = Math.floor(reel.pos) - 2, th = reel.th || REEL_TILE;      // the real tile size (compact sheet: 54 px)
     for (var i = 0; i < reel.tiles.length; i++) {
       var k = base + i, T = reel.tiles[((k % 5) + 5) % 5];
       if (T.k !== k) { T.k = k; T.el.innerHTML = tileHTML(reelContent(k)); }
-      var y = center + (k - reel.pos) * REEL_TILE - REEL_TILE / 2;
+      var y = center + (k - reel.pos) * th - th / 2;
       T.el.style.transform = 'translateY(' + y.toFixed(1) + 'px)';
     }
   }
@@ -17823,6 +18209,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     var r = P_.gamble.r;
     reel.state = 'spin'; reel.tier = tier; reel.r = T.r; reel.res = null; reel.land = null; reel.v = 6;
     reel.seed = (Math.random() * 1e9) >>> 0;
+    reel.th = reel.tiles[0].el.offsetHeight || REEL_TILE;
     reel.start = reel.t = now();
     for (var i = 0; i < reel.tiles.length; i++) reel.tiles[i].k = -999;
     r.machine.className = 'gb-machine spinning r' + T.r;
@@ -18049,7 +18436,11 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     var P = G.players[sel.p];
     if (!P) { setSelection(null); return; }
     var sl = P.slots[sel.slot];
-    if (!sl || !sl.u) { setSelection(null); return; }
+    if (!sl || !sl.u) {
+      // emptied by the snapshot before the move / merge event arrived: keep showing the unit, lock its buttons
+      if (followHolds()) { setDis(r.bMerge, true); setDis(r.bSell, true); setDis(r.bGift, true); return; }
+      setSelection(null); return;
+    }
     var u = unitDef(sl.u);
     if (!u) return;
     var mine = sel.p === ME, R = rarity(u.r), Dd = D();
@@ -18081,10 +18472,11 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     var stt = null;
     try { stt = UB.Sim && UB.Sim.unitStats ? UB.Sim.unitStats(G, sel.p, u.id, sel.slot) : null; } catch (e) { stt = null; }
     stt = stt || { atk: u.atk, aspd: u.aspd, range: u.range, dps: Math.round(u.atk * u.aspd), dmgMul: 1, aspdMul: 1, buffs: [] };
-    setHTML(r.atk, fmtNum(stt.atk) + (stt.dmgMul > 1.001 ? '<i class="up">+' + Math.round((stt.dmgMul - 1) * 100) + '%</i>' : ''));
-    setHTML(r.aspd, stt.aspd + '<small>/s</small>' + (stt.aspdMul > 1.001 ? '<i class="up">+' + Math.round((stt.aspdMul - 1) * 100) + '%</i>' : ''));
+    // the bonus sits on its own line under the value ("3,703" / "+429%") so long values never spill out of the cell
+    setHTML(r.atk, fmtNum(stt.atk) + (stt.dmgMul > 1.001 ? '<i class="up blk">+' + Math.round((stt.dmgMul - 1) * 100) + '%</i>' : ''));
+    setHTML(r.aspd, stt.aspd + '<small>/s</small>' + (stt.aspdMul > 1.001 ? '<i class="up blk">+' + Math.round((stt.aspdMul - 1) * 100) + '%</i>' : ''));
     setText(r.range, String(stt.range));
-    setText(r.dps, fmtBig(stt.dps * sl.n));
+    setText(r.dps, fmtNum(stt.dps * sl.n));             // same format as 공격력 (compact from 100,000)
     var ex = [];
     ex.push('<span class="dmg ' + (u.dmg || 'phys') + '">' + (DMG_NAME[u.dmg] || '물리') + ' 피해</span>');
     if (u.crit) ex.push('치명 ' + Math.round(u.crit * 100) + '% ×' + u.critMul);
@@ -18117,6 +18509,38 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
   }
 
   // ═════════════════════════════════ selection ═════════════════════════════════
+  // Selection follow: the unit panel stays on the unit across a move (drag) or a merge (panel button / M key). On the
+  // host the sim's event arrives synchronously inside the command; on a P2P guest the board snapshot can land a few
+  // frames before the event — so from the command until its event (≤ 1.5 s, or an err) the selection is protected
+  // from the "slot emptied → close" checks and already follows the unit once the view shows it at its new slot.
+  var follow = null;     // {kind:'move'|'merge', p, from, to, at, dest, u, t}
+  function expectFollow(kind, from, to) {
+    follow = null;
+    var P = myP();
+    if (!sel || sel.p !== ME || !P) return;
+    var a = P.slots[from], b = to >= 0 ? P.slots[to] : null, dest = -1;
+    if (kind === 'merge') { if (sel.slot !== from) return; }
+    else if (!a || !a.u || !b) return;
+    else if (sel.slot === from) dest = to;                                   // the dragged unit (also a stack pour)
+    else if (sel.slot === to) dest = a.u === b.u ? to : from;                // the unit it swapped with
+    else return;
+    var at = P.slots[sel.slot];
+    follow = { kind: kind, p: ME, from: from, to: to, at: sel.slot, dest: dest, u: at ? at.u : null, t: now() };
+  }
+  function followLive() { if (follow && now() - follow.t > 1500) follow = null; return follow; }
+  function followDrop() { follow = null; }
+  /** the selected slot is waiting for its follow event (don't close the panel if the view emptied it meanwhile) */
+  function followHolds() {
+    var f = followLive();
+    return !!(f && sel && sel.p === f.p && (sel.slot === f.at || sel.slot === f.dest));
+  }
+  /** per frame: the view already shows the followed unit at its destination → move the selection there now */
+  function followEarly() {
+    var f = followLive();
+    if (!f || f.dest < 0 || !sel || sel.p !== f.p || sel.slot !== f.at || f.dest === f.at || !G || !G.players[f.p]) return;
+    var d = G.players[f.p].slots[f.dest];
+    if (d && d.u && d.u === f.u) setSelection({ p: f.p, slot: f.dest }, true);
+  }
   function setSelection(s, fromPanel) {
     if (s && (typeof s.p !== 'number' || typeof s.slot !== 'number')) s = null;
     var same = sel && s && sel.p === s.p && sel.slot === s.slot;
@@ -18134,6 +18558,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
   }
   function select(s) {
     if (!inited) return;
+    followDrop();                                            // the player picked something else
     if (s && G) {
       var P = G.players[s.p], sl = P && P.slots[s.slot];
       if (!sl || !sl.u) s = null;
@@ -18170,7 +18595,34 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     try { refreshPanel(false); } catch (e) { rep(e, 'ui.update.panel'); }
     try { updatePause(g); } catch (e) { rep(e, 'ui.update.pause'); }
     try { updateCoach(g, P); } catch (e) { rep(e, 'ui.update.coach'); }
+    try { checkViewport(); } catch (e) { rep(e, 'ui.update.viewport'); }
     try { sampleField(); } catch (e) { rep(e, 'ui.update.field'); }
+  }
+  /** rotation / window resize: an open sheet is re-placed for the new screen (side ↔ bottom ↔ top, caps, compact).
+   *  Runs from update(), i.e. after main has already re-laid the renderer out for the new size in the same frame
+   *  (measure() itself must not do this: reserved() calls it repeatedly). */
+  var lastVK = '';
+  function checkViewport() {
+    var vk = window.innerWidth + 'x' + window.innerHeight;
+    if (vk === lastVK) return;
+    var first = !lastVK;
+    lastVK = vk;
+    if (!first) relayout();
+  }
+  function relayout() {
+    baseFieldH = 0; lastFieldSample = 0;                  // the old orientation's unfocused field height is meaningless now
+    if (!panelName) return;
+    closeEmotes();
+    if (!coop() && UB.Render && UB.Render.setFocus && UB.Render.fieldRect) {
+      // measure the new unfocused field for the phone cap: snap it back for a moment — the 'ui:sheet' that
+      // placeSheet emits makes main focus it into the new free area right away (animated from there)
+      try {
+        UB.Render.setFocus(null, true);
+        var fr = UB.Render.fieldRect(ME);
+        if (fr && fr.h > 0) baseFieldH = fr.h;
+      } catch (e) { rep(e, 'ui.relayout'); }
+    }
+    placeSheet(true);
   }
   /** ~3×/s: remember the field's height while no sheet has been open for a moment (= not zoomed by a sheet) */
   function sampleField() {
@@ -18206,7 +18658,8 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     setCls(H.wave, 'urgent', boss && !W.bossDown && secs <= 10);
     setStyle(H.waveBar, 'transform', 'scaleX(' + (Math.round(frac * 400) / 400) + ')');
     // speed
-    var sp = g.speed || 1;
+    var sp = g.speed || 1, ended = g.phase === 'won' || g.phase === 'lost';
+    setDis(H.pauseBtn, ended); setDis(H.speed, ended);      // nothing to pause / speed up once the game is over
     setText(H.speedTxt, sp + 'x');
     setCls(H.speed, 's1', sp === 1); setCls(H.speed, 's2', sp === 2); setCls(H.speed, 's3', sp === 3);
     // monsters
@@ -18234,8 +18687,8 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     // full board: the hint says what can still happen (stack onto a partial stack / the kept roll / nothing)
     var hint = '', pu = room.pending ? unitDef(room.pending) : null;
     if (pu) hint = noRoom ? pu.name : pu.name + ' 대기';         // label "자리 없음" + the kept unit's name
-    else if (full && !noRoom) hint = '겹치기 ' + Math.max(1, Math.round(room.chance * 100)) + '%';
-    else if (noRoom) hint = '합성·판매 필요';
+    else if (full && !noRoom) hint = '겹치기 ' + stackPct(room.chance) + '%';
+    else if (noRoom) hint = sumBtnW && sumBtnW < 92 ? '합성·판매!' : '합성·판매 필요';   // co-op 360 px: an 83 px button
     setText(H.sumHint, hint);
     setCls(H.summon, 'hinted', !!hint);
     setCls(H.summon, 'off', !can);
@@ -18287,14 +18740,24 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     setDis(H.dkHunt, ended);
     setCls(H.dkEmote, 'hide', !(g.players.length > 1));
     setDis(H.dkEmote, ended);
-    // selection validity
+    // selection validity (a pending move / merge follow keeps it while its event is on the way)
+    followEarly();
     if (sel && G.players[sel.p]) {
       var ss = G.players[sel.p].slots[sel.slot];
-      if (!ss || !ss.u) setSelection(null);
+      if ((!ss || !ss.u) && !followHolds()) setSelection(null);
     }
   }
+  /** "겹치기 N%": never 100 % unless certain (a miss keeps a sticky roll), never "1 %" for a 0.2 % chance */
+  function stackPct(ch) {
+    if (ch >= 1) return '100';
+    var pc = ch * 100;
+    return pc >= 99 ? '99' : (pc < 1 ? '<1' : String(Math.round(pc)));
+  }
+  /** live online co-op: the game can't stop, ⏸ opens a menu only (a takeover game — guest replaced by the bot — pauses like solo) */
+  function p2pLive(g) { return !!g && g.mode === 'p2p' && !g.offline; }
   function updatePause(g) {
-    var p2p = g.mode === 'p2p';
+    var p2p = p2pLive(g);
+    if (!p2p) pauseMenuP2P = false;
     var showIt = !!g.paused || (p2p && pauseMenuP2P);
     if (g.phase === 'won' || g.phase === 'lost') showIt = false;
     if (over) showIt = false;
@@ -18305,10 +18768,10 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
         closePanel(true); closeEmotes();
         var DF = D().DIFFICULTY || {};
         setText(H.pzTitle, p2p ? '메뉴' : '일시정지');
-        setText(H.pzSub, 'WAVE ' + Math.max(1, (g.wave && g.wave.n) || 1) + ' · ' + ((DF[g.diff] && DF[g.diff].name) || '') +
-          (p2p ? ' · 온라인 협동 중에는 게임이 멈추지 않아요' : ''));
+        setHTML(H.pzSub, 'WAVE ' + Math.max(1, (g.wave && g.wave.n) || 1) + ' · ' + esc((DF[g.diff] && DF[g.diff].name) || '') +
+          (p2p ? '<span class="ov-note">온라인 협동 중에는 게임이 멈추지 않아요</span>' : ''));
         setHTML(H.pzResume, ico('play', 26) + '<span>' + (p2p ? '돌아가기' : '계속하기') + '</span>');
-        show_(H.pzRestart, !p2p);
+        show_(H.pzRestart, g.mode !== 'p2p');
         var c = H.pause.querySelector('.ov-card'); c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop');
       }
     }
@@ -18316,10 +18779,14 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
   var pauseMenuP2P = false;
   function requestPause(v) {
     if (!G) return;
-    if (G.mode === 'p2p') { pauseMenuP2P = !!v; sfx(v ? 'open' : 'close'); updatePause(G); return; }
+    if (modalOpen()) return;                                 // P / ⏸ under the quit / restart confirm: the dialog answers first
+    if (G.phase === 'won' || G.phase === 'lost') return;     // the 1.3 s between the end and the result screen
+    if (p2pLive(G)) { pauseMenuP2P = !!v; sfx(v ? 'open' : 'close'); updatePause(G); return; }
     action('pause', { v: !!v });
   }
 
+  /** P2P game whose partner field is played by the AI now (the friend disconnected) */
+  function botStandIn() { return !!(netInfo.ai && G && G.mode === 'p2p'); }
   function setNet(o) {
     if (!o || typeof o !== 'object') return;
     if ('rtt' in o) netInfo.rtt = o.rtt;
@@ -18429,17 +18896,44 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     else if (k === 'boss') el = H.wave;
     else if (k === 'speed') el = H.speed;
     if (el) { var r = el.getBoundingClientRect(); rect = { x: r.left, y: r.top, w: r.width, h: r.height }; }
-    return rect && rect.w > 0 && rect.h > 0 ? { r: rect, txt: txt, sub: sub, dom: !!el, dockBtn: !!el && H.dock.contains(el) } : null;
+    return rect && rect.w > 0 && rect.h > 0 ? { r: rect, txt: txt, sub: sub, dom: !!el, dockBtn: !!el && H.dock.contains(el), inSheet: !!el && H.sheet.contains(el) } : null;
+  }
+  function overlapArea(a, b) {
+    return Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+  }
+  /** no free band beside the board (tall upright board on a phone): the bubble goes over the board at the height that
+   *  hides the fewest units — never the slot it points at, never under the HUD. Returns the bubble's top y. */
+  function coachInBoardY(P, x, bw, bh, y0, y1, R) {
+    var slots = [], s, best = y0, bestScore = Infinity;
+    for (s = 0; s < P.slots.length; s++) {
+      var sr = null;
+      try { sr = UB.Render.slotRect(ME, s); } catch (e) { sr = null; }
+      // the target slot keeps a 6 px moat: the bubble's height is rounded (offsetHeight), its y is rounded and its
+      // spring-in overshoots ~2 % — none of that may let its edge touch the slot it points at
+      if (sr && s === coach.slot) sr = { x: sr.x - 6, y: sr.y - 6, w: sr.w + 12, h: sr.h + 12 };
+      if (sr) slots.push({ r: sr, w: s === coach.slot ? 60 : (P.slots[s].u ? 1 : 0.15) });
+    }
+    var ty = R.y + R.h / 2;
+    for (var y = y0; y <= Math.max(y0, y1); y += 4) {
+      var b = { x: x, y: y, w: bw, h: bh }, score = 0;
+      for (s = 0; s < slots.length; s++) score += overlapArea(b, slots[s].r) * slots[s].w;
+      score += Math.abs(y + bh / 2 - ty) * 0.6;          // prefer close to the target
+      if (score < bestScore) { bestScore = score; best = y; }
+    }
+    return best;
   }
   function placeCoach(g, P) {
     var T = coachTarget(g, P);
-    // a dock tip waits while a sheet is open (its bubble would sit on the sheet); tips inside the sheet still show
-    if (!T || (panelName && T.dockBtn)) { hideCoach(); return; }
+    // a dock tip waits while a sheet or the emote picker is open (its bubble would sit on them); tips inside the
+    // sheet still show
+    var emoOpen = !H.emotes.classList.contains('hide');
+    if (!T || ((panelName || emoOpen) && T.dockBtn)) { hideCoach(); return; }
     var vw = window.innerWidth, vh = window.innerHeight, R = T.r;
     var inHud = T.dom && R.y < reservedCache.top;
     if (inHud && panelName && H.sheet._mode === 'top') { hideCoach(); return; }
+    var sideCard = T.inSheet && (H.sheet._mode === 'right' || H.sheet._mode === 'left');
     var key = coach.k + '|' + T.sub + '|' + Math.round(R.x) + ',' + Math.round(R.y) + ',' + Math.round(R.w) + ',' + Math.round(R.h) + '|' + vw + 'x' + vh +
-      '|' + (panelName || '') + (H.sheet._mode || '');
+      '|' + (panelName || '') + (H.sheet._mode || '') + (emoOpen ? '|emo' : '');
     if (key === coach.key) return;
     var first = !coach.key || coach.key.split('|')[0] !== coach.k;
     coach.key = key;
@@ -18450,24 +18944,37 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     setStyle(H.coRing, 'width', Math.round(R.w + pad * 2) + 'px');
     setStyle(H.coRing, 'height', Math.round(R.h + pad * 2) + 'px');
     setCls(H.coRing, 'slot', !T.dom);
-    // bubble: next to a DOM target (above / below / left of it in the side dock); for a slot it stays OFF the field
-    // (above or below the island, else in the side margin) so it never hides the board it talks about
+    // bubble: next to a DOM target (above / below / left of it in the side dock, beside a side card); for a slot it
+    // stays OFF the field (above or below the island, in the side margin, over the partner field) — on boards that
+    // leave no such band it sits over the board where it hides the fewest units, never over the target slot
     var bw = Math.min(300, vw - 24), gap = 14, x, y, side, narrow = false;
     var inDock = dockSide && R.x > vw - dockSide - 4;
-    var f = null;
+    var f = null, sr0 = sideCard ? H.sheet.getBoundingClientRect() : null;
     if (!T.dom) { try { f = UB.Render && UB.Render.fieldRect ? UB.Render.fieldRect(ME) : null; } catch (e) { f = null; } }
     var free0 = reservedCache.top + 2, free1 = vh - reservedCache.bottom - 2;
     if (panelName && H.sheet._mode === 'bottom') free1 = Math.min(free1, H.sheet.getBoundingClientRect().top - 4);
     if (panelName && H.sheet._mode === 'top') free0 = Math.max(free0, H.sheet.getBoundingClientRect().bottom + 4);
+    if (emoOpen) free1 = Math.min(free1, H.emotes.getBoundingClientRect().top - 4);
     var fy0 = 0, fy1 = 0, fx0 = 0;
     if (f) { fy0 = f.y - 18 * f.scale; fy1 = f.y + f.h + 50 * f.scale; fx0 = f.x - 16 * f.scale; }
+    var boxed = f && fy0 - gap - 72 < free0 && fy1 + gap + 72 > free1;   // no band above / below the island
     if (inDock) { bw = Math.min(250, R.x - 24); narrow = bw < 230; }
-    else if (f && fy0 - gap - 72 < free0 && fy1 + gap + 72 > free1 && fx0 - 16 >= 150) { bw = Math.min(260, fx0 - 16); narrow = bw < 230; }
+    else if (sideCard) {
+      var room = H.sheet._mode === 'right' ? sr0.left - gap - 10 : vw - sr0.right - gap - 10;
+      bw = Math.max(150, Math.min(260, room)); narrow = bw < 230;
+    }
+    else if (boxed && fx0 - 16 >= 150) { bw = Math.min(260, fx0 - 16); narrow = bw < 230; }
+    else if (boxed) { bw = Math.min(270, vw - 24); narrow = true; }                 // over the board: keep it small
     setCls(H.coBub, 'narrow', narrow);
     setStyle(H.coBub, 'width', bw + 'px');
     var bh = H.coBub.offsetHeight || 64;
     if (inDock) { side = 'left'; x = R.x - gap - bw; y = R.y + R.h / 2 - bh / 2; }
     else if (inHud) { side = 'down'; x = R.x + R.w / 2 - bw / 2; y = Math.max(R.y + R.h + gap, reservedCache.top + 10); }   // below the whole HUD: never hides the monster / coin pills
+    else if (sideCard) {
+      // a button inside a side card: the bubble sits beside the card (never over the card's own stats / rows)
+      if (H.sheet._mode === 'right') { side = 'left'; x = sr0.left - gap - bw; } else { side = 'right'; x = sr0.right + gap; }
+      y = R.y + R.h / 2 - bh / 2;
+    }
     else if (f) {
       x = R.x + R.w / 2 - bw / 2;
       var pf = null;
@@ -18477,11 +18984,18 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
       else if (fx0 - 10 - bw >= 6) { side = 'left'; x = fx0 - 10 - bw; y = R.y + R.h / 2 - bh / 2; }
       else if (pf && pf.x > f.x + f.w * 0.5 && !panelName) { side = 'right'; x = f.x + f.w + 6; y = R.y + R.h / 2 - bh / 2; }   // over the partner's field
       else if (panelName) { show_(H.coach, false); return; }   // no spot that hides neither the board nor the sheet: wait (key kept → no churn)
-      else { side = 'up'; y = R.y - gap - bh; }
+      else {
+        x = clamp(x, 10, vw - 10 - bw);
+        y = coachInBoardY(P, x, bw, bh, free0, free1 - bh, R);
+        side = y + bh / 2 < R.y + R.h / 2 ? 'up' : 'down';
+      }
     }
     else if (R.y - gap - bh > reservedCache.top - 40 && R.y - gap - bh > 8) { side = 'up'; y = R.y - gap - bh; x = R.x + R.w / 2 - bw / 2; }
     else { side = 'down'; y = R.y + R.h + gap; x = R.x + R.w / 2 - bw / 2; }
-    x = clamp(x, 10, vw - 10 - bw); y = clamp(y, 6, vh - bh - 6);
+    x = clamp(x, 10, vw - 10 - bw);
+    // a slot tip stays in the free band (never under the HUD pills or the dock); DOM tips just stay on screen
+    if (!T.dom) y = clamp(y, free0, Math.max(free0, free1 - bh));
+    else y = clamp(y, inHud || T.inSheet ? 6 : Math.min(free0, R.y), vh - bh - 6);
     var ax = side === 'left' || side === 'right' ? clamp(R.y + R.h / 2 - y, 18, bh - 18) : clamp(R.x + R.w / 2 - x, 22, bw - 22);
     setStyle(H.coBub, 'transform', 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)');
     setVar(H.coBub, '--ax', Math.round(ax) + 'px');
@@ -18517,12 +19031,36 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
                      double: 6, fail: 5, timestop: 4, bossKill: 7, trap: 5, info: 3, bossFocus: 8 };
   var BANNER_DUR = { countdown: 850, wave: 1500, bossWave: 2200, bossWarn: 2600, legend: 2100, myth: 2900, 'myth-gamble': 2600,
                      'myth-summon': 2700, double: 1700, fail: 1400, timestop: 1100, bossKill: 2000, trap: 1800, info: 1600, bossFocus: 1900 };
+  var BANNER_MAX_WAIT = 4000;   // a queued banner older than this is dropped, whatever its priority
+  /** how long a banner stays: real-time ms, except the boss WARNING, which must end when the boss wave starts —
+   *  BOSS_WARN is sim time, so at 2x / 3x it is shorter */
+  function bannerDur(b) {
+    var ms = BANNER_DUR[b.kind] || 1500;
+    if (b.kind === 'bossWarn') {
+      var w = ((D().BAL && D().BAL.BOSS_WARN) || 3) * 1000 / ((G && G.speed) || 1);
+      ms = Math.max(700, Math.min(ms, w - 150));
+    }
+    return ms;
+  }
+  /** is a (queued) banner still about the current game moment? */
+  function bannerStale(b) {
+    if (now() - b.at > BANNER_MAX_WAIT) return true;
+    var W = G && G.wave;
+    if (!W) return false;
+    if (b.kind === 'bossWarn') return W.n + 1 !== b.d.n || !!W.boss;
+    if (b.kind === 'bossWave') return W.n !== b.d.n || !!W.bossDown;
+    if (b.kind === 'wave') return W.n !== b.d.n;
+    if (b.kind === 'bossFocus') return W.n !== b.d.n || !!W.bossDown;
+    return false;
+  }
   function showBanner(kind, d) {
     if (!H || cur !== 'game') return;
     d = d || {};
     var b = { kind: kind, d: d, pri: BANNER_PRI[kind] || 3, at: now() };
     var c = banner.cur;
-    if (c && c.pri > b.pri && now() - c.at < (BANNER_DUR[c.kind] || 1500) * 0.75) {
+    // a higher-priority banner (or an equal one that has only just appeared) keeps the stage; this one waits
+    var cRun = c ? (now() - c.at) / bannerDur(c) : 1;
+    if (c && ((c.pri > b.pri && cRun < 0.75) || (c.pri === b.pri && cRun < 0.4))) {
       if (kind === 'wave') { banner.q = banner.q.filter(function (x) { return x.kind !== 'wave'; }); }
       banner.q.push(b);
       if (banner.q.length > 4) banner.q.shift();
@@ -18530,6 +19068,8 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     }
     renderBanner(b);
   }
+  /** drop queued banners of these kinds (they would only play late) */
+  function pruneBanners(kinds) { banner.q = banner.q.filter(function (x) { return kinds.indexOf(x.kind) < 0; }); }
   function renderBanner(b) {
     var c = banner.cur;
     if (c) { killBanner(c); }
@@ -18579,7 +19119,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     H.banners.appendChild(el);
     b.el = el;
     if (b.kind === 'legend' || b.kind.indexOf('myth') === 0 || b.kind === 'double') sparkBurst(el, b.kind === 'legend' ? '#ffd84a' : (b.kind === 'double' ? '#7dff9a' : '#ff8ad8'), 14);
-    b.timer = setTimeout(function () { endBanner(b); }, BANNER_DUR[b.kind] || 1500);
+    b.timer = setTimeout(function () { endBanner(b); }, bannerDur(b));
   }
   function killBanner(b) {
     clearTimeout(b.timer);
@@ -18594,6 +19134,8 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     if (banner.cur) return;
     while (banner.q.length) {
       var n = banner.q.shift();
+      // stale ones (the boss is already dead, the wave has moved on, waited > 4 s) never play late
+      if (bannerStale(n)) continue;
       if (now() - n.at < 2600 || n.pri >= 7) { renderBanner(n); return; }
     }
   }
@@ -18649,7 +19191,14 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     // `while (children > 3) drop(first)` spun forever when > 3 toasts arrived within that window (page freeze).
     var live = [];
     for (var ci = 0; ci < host.children.length; ci++) if (!host.children[ci]._gone) live.push(host.children[ci]);
-    while (live.length > 3) dropToast(live.shift(), true);
+    // portrait phones keep 2 (slim) toasts: the stack sits on the board's top edge and a third covered the first slot
+    // row; the oldest non-error toast goes first (an error explains what the player just tried)
+    var maxLive = host === H.toasts && window.innerWidth <= 520 && window.innerHeight > window.innerWidth ? 2 : 3;
+    while (live.length > maxLive) {
+      var di = 0;
+      for (var dj = 0; dj < live.length - 1; dj++) if (!live[dj].classList.contains('t-err')) { di = dj; break; }
+      dropToast(live.splice(di, 1)[0], true);
+    }
     el._timer = setTimeout(function () { dropToast(el); }, opts.dur || (kind === 'err' ? 1800 : 2300));
   }
   function dropToast(el, fast) {
@@ -18680,9 +19229,12 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
         if (ev.n === 3) warmImages();
         break;
       case 'wave':
+        pruneBanners(['wave', 'bossWarn']);                  // an older wave's banner never plays after this one
         if (ev.boss) {
           var bt = G && G.wave && G.wave.bossType ? G.wave.bossType : bossType(ev.n);
-          showBanner('bossWave', { n: ev.n, type: bt });
+          // the boss is here: its WARNING (still up at 2x / 3x, or queued) gives way at once
+          if (banner.cur && banner.cur.kind === 'bossWarn') renderBanner({ kind: 'bossWave', d: { n: ev.n, type: bt }, pri: BANNER_PRI.bossWave, at: now() });
+          else showBanner('bossWave', { n: ev.n, type: bt });
         } else showBanner('wave', { n: ev.n, name: G && G.wave && G.wave.n === ev.n ? G.wave.name : '' });
         break;
       case 'bossWarn':
@@ -18709,10 +19261,11 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
         Save.discover(ev.u);
         u = unitDef(ev.u);
         if (u && u.r === 3) showBanner('legend', { u: ev.u, title: '전설 합성!' });
-        if (sel && sel.p === ev.p && sel.slot === ev.from) {
-          if (mergeFromPanel === ev.from && ev.s >= 0) { mergeFromPanel = -1; setSelection({ p: ev.p, slot: ev.s }); }
-          else setSelection(null);
-        }
+        var fm = followLive();
+        if (fm && fm.kind === 'merge' && ev.p === fm.p && ev.from === fm.from) {
+          follow = null;                                   // merged from the panel / M: show the new unit
+          if (ev.s >= 0) setSelection({ p: ev.p, slot: ev.s }); else setSelection(null);
+        } else if (sel && sel.p === ev.p && sel.slot === ev.from) setSelection(null);
         break;
       case 'myth':
         if (mine) {
@@ -18741,32 +19294,53 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
           refreshPanel(true);
         }
         break;
-      case 'move':
-        if (sel && sel.p === ev.p) {
-          var P = G && G.players[ev.p];
+      case 'move': {
+        var P = G && G.players[ev.p], fv = followLive();
+        if (fv && fv.kind === 'move' && ev.p === fv.p && ev.from === fv.from && ev.to === fv.to) {
+          // the move this panel expected (host: synchronous; guest: after the snapshot) — never the swap partner
+          follow = null;
+          var d = fv.dest >= 0 && P && P.slots[fv.dest] && P.slots[fv.dest].u ? fv.dest : (P && P.slots[fv.at] && P.slots[fv.at].u ? fv.at : -1);
+          if (d >= 0) setSelection({ p: ev.p, slot: d }, true); else setSelection(null);
+          P_.unit.key = '';
+          refreshPanel(true);
+        } else if (sel && sel.p === ev.p) {
           if (sel.slot === ev.from) setSelection({ p: ev.p, slot: P && P.slots[ev.to] && P.slots[ev.to].u ? ev.to : ev.from }, true);
           else if (sel.slot === ev.to && P && P.slots[ev.from] && P.slots[ev.from].u) setSelection({ p: ev.p, slot: ev.from }, true);
           P_.unit.key = '';
           refreshPanel(true);
         }
         break;
+      }
       case 'gift':
         u = unitDef(ev.u);
-        if (ev.to === ME && !mine) { Save.discover(ev.u); toast('친구가 선물을 보냈어요! ' + (u ? u.name : ''), 'gift', { por: ev.u }); }
+        // after a P2P friend left, the AI that took over their field sends these (the field plate says "AI 대신")
+        if (ev.to === ME && !mine) { Save.discover(ev.u); toast((botStandIn() ? 'AI가 선물을 보냈어요! ' : '친구가 선물을 보냈어요! ') + (u ? u.name : ''), 'gift', { por: ev.u }); }
         else if (mine) toast('선물을 보냈어요! ' + (u ? u.name : ''), 'good', { por: ev.u });
         break;
       case 'emote':
         if (!mine) {
           var E = D().EMOTES || [];
           var nm = G && G.players[ev.p] ? G.players[ev.p].name : '친구';
+          if (botStandIn()) nm = 'AI 대신 · ' + nm;
           toast(nm + ': ' + (E[ev.e] || ''), 'emote', { icon: 'chat', dur: 2600 });
         }
         break;
       case 'err':
         if (ev.p === ME || ev.p === -1) {
-          toast(ev.msg || '할 수 없어요', 'err');
-          sfx('error');
-          if (lastCmdBtn && now() - lastCmdAt < 600) shake(lastCmdBtn);
+          followDrop();
+          // a refused summon while summons were in flight (guest): stop the hold; the first refusal explains it,
+          // the rest of that burst stays quiet (no ×N toast, sfx and shakes)
+          var quiet = false;
+          if (ev.p === ME && sumFly.t && now() - sumFly.t < 2500 && isSummonErr(ev.msg)) {
+            stopHold(); flyReset(myP());
+            quiet = now() < sumFly.quiet;
+            sumFly.quiet = now() + 2500;
+          }
+          if (!quiet) {
+            toast(ev.msg || '할 수 없어요', 'err');
+            sfx('error');
+            if (lastCmdBtn && now() - lastCmdAt < 600) shake(lastCmdBtn);
+          }
           if (reel && reel.state === 'spin') reelAbort(ev.msg);
         }
         break;
@@ -18796,10 +19370,18 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
         } else if (ev.st === 'expire') toast('행운 상자가 사라졌어요…', 'info', { icon: 'box' });
         break;
       case 'skill':
-        if (ev.k === 'timestop' && mine && now() - lastTimeStop > 15000) { lastTimeStop = now(); showBanner('timestop', {}); }
+        // TIME STOP: the centre banner introduces it once per game — after that the in-field clock says it
+        // (시간술사 casts it every 8 sim-seconds; a banner each time buried the wave banners and blocked the tips)
+        if (ev.k === 'timestop' && mine && !timeStopShown) { timeStopShown = true; showBanner('timestop', {}); }
         break;
       case 'kill':
-        if (ev.boss && mine) showBanner('bossKill', { g: ev.g });
+        if (ev.boss && mine) {
+          // the boss is down: its WARNING / BOSS banners (up or queued) are over — 보스 격파 plays right now
+          pruneBanners(['bossWarn', 'bossWave', 'bossFocus']);
+          var bc = banner.cur;
+          if (bc && (bc.kind === 'bossWarn' || bc.kind === 'bossWave' || bc.kind === 'bossFocus')) renderBanner({ kind: 'bossKill', d: { g: ev.g }, pri: BANNER_PRI.bossKill, at: now() });
+          else showBanner('bossKill', { g: ev.g });
+        }
         break;
       case 'warn':
         if (mine) toast(ev.n >= 90 ? '위험! 몬스터가 ' + ev.n + '마리를 넘었어요!' : '몬스터가 ' + ev.n + '마리예요! 서둘러요', 'warn');
@@ -18809,7 +19391,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
         break;
       case 'end':
         closePanel(true); closeEmotes(); setSelection(null); pauseMenuP2P = false;
-        if (sumHold) { clearTimeout(sumHold.t); clearTimeout(sumHold.iv); sumHold = null; }
+        stopHold(); followDrop();
         break;
     }
   }
@@ -18844,7 +19426,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     var el = tpl(
       '<section class="scr scr-result" data-screen="result">' +
       '<div class="rs-fx" data-ref="fx"></div>' +
-      '<div class="rs-wrap scroll"><div class="rs-card" data-ref="card">' +
+      '<div class="rs-wrap scroll"><div class="rs-card" data-ref="card"><div class="rs-col rs-ca">' +
         '<div class="rs-head" data-ref="head"><div class="rs-rays"></div><div class="rs-emb" data-ref="emb"></div>' +
           '<h2 class="rs-title" data-ref="title"></h2><p class="rs-reason" data-ref="reason"></p></div>' +
         '<div class="rs-best hide" data-ref="best"><b>NEW</b><span>최고 기록!</span></div>' +
@@ -18852,7 +19434,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
         '<div class="rs-stats">' +
           '<div><span>' + ico('monster', 18) + '도달 웨이브</span><b data-ref="wave">0</b></div><div><span>' + ico('clock', 18) + '플레이 시간</span><b data-ref="time">0:00</b></div>' +
           '<div><span>' + ico('skull', 18) + '처치</span><b data-ref="kills">0</b></div><div><span>' + ico('summon', 18) + '소환</span><b data-ref="sums">0</b></div>' +
-        '</div>' +
+        '</div></div><div class="rs-col rs-cb">' +     // two columns on short landscape screens (style.css), one otherwise
         '<div class="rs-chips" data-ref="chips"></div>' +
         '<p class="rs-tip hide" data-ref="tip"></p>' +
         '<div class="rs-mvp hide" data-ref="mvp"><span class="rs-mvp-tag">MVP</span><span class="rs-mvp-por" data-ref="mvpPor"></span>' +
@@ -18860,7 +19442,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
         '<div class="rs-team hide" data-ref="team"></div>' +
         '<div class="rs-btns"><button class="btn btn-glass" data-act="rs-menu">메인</button>' +
           '<button class="btn btn-gold big" data-act="rs-restart" data-ref="again">' + ico('play', 26) + '<span>다시하기</span></button></div>' +
-      '</div></div></section>');
+      '</div></div></div></section>');
     root.appendChild(el);
     S.result = { el: el, r: refs(el) };
   }
@@ -18987,6 +19569,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     modalAlert = true;
     show_(r.cancel, false); setCls(r.ok, 'btn-red', false); setCls(r.ok, 'btn-gold', true);
   }
+  function modalOpen() { return !!(S.modal && !S.modal.el.classList.contains('hide')); }
   function closeModal(ok) {
     if (!S.modal || S.modal.el.classList.contains('hide')) return false;
     show_(S.modal.el, false);
@@ -19030,7 +19613,9 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
       closePanel(true); setSelection(null); clearBanners();
       if (name === 'difficulty') {
         if (data.mode) diffMode = data.mode === 'ai' ? 'ai' : 'solo';
-        diffPick = DIFFS.indexOf(data.diff) >= 0 ? data.diff : (Save.data.settings.lastDiff || 'normal');
+        // a new player starts on 쉬움 (the card that says "처음이라면 추천!") until they pick one themselves
+        var Ss = Save.data.settings, fresh = (Save.data.stats.games | 0) === 0 && !Ss.diffChosen;
+        diffPick = DIFFS.indexOf(data.diff) >= 0 ? data.diff : (fresh ? 'easy' : (Ss.lastDiff || 'normal'));
         refreshDifficulty();
       } else if (name === 'lobby') {
         if (data.method && METHODS.indexOf(data.method) >= 0 && (!lobbyM || !lobbyM.role)) { lobbyM = lobbyDefaults(data.method); }
@@ -19075,7 +19660,8 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     counters.coins.ready = false; counters.stones.ready = false;
     H.toasts.innerHTML = '';
     if (reel && reel.state !== 'idle') reelAbort();
-    lastTimeStop = -1e9;
+    timeStopShown = false;
+    follow = null; deferClose = null; stopHold(); sumFly.sent = 0; sumFly.t = 0; sumFly.quiet = 0;
     netInfo = { rtt: null, unstable: false, ai: false };
     var co = data.mode ? data.mode !== 'solo' : (data.game ? data.game.players.length > 1 : coopShown);
     if (co !== coopShown && co != null) { coopShown = !!co; setCls(S.game.el, 'coop', coopShown); }
@@ -19084,6 +19670,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     lastResultKey = null;
     coachReset();
     baseFieldH = 0; lastFieldSample = 0;
+    lastVK = window.innerWidth + 'x' + window.innerHeight;
     warmImages();
   }
   function current() { return over || cur; }
@@ -19101,7 +19688,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
       if (panelName) { closePanel(); return true; }
       if (sel) { setSelection(null); sfx('close'); return true; }
       if (G && G.phase !== 'won' && G.phase !== 'lost') {
-        var paused = G.mode === 'p2p' ? pauseMenuP2P : G.paused;
+        var paused = p2pLive(G) ? pauseMenuP2P : G.paused;
         requestPause(!paused);
         return true;
       }
@@ -19124,13 +19711,35 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
       var t = e.target;
       if (!H.emotes.classList.contains('hide') && !H.emotes.contains(t) && !H.dkEmote.contains(t)) closeEmotes();
       if (panelName && panelName !== 'unit' && !H.sheet.contains(t) && !H.dock.contains(t) && !H.hud.contains(t) &&
-          !(S.modal && S.modal.el.contains(t))) closePanel();
+          !(S.modal && S.modal.el.contains(t))) {
+        // pressing one of my units may start a drag: closing now would re-zoom the board under the finger (the
+        // unit would land in another slot than the one drawn) — close when the gesture ends instead (a tap opens
+        // the unit panel, which replaces this sheet anyway)
+        if (pressOnOwnUnit(e)) deferClose = { id: e.pointerId, panel: panelName };
+        else closePanel();
+      }
     }, true);
+    var endPress = function (e) {
+      if (!deferClose || e.pointerId !== deferClose.id) return;
+      var dc = deferClose; deferClose = null;
+      if (panelName === dc.panel) closePanel();              // still the sheet that was open (no tap → unit panel)
+    };
+    document.addEventListener('pointerup', endPress);       // bubble phase: after UB.Input handled the drop / tap
+    document.addEventListener('pointercancel', endPress);
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' || e.key === 'Esc') {
-        if (isTyping(e.target) && e.target.blur) { e.target.blur(); }
+        // Esc in a text field only leaves the field (it must not also leave the room / the settings screen)
+        if (isTyping(e.target)) { if (e.target.blur) e.target.blur(); e.preventDefault(); return; }
         if (back()) e.preventDefault();
       }
+    });
+    // another tab saved (two windows, or the 'local' P2P method): adopt its data, keep this tab's unsaved changes
+    window.addEventListener('storage', function (e) {
+      if (e.key !== SAVE_KEY && e.key !== null) return;
+      if (!Save.sync()) return;
+      applySettings(false);
+      if ((cur === 'settings' || over === 'settings') && !isTyping()) refreshSettings();
+      else if (cur === 'title') refreshTitleFoot();
     });
     window.addEventListener('resize', function () { measure(); });
     window.addEventListener('orientationchange', function () { setTimeout(measure, 250); });
@@ -19138,6 +19747,16 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
     document.addEventListener('dblclick', function (e) { if (!isTyping(e.target)) e.preventDefault(); }, { passive: false });
     root.addEventListener('contextmenu', function (e) { if (!isTyping(e.target)) e.preventDefault(); });
+  }
+  var deferClose = null;
+  function pressOnOwnUnit(e) {
+    try {
+      var cv = e.target;
+      if (!cv || cv.tagName !== 'CANVAS' || !UB.Render || !UB.Render.hitTest || !G) return false;
+      var r = cv.getBoundingClientRect(), h = UB.Render.hitTest(e.clientX - r.left, e.clientY - r.top);
+      var sl = h && typeof h.slot === 'number' && h.p === ME && G.players[ME] ? G.players[ME].slots[h.slot] : null;
+      return !!(sl && sl.u && !G.paused);
+    } catch (err) { return false; }
   }
   function isTyping(t) {
     t = t || document.activeElement;
@@ -19176,9 +19795,9 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
       case 'set-quality':
         Save.data.settings.quality = arg === 'low' ? 'low' : 'high'; sfx('toggle'); refreshSettings(); applySettings(true, true); break;
       // HUD
-      case 'hud-pause': sfx('click'); requestPause(true); break;
+      case 'hud-pause': if (G && G.phase !== 'won' && G.phase !== 'lost') { sfx('click'); requestPause(true); } break;
       case 'hud-speed':
-        if (!G) break;
+        if (!G || G.phase === 'won' || G.phase === 'lost') break;   // game over (result screen pending)
         var nv = ((G.speed || 1) % 3) + 1;
         cmd({ c: 'speed', v: nv }, b); sfx('toggle');
         break;
@@ -19197,7 +19816,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
       case 'upgrade': cmd({ c: 'upgrade', k: arg }, b); sfx('click'); break;
       case 'myth': cmd({ c: 'myth', id: arg }, b); sfx('click'); break;
       case 'hunt': cmd({ c: 'hunt', tier: +arg }, b); sfx('click'); break;
-      case 'un-merge': if (sel && sel.p === ME) { mergeFromPanel = sel.slot; cmd({ c: 'merge', s: sel.slot }, b); sfx('click'); } break;
+      case 'un-merge': if (sel && sel.p === ME) { mergeSel(b); sfx('click'); } break;
       case 'un-sell': if (sel && sel.p === ME) { cmd({ c: 'sell', s: sel.slot }, b); sfx('click'); } break;
       case 'un-gift': if (sel && sel.p === ME) { cmd({ c: 'gift', s: sel.slot }, b); sfx('click'); } break;
       case 'un-myth': openPanel('myth', { focus: arg }); break;
@@ -19218,7 +19837,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
       case 'pz-settings': sfx('click'); show('settings', { overGame: true }); break;
       case 'pz-codex': sfx('click'); show('codex', { overGame: true }); break;
       case 'pz-quit':
-        confirmBox('정말 나갈까요?', G && G.mode === 'p2p' ? (ME === 0 ? '방을 닫으면 친구의 게임도 끝나요.' : '게임에서 나가면 AI가 대신 플레이해요.') : '진행 중인 게임은 저장되지 않아요.', '나가기', function () {
+        confirmBox('정말 나갈까요?', p2pLive(G) ? (ME === 0 ? '방을 닫으면 친구의 게임도 끝나요.' : '게임에서 나가면 AI가 대신 플레이해요.') : '진행 중인 게임은 저장되지 않아요.', '나가기', function () {
           pauseMenuP2P = false; action('quit', {});
         });
         break;
@@ -19231,7 +19850,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     }
   }
   function startFromDiff() {
-    Save.data.settings.lastDiff = diffPick; Save.saveSoon();
+    Save.data.settings.lastDiff = diffPick; Save.data.settings.diffChosen = true; Save.saveSoon();
     action(diffMode === 'ai' ? 'startAI' : 'startSolo', { diff: diffPick });
   }
 
@@ -19245,6 +19864,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
       // 0.5 s dockIn entry (translateY 40px) used to under-reserve the bottom band by up to 40 px.
       var vw = window.innerWidth || document.documentElement.clientWidth;
       var top = Math.ceil(hb.bottom), bottom, dockH, dockW = 0;
+      sumBtnW = sb.width;
       // short landscape phones (solo): the dock is a vertical side dock on the right (see style.css) — it reserves no
       // bottom band; instead the bottom band grows just enough that the centred field never slides under the dock.
       var side = db.width > 0 && db.width < vw * 0.45 && db.height > db.width;
@@ -19306,7 +19926,11 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     alert: function (title, text, okLabel, cb) { if (inited) alertBox(title, text, okLabel, cb); },
     banner: function (kind, data) { showBanner(kind, data); },
     pulse: pulse,
-    summon: function () { summonPress(); },
+    summon: function (rep) { summonPress(!!rep); },
+    /** Input: a drag move / M merge is about to be sent — the unit panel follows the unit (see expectFollow) */
+    expectMove: function (from, to) { if (inited) expectFollow('move', from | 0, to | 0); },
+    expectMerge: function (slot) { if (inited) expectFollow('merge', slot | 0, -1); },
+    modalOpen: function () { return modalOpen(); },
     requestPause: function (v) { if (cur === 'game' && !over) requestPause(v); },
     pauseMenuOpen: function () { return !!(H && H.pause._on); },
     applySettings: function () { applySettings(false); },
@@ -19321,7 +19945,9 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
  * Canvas pointer input (mouse + touch + pen, pointer capture): tap = select / deselect, drag a unit (8 px threshold)
  * onto another own slot = 'move' (UB.Render.setDrag ghost), long-press = select, tap partner slot = read-only panel,
  * tap lucky box = {c:'box'}. Keyboard shortcuts (DESIGN §6.4): Space/S 소환, Q 도박, W 강화, E 신화, R 사냥,
- * F or 1/2/3 배속, M 합성, X 판매, G 선물, P 일시정지 (Esc is handled by UB.UI.back()). */
+ * F or 1/2/3 배속, M 합성, X 판매, G 선물, P 일시정지 (Esc is handled by UB.UI.back()). No key acts behind a confirm
+ * dialog; behind the pause menu only P. A move / M merge tells UB.UI first (expectMove / expectMerge) so the unit panel
+ * follows the unit — also on a P2P guest, whose board only changes when the host's snapshot arrives. */
 (function (UB) {
   'use strict';
   if (typeof window === 'undefined' || typeof document === 'undefined') {
@@ -19432,14 +20058,18 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
       setDrag(null);
       var to = d.over, from = d.hit.slot;
       if (to >= 0 && to !== from && inGame()) {
-        send({ c: 'move', from: from, to: to });
+        // the unit panel follows the moved unit: UB.UI handles it from the sim's 'move' event (synchronous on the
+        // host, later on a P2P guest — re-selecting from the guest's stale board here picked the wrong unit)
+        var ui = UB.UI;
+        if (ui && ui.expectMove) { try { ui.expectMove(from, to); } catch (err) { rep(err, 'input.expectMove'); } }
+        var res = send({ c: 'move', from: from, to: to });
         sfx('drop');
-        var s = curSel();
-        var g = game(), my = me();
-        // keep the panel on the unit that moved
-        if (s && s.p === my && s.slot === from) {
-          var t = g && g.players[my] && g.players[my].slots[to];
-          select(t && t.u ? { p: my, slot: to } : null);
+        if (!ui || !ui.expectMove) {                         // standalone (no UB.UI): keep the fallback selection
+          var s = curSel(), g = game(), my = me();
+          if (s && s.p === my && s.slot === from && !(res && res.pending)) {
+            var t = g && g.players[my] && g.players[my].slots[to];
+            select(t && t.u ? { p: my, slot: to } : null);
+          }
         }
       }
       return;
@@ -19499,12 +20129,18 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     var g = game(), my = me(), code = e.code || '', k = (e.key || '').toLowerCase();
     var s = curSel(), handled = true;
     var ui = UB.UI || {};
+    // nothing acts behind a confirm dialog (Esc / its buttons answer it), and behind the pause menu only P works
+    try {
+      if (ui.modalOpen && ui.modalOpen()) { if (code === 'Space' || k === ' ') e.preventDefault(); return; }
+      if (ui.pauseMenuOpen && ui.pauseMenuOpen() && code !== 'KeyP') { if (code === 'Space' || k === ' ') e.preventDefault(); return; }
+    } catch (err) { rep(err, 'input.onKey'); }
     switch (code) {
       case 'Space': case 'KeyS': {
         var t = performance.now();
         if (t - lastKeySummon < SUMMON_KEY_GAP) break;
         lastKeySummon = t;
-        if (ui.summon) ui.summon(); else send({ c: 'summon' });
+        // a held key repeats only while summons can land; the first press alone explains a refusal (err toast)
+        if (ui.summon) ui.summon(e.repeat); else if (!e.repeat) send({ c: 'summon' });
         break;
       }
       case 'KeyQ': if (!e.repeat && ui.togglePanel) ui.togglePanel('gamble'); break;
@@ -19515,10 +20151,15 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
       case 'Digit1': case 'Numpad1': if (!e.repeat) { send({ c: 'speed', v: 1 }); sfx('toggle'); } break;
       case 'Digit2': case 'Numpad2': if (!e.repeat) { send({ c: 'speed', v: 2 }); sfx('toggle'); } break;
       case 'Digit3': case 'Numpad3': if (!e.repeat) { send({ c: 'speed', v: 3 }); sfx('toggle'); } break;
-      case 'KeyM': if (!e.repeat && s && s.p === my) { send({ c: 'merge', s: s.slot }); sfx('click'); } break;
+      case 'KeyM':
+        if (!e.repeat && s && s.p === my) {
+          if (ui.expectMerge) ui.expectMerge(s.slot);          // the panel follows to the merge result
+          send({ c: 'merge', s: s.slot }); sfx('click');
+        }
+        break;
       case 'KeyX': if (s && s.p === my) { send({ c: 'sell', s: s.slot }); sfx('click'); } break;
       case 'KeyG': if (!e.repeat && s && s.p === my && g.players.length > 1) { send({ c: 'gift', s: s.slot }); sfx('click'); } break;
-      case 'KeyP': if (!e.repeat && ui.requestPause) ui.requestPause(!(g.mode === 'p2p' ? ui.pauseMenuOpen && ui.pauseMenuOpen() : g.paused)); break;
+      case 'KeyP': if (!e.repeat && ui.requestPause) ui.requestPause(!(g.mode === 'p2p' && !g.offline ? ui.pauseMenuOpen && ui.pauseMenuOpen() : g.paused)); break;
       default:
         handled = false;
         if (k === ' ') handled = true;
@@ -19599,7 +20240,8 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
   var netOut = [], netMark = -1; // host: drained events (+ tick markers) waiting for the next snapshot
   var net = {
     role: null, method: null, host: null, join: null, s: null, lobbyDiff: 'normal',
-    statT: 0, takeover: false, raw: false, pack: 'mon', bw: { t0: 0, b0: 0, rate: 0, peak: 0, hist: [] }, unstableShown: false, joinSeq: 0
+    statT: 0, takeover: false, raw: false, pack: 'mon', bw: { t0: 0, b0: 0, rate: 0, peak: 0, hist: [] }, unstableShown: false, joinSeq: 0,
+    gameAt: 0                   // guest: when the current game started (the "불안정" hint before the first snapshot)
   };
 
   function now() { return performance.now(); }
@@ -19681,15 +20323,26 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
   }
 
   // ═══════════════════════════ commands ═══════════════════════════
+  // Guest: one-shot commands still in flight. The guest's view only changes when a snapshot that includes the
+  // command's result is applied (RTT + playout delay later), so a quick second tap on the lucky box / a hunt card
+  // still sees the old view and would only earn the host's refusal (error toast + sfx + shake). Every snapshot acks
+  // the last command the host handled (snap.a); until the applied snapshot covers the first command, repeats are
+  // dropped silently — like solo, where the box vanishes / the hunt cards lock at once. (A summon refusal is kept:
+  // it explains itself and happens in solo too.)
+  var ONE_SHOT = { box: 1, hunt: 1 }, INFLIGHT_MS = 3000, inflight = {};
+  function guestCommand(c) {
+    if (c.c === 'pause') return { ok: false, err: '온라인 협동 중에는 일시정지할 수 없어요.' };
+    var f = ONE_SHOT[c.c] === 1 ? inflight[c.c] : null;
+    if (f && PO.ack < f.n && now() - f.at < INFLIGHT_MS) return { ok: true, pending: true, dup: true };
+    var sent = !!(net.s && net.s.sendCmd(c));
+    if (!sent) { toast('호스트와 연결이 끊겼어요', 'err'); return { ok: false, err: '연결이 끊겼어요' }; }
+    if (ONE_SHOT[c.c] === 1) inflight[c.c] = { n: net.s.cmdN, at: now() };
+    return { ok: true, pending: true };
+  }
   /** UI / Input command hook: the local player's command. Guest → host over the wire. */
   function uiCommand(c) {
     if (!c || typeof c !== 'object') return { ok: false, err: '잘못된 명령이에요.' };
-    if (view && net.role === 'guest') {
-      if (c.c === 'pause') return { ok: false, err: '온라인 협동 중에는 일시정지할 수 없어요.' };
-      var sent = !!(net.s && net.s.sendCmd(c));
-      if (!sent) { toast('호스트와 연결이 끊겼어요', 'err'); return { ok: false, err: '연결이 끊겼어요' }; }
-      return { ok: true, pending: true };
-    }
+    if (view && net.role === 'guest') return guestCommand(c);
     if (!game) return { ok: false, err: '게임이 없어요.' };
     return runCommand(myIdx, c);
   }
@@ -19717,7 +20370,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     endSeen = false; quitting = false;
     acc = 0; netOut = []; netMark = -1; bots = [null, null]; sheetRect = null;
     sentIds[0].clear(); sentIds[1].clear();
-    net.takeover = false; net.unstableShown = false;
+    net.takeover = false; net.unstableShown = false; inflight = {};
     poReset();
     safe(function () { UB.Render.setFocus && UB.Render.setFocus(null, true); }, 'render.setFocus');
     safe(function () { UB.Render.setNet && UB.Render.setNet(null); }, 'render.setNet');
@@ -19751,6 +20404,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     view = UB.Sim.createView();
     myIdx = 1;
     cur = { mode: 'p2p', diff: st && st.diff || 'normal' };
+    net.gameAt = now();
     enterGameScreen(view, 'p2p');
   }
   function onEndEvent(ev) {
@@ -19789,7 +20443,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
       case 'startSolo': startGame('solo', data.diff || 'normal'); break;
       case 'startAI': startGame('ai', data.diff || 'normal'); break;
       case 'pause':
-        if (game && game.mode !== 'p2p') runCommand(myIdx, { c: 'pause', v: !!data.v });
+        if (offline()) runCommand(myIdx, { c: 'pause', v: !!data.v });
         break;
       case 'restart': onRestart(); break;
       case 'quit': onQuit(); break;
@@ -19821,6 +20475,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     quitting = true;
     if (cur.mode === 'p2p') {
       netLeave();
+      lobbyUI(null);                             // the next 친구와 협동 starts fresh (no dead room code / ghost peer)
       toMenu('title');
       return;
     }
@@ -19828,11 +20483,13 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     toMenu('title');
   }
   function onMenu() {                            // result → 메인 (UI already shows the title)
-    if (cur.mode === 'p2p') netLeave();
+    if (cur.mode === 'p2p') { netLeave(); lobbyUI(null); }
     toMenu(null);
   }
 
   // ═══════════════════════════ P2P ═══════════════════════════
+  // netLeave() only closes the link; callers that leave the co-op flow for the title also reset the lobby view model
+  // (lobbyUI(null)) — not inside netLeave, because p2pHost/p2pJoin call it first and keep the lobby's difficulty.
   function netReset() {
     net.role = null; net.method = null; net.host = null; net.join = null; net.s = null; net.takeover = false;
   }
@@ -19931,7 +20588,10 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     if (!game) return;
     net.takeover = true;
     bots[p] = { skill: 0.75 };
+    game.offline = true;                         // nobody left to serve: pause works, a hidden tab pauses like solo
+    stopBg();
     safe(function () { UB.UI.setNet({ ai: true, unstable: false }); UB.Render.setNet({ ai: true, takeover: true }); }, 'net.takeover');
+    if (document.hidden) hiddenPause();
   }
   function hostBackToLobby() {
     var s = net.s;
@@ -19939,7 +20599,12 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     app = 'menu';
     menuDrawUntil = now() + 600;
     safe(function () { UB.UI.show('lobby'); }, 'ui.show.lobby');
-    if (s && s.toLobby()) {
+    if (s && s.state === 'lobby') {
+      // a guest (re)joined the reopened room while this host was still on the result screen: keep it
+      var L = s.lobby, rg = !!L.ready.guest;
+      lobbyUI({ peer: s.peerName, ready: { host: false, guest: rg }, diff: L.diff, rtt: s.rtt || null, error: null,
+                status: rg ? '친구가 준비됐어요! 게임을 시작하세요' : '친구가 들어왔어요! 준비를 기다리는 중…' });
+    } else if (s && s.toLobby()) {
       lobbyUI({ ready: { host: false, guest: false }, status: '한 판 더! 친구의 준비를 기다리는 중…', error: null });
     } else {
       lobbyUI({ peer: null, ready: { host: false, guest: false }, status: '친구를 기다리는 중…', error: null });
@@ -19984,6 +20649,11 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
         lobbyUI({ status: '방장이 대기실로 돌아왔어요. 준비를 눌러 주세요', error: null });
       }
     });
+    s.on('state', function (st, prev) {
+      // the host came back to the lobby while this guest already waits there (it pressed 대기실로 first); in game /
+      // on the result the 'lobby' handler below does it. ('state' fires before 'lobby'.)
+      if (st === 'lobby' && (prev === 'ended' || prev === 'game') && app === 'menu') lobbyUI({ status: '방장이 대기실로 돌아왔어요. 준비를 눌러 주세요', error: null });
+    });
     s.on('start', function (st) { startGuestGame(st); });
     s.on('snap', function (snap, events, info) { poPush(snap, events, info); });   // played back by poFrame()
     s.on('end', function (result) {
@@ -20007,7 +20677,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     if (game) return;                                          // (the view simply stops updating behind the dialog)
     var title = msg && msg.indexOf('버전') >= 0 ? '버전이 달라요' : '호스트와 연결이 끊겼어요';
     var text = (msg && msg !== title ? msg + '. ' : '') + '메인 화면으로 돌아갈게요.';
-    var go = function () { netLeave(); toMenu('title'); };
+    var go = function () { netLeave(); lobbyUI(null); toMenu('title'); };
     if (has('UI', 'alert')) safe(function () { UB.UI.alert(title, text, '메인으로', go); }, 'ui.alert');
     else { toast(title, 'err'); go(); }
   }
@@ -20273,7 +20943,12 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     }
     if (cur.mode !== 'p2p') return;
     if (net.takeover || !s) return;
-    var unstable = net.role === 'guest' && s.snapAge() > 1500;
+    // guest hint, only while the game is live: after 'end' (result screen, the 1.3 s before it) the host sends no
+    // more snapshots on purpose. Before a game's first snapshot the age counts from the game start (snapAge() is
+    // Infinity then). Every other second pushes unstable:false, so the plate badge clears.
+    var live = net.role === 'guest' && app === 'game' && s.state === 'game';
+    var age = s.snaps && s.snaps.cur ? s.snapAge() : now() - net.gameAt;
+    var unstable = live && age > 1500;
     var info = { rtt: s.rtt || null, unstable: unstable, ai: false };
     safe(function () { UB.UI.setNet(info); UB.Render.setNet(info); }, 'net.setNet');
     if (unstable && !net.unstableShown) { net.unstableShown = true; toast('연결이 불안정해요…', 'warn'); }
@@ -20318,7 +20993,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
   var PO = null;
   function poReset() {
     PO = {
-      on: false, nApplied: 0, q: [], pt: 0, a: 0, b: 0, newest: 0, ev: [], evk: [], ei: 0, ghosts: [[], []],
+      on: false, nApplied: 0, q: [], pt: 0, a: 0, b: 0, newest: 0, ev: [], evk: [], ei: 0, ghosts: [[], []], ack: 0,
       iv: 50, jit: 0, gHi: 50, lastAt: 0, endRes: null, delayMs: 100,
       st: { snaps: 0, frames: 0, extrap: 0, starved: 0, jumps: 0, catchups: 0, maxQ: 0, disp: 0, dispErr: 0, dispLate: 0, ghosts: 0 }
     };
@@ -20339,12 +21014,12 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     PO.newest = Math.max(PO.newest, k);
     if (!PO.on) {
       PO.on = true;
-      poApply({ k: k, s: snap, ev: events });
+      poApply({ k: k, s: snap, ev: events, ack: info && info.a || 0 });
       PO.a = PO.b = k;
       PO.pt = k - poTargetTicks();
       return;
     }
-    PO.q.push({ k: k, s: snap, ev: events });
+    PO.q.push({ k: k, s: snap, ev: events, ack: info && info.a || 0 });
     if (PO.q.length > PO.st.maxQ) PO.st.maxQ = PO.q.length;
     if (PO.q.length > PO_MAXQ || document.hidden) poCatchUp();
   }
@@ -20361,6 +21036,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     var first = !V.players.length;
     for (i = 0; i < V.players.length; i++) poDropGhosts(i);
     if (!safe(function () { return UB.Sim.applySnapshot(V, item.s); }, 'sim.applySnapshot')) return;
+    if (item.ack > PO.ack) PO.ack = item.ack;                // the view now shows every command ≤ ack (guestCommand)
     if (first && V.players.length) safe(function () { UB.Render.frame(V, 1, 0); }, 'render.adopt');   // adopt before the first events
     var k = item.k, a = PO.nApplied++ ? PO.b : k, span = Math.max(0, k - a);
     // events first (they need the snapshot's own positions), with their ticks
@@ -20498,7 +21174,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     return { on: PO.on, q: PO.q.length, lagMs: Math.round((PO.newest - PO.pt) / (0.03 * sp)), delayMs: Math.round(PO.delayMs),
              ivMs: Math.round(PO.iv), jitMs: Math.round(PO.jit), gapHiMs: Math.round(PO.gHi), snaps: st.snaps, frames: st.frames,
              extrapPct: st.frames ? +(100 * st.extrap / st.frames).toFixed(2) : 0, starvedPct: st.frames ? +(100 * st.starved / st.frames).toFixed(2) : 0,
-             jumps: st.jumps, catchups: st.catchups, maxQ: st.maxQ, ghosts: st.ghosts,
+             jumps: st.jumps, catchups: st.catchups, maxQ: st.maxQ, ghosts: st.ghosts, ack: PO.ack,
              dispTicks: st.disp ? +(st.dispErr / st.disp).toFixed(2) : 0, dispLatePct: st.disp ? +(100 * st.dispLate / st.disp).toFixed(2) : 0 };
   }
 
@@ -20550,13 +21226,17 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
     tick(dt, true);
   }
 
-  // ── visibility: auto-pause solo/ai; a hidden P2P host keeps simulating on a timer ──
+  // ── visibility: auto-pause offline games; a hidden P2P host that serves a guest keeps simulating on a timer ──
+  /** a local game nobody else depends on: solo / ai, or a P2P host whose guest was replaced by the bot */
+  function offline() { return !!game && (game.mode !== 'p2p' || !!game.offline); }
+  function hiddenPause() {
+    if (offline() && !game.paused && (game.phase === 'playing' || game.phase === 'ready')) runCommand(myIdx, { c: 'pause', v: true });
+  }
+  function stopBg() { if (bgTimer) { clearInterval(bgTimer); bgTimer = 0; } }
   function onVisibility() {
     if (document.hidden) {
-      if (game && game.mode !== 'p2p' && !game.paused && (game.phase === 'playing' || game.phase === 'ready')) {
-        runCommand(myIdx, { c: 'pause', v: true });
-      }
-      if (game && game.mode === 'p2p' && net.role === 'host' && !bgTimer) {
+      hiddenPause();
+      if (game && !offline() && net.role === 'host' && net.s && !net.takeover && !bgTimer) {
         bgLast = now();
         bgTimer = setInterval(function () {                     // background tabs throttle timers to ~1 Hz
           var t = now(), dt = Math.min(1, (t - bgLast) / 1000);
@@ -20567,7 +21247,7 @@ kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-wi
         }, 200);
       }
     } else {
-      if (bgTimer) { clearInterval(bgTimer); bgTimer = 0; }
+      stopBg();
       lastTs = 0;
     }
   }

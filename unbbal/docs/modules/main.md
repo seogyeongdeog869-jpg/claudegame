@@ -12,6 +12,10 @@ boot → menu (title · difficulty · codex · settings · lobby)  ──startSo
                                                                                      result ──메인──▶ menu
 game ──pause menu 나가기──▶ menu (solo/ai: Sim.quit → no result; p2p: leave the session)
 ```
+Leaving the co-op flow for the title (result 메인, pause 나가기, the guest's host-lost dialog) = `netLeave()` (close the
+link / room) **+ `UI.lobby(null)`**, so the next 친구와 협동 starts on a fresh lobby (no dead room code, no peer that
+looks connected). The reset is not inside `netLeave()`: `p2pHost` / `p2pJoin` call it first and keep the lobby's
+difficulty.
 `UB.App = { state(), mode(), myIdx(), game(), isGuest() }` (read-only, always present).
 
 ## Loop (`loop` → `tick`)
@@ -35,8 +39,10 @@ game ──pause menu 나가기──▶ menu (solo/ai: Sim.quit → no result; 
   메인 `menu`; hidden tab suspends the context. All 30 sim event types reach `Audio.onEvent` and route to a sound.
 - Sprites: monster + boss buckets for the current field scale are warmed with `Sprites.warmAsync` during the 3-2-1
   countdown (the renderer warms units on layout).
-- Visibility: hidden tab → solo/ai auto-pause (stays paused with the menu when back). A hidden **P2P host** keeps
-  simulating on a 200 ms timer (browsers throttle it to ~1 Hz; up to 90 steps per tick) so the guest never freezes.
+- Visibility: hidden tab → **offline** games auto-pause (stays paused with the menu when back): solo / ai, and a P2P
+  host game whose guest was replaced by the bot (`game.offline`). A hidden **P2P host that still serves a guest**
+  (`net.s`, no takeover) keeps simulating on a 200 ms timer (browsers throttle it to ~1 Hz; up to 90 steps per tick) so
+  the guest never freezes; when the guest drops while the tab is hidden the timer stops and the run pauses.
 
 ## Modes
 - **solo / ai**: `Sim.create({mode, diff, seed: random, names: [Save name, 'AI 냥이']})`; ai → `bots[1] = {skill: .75}`.
@@ -44,12 +50,30 @@ game ──pause menu 나가기──▶ menu (solo/ai: Sim.quit → no result; 
   model mirrors session events; `lobbyStart` → `session.start()` → `host.setAccepting(false)` (room locked) → game.
   Guest commands → `Sim.command(game, 1, cmd)` (`pause` ignored). Every frame `session.hostFrame(game)`.
   `end` → `session.end(result, game)` (final snapshot + end). Result "대기실로" → `session.toLobby()`.
-  Guest leaves mid-game → `bots[1]` takes over + toast "친구 연결이 끊겨 AI가 대신합니다" + plate badge "AI 대신".
-  Guest leaves in the lobby → room reopened (`setAccepting(true)`; a manual offer is single-use → a new one is made).
+  Guest leaves mid-game → `bots[1]` takes over + toast "친구 연결이 끊겨 AI가 대신합니다" + plate badge "AI 대신", and
+  `game.offline = true`: from then on the game is local like solo — `pause` is accepted (sim + the `pause` action),
+  a hidden tab auto-pauses, no background timer. The UI's ⏸ / `P` / `Esc` and its pause card treat a P2P game as
+  "online" only while `!G.offline` (ui.md), so the host gets the real 일시정지 / 계속하기 card after a takeover.
+  Guest leaves in the lobby / on the result → room reopened (`setAccepting(true)`; a manual offer is single-use → a new
+  one is made back in the lobby). A guest that rejoins the reopened room while the host is still on the result is
+  kept: "대기실로" then shows it (`session.state === 'lobby'` → peer, ready flag, "친구가 들어왔어요!") instead of
+  calling `toLobby()` (which only applies to a session in `game`/`ended`).
 - **P2P guest** (player 1): never simulates. `start` → `Sim.createView()`; each `snap` is queued in the playout buffer
   (below), applied on its clock and its events dispatched at their own ticks with myIdx 1. Commands go through `session.sendCmd`. Host lost (game/result) → one-button dialog
-  `UI.alert('호스트와 연결이 끊겼어요', …, '메인으로')` → title. Host back to lobby → guest follows.
-  `snapAge > 1.5 s` → "연결이 불안정해요" toast + "불안정" badge. Version mismatch → session error text in the lobby.
+  `UI.alert('호스트와 연결이 끊겼어요', …, '메인으로')` → title. Host back to lobby → guest follows (also when the guest
+  pressed 대기실로 first and waits in the lobby: the session's `state` event lobby ← ended/game updates the status to
+  "방장이 대기실로 돌아왔어요. 준비를 눌러 주세요").
+  Connection hint (every 1 s): **only while the game is live** (app `game` and session `game`) a snapshot older than
+  1.5 s → "연결이 불안정해요" toast (once per stall) + "불안정" badge; before a game's first snapshot the age counts from
+  the game start (`snapAge()` is Infinity then). After `end` (the 1.3 s before the result, the result screen) the host
+  sends no snapshots on purpose → no hint, and `{unstable:false}` keeps being pushed so the badge clears.
+  Version mismatch → session error text in the lobby.
+  **In-flight one-shot commands** (`box`, `hunt`): the view only shows a command's result once a snapshot that
+  includes it is applied (RTT + playout delay), so a quick second tap would act on the stale view and earn the host's
+  refusal (error toast + sfx + shake). Every snapshot carries the session ack `a` (last guest command handled); until
+  the *applied* snapshot's ack reaches the first command's number (`session.cmdN`), repeats are dropped silently and
+  return `{ok:true, pending:true, dup:true}` (3 s safety cap). Summon is not guarded: its refusal explains itself and
+  also happens in solo.
 - **Deep link** `?join=CODE` (method `peer`), `?join=CODE&m=local|manual` (manual: the raw offer blob) → lobby + join.
 
 ## Host → guest traffic shaping (`packEvents` / `unpackEvents`)
@@ -117,7 +141,7 @@ Guest numbers (coins, stones, monster count, wave, wave timer ±1 tick) equal th
 ## `?debug=1` → `UB.debug`
 `game() view() app() myIdx() cmd(c, p?) coins(n, p?) stones(n, p?) give(id, n?, p?) wave(n) spawn(type, n, p?)
 win() lose() speed(v) step(n) bot(p, on) net() resetBw() netRaw(bool) netPack('mon'|'unit'|'unit0'|'core') evBytes()
-evCount() errors() render() playout() playoutTrace(on) pt()` — `playout()`: guest buffer stats (lag/delay/jitter ms,
+evCount() errors() render() playout() playoutTrace(on) pt()` — `playout()`: guest buffer stats (command ack of the applied snapshot, lag/delay/jitter ms,
 extrapolated / starved frame %, jumps, catch-ups, ghosts, dispatch timing); `pt()`: playout clock (guest) / tick (host).
 (`UB.Sim.debug` underneath; modifiers work on the local authoritative game only). `?mute=1` starts muted.
 `?lag=L&jitter=J&loss=P` turns on the `local` transport's link simulator (see net.md).
@@ -149,6 +173,11 @@ node unbbal/tests/e2e-all.js [--quick] [--shots=DIR]   # everything below + summ
 node unbbal/tests/e2e-solo.js  [--secs 90]   # 34 checks: real-click solo run, panels, myth, sheet re-fit, pause, hidden tab, result, 다시하기, 나가기
 node unbbal/tests/e2e-ai.js    [--secs 60]   # 31 checks (2 viewports): both fields active, gift, emote, read-only partner panel, win
 node unbbal/tests/e2e-p2p.js   [--only local|manual] [--secs 60]   # lobby, lock, version mismatch, guest commands, bandwidth, hidden host, rematch, both disconnects
+node unbbal/tests/e2e-coop.js                # 23 checks, one browser profile (same nickname), guest ?lag=120&jitter=40: "name 2P",
+                                             #   "불안정" timing (held first snapshots, never on the result), box / hunt double taps, guest
+                                             #   lobby status, guest 메인 + rejoin during the host's result, fresh lobbies after 메인 /
+                                             #   나가기 / host-lost dialog, takeover → pause (sim + the real ⏸ / 계속하기 / P UI: solo
+                                             #   pause card) + hidden auto-pause (also dropped while hidden)
 node unbbal/tests/e2e-peer.js                # PeerJS cloud unreachable → Korean errors, recovery
 node unbbal/tests/e2e-dist.js                # build + file:// + served dist + file:// local P2P
 node unbbal/tests/e2e-shots.js [--only bands|scenes]   # HUD bands on 360×640 / 390×844 / 430×932 / 844×390 / 1280×800 (landscape solo:
@@ -160,7 +189,7 @@ node unbbal/tests/e2e-robust.js [--loops 10] # 17 checks: restart/rematch loops 
 node unbbal/tests/net-smooth.js [--check] [--links "0/0/0,80/30/0,200/60/0.01"]   # guest motion / aim / numbers table
 node unbbal/tests/net-bw.js [--modes unit0,unit,mon,core]                           # KB/s + kill-pop sync per packing
 ```
-`e2e-all.js` runs solo · ai · p2p · peer · audio · robust (`--loops 4` with `--quick`) · net-smooth --check (2 links)
+`e2e-all.js` runs solo · ai · p2p · coop · peer · audio · robust (`--loops 4` with `--quick`) · net-smooth --check (2 links)
 · dist · shots.
 `tests/e2e-lib.js` = shared helpers (server, pages with console-error capture, slot taps / drags, toast recorder).
 

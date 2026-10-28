@@ -876,7 +876,7 @@
     var e = EPOOL.pop() || {};
     e.type = type; e.p = p; e.t0 = now; e.dur = dur; e.done = false;
     e.x = 0; e.y = 0; e.x2 = 0; e.y2 = 0; e.r = 0; e.a = 0; e.b = 0; e.c = 0; e.v = 0; e.u = null; e.s = 0; e.k = null;
-    e.ref = null; e.pts = null; e.seed = (Math.random() * 1e6) | 0; e.fired = false; e.mine = false;
+    e.ref = null; e.pts = null; e.seed = (Math.random() * 1e6) | 0; e.fired = false; e.mine = false; e.big = false;
     EFX.push(e);
     return e;
   }
@@ -912,21 +912,42 @@
   }
 
   // ═══════════════════════════ HELPERS ═══════════════════════════
+  // ── big sprites vs the visible edge ──
+  // The path runs 46 field units inside the island's outer edge, but a boss's art reaches 0.59–0.77 × its sprite size
+  // sideways (UB.Sprites.monsterHalfWidth). On the upright phone board (3 CSS px side margin), in stacked phone co-op
+  // and at the side-by-side co-op clip, the screen / clip edge would cut off its arm, cape or orbiting die. Bosses and
+  // hunt monsters are therefore DRAWN pulled inward just far enough to stay whole (+ EDGE_GAP CSS px). It is
+  // continuous along the path (they cut the corner a little), and everything anchored to the monster uses the same
+  // position: hunt ring, HP / boss bar, hunt timer, reticle, focus lines, projectile / beam targets and homing, hit
+  // sparks, damage numbers, skill FX, death pop and death burst (via RX, monPos, refPos, corpse, onKill).
+  var EDGE_GAP = 2;
+  function isBig(m) { return !!m.boss || m.hunt >= 0; }
+  /** upright u at which a big monster of type t and sprite size sz (field units) is drawn on field L */
+  function edgeU(L, t, sz, u) {
+    if (!L) return u;
+    var Sp = SPR(), hw = (Sp && Sp.monsterHalfWidth ? Sp.monsterHalfWidth(t) : 0.6) * sz + EDGE_GAP / L.s;
+    var c0 = L.clip ? L.clip[0] : 0, c1 = L.clip ? L.clip[0] + L.clip[2] : DW;   // device px (unshaken: L.ox)
+    var lo = (c0 - L.ox) / L.k + hw, hi = (c1 - L.ox) / L.k - hw;
+    if (lo > hi) return (lo + hi) / 2;
+    return u < lo ? lo : (u > hi ? hi : u);
+  }
   var MP = { x: 0, y: 0, s: 30, ok: false, dir: 'r' };
-  /** interpolated position (ground point) of monster id on field p → MP */
+  /** interpolated position (ground point, as drawn) of monster id on field p → MP */
   function monPos(p, id, fx, fy) {
     var st = PS[p], m = st && st.monMap.get(id), x, y;
     if (m) {
       x = m.px + (m.x - m.px) * curAlpha; y = m.py + (m.y - m.py) * curAlpha; MP.s = 2 * (m.size || 16); MP.ok = true; MP.dir = UDIR(p, m.dir || 'r');
     } else { x = fx || 0; y = fy || 0; MP.s = 32; MP.ok = false; MP.dir = 'r'; }
     MP.x = UX(p, x, y); MP.y = UY(p, x, y);                     // upright frame
+    if (m && isBig(m)) MP.x = edgeU(FBP[p], m.t, MP.s, MP.x);
     return MP;
   }
-  /** upright interpolated position of a live monster object on field p → RQ */
+  /** upright interpolated position (as drawn) of a live monster object on field p → RQ */
   var RQ = { x: 0, y: 0 };
   function refPos(p, m) {
     var x = m.px + (m.x - m.px) * curAlpha, y = m.py + (m.y - m.py) * curAlpha;
     RQ.x = UX(p, x, y); RQ.y = UY(p, x, y);
+    if (isBig(m)) RQ.x = edgeU(FBP[p], m.t, 2 * (m.size || 16), RQ.x);
     return RQ;
   }
   function isMine(p) { return p === viewOpt.myIdx || layoutMode === 'solo'; }
@@ -1142,7 +1163,17 @@
     var m = monPos(p, ev.m, ev.x, ev.y), def = UNITS[ev.u];
     var style = ev.cr ? 'c' : (def && def.dmg === 'magic' ? 'm' : (def && def.dmg === 'true' ? 't' : 'w'));
     var sc = ev.cr ? 1.38 : (def && def.r >= 4 ? 1.1 : (def && def.r === 3 ? 1.04 : 0.94));
-    X().number(p, m.x + rnd(-6, 6), m.y - m.s * 0.78 - 4, ev.d, style, sc, ev.m, false, ev.cr);
+    var ny = m.y - m.s * 0.78 - 4, mo = st.monMap.get(ev.m);
+    if (mo && mo.boss) ny = bossNumY(FBP[p], m.y, m.s, ny);
+    X().number(p, m.x + rnd(-6, 6), ny, ev.d, style, sc, ev.m, false, ev.cr);
+  }
+  /** a boss's damage numbers start above its name + HP bar (same geometry as drawBossBar), not on them — unless the
+   *  bar sits below the boss (top lane) */
+  function bossNumY(L, y, sz, ny) {
+    var k = L.k, top = y - sz * 0.72 - 18;
+    if (top < L.g.vy0 + 30) return ny;
+    var bh = Math.max(9 * dpr, 12 * k), np = Math.max(12 * dpr, 15 * k), hPx = (11.5 + 6 * clamp((L.s - 0.45) / 0.8, 0, 1)) * dpr;
+    return Math.min(ny, top - (bh + np * 1.1 + hPx * 0.6) / k);
   }
 
   // ── kills / corpses ──
@@ -1162,7 +1193,7 @@
     if (!st || !FBP[p]) return;
     var mo = st.monMap.get(ev.m), e = efx(E_CORPSE, p, (popAt - now) + 0.2);
     if (!e) return;
-    e.u = ev.mt; e.a = popAt; e.ref = mo || null;
+    e.u = ev.mt; e.a = popAt; e.ref = mo || null; e.big = mo ? isBig(mo) : (!!ev.boss || ev.hunt >= 0);
     if (mo) { e.x = UX(p, mo.x, mo.y); e.y = UY(p, mo.x, mo.y); e.s = 2 * (mo.size || 16); e.k = UDIR(p, mo.dir || 'r'); e.v = mo.fx || 0; e.b = mo.id; }
     else { e.x = UX(p, ev.x, ev.y); e.y = UY(p, ev.x, ev.y); e.s = 2 * ((MONS[ev.mt] && MONS[ev.mt].size) || 16); e.k = 'r'; e.b = ev.m; }
   }
@@ -1172,6 +1203,7 @@
     if (!deferred) corpse(ev, now);
     var mo = st.monMap.get(ev.m), sx0 = mo ? mo.x : ev.x, sy0 = mo ? mo.y : ev.y, x = UX(p, sx0, sy0), y = UY(p, sx0, sy0);
     var S2 = 2 * ((MONS[ev.mt] && MONS[ev.mt].size) || 16), cy = y - S2 * 0.3;
+    if (ev.boss || ev.hunt >= 0) x = edgeU(FBP[p], ev.mt, S2, x);
     var F = X();
     if (ev.boss) { bossDeath(p, x, cy, S2, ev); return; }
     var big = ev.hunt >= 0;
@@ -1923,7 +1955,7 @@
     var nMinY = L.g.vy0 + 4 + hPx * 0.55 / L.k;            // numbers never rise above the island (name plate)
     if (!DBG.noFloat) F.drawFloaters(ctx, p, L.k, L.dx, L.dy, hPx, L.dy + nMinY * L.k);
     // number footprint + spawn budget for the next events: ~1 new number per 120 CSS px of field width per 0.15 s
-    F.setFieldMetrics(p, hPx / L.k, clamp(Math.round(L.g.uw * L.s / 120), 3, 7), nMinY);
+    F.setFieldMetrics(p, hPx / L.k, clamp(Math.round(L.g.uw * L.s / 120), 3, 7), nMinY, L.g.vx0 + 6, L.g.vx1 - 6);
     if (st.tsI > 0.01) drawTimeStopClock(L, st);
     if (clipped) { ctx.restore(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
     pmark('floaters');
@@ -2106,7 +2138,8 @@
     for (var o = 0; o < n; o++) {
       i = ORDER[o];
       var mm = mons[i], sz = 2 * (mm.size || 16), rx = RX[i], ry = RY[i];
-      var special = mm.boss || mm.hunt >= 0;
+      var special = isBig(mm);
+      if (special) rx = RX[i] = edgeU(L, mm.t, sz, rx);       // RX is reused by drawBars (bars, timer, reticle)
       if (mm.hunt >= 0) drawHuntRing(L, mm, rx, ry, sz, hunt);
       var ft = st.flash.get(mm.id);
       MO.flash = ft !== undefined ? clamp(1 - (now - ft) / (special ? 0.1 : flashDur), 0, 1) * (mm.boss ? 0.55 : 1) : 0;
@@ -2122,6 +2155,7 @@
       if (e.type !== E_CORPSE || e.p !== L.p) continue;
       var cx = e.x, cy = e.y, s2 = e.s;
       if (e.ref) { cx = UX(e.p, e.ref.x, e.ref.y); cy = UY(e.p, e.ref.x, e.ref.y); }
+      if (e.big) cx = edgeU(L, e.u, s2, cx);
       var pu = now < e.a ? 0 : (now - e.a) / 0.2;
       if (pu > 1) continue;
       var sq = 1 + 0.5 * pu, sx = sq, sy = 1 / sq;

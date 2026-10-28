@@ -2,7 +2,9 @@
  * Canvas pointer input (mouse + touch + pen, pointer capture): tap = select / deselect, drag a unit (8 px threshold)
  * onto another own slot = 'move' (UB.Render.setDrag ghost), long-press = select, tap partner slot = read-only panel,
  * tap lucky box = {c:'box'}. Keyboard shortcuts (DESIGN §6.4): Space/S 소환, Q 도박, W 강화, E 신화, R 사냥,
- * F or 1/2/3 배속, M 합성, X 판매, G 선물, P 일시정지 (Esc is handled by UB.UI.back()). */
+ * F or 1/2/3 배속, M 합성, X 판매, G 선물, P 일시정지 (Esc is handled by UB.UI.back()). No key acts behind a confirm
+ * dialog; behind the pause menu only P. A move / M merge tells UB.UI first (expectMove / expectMerge) so the unit panel
+ * follows the unit — also on a P2P guest, whose board only changes when the host's snapshot arrives. */
 (function (UB) {
   'use strict';
   if (typeof window === 'undefined' || typeof document === 'undefined') {
@@ -113,14 +115,18 @@
       setDrag(null);
       var to = d.over, from = d.hit.slot;
       if (to >= 0 && to !== from && inGame()) {
-        send({ c: 'move', from: from, to: to });
+        // the unit panel follows the moved unit: UB.UI handles it from the sim's 'move' event (synchronous on the
+        // host, later on a P2P guest — re-selecting from the guest's stale board here picked the wrong unit)
+        var ui = UB.UI;
+        if (ui && ui.expectMove) { try { ui.expectMove(from, to); } catch (err) { rep(err, 'input.expectMove'); } }
+        var res = send({ c: 'move', from: from, to: to });
         sfx('drop');
-        var s = curSel();
-        var g = game(), my = me();
-        // keep the panel on the unit that moved
-        if (s && s.p === my && s.slot === from) {
-          var t = g && g.players[my] && g.players[my].slots[to];
-          select(t && t.u ? { p: my, slot: to } : null);
+        if (!ui || !ui.expectMove) {                         // standalone (no UB.UI): keep the fallback selection
+          var s = curSel(), g = game(), my = me();
+          if (s && s.p === my && s.slot === from && !(res && res.pending)) {
+            var t = g && g.players[my] && g.players[my].slots[to];
+            select(t && t.u ? { p: my, slot: to } : null);
+          }
         }
       }
       return;
@@ -180,12 +186,18 @@
     var g = game(), my = me(), code = e.code || '', k = (e.key || '').toLowerCase();
     var s = curSel(), handled = true;
     var ui = UB.UI || {};
+    // nothing acts behind a confirm dialog (Esc / its buttons answer it), and behind the pause menu only P works
+    try {
+      if (ui.modalOpen && ui.modalOpen()) { if (code === 'Space' || k === ' ') e.preventDefault(); return; }
+      if (ui.pauseMenuOpen && ui.pauseMenuOpen() && code !== 'KeyP') { if (code === 'Space' || k === ' ') e.preventDefault(); return; }
+    } catch (err) { rep(err, 'input.onKey'); }
     switch (code) {
       case 'Space': case 'KeyS': {
         var t = performance.now();
         if (t - lastKeySummon < SUMMON_KEY_GAP) break;
         lastKeySummon = t;
-        if (ui.summon) ui.summon(); else send({ c: 'summon' });
+        // a held key repeats only while summons can land; the first press alone explains a refusal (err toast)
+        if (ui.summon) ui.summon(e.repeat); else if (!e.repeat) send({ c: 'summon' });
         break;
       }
       case 'KeyQ': if (!e.repeat && ui.togglePanel) ui.togglePanel('gamble'); break;
@@ -196,10 +208,15 @@
       case 'Digit1': case 'Numpad1': if (!e.repeat) { send({ c: 'speed', v: 1 }); sfx('toggle'); } break;
       case 'Digit2': case 'Numpad2': if (!e.repeat) { send({ c: 'speed', v: 2 }); sfx('toggle'); } break;
       case 'Digit3': case 'Numpad3': if (!e.repeat) { send({ c: 'speed', v: 3 }); sfx('toggle'); } break;
-      case 'KeyM': if (!e.repeat && s && s.p === my) { send({ c: 'merge', s: s.slot }); sfx('click'); } break;
+      case 'KeyM':
+        if (!e.repeat && s && s.p === my) {
+          if (ui.expectMerge) ui.expectMerge(s.slot);          // the panel follows to the merge result
+          send({ c: 'merge', s: s.slot }); sfx('click');
+        }
+        break;
       case 'KeyX': if (s && s.p === my) { send({ c: 'sell', s: s.slot }); sfx('click'); } break;
       case 'KeyG': if (!e.repeat && s && s.p === my && g.players.length > 1) { send({ c: 'gift', s: s.slot }); sfx('click'); } break;
-      case 'KeyP': if (!e.repeat && ui.requestPause) ui.requestPause(!(g.mode === 'p2p' ? ui.pauseMenuOpen && ui.pauseMenuOpen() : g.paused)); break;
+      case 'KeyP': if (!e.repeat && ui.requestPause) ui.requestPause(!(g.mode === 'p2p' && !g.offline ? ui.pauseMenuOpen && ui.pauseMenuOpen() : g.paused)); break;
       default:
         handled = false;
         if (k === ' ') handled = true;

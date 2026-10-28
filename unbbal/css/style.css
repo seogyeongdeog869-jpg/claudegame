@@ -31,6 +31,9 @@ body {
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
   touch-action: manipulation; -webkit-font-smoothing: antialiased;
+  /* Korean line breaking: wrap at spaces (어절), never inside a word ("주사|위신", "기절시켜|요.");
+     a single over-long word may still break so nothing overflows */
+  word-break: keep-all; overflow-wrap: break-word;
 }
 #app {
   position: fixed; inset: 0; overflow: hidden; overflow: clip;
@@ -100,6 +103,8 @@ img { -webkit-user-drag: none; user-select: none; }
 }
 .hbtn svg { width: 24px; height: 24px; }
 .hbtn:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(20, 8, 48, .95), 0 3px 6px rgba(0, 0, 0, .35), inset 0 2px 0 rgba(255, 255, 255, .3); }
+.hbtn[disabled] { cursor: default; filter: saturate(.4) brightness(.75); }
+.hbtn[disabled]:active { transform: none; }
 
 /* glass card */
 .glass, .card {
@@ -137,6 +142,8 @@ img { -webkit-user-drag: none; user-select: none; }
 .stat-grid b { display: block; font-family: var(--ft); font-size: 18px; line-height: 1.2; white-space: nowrap; font-weight: 400; }
 .stat-grid b small { font-size: 11px; opacity: .75; margin-left: 1px; }
 .stat-grid b i.up { font-style: normal; font-family: var(--fb); font-size: 11px; color: #7dff9a; margin-left: 3px; vertical-align: 2px; }
+.stat-grid b i.up.blk { display: block; margin: 0; vertical-align: 0; line-height: 1.05; }
+.stat-grid b { overflow: hidden; text-overflow: ellipsis; }
 .stat-grid .dps { background: linear-gradient(180deg, rgba(255, 216, 74, .22), rgba(255, 154, 31, .12)); border-color: rgba(255, 216, 74, .45); }
 .stat-grid .dps b { color: var(--gold); }
 
@@ -256,12 +263,14 @@ img { -webkit-user-drag: none; user-select: none; }
 .df-name { font-family: var(--ft); font-weight: 400; font-size: 24px; line-height: 1; color: #fff; text-shadow: 0 2px 0 var(--ink); }
 .df-desc { font-size: 13px; color: var(--dim); line-height: 1.3; }
 .df-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
-.df-chips i { font-style: normal; font-size: 11.5px; padding: 2px 7px; border-radius: 8px; background: rgba(0, 0, 0, .28); color: #fff; border: 1px solid rgba(255, 255, 255, .12); }
+.df-chips i { font-style: normal; font-size: 11.5px; white-space: nowrap; padding: 2px 7px; border-radius: 8px; background: rgba(0, 0, 0, .28); color: #fff; border: 1px solid rgba(255, 255, 255, .12); }
 .df-best { flex: none; display: flex; flex-direction: column; align-items: center; min-width: 58px; text-align: center; }
 .df-best small { font-size: 11px; color: var(--dim2); }
 .df-best b { font-family: var(--ft); font-weight: 400; font-size: 22px; color: var(--gold); text-shadow: 0 2px 0 var(--ink); line-height: 1.05; }
-.df-rec { font-style: normal; font-family: var(--ft); font-size: 12.5px; line-height: 1.15; padding: 4px 8px; border-radius: 10px; color: var(--ink);
-  background: linear-gradient(180deg, #b6ffc4, #4fd36b); border: 2px solid var(--ink); box-shadow: 0 3px 0 var(--ink); rotate: 4deg; animation: badgeBounce 1.6s ease-in-out infinite; }
+.df-rec { font-style: normal; font-family: var(--ft); font-size: 12.5px; line-height: 1.15; padding: 4px 9px; border-radius: 10px; color: var(--ink); white-space: nowrap;
+  background: linear-gradient(180deg, #b6ffc4, #4fd36b); border: 2px solid var(--ink); box-shadow: 0 3px 0 var(--ink); rotate: 3deg; animation: badgeBounce 1.6s ease-in-out infinite; }
+/* the 추천 badge sits on the card's top edge (left of the ✓), so the description / chips keep the card's full width */
+.df-best.rec { position: absolute; right: 30px; top: -12px; min-width: 0; z-index: 1; pointer-events: none; }
 .df-clear { display: flex; flex-direction: column; align-items: center; font-style: normal; font-family: var(--ft); font-size: 14px; color: var(--gold); text-shadow: 0 2px 0 var(--ink); }
 .df-check { position: absolute; right: -6px; top: -8px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--dc); color: var(--ink);
   border: 2.5px solid var(--ink); transform: scale(0); transition: transform .3s var(--spring); }
@@ -897,7 +906,8 @@ img { -webkit-user-drag: none; user-select: none; }
 .un-ro { margin: 10px 0 0; text-align: center; font-size: 13px; color: #bff2ff; padding: 8px; border-radius: 12px; background: rgba(62, 197, 255, .12); }
 
 /* banners */
-.banners { position: absolute; left: var(--bn-left, 0px); right: var(--bn-right, 0px); top: var(--bn-top, var(--res-top, 110px)); bottom: var(--bn-bot, var(--res-bot, 100px)); transition: top .3s, bottom .3s, left .3s, right .3s; z-index: 15; pointer-events: none; display: grid; place-items: center; overflow: hidden; }
+.banners { position: absolute; left: var(--bn-left, 0px); right: max(var(--bn-right, 0px), var(--dock-w, 0px)); top: var(--bn-top, var(--res-top, 110px)); bottom: var(--bn-bot, var(--res-bot, 100px)); transition: top .3s, bottom .3s, left .3s, right .3s; z-index: 15; pointer-events: none; display: grid; place-items: center; overflow: hidden;
+  container-type: inline-size; word-break: keep-all; }
 .bn { grid-area: 1 / 1; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; animation: bnIn .5s var(--spring) both; }
 .bn.out { animation: bnOut .26s ease-in both; }
 @keyframes bnIn { 0% { opacity: 0; transform: scale(.4); } 100% { opacity: 1; transform: none; } }
@@ -929,7 +939,8 @@ img { -webkit-user-drag: none; user-select: none; }
 .bn-warn { display: inline-flex; align-items: center; gap: 6px; }
 .bn-warn svg { width: 22px; height: 22px; }
 .bn-warn b { font-family: var(--ft); font-weight: 400; font-size: 20px; letter-spacing: .16em; color: #ffd84a; text-shadow: 0 2px 0 var(--ink); }
-.bn-boss .bn-big { font-size: 40px; text-shadow: 0 4px 0 var(--ink), 0 0 18px rgba(255, 120, 140, .9); }
+/* the boss name scales with the free banner width (a side card narrows it) and wraps between words at worst */
+.bn-boss .bn-big { font-size: clamp(24px, 8.5cqw, 40px); text-shadow: 0 4px 0 var(--ink), 0 0 18px rgba(255, 120, 140, .9); }
 .bn-boss .bn-sub { color: #ffe1e6; font-size: 14px; }
 .bn-rays { position: absolute; left: 50%; top: 50%; width: 460px; height: 460px; margin: -230px 0 0 -230px; border-radius: 50%;
   background: repeating-conic-gradient(rgba(255, 216, 74, .4) 0 10deg, transparent 10deg 22deg); -webkit-mask: radial-gradient(circle, #000 20%, transparent 66%); mask: radial-gradient(circle, #000 20%, transparent 66%);
@@ -981,8 +992,11 @@ img { -webkit-user-drag: none; user-select: none; }
 @keyframes sparkFly { 0% { transform: translate(0, 0) scale(0); opacity: 1; } 60% { opacity: 1; } 100% { transform: translate(var(--dx), var(--dy)) scale(var(--sc)) rotate(120deg); opacity: 0; } }
 
 /* toasts */
-.toasts { position: absolute; left: 50%; top: calc(var(--bn-top, var(--res-top, 110px)) + 6px); transition: top .3s; transform: translateX(-50%); z-index: 40; display: flex; flex-direction: column; align-items: center; gap: 6px;
-  width: max-content; max-width: calc(100vw - 24px); pointer-events: none; }
+/* toasts centre in the band a side card / side dock leaves free (like the banners) */
+.toasts { --tl: var(--bn-left, 0px); --tr: max(var(--bn-right, 0px), var(--dock-w, 0px));
+  position: absolute; left: calc((var(--tl) + 100% - var(--tr)) / 2); top: calc(var(--bn-top, var(--res-top, 110px)) + 6px); transition: top .3s, left .3s; transform: translateX(-50%); z-index: 40;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  width: max-content; max-width: calc(100% - var(--tl) - var(--tr) - 24px); pointer-events: none; }
 .menu-toasts { top: calc(var(--sat) + 70px); z-index: 120; position: absolute; }
 .toast { display: flex; align-items: center; gap: 8px; min-height: 40px; max-width: 100%; padding: 6px 14px 6px 8px; border-radius: 20px; font-size: 15px; line-height: 1.25;
   background: linear-gradient(180deg, rgba(50, 28, 108, .96), rgba(28, 14, 66, .96)); border: 2px solid rgba(27, 16, 48, .9);
@@ -1002,16 +1016,26 @@ img { -webkit-user-drag: none; user-select: none; }
 .t-gift { background: linear-gradient(180deg, rgba(220, 70, 140, .96), rgba(140, 30, 90, .96)); }
 .t-warn { background: linear-gradient(180deg, rgba(220, 120, 20, .96), rgba(150, 70, 10, .96)); }
 .t-emote { background: linear-gradient(180deg, #ffffff, #e6dcff); color: var(--ink); font-family: var(--ft); font-size: 16px; }
+/* portrait phones: slim toasts (max 2, ui.js) so the stack stays on the board's top edge / path, off the slot rows */
+@media (max-width: 520px) and (orientation: portrait) {
+  .gl .toasts { gap: 4px; }
+  .gl .toast { min-height: 32px; padding: 3px 12px 3px 6px; gap: 6px; font-size: 13.5px; border-radius: 16px; }
+  .gl .t-ico { width: 22px; height: 22px; } .gl .t-ico svg, .gl .t-ico .ico { width: 20px; height: 20px; }
+  .gl .t-por { width: 24px; height: 24px; }
+  .gl .t-emote { font-size: 14.5px; }
+}
 
 /* overlays (pause) */
 .overlay { position: absolute; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 20px; pointer-events: auto;
-  background: rgba(10, 4, 28, .62); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); animation: fadeIn .25s ease both; }
+  background: rgba(10, 4, 28, .74); animation: fadeIn .25s ease both; }   /* no backdrop blur: on software-composited
+     desktops a full-screen blur over the (still drawn) canvas halved the frame rate while paused */
 @keyframes fadeIn { from { opacity: 0; } }
 .ov-card { width: 100%; max-width: 340px; display: flex; flex-direction: column; gap: 11px; padding: 22px 18px 18px; text-align: center; }
 .ov-card.pop, .md-card.pop, .cxd-card.pop { animation: popIn .42s var(--spring) both; }
 .ov-ico { display: grid; place-items: center; width: 70px; height: 70px; margin: -52px auto 0; border-radius: 22px; background: linear-gradient(180deg, #8f6aff, #5631c0); border: 3px solid var(--ink); box-shadow: 0 5px 0 var(--ink); }
 .ov-title { margin: 2px 0 0; font-family: var(--ft); font-weight: 400; font-size: 30px; text-shadow: 0 3px 0 var(--ink); }
 .ov-sub { margin: -4px 0 4px; font-size: 13.5px; color: var(--dim); }
+.ov-sub .ov-note { display: block; margin-top: 3px; font-size: 12.5px; opacity: .85; }
 .ov-row { display: flex; gap: 10px; } .ov-row .btn { flex: 1; }
 .ov-card .btn { width: 100%; }
 
@@ -1071,9 +1095,13 @@ img { -webkit-user-drag: none; user-select: none; }
 .rs-team span { flex: 1; display: flex; align-items: center; gap: 5px; text-align: left; color: #fff; }
 .rs-team svg { width: 18px; height: 18px; }
 .rs-team b { font-weight: 400; }
+.rs-col { display: contents; }
 .rs-btns { display: flex; gap: 10px; margin-top: 14px; }
 .rs-btns .btn { flex: 1; }
 .rs-btns .btn-glass { flex: 0 0 96px; }
+/* a long card (co-op MVP + tips on short phones): 다시하기 / 메인 stay reachable at the bottom of the scroll area */
+.rs-btns { position: sticky; bottom: calc(var(--sab) * -1 - 8px); z-index: 3; margin-left: -16px; margin-right: -16px; padding: 10px 16px 8px;
+  background: linear-gradient(180deg, rgba(34, 16, 78, 0), #22104e 26%); border-radius: 0 0 26px 26px; }
 .rs-fx { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
 .rs-fx i { position: absolute; top: -20px; width: 9px; height: 14px; border-radius: 2px; background: var(--c); opacity: 0; animation: confetti linear infinite; }
 .scr-result.lose .rs-fx i { width: 2px; height: 22px; border-radius: 1px; opacity: 0; animation-name: rain; }
@@ -1083,14 +1111,38 @@ img { -webkit-user-drag: none; user-select: none; }
 @keyframes breathe { 50% { transform: scale(.92); opacity: .6; } }
 
 /* ───────────────────────────── responsive ───────────────────────────── */
+/* ~390 px phones: a boss name ("운명의 주사위신") needs the room of the "/60" — the wave panel already says BOSS N */
+@media (max-width: 420px) {
+  .hud-wave.boss .hw-f { display: none; }
+  .hud-wave.boss .hw-name { font-size: 13px; letter-spacing: -.02em; }
+}
 @media (max-width: 374px) {
   .dk > span { font-size: 12px; }
   .ds-label { font-size: 23px; }
   .pill > b, .hm-txt b { font-size: 17px; }
   .hw-name { display: none; }
+  .hw-sec { margin-left: auto; }               /* no name in between: keep the timer at the right end ("BOSS 20 · 55", not "20 55") */
   .gc-chance b { font-size: 26px; }
   .up-btn { width: 82px; }
   .lb-code > i { width: 46px; height: 58px; font-size: 34px; }
+}
+/* short portrait phones (360×640): the result card fits without scrolling — stats in one row, a smaller emblem — so
+   the sticky 메인 / 다시하기 bar never sits on the MVP card */
+@media (max-height: 700px) and (orientation: portrait) {
+  .rs-emb { width: 92px; height: 92px; margin-top: -46px; border-radius: 28px; }
+  .rs-emb .ico { width: 68px; height: 68px; }
+  .rs-title { font-size: 44px; margin-top: 6px; }
+  .rs-reason { font-size: 13.5px; }
+  .rs-best { margin-top: 7px; font-size: 16px; }
+  .rs-diff { margin: 8px 0 7px; }
+  .rs-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+  .rs-stats > div { padding: 6px 2px 5px; border-radius: 12px; }
+  .rs-stats span { font-size: 11px; white-space: nowrap; letter-spacing: -.03em; }
+  .rs-stats span .ico { display: none; }
+  .rs-stats b { font-size: 21px; }
+  .rs-stats b small { font-size: 12px; }
+  .rs-mvp-por .por { width: 62px; height: 62px; }
+  .rs-btns { margin-top: 10px; }
 }
 /* compact sheets: short screens (≤ 700 px) or a capped sheet over a tall board (class set by placeSheet) */
 .sheet.compact .gb-window { height: 58px; }
@@ -1199,6 +1251,8 @@ img { -webkit-user-drag: none; user-select: none; }
   .gl:not(.coop) .dk-myth, .gl:not(.coop) .dk-hunt { order: 1; }
   .gl:not(.coop) .dk-hunt .ring { width: 32px; height: 32px; margin: -16px 0 0 -16px; -webkit-mask: radial-gradient(circle, transparent 13.5px, #000 14px); mask: radial-gradient(circle, transparent 13.5px, #000 14px); }
   .gl.dock-side .sheet.side:not(.left) { right: calc(var(--dock-w, 140px) + var(--sar)); }
+  /* the drawer next to the side dock always leaves ≥ 200 px of field (568×320: 204 px card, 667×375: 240 px) */
+  .gl.dock-side .sheet.side { width: min(300px, 36vw, calc(100vw - var(--dock-w, 140px) - 200px)); }
   .gl.dock-side .sheet.side { transform: translateX(calc(100% + var(--dock-w, 140px) + 30px)); }
   .gl.dock-side .sheet.side.open { transform: none; }
 
@@ -1237,6 +1291,41 @@ img { -webkit-user-drag: none; user-select: none; }
 }
 /* the narrow side card: let the 천장 line wrap instead of clipping */
 .sheet.side .gc-pity > span { white-space: normal; line-height: 1.1; text-align: center; }
+/* side cards under 280 px (.narrow, set by placeSheet — 568–667 px wide landscape phones): the action button of each
+   row gets its own full-width line so names, ingredients, rewards and levels keep the whole card width */
+.sheet.narrow .sh-sub { display: none; }
+.sheet.narrow .sh-head { gap: 6px; padding-left: 11px; }
+.sheet.narrow .sh-title { flex: 1; min-width: 0; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sheet.narrow .sh-body { padding: 0 8px 4px; }
+.sheet.narrow .my-row, .sheet.narrow .hn-row, .sheet.narrow .up-row { flex-wrap: wrap; row-gap: 5px; column-gap: 7px; }
+.sheet.narrow .my-btn, .sheet.narrow .hn-btn, .sheet.narrow .up-btn { order: 9; flex: 1 0 100%; width: auto; height: 34px; font-size: 16px; }
+.sheet.narrow .my-por .por, .sheet.narrow .my-por .por-fb { width: 40px; height: 40px; }
+.sheet.narrow .my-name { gap: 4px; margin-bottom: 3px; }
+.sheet.narrow .my-name b { font-size: 15px; }
+.sheet.narrow .my-ings { gap: 3px; }
+.sheet.narrow .my-ing { flex: 1 1 0; min-width: 0; max-width: 34px; }
+.sheet.narrow .my-ing .por, .sheet.narrow .my-ing .por-fb { width: 100%; height: auto; aspect-ratio: 1; }
+.sheet.narrow .my-ing .ok { width: 15px; height: 15px; right: -3px; bottom: -3px; }
+.sheet.narrow .up-ico { width: 32px; height: 32px; border-radius: 11px; }
+.sheet.narrow .up-ico svg { width: 26px; height: 26px; } .sheet.narrow .up-ico .ico { width: 22px; height: 22px; }
+.sheet.narrow .up-name b { font-size: 13.5px; }
+.sheet.narrow .up-eff { font-size: 12.5px; }
+.sheet.narrow .hn-por .por, .sheet.narrow .hn-por .por-fb { width: 40px; height: 40px; }
+.sheet.narrow .hn-info b { font-size: 15px; white-space: nowrap; }
+.sheet.narrow .hn-info small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sheet.narrow .hn-rew { font-size: 13.5px; gap: 6px; }
+.sheet.narrow .gb-cards { gap: 5px; }
+.sheet.narrow .gc-name { font-size: 12.5px; }
+.sheet.narrow .gc-chance b { font-size: 20px; }
+.sheet.narrow .gc-cost { padding: 2px 8px 2px 4px; }
+.sheet.narrow .un-top { gap: 7px; padding-right: 28px; }
+.sheet.narrow .un-por .por, .sheet.narrow .un-por .por-fb { width: 44px; height: 44px; border-radius: 11px; }
+.sheet.narrow .un-name { flex-wrap: wrap; row-gap: 0; }
+.sheet.narrow .un-name b { font-size: 16.5px; white-space: normal; word-break: keep-all; }
+.sheet.narrow .un-desc { font-size: 11.5px; }
+.sheet.narrow .un-stats { grid-template-columns: 1fr 1fr; }
+.sheet.narrow .un-btns.three { grid-template-columns: 1fr 1fr; }
+.sheet.narrow .un-btns.three .un-b:last-child { grid-column: 1 / -1; }
 .gl.coop .ds-hint { font-size: 10.5px; padding: 1px 6px; }
 
 /* short landscape phones: two-column title */
@@ -1255,22 +1344,80 @@ img { -webkit-user-drag: none; user-select: none; }
   .scr-foot .btn.big { height: 50px; font-size: 21px; }
   .df-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .df-desc { display: none; }
-  .rs-wrap { padding-top: calc(var(--sat) + 60px); }
+  /* lobby in two columns: the room code (or the manual codes) | status, players + difficulty — who joined and the
+     difficulty stay on screen without scrolling */
+  .scr-body > .lb-wrap { max-width: 820px; gap: 8px; }
+  .lb-mdesc { min-height: 0; font-size: 12.5px; }
+  .lb-choose { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
+  /* the last row takes the slack of the tall left card, so status / error / party stay packed at the top */
+  .lb-room { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; column-gap: 12px; row-gap: 8px; align-items: start; }
+  .lb-room > .lb-codecard, .lb-room > .lb-blobcard { grid-column: 1; grid-row: 1 / span 4; }
+  .lb-room > .lb-status { grid-column: 1 / -1; grid-row: 1; min-height: 22px; font-size: 14px; }
+  .lb-room > .lb-error { grid-column: 1 / -1; grid-row: 2; }
+  .lb-room > .lb-party { grid-column: 1 / -1; grid-row: 3; }
+  /* … in the right column only while a code card is on the left (a failed join shows no code: full width) */
+  .lb-room:has(> .lb-codecard:not(.hide), > .lb-blobcard:not(.hide)) > :is(.lb-status, .lb-error, .lb-party) { grid-column: 2; }
+  .lb-codecard { padding: 10px 12px 12px; gap: 9px; }
+  .lb-code { min-height: 56px; }
+  .lb-code > i { width: 46px; height: 56px; font-size: 33px; }
+  .lb-party { padding: 10px 12px; gap: 6px; }
+  .lb-tabs .seg-b { height: 34px; font-size: 15px; }
+  .lb-wrap:has(> .lb-room:not(.hide)) > .lb-mdesc { display: none; }      /* in the room the method blurb is noise */
+  /* player cards as rows: avatar | name over tag + ready */
+  .lb-pl { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; row-gap: 1px; align-items: center; justify-items: start; padding: 6px 9px; }
+  .lb-pl .lp-av { grid-row: 1 / span 2; }
+  .lb-pl b { grid-column: 2; grid-row: 1; font-size: 15px; }
+  .lb-pl em { grid-column: 2; grid-row: 2; }
+  .lb-pl .lp-ready { grid-column: 2; grid-row: 2; justify-self: end; min-height: 0; }
+  .lp-av { width: 34px; height: 34px; } .lp-av svg { width: 20px; height: 20px; }
+  .lb-vs .ico { width: 22px; height: 22px; }
+  .chip-b { height: 32px; font-size: 14px; }
+  .blob-in, .blob-out { height: 64px; padding: 6px 9px; }
+  .rs-wrap { padding-top: calc(var(--sat) + 48px); padding-bottom: calc(var(--sab) + 12px); }
+  /* the result card in two columns (header + stats | chips, MVP, buttons): 다시하기 / 메인 without scrolling */
+  .rs-card { max-width: 780px; display: flex; align-items: stretch; gap: 16px; padding: 0 14px 12px; }
+  .rs-col { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; }
+  .rs-cb { justify-content: center; padding-top: 14px; }
+  .rs-emb { width: 84px; height: 84px; margin-top: -42px; border-radius: 26px; }
+  .rs-emb .ico { width: 64px; height: 64px; }
+  .rs-title { font-size: 40px; margin-top: 6px; }
+  .rs-reason { margin-top: 4px; font-size: 13.5px; }
+  .rs-best { margin-top: 6px; align-self: center; }
+  .rs-diff { margin: 8px 0 8px; }
+  .rs-stats { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .rs-stats > div { padding: 6px 4px; }
+  .rs-stats span { font-size: 11px; gap: 2px; } .rs-stats span .ico { width: 15px; height: 15px; }
+  .rs-stats b { font-size: 22px; }
+  .rs-chips { margin-top: 0; }
+  .rs-mvp-por .por { width: 60px; height: 60px; }
+  .rs-cb .rs-btns { margin-top: auto; padding: 10px 0 0; margin-left: 0; margin-right: 0; position: static; background: none; }
+  .rs-stats span { white-space: nowrap; }
 }
+/* the smallest landscape phones (568–720 wide): player cards stacked again (a row leaves no room for the name) */
+@media (max-height: 520px) and (orientation: landscape) and (max-width: 720px) {
+  .lb-pl { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 4px; }
+  .lp-av { width: 28px; height: 28px; } .lp-av svg { width: 17px; height: 17px; }
+  .lb-pl b { font-size: 14px; }
+  .lb-code { min-height: 48px; }
+  .lb-code > i { width: 40px; height: 48px; font-size: 28px; }
+}
+@media (max-height: 520px) and (orientation: landscape) and (max-width: 760px) { .rs-stats span .ico { display: none; } }
 
 /* keyboard hints (desktop with a mouse only) */
 kbd { display: none; position: absolute; left: 5px; top: 4px; z-index: 2; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 5px; font: 10px/14px system-ui, sans-serif;
   color: rgba(255, 255, 255, .9); background: rgba(10, 4, 28, .45); border: 1px solid rgba(255, 255, 255, .25); text-shadow: none; pointer-events: none; }
 @media (hover: hover) and (pointer: fine) and (min-width: 820px) {
   kbd { display: block; }
-  .dk-summon kbd { left: auto; right: 9px; top: 7px; }
-  .hud-speed kbd { left: auto; right: 4px; top: 3px; }
+  /* corners that no label uses: 소환 bottom-right (beside the cost pill), 배속 bottom-right (beside the dots) */
+  .dk-summon kbd { left: auto; right: 9px; top: auto; bottom: 7px; }
+  .hud-speed kbd { left: auto; right: 3px; top: auto; bottom: 2px; min-width: 14px; height: 14px; padding: 0 3px; font-size: 9px; line-height: 12px; }
+  .gl.dock-side .dock kbd { display: none; }   /* the 132 px side dock has no free corner */
 }
 
 /* reduced motion: keep fades, drop shakes / spins / bounces */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
-  .bn, .toast, .scr.on, .bn-count { animation: fadeIn .2s ease both !important; }
+  .bn, .toast, .scr.on, .bn-count, .bn-band { animation: fadeIn .2s ease both !important; }
   .bn.out, .toast.out { animation: toastOut .2s ease both !important; }
   .logo-rays, .bn-rays, .rs-rays, .stars, .bg-orbs { animation: none !important; }
   .rs-fx { display: none; }

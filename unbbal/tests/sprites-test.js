@@ -51,7 +51,7 @@ function check(name, ok, info) {
     const S = UB.Sprites, out = {};
     S.setBuildBudget(1e9);
     const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
-    out.api = ['init', 'drawUnit', 'drawMonster', 'portrait', 'portraitURL', 'icon', 'iconURL', 'monsterPortraitURL', 'monsterPortrait', 'warm', 'warmAsync', 'stats', 'clearCache']
+    out.api = ['init', 'drawUnit', 'drawMonster', 'portrait', 'portraitURL', 'icon', 'iconURL', 'monsterPortraitURL', 'monsterPortrait', 'warm', 'warmAsync', 'stats', 'clearCache', 'monsterHalfWidth']
       .filter((f) => typeof S[f] !== 'function');
     out.missingUnits = UNITS.filter((id) => !S.has(id));
     out.missingMonsters = MONSTERS.filter((id) => !S.hasMonster(id));
@@ -141,6 +141,7 @@ function check(name, ok, info) {
     let threw = false;
     try { S.drawUnit(x, 'nope', 50, 50, 40, {}); S.drawMonster(x, 'nope', 50, 50, 40, {}); S.icon('nope', 32); S.portrait('nope', 64); S.drawUnit(x, 'archer', 0, 0, 0, {}); S.drawUnit(x, 'archer', 0, 0, NaN, {}); } catch (e) { threw = e.message; }
     out.fallbackThrew = threw;
+    out.hwUnknown = S.monsterHalfWidth('nope');
     S.setBuildBudget(6);
     return out;
   }, { UNITS, MONSTERS, ICONS });
@@ -171,6 +172,37 @@ function check(name, ok, info) {
   check('icons have substance', r.iconsNonEmpty.every((v) => v > 0.12), r.iconsNonEmpty.join(' '));
   check('repeated draws hit the cache', r.rebuilds === 0, 'rebuilds ' + r.rebuilds);
   check('unknown ids / bad sizes never throw', r.fallbackThrew === false, String(r.fallbackThrew));
+
+  // monsterHalfWidth(t) (the renderer keeps bosses inside the visible field with it): re-measure the real horizontal
+  // reach of every monster — small + large size (outline is relatively thicker when small), both facings, gait /
+  // part animation over time, shield + enrage + freeze overlays — and require the declared value to bound it closely
+  const reach = await page.evaluate((MONSTERS) => {
+    const S = UB.Sprites, out = [];
+    S.setBuildBudget(1e9);
+    for (const id of MONSTERS) {
+      let best = 0;
+      for (const size of [64, 180]) {
+        const W = Math.ceil(size * 2.2), cv = document.createElement('canvas'); cv.width = W; cv.height = W;
+        const g = cv.getContext('2d', { willReadFrequently: true }), X = W / 2;
+        for (const fx of [0, 64, 128 | 32]) for (let k = 0; k < 14; k++) for (const dir of ['r', 'l']) {
+          g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, W);
+          S.drawMonster(g, id, X, W * 0.55, size, { t: k * 0.43, dir, fx, id: k });
+          const d = g.getImageData(0, 0, W, W).data;
+          let x0 = W, x1 = -1;
+          for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) if (d[(y * W + x) * 4 + 3] > 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; }
+          if (x1 >= 0) best = Math.max(best, (X - x0) / size, (x1 + 1 - X) / size);
+        }
+      }
+      out.push({ id, measured: +best.toFixed(3), declared: S.monsterHalfWidth(id) });
+    }
+    S.setBuildBudget(6);
+    return out;
+  }, MONSTERS);
+  const over = reach.filter((q) => q.measured > q.declared + 0.012), loose = reach.filter((q) => q.declared - q.measured > 0.05);
+  check('monsterHalfWidth bounds the drawn art (every monster, size, facing, pose, status overlay)', over.length === 0,
+    over.map((q) => `${q.id}: drawn ${q.measured} > declared ${q.declared} → raise its hw`).join('; ') || reach.map((q) => `${q.id} ${q.measured}/${q.declared}`).join(' '));
+  check('monsterHalfWidth is tight (≤ 0.05 × size of slack)', loose.length === 0, loose.map((q) => `${q.id}: declared ${q.declared}, drawn ${q.measured}`).join('; '));
+  check('monsterHalfWidth: unknown type → a sane default', r.hwUnknown > 0.3 && r.hwUnknown < 1, String(r.hwUnknown));
 
   // best of 3 runs: the first one also builds the lazily cached rotated part copies, and the sandbox is shared
   const bench = await page.evaluate(() => { let best = null; for (let i = 0; i < 3; i++) { const b = window.__runBench(180); if (!best || b.avgJsMs < best.avgJsMs) best = b; } return best; });

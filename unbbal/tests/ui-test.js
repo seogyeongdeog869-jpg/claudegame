@@ -83,7 +83,8 @@ async function phoneSuite(browser) {
     check(`Esc from ${act} returns to title`, await visible(p, '.scr-title.on'));
   }
   await p.click('[data-act=title-ai]'); await sleep(250);
-  await p.click('[data-act=diff-pick][data-arg=easy]'); await sleep(80);
+  // (a new player already has 쉬움 preselected — tapping the selected card would start right away)
+  if (!(await ev(p, () => document.querySelector('.df-card.d-easy').classList.contains('on')))) { await p.click('[data-act=diff-pick][data-arg=easy]'); await sleep(80); }
   await p.click('[data-act=diff-start]'); await sleep(400);
   let acts = await ev(p, () => T.actions.map((a) => a[0] + ':' + JSON.stringify(a[1])));
   check('startAI{diff:easy} emitted', acts.includes('startAI:{"diff":"easy"}'), acts.slice(-1)[0]);
@@ -140,8 +141,16 @@ async function phoneSuite(browser) {
   await p.keyboard.press('Escape'); await sleep(250);
   check('Esc closes panel', !(await ev(p, () => document.querySelector('.sheet').classList.contains('open'))));
   await p.click('[data-act=dk][data-arg=hunt]'); await sleep(300);
-  await p.mouse.click(195, 200); await sleep(250);
-  check('tap outside closes panel', !(await ev(p, () => document.querySelector('.sheet').classList.contains('open'))));
+  // a point on the canvas that is not a slot (the real renderer's upright board puts units where a fixed point was)
+  const outPt = await ev(p, () => {
+    for (let y = 130; y < innerHeight - 120; y += 8) for (let x = 8; x < innerWidth - 8; x += 8) {
+      const el = document.elementFromPoint(x, y), cv = document.getElementById('game'), r = cv.getBoundingClientRect(), h = UB.Render.hitTest(x - r.left, y - r.top);
+      if (el === cv && (!h || h.slot == null)) return { x, y };
+    }
+    return { x: 4, y: 140 };
+  });
+  await p.mouse.click(outPt.x, outPt.y); await sleep(250);
+  check('tap outside closes panel', !(await ev(p, () => document.querySelector('.sheet').classList.contains('open'))), JSON.stringify(outPt));
   await p.click('[data-act=dk][data-arg=myth]'); await sleep(450);
   const gb = await p.locator('.sheet .sh-grab').boundingBox();
   await p.mouse.move(gb.x + gb.width / 2, gb.y + 6); await p.mouse.down();
@@ -487,7 +496,17 @@ async function rulesSuite(browser) {
   const sr = await ev(p, ([s]) => UB.Render.slotRect(0, s), [slot]), fr = await ev(p, () => UB.Render.fieldRect(0));
   check('onboarding: first 3-stack → "같은 영웅 3개 → 합성!"', c.vis && /합성/.test(c.txt), c.txt);
   check('onboarding: ring on the 3-stack slot', Math.abs(c.r.x + c.r.w / 2 - (sr.x + sr.w / 2)) < 3 && Math.abs(c.r.y + c.r.h / 2 - (sr.y + sr.h / 2)) < 3);
-  check('onboarding: merge bubble does not cover the field', c.b.y + c.b.h <= fr.y || c.b.y >= fr.y + fr.h, JSON.stringify({ b: c.b, f: fr }));
+  {
+    // off the field when the screen leaves a band above / below / beside it; on a board that fills the screen (the
+    // real renderer's upright board) it sits over the board — never over the slot it points at, never under the HUD
+    const R0 = await ev(p, () => UB.UI.reserved());
+    const ovA = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+    const offField = c.b.y + c.b.h <= fr.y || c.b.y >= fr.y + fr.h || c.b.x + c.b.w <= fr.x || c.b.x >= fr.x + fr.w;
+    const band = fr.y - 18 * fr.scale - 14 - 72 >= R0.top + 2 || fr.y + fr.h + 50 * fr.scale + 14 + 72 <= c.vh - R0.bottom - 2;
+    check('onboarding: merge bubble off the field when there is room', !band || offField, JSON.stringify({ b: c.b, f: fr, band }));
+    check('onboarding: merge bubble never covers the 3-stack slot', ovA(c.b, sr) === 0, JSON.stringify({ b: c.b, slot: sr }));
+    check('onboarding: merge bubble stays below the HUD (coins / monsters visible)', c.b.y >= R0.top && c.b.y + c.b.h <= c.vh - R0.bottom + 1, JSON.stringify({ b: c.b, R0 }));
+  }
   await tapSlot(p, slot); await sleep(400);
   c = await coach();
   const mbb = await p.locator('[data-act=un-merge]').boundingBox();
@@ -513,7 +532,10 @@ async function rulesSuite(browser) {
   await sleep(300);
   let su = await ev(p, () => { const b = document.querySelector('[data-ref=summon]'); return { off: b.classList.contains('off'), hint: document.querySelector('[data-ref=sumHint]').textContent, lbl: document.querySelector('[data-ref=sumLabel]').textContent, room: UB.Sim.summonRoom(T.game(), 0) }; });
   check('summon: full board with partial stacks stays enabled', !su.off && su.lbl === '소환', JSON.stringify(su));
-  check('summon: hint shows the stack chance (겹치기 %)', /겹치기 \d+%/.test(su.hint) && su.hint.indexOf(String(Math.round(su.room.chance * 100))) >= 0, su.hint);
+  {
+    const pc = su.room.chance * 100, want = su.room.chance >= 1 ? '100' : (pc >= 99 ? '99' : (pc < 1 ? '<1' : String(Math.round(pc))));
+    check('summon: hint shows the stack chance (겹치기 %, 99 % until certain)', su.hint === '겹치기 ' + want + '%', su.hint + ' / ' + su.room.chance);
+  }
   const n0 = await ev(p, () => T.game().players[0].summons);
   await p.click('[data-ref=summon]'); await sleep(250);
   const n1 = await ev(p, () => ({ n: T.game().players[0].summons, pend: T.game().players[0].pend }));
@@ -559,6 +581,283 @@ async function rulesSuite(browser) {
   await ev(p, () => { UB.Save.data.settings.tips = false; });
   check('onboarding: no overflow with tips', await overflowOK(p));
   check('no console errors (rules)', p.errs.length === 0, p.errs.slice(0, 5).join(' | '));
+  await ctx.close();
+}
+
+/* rotation with a sheet open, narrow landscape phones (568×320 … 667×375), toasts beside a side card */
+async function layout2Suite(browser) {
+  console.log('\n# layout 2: rotation, 568×320, 667×375');
+  let { ctx, page: p } = await open(browser, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true });
+  await ev(p, () => { UB.Save.data.settings.tips = false; });
+  await startGame(p, 'solo', 'normal'); await sleep(500);
+  const sh = () => ev(p, () => { const s = document.querySelector('.sheet'), r = s.getBoundingClientRect(), d = document.querySelector('.dock-tray').getBoundingClientRect();
+    return { side: s.classList.contains('side'), narrow: s.classList.contains('narrow'), r: { x: r.left, y: r.top, w: r.width, h: r.height, b: r.bottom, rt: r.right }, max: s.style.getPropertyValue('--sheet-max'),
+      dock: { x: d.left, y: d.top }, vw: innerWidth, vh: innerHeight }; });
+  await p.click('[data-act=dk][data-arg=gamble]'); await sleep(500);
+  const r0 = await sh();
+  await p.setViewportSize({ width: 844, height: 390 }); await sleep(900);
+  const r1 = await sh();
+  check('rotate → landscape with a sheet open: it becomes the side drawer next to the dock', r1.side && r1.r.rt <= r1.dock.x + 1 && r1.r.b <= r1.vh && !r1.max, JSON.stringify(r1));
+  await p.setViewportSize({ width: 390, height: 844 }); await sleep(900);
+  const r2 = await sh();
+  check('rotate back → the same bottom sheet (cap) as a fresh open', !r2.side && r2.max === r0.max && Math.abs(r2.r.h - r0.r.h) <= 2 && r2.r.b <= r2.dock.y + 30, JSON.stringify({ r0, r2 }));
+  await ctx.close();
+  // pressing one of my units with a non-unit sheet open: the sheet (and the board under the finger) stays put
+  // until the gesture ends — a drag lands where it is drawn — then closes (844×390: the drawer leaves the board's left part)
+  ({ ctx, page: p } = await open(browser, { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true }));
+  await ev(p, () => { UB.Save.data.settings.tips = false; });
+  await startGame(p, 'solo', 'normal'); await sleep(400);
+  await ev(p, () => { const P = T.game().players[0]; P.slots.forEach((s) => { s.u = null; s.n = 0; }); T.give('archer'); });
+  await p.click('[data-act=dk][data-arg=upgrade]'); await sleep(450);
+  // two slots the sheet does not cover: the archer moves there first, then gets dragged with the sheet open
+  const vis = await ev(p, () => { const sr = document.querySelector('.sheet').getBoundingClientRect();
+    const out = []; for (let s = 0; s < 18; s++) { const c = T.slotCenter(0, s); if (c && c.x < sr.left - 20 && c.y > UB.UI.reserved().top + 10) out.push(s); } return out; });
+  await ev(p, ([s0]) => { const P = T.game().players[0], i = P.slots.findIndex((x) => x.u === 'archer'); const t = P.slots[i]; P.slots[i] = P.slots[s0]; P.slots[s0] = t; }, [vis[0]]);
+  const a = await ev(p, ([s]) => T.slotCenter(0, s), [vis[0]]);
+  const emptyTo = vis[vis.length - 1];
+  const c = await ev(p, ([s]) => T.slotCenter(0, s), [emptyTo]);
+  await p.mouse.move(a.x, a.y); await p.mouse.down();
+  for (let i = 1; i <= 8; i++) { await p.mouse.move(a.x + (c.x - a.x) * i / 8, a.y + (c.y - a.y) * i / 8); await sleep(16); }
+  const mid = await ev(p, () => UB.UI.panelOpen());
+  await p.mouse.up(); await sleep(350);
+  const after = await ev(p, ([t]) => ({ panel: UB.UI.panelOpen(), at: T.game().players[0].slots[t].u }), [emptyTo]);
+  check('drag with a sheet open: the sheet stays during the drag, closes after the drop', mid === 'upgrade' && after.panel === null, JSON.stringify({ mid, after }));
+  check('drag with a sheet open: the unit lands in the slot it was dropped on', after.at === 'archer');
+  await ctx.close();
+
+  for (const [w, h] of [[568, 320], [600, 340], [667, 375]]) {
+    ({ ctx, page: p } = await open(browser, { viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: true }));
+    await ev(p, () => { UB.Save.data.settings.tips = false; });
+    await startGame(p, 'solo', 'normal'); await sleep(400);
+    await ev(p, () => { T.freeze(); ['meteor', 'cannon', 'pyro', 'bomber', 'archer'].forEach((u) => T.give(u)); T.stones(5); T.wave(20); });
+    for (const name of ['gamble', 'myth', 'upgrade', 'hunt']) {
+      await ev(p, (n) => UB.UI.panel(n), name); await sleep(450);
+      const L = await ev(p, () => {
+        const s = document.querySelector('.sheet'), r = s.getBoundingClientRect(), d = document.querySelector('.dock-tray').getBoundingClientRect(), x = document.querySelector('.sh-x').getBoundingClientRect();
+        const hit = document.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2);
+        const ov = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+        let clash = 0, clip = [];
+        document.querySelectorAll('.sheet .my-row, .sheet .hn-row, .sheet .up-row').forEach((row) => {
+          const btn = row.querySelector('.my-btn, .hn-btn, .up-btn').getBoundingClientRect();
+          row.querySelectorAll('.my-ing, .hn-rew > span, .up-name, .hn-info small').forEach((e) => { clash += ov(btn, e.getBoundingClientRect()); });
+          row.querySelectorAll('.my-name b, .up-name b, .hn-info > b').forEach((e) => { if (e.scrollWidth > e.clientWidth + 1) clip.push(e.textContent); });
+        });
+        return { side: s.classList.contains('side'), narrow: s.classList.contains('narrow'), right: r.right, dockL: d.left, w: r.width, xOk: !!(hit && hit.closest && hit.closest('.sh-x')), clash, clip };
+      });
+      check(`${w}×${h} ${name}: drawer beside the side dock (not under it), ✕ tappable`, L.side && L.right <= L.dockL + 1 && L.xOk, JSON.stringify(L));
+      check(`${w}×${h} ${name}: narrow card — buttons clear of names / ingredients / rewards, nothing clipped`, L.narrow && L.clash === 0 && L.clip.length === 0, JSON.stringify(L));
+      check(`no overflow ${w}×${h} (${name})`, await overflowOK(p));
+    }
+    await ctx.close();
+  }
+
+  // toasts centre in the band the side card leaves free (never over the card's title / first row)
+  ({ ctx, page: p } = await open(browser, { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true }));
+  await ev(p, () => { UB.Save.data.settings.tips = false; });
+  await startGame(p, 'solo', 'normal'); await sleep(400);
+  await ev(p, () => UB.UI.panel('upgrade')); await sleep(450);
+  await ev(p, () => { UB.UI.toast('행운 상자가 나타났어요! 터치해서 열어요', 'info', { icon: 'box' }); UB.UI.toast('코인이 부족해요!', 'err'); }); await sleep(450);
+  const tv = await ev(p, () => { const s = document.querySelector('.sheet').getBoundingClientRect(), d = document.querySelector('.dock-tray').getBoundingClientRect();
+    const ov = (q, a) => Math.max(0, Math.min(q.right, a.right) - Math.max(q.left, a.left)) * Math.max(0, Math.min(q.bottom, a.bottom) - Math.max(q.top, a.top));
+    return [...document.querySelectorAll('.gl .toast')].map((t) => { const q = t.getBoundingClientRect(); return ov(q, s) + ov(q, d); }); });
+  check('844×390: toasts stay clear of the side card and the dock', tv.length === 2 && tv.every((v) => v === 0), JSON.stringify(tv));
+  check('no console errors (layout 2)', p.errs.length === 0, p.errs.slice(0, 5).join(' | '));
+  await ctx.close();
+}
+
+/* QA round fixes: P2P-guest command latency (T.lag), keys behind dialogs, banners at 3x, save shared by two tabs, … */
+async function fixesSuite(browser) {
+  console.log('\n# fixes (phone 390×844 @2x + desktop)');
+  let { ctx, page: p } = await open(browser, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true });
+  await ev(p, () => { localStorage.clear(); });
+  await p.reload(); await p.waitForFunction(() => window.T && T.ready);
+  // a new player: 쉬움 (the "처음이라면 추천!" card) is preselected; a pick of their own is remembered
+  await p.click('[data-act=title-solo]'); await sleep(300);
+  check('difficulty: a new player starts on 쉬움 (the recommended card)', (await ev(p, () => document.querySelector('.df-card.on').getAttribute('data-arg'))) === 'easy');
+  await p.click('[data-act=diff-pick][data-arg=hard]'); await sleep(80); await p.click('[data-act=diff-start]'); await sleep(300);
+  await ev(p, () => { T.actions.length = 0; UB.UI.show('title'); UB.UI.show('difficulty', { mode: 'solo' }); }); await sleep(200);
+  check('difficulty: their own pick is kept (before any finished game)', (await ev(p, () => document.querySelector('.df-card.on').getAttribute('data-arg'))) === 'hard');
+  await ev(p, () => { UB.Save.data.settings.tips = false; });
+  const toasts = () => ev(p, () => [...document.querySelectorAll('.gl .toast')].filter((t) => !t._gone).map((t) => t.textContent));
+  const recordToasts = () => ev(p, () => { window.__tl = []; if (!window.__to) { window.__to = new MutationObserver((l) => { for (const m of l) for (const n of m.addedNodes) if (n.classList && n.classList.contains('toast')) window.__tl.push(n.textContent); for (const m of l) if (m.type === 'characterData' || (m.target && m.target.classList && m.target.classList.contains('t-n'))) window.__tl.push('×'); }); window.__to.observe(document.getElementById('ui'), { childList: true, subtree: true }); } });
+
+  // ── P2P guest latency (T.lag: commands reach the sim 250 ms later, their events another 90 ms later)
+  await startGame(p, 'solo', 'normal'); await sleep(3300);
+  await ev(p, () => T.lag(250, 90));
+  // summon hold with exactly 5 summons' worth of coins: all 5 land, no "코인이 부족해요!" from overshooting
+  await ev(p, () => { const P = T.game().players[0]; P.slots.forEach((s) => { s.u = null; s.n = 0; }); const c = P.summonCost; P.coins = 5 * c + 10 + 3; });
+  await sleep(200); await recordToasts();
+  const g0 = await ev(p, () => T.game().players[0].summons);
+  const sb = await p.locator('[data-ref=summon]').boundingBox();
+  await p.mouse.move(sb.x + sb.width / 2, sb.y + sb.height / 2); await p.mouse.down(); await sleep(2600); await p.mouse.up(); await sleep(900);
+  const hold = { n: (await ev(p, () => T.game().players[0].summons)) - g0, t: await ev(p, () => window.__tl.slice()) };
+  check('guest lag: summon hold lands every affordable summon', hold.n === 5, JSON.stringify(hold));
+  check('guest lag: summon hold never overshoots into "코인이 부족해요!"', !hold.t.some((x) => /부족/.test(x)), JSON.stringify(hold.t));
+  // drag a selected unit to an empty slot, then onto another unit (swap): the panel stays on / follows that unit
+  await ev(p, () => { T.lag(false); const P = T.game().players[0]; P.slots.forEach((s) => { s.u = null; s.n = 0; }); T.give('archer'); T.give('bomber');
+    const put = (id, to) => { const i = P.slots.findIndex((s) => s.u === id); const x = P.slots[i]; P.slots[i] = P.slots[to]; P.slots[to] = x; }; put('archer', 6); put('bomber', 7); T.lag(250, 90); });
+  await sleep(200);
+  const selU = () => ev(p, () => { const s = UB.UI.selection(); return s ? { slot: s.slot, u: T.game().players[s.p].slots[s.slot].u, panel: UB.UI.panelOpen(), name: document.querySelector('.pn-unit [data-ref=name]').textContent } : null; });
+  const dragS = async (f, t) => { const a = await ev(p, ([s]) => T.slotCenter(0, s), [f]), c2 = await ev(p, ([s]) => T.slotCenter(0, s), [t]);
+    await p.mouse.move(a.x, a.y); await p.mouse.down(); for (let i = 1; i <= 8; i++) { await p.mouse.move(a.x + (c2.x - a.x) * i / 8, a.y + (c2.y - a.y) * i / 8); await sleep(16); } await p.mouse.up(); };
+  await tapSlot(p, 6); await sleep(250);
+  await dragS(6, 0); await sleep(120);
+  const d1 = await selU(); await sleep(700); const d2 = await selU();
+  check('guest lag: while the move is on its way the panel stays on the dragged unit', !!d1 && d1.u === 'archer' && d1.panel === 'unit', JSON.stringify(d1));
+  check('guest lag: then follows it to the empty slot', !!d2 && d2.slot === 0 && d2.u === 'archer' && d2.panel === 'unit', JSON.stringify(d2));
+  await tapSlot(p, 7); await sleep(250);
+  await dragS(7, 0); await sleep(900);
+  const d3 = await selU();
+  check('guest lag: drag onto another unit (swap) keeps the dragged unit selected', !!d3 && d3.slot === 0 && d3.u === 'bomber' && d3.name === '폭탄병', JSON.stringify(d3));
+  // merge from the panel when the new unit lands in another slot: the panel shows the merge result
+  await ev(p, () => { T.lag(false); const P = T.game().players[0]; P.slots.forEach((s) => { s.u = null; s.n = 0; }); T.give('luckycat'); T.give('archer', 3);
+    const lc = P.slots.findIndex((s) => s.u === 'luckycat'); P.slots[lc].u = null; P.slots[lc].n = 0; T.lag(250, 90); });
+  await sleep(200);
+  const asl = await ev(p, () => T.game().players[0].slots.findIndex((s) => s.u === 'archer'));
+  await tapSlot(p, asl); await sleep(250);
+  await p.click('[data-act=un-merge]'); await sleep(1000);
+  const m1 = await ev(p, () => { const s = UB.UI.selection(), P = T.game().players[0]; return s ? { slot: s.slot, u: P.slots[s.slot].u, r: UB.Data.UNITS[P.slots[s.slot].u].r, panel: UB.UI.panelOpen(), from: P.slots.findIndex((x) => x.u === 'archer') } : null; });
+  check('guest lag: merge from the panel → the panel shows the new unit (result in another slot)', !!m1 && m1.r === 1 && m1.panel === 'unit' && m1.slot !== asl, JSON.stringify({ m1, asl }));
+  await ev(p, () => T.lag(false));
+  await p.keyboard.press('Escape'); await sleep(200);
+
+  // ── holding Space with 2 summons' worth: 2 summons, the hold just stops (no "코인이 부족해요!×15")
+  await ev(p, () => { const P = T.game().players[0]; P.slots.forEach((s) => { s.u = null; s.n = 0; }); P.coins = 2 * P.summonCost + 4; });
+  await recordToasts();
+  const k0 = await ev(p, () => T.game().players[0].summons);
+  await p.keyboard.down('Space'); for (let i = 0; i < 40; i++) { await p.keyboard.down('Space'); await sleep(33); } await p.keyboard.up('Space'); await sleep(300);
+  const kh = { n: (await ev(p, () => T.game().players[0].summons)) - k0, t: await ev(p, () => window.__tl.slice()) };
+  check('Space held: summons while affordable, then stops without err toasts', kh.n === 2 && !kh.t.some((x) => /부족/.test(x)), JSON.stringify(kh));
+  await sleep(300);
+  await p.keyboard.press('Space'); await sleep(250);
+  check('a fresh Space press with no coins still explains it (one err toast)', (await toasts()).some((x) => /부족/.test(x)));
+
+  // ── nothing acts behind the quit confirm / pause menu
+  await sleep(2000);
+  await p.keyboard.press('KeyP'); await sleep(250);
+  await p.click('[data-act=pz-quit]'); await sleep(250);
+  const q0 = await ev(p, () => ({ tick: T.game().tick, sum: T.game().players[0].summons }));
+  await ev(p, () => T.coins(500));
+  await p.keyboard.press('KeyP'); await sleep(150); await p.keyboard.press('Space'); await sleep(400);
+  const q1 = await ev(p, () => ({ paused: T.game().paused, tick: T.game().tick, sum: T.game().players[0].summons, modal: UB.UI.modalOpen() }));
+  check('P under the quit confirm does not resume the game', q1.paused && q1.tick === q0.tick && q1.modal, JSON.stringify([q0, q1]));
+  check('Space under the quit confirm does not summon', q1.sum === q0.sum);
+  await p.click('[data-act=md-cancel]'); await sleep(200);
+  await p.keyboard.press('KeyQ'); await sleep(250);
+  check('Q behind the pause menu opens no panel', (await ev(p, () => UB.UI.panelOpen())) === null);
+  await p.keyboard.press('KeyP'); await sleep(250);
+  check('P still resumes from the pause menu', !(await ev(p, () => T.game().paused)));
+
+  // ── banners: WARNING ends before the boss at 3x; a dead boss's banners never play late
+  await ev(p, () => { T.game().speed = 3; window.__bn = []; new MutationObserver((l) => { for (const m of l) for (const n of m.addedNodes) if (n.classList && n.classList.contains('bn')) window.__bn.push(n.className.replace('bn bn-', '')); }).observe(document.querySelector('.banners'), { childList: true }); });
+  await ev(p, () => T.emit({ t: 'bossWarn', n: T.game().wave.n + 1 })); await sleep(150);
+  check('bossWarn banner shows', await ev(p, () => !!document.querySelector('.bn-bossWarn:not(.out)')));
+  await sleep(1000);
+  check('3x: the WARNING is gone after 1 s (BOSS_WARN is 3 sim-seconds)', !(await ev(p, () => !!document.querySelector('.bn-bossWarn:not(.out)'))));
+  await ev(p, () => { T.emit({ t: 'bossWarn', n: T.game().wave.n + 1 }); });
+  await sleep(100);
+  await ev(p, () => { T.emit({ t: 'kill', p: 0, m: 1, boss: true, g: 120 }); }); await sleep(2600);
+  const bnSeq = await ev(p, () => window.__bn.slice());
+  check('boss killed under its WARNING: 보스 격파 at once, no BOSS / WARNING later', bnSeq.slice(-2).join(',') === 'bossWarn,bossKill' && bnSeq.indexOf('bossWave') < 0, bnSeq.join(','));
+  await ev(p, () => { T.game().speed = 1; window.__bn = []; });
+  await ev(p, () => T.emit({ t: 'skill', p: 0, k: 'timestop' })); await sleep(1400);
+  await ev(p, () => T.emit({ t: 'skill', p: 0, k: 'timestop' })); await sleep(300);
+  check('TIME STOP centre banner only once per game', (await ev(p, () => window.__bn.filter((k) => k === 'timestop').length)) === 1);
+
+  // ── unit stats never spill out of their cells (bonus on its own line, DPS formatted like 공격력)
+  await ev(p, () => { const P = T.game().players[0]; P.up.basic = 30; P.up.epic = 30; P.up.legend = 30; P.slots.forEach((s) => { s.u = null; s.n = 0; }); T.give('dragon'); T.give('paladin'); });
+  await tapSlot(p, await ev(p, () => T.game().players[0].slots.findIndex((s) => s.u === 'dragon'))); await sleep(400);
+  const stc = await ev(p, () => [...document.querySelectorAll('.pn-unit .stat-grid > div')].map((d) => { const b = d.querySelector('b'); return { t: b.textContent, sw: b.scrollWidth, cw: b.clientWidth, dw: d.clientWidth }; }));
+  check('unit panel: stat values fit their cells', stc.every((x) => x.sw <= x.cw + 1), JSON.stringify(stc));
+  check('unit panel: DPS uses the 공격력 number format', /^[\d,]+$/.test(stc[3].t) || /[만억]/.test(stc[3].t), stc[3].t);
+  await p.keyboard.press('Escape'); await sleep(150);
+
+  // ── summon hint: never "100%" unless certain, never "1%" for 0.2 %
+  await ev(p, () => { const P = T.game().players[0]; P.slots.forEach((s) => { s.u = null; s.n = 0; }); P.pend = null;
+    const ids = UB.Data.UNIT_LIST.filter((u) => u.r <= 2).map((u) => u.id).concat(UB.Data.UNIT_LIST.filter((u) => u.r === 3).slice(0, 3).map((u) => u.id)); ids.forEach((id) => T.give(id)); T.coins(500); });
+  await sleep(250);
+  const h1 = await ev(p, () => ({ hint: document.querySelector('[data-ref=sumHint]').textContent, ch: UB.Sim.summonRoom(T.game(), 0).chance }));
+  check('summon hint: a 99.9 % stack chance reads "겹치기 99%"', h1.ch < 1 && h1.hint === '겹치기 99%', JSON.stringify(h1));
+  await ev(p, () => { T.game().players[0].slots.forEach((s) => { if (s.u && UB.Data.UNITS[s.u].r <= 2) s.n = 3; }); }); await sleep(250);
+  const h2 = await ev(p, () => ({ hint: document.querySelector('[data-ref=sumHint]').textContent, ch: UB.Sim.summonRoom(T.game(), 0).chance }));
+  check('summon hint: a 0.2 % stack chance reads "겹치기 <1%"', h2.ch > 0 && h2.ch < 0.01 ? h2.hint === '겹치기 <1%' : true, JSON.stringify(h2));
+
+  // ── ⏸ / ⏩ are off between the end and the result screen
+  await ev(p, () => { T.fastEnd = false; T.lose(); }); await sleep(150);
+  const ended = await ev(p, () => ({ pz: document.querySelector('.hud-pause').disabled, sp: document.querySelector('.hud-speed').disabled }));
+  await recordToasts();
+  await p.click('.hud-pause', { force: true }); await p.click('.hud-speed', { force: true }); await sleep(200);
+  check('after the end: ⏸ and ⏩ are disabled', ended.pz && ended.sp, JSON.stringify(ended));
+  check('after the end: pressing them gives no "게임이 이미 끝났어요." toast', !(await ev(p, () => window.__tl.some((t) => /끝났/.test(t)))));
+  await sleep(1400);
+
+  // ── result: play time past an hour
+  await ev(p, () => UB.UI.show('result', { win: false, reason: 'boss', wave: 234, time: 12345, kills: 1, summons: 1, diff: 'hell', mode: 'solo', noRecord: true }));
+  await sleep(300);
+  check('result: 12345 s reads 3:25:45', (await ev(p, () => document.querySelector('[data-ref=time]').textContent)) === '3:25:45');
+
+  // ── Esc in a lobby text field only leaves the field (the room stays open)
+  await ev(p, () => UB.UI.show('lobby')); await sleep(200);
+  await p.click('[data-act=lb-method][data-arg=manual]'); await sleep(100);
+  await p.click('[data-act=lb-host]'); await sleep(700);
+  const role0 = await ev(p, () => UB.UI.lobby().role);
+  await p.click('.scr-lobby [data-ref=answerIn]'); await p.keyboard.type('abc'); await p.keyboard.press('Escape'); await sleep(250);
+  const esc1 = await ev(p, () => ({ role: UB.UI.lobby().role, focus: document.activeElement.tagName, leave: T.actions.some((a) => a[0] === 'lobbyLeave') }));
+  check('Esc while typing in the lobby keeps the room (only blurs)', role0 === 'host' && esc1.role === 'host' && esc1.focus !== 'TEXTAREA' && !esc1.leave, JSON.stringify(esc1));
+  await p.keyboard.press('Escape'); await sleep(250);
+  check('the next Esc leaves the room as before', (await ev(p, () => UB.UI.lobby().role)) == null);
+
+  // ── after a P2P friend left, the AI's emotes / gifts are not shown under the friend's name
+  await ev(p, () => { UB.UI.show('title'); T.lobbyAuto = true; UB.UI.show('lobby'); }); await sleep(150);
+  await p.click('[data-act=lb-method][data-arg=peer]'); await sleep(100);
+  await p.click('[data-act=lb-host]'); await sleep(1300);
+  await ev(p, () => UB.UI.lobby({ ready: { host: true, guest: true } })); await sleep(100);
+  await p.click('[data-act=lb-main]'); await sleep(500);
+  await ev(p, () => T.emit({ t: 'emote', p: 1, e: 0 })); await sleep(150);
+  const em0 = await toasts();
+  await ev(p, () => { UB.UI.setNet({ ai: true }); T.emit({ t: 'emote', p: 1, e: 4 }); }); await sleep(150);
+  const em1 = await toasts();
+  check('p2p emote toast names the friend', em0.some((t) => /친구냥: ㅋㅋㅋ/.test(t)), em0.join(' | '));
+  check('after the AI took over: "AI 대신 · …"', em1.some((t) => /AI 대신 · 친구냥: GG/.test(t)), em1.join(' | '));
+  check('no console errors (fixes)', p.errs.length === 0, p.errs.slice(0, 5).join(' | '));
+  await ctx.close();
+
+  // ── two tabs share one save: neither overwrites the other's result / name
+  ({ ctx, page: p } = await open(browser, { viewport: { width: 1280, height: 800 } }));
+  await ev(p, () => localStorage.clear()); await p.reload(); await p.waitForFunction(() => window.T && T.ready);
+  const p2 = await ctx.newPage(); await p2.goto(URL0); await p2.waitForFunction(() => window.T && T.ready);
+  await ev(p, () => { UB.Save.data.settings.tips = false; T.fastEnd = true; });
+  await startGame(p, 'solo', 'normal'); await ev(p, () => T.win()); await sleep(700);
+  await ev(p2, () => UB.Save.setName('다른이름')); await sleep(800);
+  const st1 = await ev(p, () => { const d = JSON.parse(localStorage.getItem('ubzm.v1')); return { games: d.stats.games, wins: d.stats.wins, win: !!(d.best.normal && d.best.normal.win), name: d.name }; });
+  check('two tabs: a result survives the other tab saving its name', st1.games === 1 && st1.wins === 1 && st1.win && st1.name === '다른이름', JSON.stringify(st1));
+  await ev(p2, () => { UB.Save.data.settings.tips = false; T.fastEnd = true; });
+  await startGame(p2, 'solo', 'easy'); await ev(p2, () => T.lose()); await sleep(700);
+  const st2 = await ev(p, () => { const d = JSON.parse(localStorage.getItem('ubzm.v1')); return { games: d.stats.games, plays: (d.best.normal || {}).plays, easy: (d.best.easy || {}).plays, mem: UB.Save.data.stats.games }; });
+  check('two tabs: both games are counted (and the first tab adopts it)', st2.games === 2 && st2.plays === 1 && st2.easy === 1 && st2.mem === 2, JSON.stringify(st2));
+  await ctx.close();
+
+  // ── prefers-reduced-motion: the WAVE banner stays visible
+  ({ ctx, page: p } = await open(browser, { viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' }));
+  await ev(p, () => { UB.Save.data.settings.tips = false; });
+  await startGame(p, 'solo', 'normal'); await sleep(3300);
+  await p.waitForFunction(() => T.game().phase === 'playing'); await sleep(1800);   // past the countdown / WAVE 1 banners
+  await ev(p, () => UB.UI.banner('wave', { n: 7, name: '테스트' })); await sleep(600);
+  check('reduced motion: WAVE banner band visible', (await ev(p, () => { const e = document.querySelector('.bn-band'); return e ? getComputedStyle(e).opacity : '0'; })) === '1');
+  await ctx.close();
+
+  // ── coach tip waits while the emote picker is open (AI co-op)
+  ({ ctx, page: p } = await open(browser, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true }));
+  await ev(p, () => localStorage.clear()); await p.reload(); await p.waitForFunction(() => window.T && T.ready);
+  await startGame(p, 'ai', 'normal');
+  await ev(p, () => { ['summon', 'merge', 'myth'].forEach((k) => UB.Save.markTip(k)); T.give('archer'); T.stones(3); });
+  await sleep(5200);
+  const cv0 = await ev(p, () => ({ vis: !document.querySelector('.coach').classList.contains('hide'), txt: document.querySelector('[data-ref=coTxt]').textContent }));
+  await p.click('[data-act=dk-emote]'); await sleep(400);
+  const cv1 = await ev(p, () => !document.querySelector('.coach').classList.contains('hide'));
+  await p.click('[data-act=dk-emote]'); await sleep(500);
+  const cv2 = await ev(p, () => !document.querySelector('.coach').classList.contains('hide'));
+  check('coach: the 도박 tip hides while the emote picker is open, then returns', cv0.vis && /행운석/.test(cv0.txt) && !cv1 && cv2, JSON.stringify({ cv0, cv1, cv2 }));
   await ctx.close();
 }
 
@@ -617,6 +916,8 @@ async function desktopSuite(browser) {
   try { await desktopSuite(browser); } catch (e) { check('desktop suite ran', false, e.stack.split('\n').slice(0, 3).join(' ')); }
   try { await rulesSuite(browser); } catch (e) { check('rules suite ran', false, e.stack.split('\n').slice(0, 3).join(' ')); }
   try { await layoutSuite(browser); } catch (e) { check('layout suite ran', false, e.stack.split('\n').slice(0, 3).join(' ')); }
+  try { await layout2Suite(browser); } catch (e) { check('layout 2 suite ran', false, e.stack.split('\n').slice(0, 3).join(' ')); }
+  try { await fixesSuite(browser); } catch (e) { check('fixes suite ran', false, e.stack.split('\n').slice(0, 3).join(' ')); }
   await browser.close();
   if (server) server.kill();
   console.log(`\n${pass} passed, ${fail} failed${fail ? ' — ' + fails.join(', ') : ''}`);

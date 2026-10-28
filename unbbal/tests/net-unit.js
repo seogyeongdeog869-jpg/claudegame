@@ -367,6 +367,59 @@ function nastyString(n) {
     H.leave(); await sleep(30);
     return n + '/500 accepted, ' + H.stats.cmdsDropped + ' dropped';
   });
+  await test('session: every snap acks the last guest command handled (run, refused, malformed or flood-dropped)', async () => {
+    const { H, G } = await sessionPair({ snapshot: (g) => ({ tick: g.tick }) });
+    await waitFor(() => H.state === 'lobby', 1000);
+    G.setReady(true); await waitFor(() => H.canStart(), 500); H.start();
+    await waitFor(() => G.state === 'game', 500);
+    const acks = [];
+    G.on('snap', (s, ev, meta) => acks.push(meta.a));
+    assert.strictEqual(G.cmdN, 0, 'cmdN starts at 0 each game');
+    H.flush({ tick: 1 }, true);
+    await waitFor(() => acks.length === 1, 500, 'snap 1');
+    assert.strictEqual(acks[0], 0, 'nothing sent yet → ack 0');
+    G.sendCmd({ c: 'summon' }); G.sendCmd({ c: 'box' });
+    assert.strictEqual(G.cmdN, 2);
+    await waitFor(() => H._lastCmdN === 2, 500, 'host saw 2 cmds');
+    H.flush({ tick: 2 }, true);
+    await waitFor(() => acks.length === 2, 500, 'snap 2');
+    assert.strictEqual(acks[1], 2, 'ack covers both commands');
+    assert.strictEqual(G.snaps.cur.a, 2, 'snaps.cur keeps the ack');
+    for (let i = 0; i < 200; i++) G.sendCmd({ c: 'summon' });             // flood: most are dropped, still acked
+    await waitFor(() => H._lastCmdN === 202, 1000, 'flood seen');
+    H.flush({ tick: 3 }, true);
+    await waitFor(() => acks.length === 3, 500, 'snap 3');
+    assert.strictEqual(acks[2], 202, 'flood-dropped commands are acked too');
+    assert.ok(H.stats.cmdsDropped > 100, 'dropped ' + H.stats.cmdsDropped);
+    H.leave(); await sleep(30);
+    return 'acks ' + acks.join(' → ') + ', ' + H.stats.cmdsDropped + ' dropped';
+  });
+  await test('session: same nickname on both sides (one browser profile) → host labels the guest "<name> 2P"', async () => {
+    const { H, G } = await sessionPair({ name: '운빨러1234' }, { name: '운빨러1234' });
+    let started = null; G.on('start', (s) => { started = s; });
+    await waitFor(() => H.state === 'lobby' && G.state === 'lobby', 1000, 'lobby');
+    assert.strictEqual(H.peerName, '운빨러1234 2P');
+    assert.strictEqual(H.lobby.names.guest, '운빨러1234 2P');
+    await waitFor(() => G.lobby.names.guest === '운빨러1234 2P', 500, 'guest learns its label');
+    assert.strictEqual(G.name, '운빨러1234', 'guest keeps its own nickname');
+    G.setReady(true); await waitFor(() => H.canStart(), 500);
+    const info = H.start({ seed: 7 });
+    assert.deepStrictEqual(info.names, ['운빨러1234', '운빨러1234 2P']);
+    await waitFor(() => started, 500, 'start');
+    assert.deepStrictEqual(started.names, info.names);
+    H.leave(); await sleep(30);
+    // a 12-char name is shortened so the label stays within NAME_MAX; different names are untouched
+    const p2 = await sessionPair({ name: '가나다라마바사아자차카타' }, { name: '가나다라마바사아자차카타' });
+    await waitFor(() => p2.H.state === 'lobby', 1000);
+    assert.strictEqual(p2.H.peerName, '가나다라마바사아자 2P');
+    assert.ok(Array.from(p2.H.peerName).length <= Net.sessionConfig.NAME_MAX);
+    p2.H.leave(); await sleep(30);
+    const p3 = await sessionPair({ name: '민수' }, { name: '지수' });
+    await waitFor(() => p3.H.state === 'lobby', 1000);
+    assert.strictEqual(p3.H.peerName, '지수');
+    p3.H.leave(); await sleep(30);
+    return info.names.join(' / ');
+  });
   await test('session: version mismatch → friendly error + close on both sides', async () => {
     const { H, G } = await sessionPair({}, { version: '0.9.0' });
     const he = [], ge = [], hc = [], gc = [];

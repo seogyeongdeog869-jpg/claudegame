@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /* RENDER module tests (Playwright, real browser).
- * Usage: node tests/render-test.js [port=8102] [--quick]
+ * Usage: node tests/render-test.js [port=8102] [--quick] [--only=edges,hit,focus,guest,flood,run]
+ *   0. big sprites (bosses) on outer lanes are drawn whole inside the visible field; anchored FX follow them
  *   1. hitTest / slotRect / fieldToScreen round-trip for every slot, solo + co-op, 390×844@2 and 1280×800@1
  *      (+ box hit, outside-field miss, fields inside the reserved HUD bands, resize/relayout)
  *   2. 60 s real-time run at 3x with bots on both fields while every VFX path is triggered → zero console errors
@@ -12,6 +13,8 @@ const { chromium } = require('playwright');
 
 const PORT = +(process.argv.find((a) => /^\d+$/.test(a)) || 8102);
 const QUICK = process.argv.includes('--quick');
+const ONLY_ARG = (process.argv.find((a) => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
+const ONLY = ONLY_ARG.length ? ONLY_ARG : null;      // e.g. --only=edges,hit (default: every section)
 const BASE = `http://localhost:${PORT}/dev/render-test.html`;
 const VPS = [
   { name: 'phone', width: 390, height: 844, dpr: 2 },
@@ -260,15 +263,89 @@ async function testAdaptiveAndFocus(browser) {
   }
 }
 
+// Big sprites vs the visible edge (R2-07): a boss on an outer lane must be drawn whole — not cut by the screen edge
+// (upright phone board, stacked phone co-op) or by the partner's clip (side-by-side co-op) — and whatever is anchored
+// to it (here: damage numbers via monPos) follows the drawn sprite. The drawn extent is measured by diffing two
+// identical frames (dt = 0) with and without the boss, bars hidden.
+async function testBigSpriteEdges(browser) {
+  const CASES = [
+    { vp: { width: 390, height: 844, dpr: 2 }, mode: 'solo', t: 'stonegolem', lane: 'R' },
+    { vp: { width: 390, height: 844, dpr: 2 }, mode: 'solo', t: 'dicegod', lane: 'R' },
+    { vp: { width: 390, height: 844, dpr: 2 }, mode: 'solo', t: 'vampire', lane: 'L' },
+    { vp: { width: 390, height: 844, dpr: 2 }, mode: 'solo', t: 'demonlord', lane: 'M' },
+    { vp: { width: 430, height: 932, dpr: 3 }, mode: 'solo', t: 'stonegolem', lane: 'R' },
+    { vp: { width: 412, height: 915, dpr: 2.625 }, mode: 'solo', t: 'dicegod', lane: 'R' },
+    { vp: { width: 390, height: 844, dpr: 2 }, mode: 'ai', t: 'stonegolem', lane: 'R' },
+    { vp: { width: 1280, height: 800, dpr: 1 }, mode: 'ai', t: 'stonegolem', lane: 'R' },
+    { vp: { width: 1280, height: 800, dpr: 1 }, mode: 'ai', t: 'vampire', lane: 'R', p: 1 }
+  ];
+  const out = [];
+  for (const C of CASES) {
+    const { ctx, page, errors } = await open(browser, C.vp, `mode=${C.mode}&scene=early&clean=1`);
+    const r = await page.evaluate((C) => {
+      const R = UB.Render, S = UB.Sim, p = C.p || 0;
+      __rt.setRunning(false); __rt.setBots(false);
+      __rt.newGame({ mode: C.mode });
+      const g = __rt.game();
+      g.players.forEach((P) => { P.mons.length = 0; });
+      S.debug.spawn(g, p, C.t, 1); g.events = [];
+      const mons = g.players[p].mons, m = mons[mons.length - 1], lay = R.layout(), f = lay.fields.find((q) => q.p === p);
+      let x, y, dir;      // R / L = the lane along the right / left screen side, M = the middle of the top lane
+      if (f.rot) { if (C.lane === 'M') { x = 30; y = 230; dir = 'u'; } else { y = C.lane === 'R' ? 30 : 430; x = 400; dir = C.lane === 'R' ? 'r' : 'l'; } }
+      else if (C.lane === 'M') { x = 380; y = 30; dir = 'r'; }
+      else { x = C.lane === 'R' ? 730 : 30; y = 230; dir = C.lane === 'R' ? 'd' : 'u'; }
+      m.x = m.px = x; m.y = m.py = y; m.dir = dir;
+      const cv = document.getElementById('game'), W = cv.width, H = cv.height, dpr = lay.dpr;
+      const sc = document.createElement('canvas'); sc.width = W; sc.height = H;
+      const sx = sc.getContext('2d', { willReadFrequently: true }), keep = mons.slice();
+      const shot = (withBoss) => { mons.length = 0; if (withBoss) mons.push(...keep); R.frame(g, 1, 0); sx.clearRect(0, 0, W, H); sx.drawImage(cv, 0, 0); return sx.getImageData(0, 0, W, H).data; };
+      UB.Sprites.setBuildBudget(1e9); R._dbg.noBars = true;
+      for (let i = 0; i < 3; i++) R.frame(g, 1, 0);
+      // with / without / with / without: a pixel counts only when both pairs differ and each pair's frames agree, so
+      // the portal's random sparkles (spawned per frame even at dt = 0) never pass for the boss
+      const A1 = shot(true), B1 = shot(false), A2 = shot(true), B2 = shot(false);
+      mons.length = 0; mons.push(...keep); R._dbg.noBars = false; UB.Sprites.setBuildBudget(6);
+      R.frame(g, 1, 0);
+      const anchor = R.fieldToScreen(p, x, y), sz = 2 * m.size * f.scale;
+      const y0 = Math.max(0, Math.floor((anchor.y - sz * 1.25) * dpr)), y1 = Math.min(H, Math.ceil((anchor.y + sz * 0.6) * dpr));
+      const d = (P, Q, o) => Math.abs(P[o] - Q[o]) + Math.abs(P[o + 1] - Q[o + 1]) + Math.abs(P[o + 2] - Q[o + 2]);
+      let x0 = W, x1 = -1;
+      for (let yy = y0; yy < y1; yy++) for (let xx = 0; xx < W; xx++) {
+        const o = (yy * W + xx) * 4;
+        if (d(A1, B1, o) > 30 && d(A2, B2, o) > 30 && d(A1, A2, o) <= 30 && d(B1, B2, o) <= 30) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; }
+      }
+      // the visible horizontal range of this field: the canvas, or the side-by-side clip at the gap between the boards
+      let vis0 = 0, vis1 = W / dpr;
+      if (lay.mode === 'side') {
+        const a = lay.fields[0], b = lay.fields[1], mid = ((a.x + a.w + 16 * a.scale) + (b.x - 16 * b.scale)) / 2;
+        if (f === a) vis1 = mid; else vis0 = mid;
+      }
+      // a damage number for this boss lands on the drawn sprite
+      const FX = UB.FX, orig = FX.number; let num = null;
+      FX.number = function (pp, nx) { if (pp === p) num = nx; return orig.apply(this, arguments); };
+      R.onEvent({ t: 'hit', p, m: m.id, d: 123, u: 'archer', x, y });
+      FX.number = orig;
+      return { l: x0 / dpr, r: (x1 + 1) / dpr, vis0, vis1, anchor: anchor.x, numX: num == null ? null : f.x + num * f.scale, mode: lay.mode, ub: __rt.errors().length };
+    }, C);
+    const key = `${C.vp.width}x${C.vp.height} ${C.mode} ${C.t} ${C.lane}${C.p ? ' p1' : ''}`;
+    const w = r.r - r.l, mid = (r.l + r.r) / 2;
+    out.push({ key, drawn: [+r.l.toFixed(1), +r.r.toFixed(1)], visible: [+r.vis0.toFixed(1), +r.vis1.toFixed(1)], anchor: +r.anchor.toFixed(1), num: r.numX && +r.numX.toFixed(1) });
+    check(w > 20, `big sprite ${key}: sprite found (${w.toFixed(1)} px wide)`);
+    check(r.l >= r.vis0 + 1 && r.r <= r.vis1 - 1, `big sprite ${key}: drawn whole inside the visible field ${JSON.stringify(out[out.length - 1])}`);
+    check(r.numX != null && Math.abs(r.numX - mid) <= w * 0.2 + 6, `big sprite ${key}: damage number on the drawn sprite ${JSON.stringify(out[out.length - 1])}`);
+    if (C.lane === 'M') check(Math.abs(mid - r.anchor) <= w * 0.12, `big sprite ${key}: away from the edges it is not moved ${JSON.stringify(out[out.length - 1])}`);
+    check(errors.length === 0 && r.ub === 0, `big sprite ${key}: errors ${errors.slice(0, 3).join(' | ')}`);
+    await ctx.close();
+  }
+  results.misc.bigSprites = out;
+}
+
 (async () => {
   const browser = await chromium.launch();
   const t0 = Date.now();
   try {
-    await testHit(browser);
-    await testAdaptiveAndFocus(browser);
-    await testGuestAndMisc(browser);
-    await testFlood(browser);
-    await testRun(browser);
+    const all = { edges: testBigSpriteEdges, hit: testHit, focus: testAdaptiveAndFocus, guest: testGuestAndMisc, flood: testFlood, run: testRun };
+    for (const name of Object.keys(all)) if (!ONLY || ONLY.includes(name)) await all[name](browser);
   } catch (e) {
     results.fail++; results.failures.push('exception: ' + (e && e.stack || e));
   }

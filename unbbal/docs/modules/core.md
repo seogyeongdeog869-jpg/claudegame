@@ -130,6 +130,9 @@ Bot command failure rate: **0 / 34k** (normal) and **0 / 74k** (co-op).
    Ghosts ignore all slows incl. chrono's aura. Black hole pulls bosses ½ distance.
 9. DoTs: burn = magic (armour applies), poison = true damage.
 10. `hunt` is refused during the ready countdown; any command except `pause`/`speed` is refused while paused.
+    `pause` is refused in `mode:'p2p'` unless **`game.offline`** is true (field on every game / view, default `false`):
+    the app sets it on a P2P host game once the bot replaced the dropped guest (nobody left to serve), so the host can
+    pause like solo. Not part of the snapshot (a guest never sees an offline game).
 11. Chrono got a damage buff (atk 800, single target).
 12. Snapshot view: monster `d` is the loop position, `hp`/`sh` ceil'd ints, `dir` derived; `px,py` = previous `x,y`;
     objects kept by id. Hunt cooldowns are rounded **up** to ticks (a running cooldown never reads as ready).

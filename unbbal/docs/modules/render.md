@@ -57,6 +57,18 @@ if the canvas is not at 0,0). `resize()` sets the canvas backing store to `css �
 - Each co-op field has a canvas label plate (name, ★ on mine, monster icon + count, yellow→orange→pulsing red gauge),
   22 CSS px above it, drawn under the world so tall bosses overlap it naturally.
 - Each co-op field is clipped to its own part of the screen, so meteors, pillars and rays never spill into the partner.
+- **Big sprites stay whole at the visible edge.** The path runs 46 field units inside the island's outer edge, but a
+  boss's art reaches 0.59–0.77 × its sprite size sideways (`UB.Sprites.monsterHalfWidth`) — on the upright phone board
+  (3 CSS px side margin), in stacked phone co-op and at the side-by-side clip the screen / clip edge used to cut off
+  the golem's arm, the vampire's cape or the dice god's orbiting die (≈ 10–20 CSS px). Bosses and hunt monsters are now
+  drawn pulled inward just far enough that their art ends ≥ 2 CSS px inside the field's visible horizontal range
+  (canvas, or the field's clip): 390×844 upright → 스톤 골렘 / 주사위신 ≈ 24 CSS px in, 킹슬라임 ≈ 4 px, nothing
+  when the boss is away from the edge. The offset is continuous along the path (the boss cuts the corner a little) and
+  follows the focus pan/zoom. Everything anchored to the monster uses the drawn position: hunt ring and timer, HP and
+  boss bar, 보스 집중 reticle and focus lines, projectile / beam targets and homing, hit sparks, damage numbers, boss
+  skill FX, hunt "도망!", death pop and death burst. Area effects and chain-bolt points stay at their sim position.
+  Ordinary monsters fit inside the island and are never moved. Vertical overflow is not corrected (a boss's crown on
+  the top lane may rise into the HUD band, or in stacked co-op be cut at the clip between the two boards).
 - Field origins are snapped to device pixels; the island layer is a 1:1 blit (crisp at any DPR).
 
 ## Rendering pipeline (per frame)
@@ -121,7 +133,8 @@ chevron, scorch/frost/puddle decals, clock dial, dice faces, coin, gem, clover, 
 numbers (Black Han Sans, 8 styles, 만/억 abbreviations); `drawGlyphs`, `textSprite` (cached text), `bolt` (lightning),
 `shake`/`flash`, `setQuality`, `setPressure`, `n(count, big)`; caches `rimg(id, a)` (pre-rotated copies, 24–32
 angles), `simg(id, px)` (pre-scaled small sprites for 1:1 blits); `setCull(rect)` (off-clip particles skipped);
-`setFieldMetrics(f, glyphUnits, rate, minY)` (number footprint / spawn budget / top clamp per field).
+`setFieldMetrics(f, glyphUnits, rate, minY, minX, maxX)` (number footprint / spawn budget / top clamp / island edges per
+field).
 
 **Damage-number policy** (readability on a crowded path): hits on the same monster merge; a new number never lands
 on another one — it folds into any number whose on-screen footprint (glyph count × size, at its current risen and
@@ -129,7 +142,12 @@ clamped position, *or where both will be once the older one stops rising*) it wo
 counting up from where it is; damage folds into damage, coin pops into coin pops; each field spawns at most 3–7 numbers
 per 0.15 s (scaled with board size), the rest fold into the nearest fresh number or are dropped (chip damage < 10
 first when busy); coin pops that would sit on a damage number on a crowded field are skipped (the coin still flies to
-the HUD); numbers never rise above the field top / name plate. Pool 160, ≤ 90 alive.
+the HUD); otherwise a number that would land on one of the other kind (coin pop vs damage — e.g. at the portal, where
+monsters die as they spawn) steps sideways next to it, staying on the island (a coin pop with no room is skipped), and
+a damage number that grows over coin pops swallows them; a folded number re-rises at most 8 units (a hot number that
+re-rose its full height every fold climbed into its neighbours and piled up with them on the top clamp line); a
+boss's damage numbers start above its name + HP bar, not on them; numbers never rise above the field top / name
+plate. Pool 160, ≤ 90 alive. `UB.FX._fstats()` lists the live numbers (dev probe).
 Fonts: the atlas is rebuilt and text sprites re-rendered once `document.fonts.load()` resolves (3.5 s fallback).
 
 ## Performance design
@@ -187,6 +205,8 @@ raster (was 2.6 / 5.7).
 - Time stop desaturates through cached grey layers/bodies instead of a `saturation` blend.
 - Adaptive quality may hold `low` while the frame time is high (`settings.autoQuality = false` to pin).
 - In co-op each field is clipped to its own screen part (no cross-field spill); my myth spotlight dims the whole screen.
+- Bosses / hunt monsters near the visible left/right edge are drawn up to ≈ 31 field units inward of their sim position
+  so their art is never cut (Layout above).
 - Extras: `screenToField`, `clear`, `stats`, `layout`, `profile`, label plates with a monster gauge.
 
 ## Harness & tests
@@ -195,7 +215,10 @@ node unbbal/tools/serve.js 8102 &
 open http://localhost:8102/dev/render-test.html        # ?mode=solo|ai &scene=early|mid|late|busy|boss|bossfocus|myth|
                                                        #   timestop|blackhole|flood|showcase &speed=1..3 &q=low &clean
                                                        #   &bot=0 &aq=0 (pin adaptive quality off)
-node unbbal/tests/render-test.js 8102                  # 40 checks: hitTest round-trips (both orientations), layout
+node unbbal/tests/render-test.js 8102 [--only=edges,hit,focus,guest,flood,run]
+                                                       # 77 checks: bosses on outer lanes drawn whole inside the
+                                                       #   visible field + damage numbers on them (pixel diff, 9
+                                                       #   layouts), hitTest round-trips (both orientations), layout
                                                        #   shapes, 60 s 3x run, flood bench, guest view, adaptive
                                                        #   quality drop/restore/opt-out, bossFocus lock-on
 node unbbal/tests/render-shots.js 8102 <outDir> [filter]       # harness shots 390×844@2 + 1280×800@1 of every moment

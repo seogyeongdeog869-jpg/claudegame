@@ -797,12 +797,16 @@
   }
   // per-field number footprint (field units of one glyph line) + spawn-rate window, set by the renderer each frame
   var FGU = [24, 24, 24], FRATE = [6, 6, 6], FMINY = [-1e9, -1e9, -1e9], RN = [0, 0, 0], RT = [0, 0, 0], nClock = 0;
+  var FMINX = [-1e9, -1e9, -1e9], FMAXX = [1e9, 1e9, 1e9];
   /** f: field; gu = glyph height in field units (on-screen footprint); rate = new numbers allowed per 0.15 s;
-   *  minY = highest a number may rise to (field units) — the same clamp drawFloaters applies */
-  function setFieldMetrics(f, gu, rate, minY) {
+   *  minY = highest a number may rise to (field units) — the same clamp drawFloaters applies; minX / maxX = the
+   *  island's left / right edge (a number nudged sideways stays on it) */
+  function setFieldMetrics(f, gu, rate, minY, minX, maxX) {
     var j = f < 0 ? 2 : f;
     FGU[j] = gu > 4 ? gu : 24; FRATE[j] = rate > 0 ? rate : 6; FMINY[j] = minY == null ? -1e9 : minY;
+    FMINX[j] = minX == null ? -1e9 : minX; FMAXX[j] = maxX == null ? 1e9 : maxX;
   }
+  var GLYPH_HW = 0.3;                               // half advance of one glyph / glyph height (incl. the pop overshoot)
   function riseOf(i) { var u = FT[i] / FDUR[i]; return FRISE[i] * (1 - Math.pow(1 - Math.min(1, u * 1.25), 3)); }
   /** where number i is drawn right now (field units, y) */
   function curY(i, j) { var y = FY_[i] - riseOf(i); return y < FMINY[j] ? FMINY[j] : y; }
@@ -812,9 +816,28 @@
     if (important || FSC[i] < scale) FSC[i] = Math.max(FSC[i], scale);
     if (important) { FST[i] = st; if (bang) FBANG[i] = 1; FDUR[i] = Math.max(FDUR[i], 1.05); }
     FT[i] = Math.min(FT[i], 0.06);                  // pops again …
-    FY_[i] = cy + riseOf(i);                        // … from where it is now (no jump back down)
+    // … from where it is now (no jump back down), climbing only a little more: a hot number that re-rose its full
+    // height on every fold would climb into its neighbours and pile up with them on the top clamp line (the portal
+    // corner, where monsters die as they spawn)
+    if (FRISE[i] > 8) FRISE[i] = 8;
+    FY_[i] = cy + riseOf(i);
     FLEN[i] = fmtGlyphs(FVAL[i], FPLUS[i], FBANG[i], FGL, i * 10);
+    if (!FPLUS[i]) dropCoinsOn(i, j);
     return true;
+  }
+  /** a damage number that grew (more glyphs, crit scale) swallows the coin pops it now covers — coins are the low
+   *  priority info (the coin itself still flies to the HUD) */
+  function dropCoinsOn(i, j) {
+    var gu = FGU[j], hw = FLEN[i] * FSC[i] * GLYPH_HW * gu, y = curY(i, j), f = FF[i];
+    for (var k = fN - 1; k >= 0; k--) {
+      if (k === i || FF[k] !== f || !FPLUS[k] || FTEX[k]) continue;
+      if (Math.abs(FX_[k] - FX_[i]) < hw + FLEN[k] * FSC[k] * GLYPH_HW * gu &&
+          Math.abs(curY(k, j) - y) < gu * (FSC[i] + FSC[k]) * 0.45) {
+        var last = fN - 1;
+        killF(k);                                   // moves the last floater into slot k
+        if (i === last) i = k;
+      }
+    }
   }
   /**
    * Damage/coin number. f field, (x,y) field units, value, style key, scale (1 = normal), id (monster id for
@@ -840,7 +863,7 @@
     var best = -1, bd = 1e9, nl = (value >= 1e4 ? 4 : (value >= 1e3 ? 4 : (value >= 100 ? 3 : (value >= 10 ? 2 : 1)))) + isPlus + (bang ? 1 : 0);
     var pry = isPlus ? ry * 1.8 : ry, mY = FMINY[j], y0 = y < mY ? mY : y, yE = y - (important ? 34 : 26);
     if (yE < mY) yE = mY;
-    var onDmg = false, nf = 0;
+    var onDmg = false, nf = 0, clash = -1, cd = 1e9;
     for (i = fN - 1; i >= 0; i--) {
       if (FF[i] !== f || FTEX[i]) continue;
       nf++;
@@ -849,12 +872,34 @@
       // overlap now, or later: the older number stops rising while this one still climbs into it
       var ey = FY_[i] - FRISE[i], dn = curY(i, j) - y0, de = (ey < mY ? mY : ey) - yE;
       var dy = (dn < 0) !== (de < 0) ? 0 : Math.min(Math.abs(dn), Math.abs(de));
-      if (FPLUS[i] !== isPlus || (isPlus && FST[i] !== st)) { if (isPlus && !FPLUS[i] && dy < ry) onDmg = true; continue; }
-      if (dy < pry) { var d2 = dx + dy * 1.6; if (d2 < bd) { bd = d2; best = i; } }
+      if (FPLUS[i] !== isPlus || (isPlus && FST[i] !== st)) {
+        // a number of the other kind (coin pop vs damage) can't fold into this one: remember the nearest clash
+        if (dy < ry) { if (isPlus && !FPLUS[i]) onDmg = true; if (dx < hw && dx + dy < cd) { cd = dx + dy; clash = i; } }
+        continue;
+      }
+      // vertical reach grows with the bigger of the two (a crit is 1.38× tall)
+      if (dy < pry * Math.max(1, (FSC[i] + (scale || 1)) * 0.5)) { var d2 = dx + dy * 1.6; if (d2 < bd) { bd = d2; best = i; } }
     }
     if (best >= 0) return foldInto(best, value, st, scale, important || style === 'c', bang, j);
     // a coin pop that would sit on a damage number on a crowded field is skipped (its coin still flies to the HUD)
     if (onDmg && !important && (busy || nf >= 6)) return false;
+    // otherwise a coin pop never lands on a damage number (nor damage on a coin pop, e.g. at the portal where
+    // monsters die as they spawn): it steps sideways, away from the other one, staying on the island — a coin pop
+    // with no room on either side is skipped
+    if (clash >= 0) {
+      var nhw = nl * (scale || 1) * GLYPH_HW * gu, off = FLEN[clash] * FSC[clash] * GLYPH_HW * gu + nhw + gu * 0.2;
+      var sd = x >= FX_[clash] ? 1 : -1, nx = FX_[clash] + sd * off;
+      if (nx - nhw < FMINX[j] || nx + nhw > FMAXX[j]) nx = FX_[clash] - sd * off;
+      if (nx - nhw >= FMINX[j] && nx + nhw <= FMAXX[j]) x = nx;
+      else if (isPlus && !important) return false;
+      // the new spot may hold a number of its own kind: fold into that one instead
+      for (i = fN - 1; i >= 0; i--) {
+        if (FF[i] !== f || FTEX[i] || FPLUS[i] !== isPlus || (isPlus && FST[i] !== st)) continue;
+        var dx2 = Math.abs(FX_[i] - x), hw2 = (FLEN[i] * FSC[i] + nl * (scale || 1)) * GLYPH_HW * gu + gu * 0.2;
+        var dy2 = Math.abs(curY(i, j) - y0);
+        if (dx2 < hw2 && dy2 < pry * Math.max(1, (FSC[i] + (scale || 1)) * 0.5)) return foldInto(i, value, st, scale, important || style === 'c', bang, j);
+      }
+    }
     // spawn-rate budget per field: past it, fold into the nearest fresh number (wide radius) or drop
     if (nClock - RT[j] > 0.15) { RT[j] = nClock; RN[j] = 0; }
     if (RN[j] >= FRATE[j] && !important) {
@@ -1132,10 +1177,20 @@
     }
     return out;
   }
+  /** dev probe: live number floaters → [{f, x, y (drawn, field units), v, len, sc, t, plus, st}] */
+  function fstats() {
+    var out = [];
+    for (var i = 0; i < fN; i++) {
+      if (FTEX[i]) continue;
+      var j = FF[i] < 0 ? 2 : FF[i];
+      out.push({ f: FF[i], x: FX_[i] + FDX[i] * (FT[i] / FDUR[i]), y: curY(i, j), v: FVAL[i], len: FLEN[i], sc: FSC[i], t: FT[i], plus: FPLUS[i], st: FST[i], gu: FGU[j], fy: FY_[i], rise: FRISE[i], id: FID[i], minY: FMINY[j] });
+    }
+    return out;
+  }
   function clear() { pN = 0; fN = 0; for (var i = 0; i < FCAP; i++) FTEX[i] = null; SH.trauma = 0; FL.length = 0; }
 
   UB.FX = {
-    init: init, clear: clear, stats: stats, _pstats: pstats, setQuality: setQuality, setPressure: setPressure, pressure: function () { return pressure; }, n: n, Q: Q,
+    init: init, clear: clear, stats: stats, _pstats: pstats, _fstats: fstats, setQuality: setQuality, setPressure: setPressure, pressure: function () { return pressure; }, n: n, Q: Q,
     sid: sid, img: img, soft: function (id) { return !!SOFT[id]; }, SOFT_PX: SOFT_PX, rgba: rgba, shade: shade, rrect: rrect, star5Path: star5Path, mk: mk,
     emit: emit, updateParticles: updateParticles, drawParticles: drawParticles, clearParticles: clearParticles, setCull: setCull, rimg: rimg, simg: simg,
     number: number, textFloat: textFloat, updateFloaters: updateFloaters, drawFloaters: drawFloaters,

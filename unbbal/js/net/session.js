@@ -22,6 +22,12 @@
     NAME_MAX: 12
   };
   var COSMETIC = { atk: 1, hit: 1, chain: 1, aoe: 1, coin: 1, stone: 1 };
+  var COSMETIC_PACKED = { a: 1, h: 1, c: 1, o: 1 };   // main.js wire packing: atk / hit / chain / aoe arrays
+  function cosmetic(e) {
+    if (!e || typeof e !== 'object') return false;      // tick markers (numbers) and gameplay events are kept
+    if (Array.isArray(e)) return typeof e[0] === 'number' || COSMETIC_PACKED[e[0]] === 1;
+    return COSMETIC[e.t] === 1;
+  }
   var STATES = ['handshake', 'lobby', 'game', 'ended', 'closed'];
 
   function noop() {}
@@ -67,9 +73,12 @@
     rejected: '호스트가 참가를 거절했어요',
     local: '방에서 나왔어요'
   };
-  function versionText(mine, theirs) {
+  function versionText(mine, theirs, myProto, theirProto) {
+    // same version string but a different protocol (dev builds): name the protocol so the text isn't "1.0.0 vs 1.0.0"
+    if (theirs && theirs === mine && theirProto != null && theirProto !== myProto) { mine += ' p' + myProto; theirs += ' p' + theirProto; }
     return '친구와 게임 버전이 달라요 (내 버전 ' + mine + ' · 상대 ' + (theirs || '알 수 없음') + '). 둘 다 새로고침해 주세요';
   }
+  function protoOf(m) { return typeof m.proto === 'number' || typeof m.proto === 'string' ? String(m.proto).slice(0, 12) : null; }
 
   /**
    * new UB.Net.Session(conn, opts) — `new` optional.
@@ -180,9 +189,9 @@
     this._send({ t: 'lobby', diff: L.diff, ready: L.ready, names: L.names });
     this._emit('lobby', L);
   };
-  P._fail = function (code, theirs) {
+  P._fail = function (code, theirs, theirProto) {
     if (this._fatal) return;
-    var msg = code === 'version' ? versionText(this.version, theirs) : (FATAL_TEXT[code] || FATAL_TEXT.rejected);
+    var msg = code === 'version' ? versionText(this.version, theirs, String(this.protocol), theirProto) : (FATAL_TEXT[code] || FATAL_TEXT.rejected);
     this._fatal = code;
     this.error = { code: code, msg: msg };
     this._emit('error', { code: code, msg: msg });
@@ -216,7 +225,7 @@
       var ver = typeof m.ver === 'string' ? m.ver.slice(0, 32) : null;
       if (m.proto !== this.protocol || ver !== this.version) {
         this._send({ t: 'reject', code: 'version', ver: this.version, proto: this.protocol });
-        this._fail('version', ver);
+        this._fail('version', ver, protoOf(m));
         return;
       }
       clearTimeout(this._hsTimer);
@@ -247,7 +256,7 @@
       this._emit('cmd', c, { n: n });
     },
     reject: function (m) { // guest refused our welcome (e.g. it runs a different build)
-      this._fail(m.code === 'version' ? 'version' : 'rejected', typeof m.ver === 'string' ? m.ver.slice(0, 32) : null);
+      this._fail(m.code === 'version' ? 'version' : 'rejected', typeof m.ver === 'string' ? m.ver.slice(0, 32) : null, protoOf(m));
     },
     emote: function (m) { this._inEmote(m); }
   };
@@ -258,7 +267,7 @@
       var ver = typeof m.ver === 'string' ? m.ver.slice(0, 32) : null;
       if (m.proto !== this.protocol || ver !== this.version) {
         this._send({ t: 'reject', code: 'version', ver: this.version, proto: this.protocol });
-        this._fail('version', ver);
+        this._fail('version', ver, protoOf(m));
         return;
       }
       clearTimeout(this._hsTimer);
@@ -269,7 +278,7 @@
     },
     reject: function (m) {
       var code = m.code === 'version' || m.code === 'full' || m.code === 'locked' ? m.code : 'rejected';
-      this._fail(code, typeof m.ver === 'string' ? m.ver.slice(0, 32) : null);
+      this._fail(code, typeof m.ver === 'string' ? m.ver.slice(0, 32) : null, protoOf(m));
     },
     lobby: function (m) {
       if (this.state === 'handshake') return;
@@ -404,13 +413,14 @@
   P.pushEvents = function (evs) {
     if (this.role !== 'host' || this.state !== 'game' || !evs || !evs.length) return;
     var p = this._pend, i, e;
-    for (i = 0; i < evs.length; i++) { e = evs[i]; if (e && typeof e === 'object') p.push(e); }
+    // objects / packed arrays, plus bare finite numbers (the app's tick markers) pass through untouched
+    for (i = 0; i < evs.length; i++) { e = evs[i]; if ((e && typeof e === 'object') || (typeof e === 'number' && isFinite(e))) p.push(e); }
     if (p.length > SCFG.MAX_PENDING_EV) this._trimEvents();
   };
   P._trimEvents = function () {
     var p = this._pend, target = Math.floor(SCFG.MAX_PENDING_EV * 0.75), drop = p.length - target, out = [], i;
     for (i = 0; i < p.length; i++) {
-      if (drop > 0 && COSMETIC[p[i].t]) { drop--; continue; }
+      if (drop > 0 && cosmetic(p[i])) { drop--; continue; }
       out.push(p[i]);
     }
     if (out.length > SCFG.MAX_PENDING_EV) out = out.slice(out.length - target);

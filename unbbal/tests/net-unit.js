@@ -484,6 +484,47 @@ function nastyString(n) {
     setTimeout(() => j.close(), 50);
     await rejectsWith(j.conn, 'cancelled');
   });
+  await test('link simulator: in-order delay line with jitter + loss (head-of-line blocking)', async () => {
+    const saved = Net.simLink();
+    try {
+      assert.deepStrictEqual(Net.simLink({ lag: 80, jitter: 30, loss: 5 }), { lag: 80, jitter: 30, loss: 0.05 });
+      const got = [], sentAt = [];
+      const line = Net._delayLine((f) => got.push({ f, at: Date.now() }));
+      for (let i = 0; i < 120; i++) { sentAt.push(Date.now()); line(i); if (i % 10 === 9) await sleep(5); }
+      await waitFor(() => got.length === 120, 3000, 'all delivered');
+      got.forEach((g, i) => assert.strictEqual(g.f, i, 'order'));
+      const delays = got.map((g, i) => g.at - sentAt[i]), avg = delays.reduce((a, b) => a + b, 0) / delays.length;
+      assert.ok(Math.min.apply(null, delays) >= 38, 'min delay ≥ lag/2: ' + Math.min.apply(null, delays));
+      assert.ok(avg > 50 && avg < 400, 'avg delay ' + avg);
+      Net.simLink(null);
+      const g2 = []; const l2 = Net._delayLine((f) => g2.push(f));
+      l2('x'); assert.deepStrictEqual(g2, ['x'], 'pass-through when off');
+      return 'avg one-way delay ' + Math.round(avg) + ' ms, max ' + Math.max.apply(null, delays) + ' ms, 120/120 in order';
+    } finally { Net.simLink(saved); }
+  });
+  await test('link simulator: local transport RTT + session messages under lag/jitter', async () => {
+    const saved = Net.simLink();
+    Net.simLink({ lag: 60, jitter: 20 });
+    try {
+      const host = await Net.host('local', {});
+      let hostConn = null; host.onConnection((c) => { hostConn = c; });
+      const j = await Net.join('local', host.code, {});
+      const g = await j.conn;
+      await waitFor(() => hostConn && hostConn.open, 1500, 'host conn');
+      const H = Net.Session(hostConn, { role: 'host', name: 'A' });
+      const G = Net.Session(g, { role: 'guest', name: 'B' });
+      await waitFor(() => H.state === 'lobby' && G.state === 'lobby', 3000, 'lobby');
+      await sleep(2600);
+      const rtt = g.rtt;
+      // both endpoints run in this process → 4 simulated hops per ping: 2·lag + 2·jitter on average
+      assert.ok(rtt > 110 && rtt < 260, 'rtt ' + rtt);
+      let gc = null; G.on('close', (e) => { gc = e; });
+      host.close();
+      await waitFor(() => gc, 3000, 'guest close');
+      assert.strictEqual(gc.reason, 'bye', 'bye survives the simulated delay');
+      return 'rtt ' + rtt + ' ms (expected ≈ 160), bye delivered';
+    } finally { Net.simLink(saved); }
+  });
   await test('peer/manual unavailable in Node → graceful rejection', async () => {
     assert.strictEqual(Net.available('peer'), false);
     assert.strictEqual(Net.available('manual'), false);

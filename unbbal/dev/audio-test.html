@@ -146,6 +146,7 @@
   SAMPLES.push(['wave', { t: 'wave', n: 12, boss: false }]);
   SAMPLES.push(['wave boss', { t: 'wave', n: 10, boss: true }]);
   SAMPLES.push(['bossWarn', { t: 'bossWarn', n: 10 }]);
+  SAMPLES.push(['bossFocus 보스 집중', { t: 'bossFocus', n: 10, v: 15 }]);
   SAMPLES.push(['ready 3', { t: 'ready', n: 3 }]);
   SAMPLES.push(['ready 1', { t: 'ready', n: 1 }]);
   SAMPLES.push(['ready GO', { t: 'ready', n: 0 }]);
@@ -171,8 +172,9 @@
   SAMPLES.push(['warn 90', { t: 'warn', n: 90 }]);
   SAMPLES.push(['end win', { t: 'end', win: true, reason: 'final', wave: 60 }]);
   SAMPLES.push(['end lose', { t: 'end', win: false, reason: 'overflow', wave: 33 }]);
+  SAMPLES.push(['end quit (silent)', { t: 'end', win: false, reason: 'quit', wave: 5 }]);
   SAMPLES.push(['err', { t: 'err', msg: '자리가 없어요!' }]);
-  var GLOBAL_T = { wave: 1, bossWarn: 1, ready: 1, speed: 1, pause: 1, end: 1 };
+  var GLOBAL_T = { wave: 1, bossWarn: 1, bossFocus: 1, ready: 1, speed: 1, pause: 1, end: 1 };
   window.AUDIO_SAMPLES = SAMPLES;
   window.makeEvent = function (ev, partner) {
     var o = {}, k;

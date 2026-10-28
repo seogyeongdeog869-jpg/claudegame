@@ -27,6 +27,55 @@
     PEER_ID_RETRIES: 5
   };
 
+  // ── Test-only link simulator ('local' transport only) ───────────────────────
+  // CFG.SIM = { lag, jitter, loss } delays every frame this endpoint SENDS or RECEIVES by lag/2 + U(0, jitter) ms,
+  // in order (a reliable, ordered channel never reorders: a late frame holds back the ones behind it). A "lost"
+  // frame (probability `loss`, 0..1) is redelivered after one extra retransmit round (lag + jitter + 60 ms), which
+  // stalls everything queued behind it — exactly like SCTP head-of-line blocking. With only one endpoint simulated
+  // the measured RTT is ≈ lag + jitter. Set it from the page URL (?lag=120&jitter=40&loss=0.01) or Net.simLink().
+  CFG.SIM = null;
+  function simParams(o) {
+    if (!o) return null;
+    var lag = +o.lag || 0, jit = +o.jitter || 0, loss = +o.loss || 0;
+    if (loss > 1) loss /= 100;                                   // ?loss=2 → 2 %
+    lag = Math.max(0, Math.min(5000, lag)); jit = Math.max(0, Math.min(5000, jit)); loss = Math.max(0, Math.min(0.5, loss));
+    return lag || jit || loss ? { lag: lag, jitter: jit, loss: loss } : null;
+  }
+  /** Net.simLink({lag, jitter, loss}) / Net.simLink(null) → the active settings (affects frames sent from now on). */
+  Net.simLink = function (o) { if (arguments.length) CFG.SIM = simParams(o); return CFG.SIM; };
+  (function fromUrl() {
+    try {
+      if (typeof location === 'undefined' || !location.search) return;
+      var q = new URLSearchParams(location.search);
+      if (q.has('lag') || q.has('jitter') || q.has('loss')) CFG.SIM = simParams({ lag: q.get('lag'), jitter: q.get('jitter'), loss: q.get('loss') });
+    } catch (e) { /* no URL API: simulator stays off */ }
+  })();
+  /** In-order delay line: fn(frame) is called after the simulated delay; pass-through (still ordered) when off. */
+  function delayLine(fn) {
+    var q = [], timer = null, last = 0;
+    function run() {
+      timer = null;
+      var t = now();
+      while (q.length && q[0].at <= t + 0.5) { var it = q.shift(); try { fn(it.f); } catch (e) { report(e, 'net:simLink'); } }
+      if (q.length) timer = setTimeout(run, Math.max(0, q[0].at - now()));
+    }
+    function push(f) {
+      var S = CFG.SIM;
+      if (!S && !q.length) { fn(f); return; }
+      var t = now(), d = S ? S.lag / 2 + Math.random() * S.jitter : 0;
+      if (S && S.loss && Math.random() < S.loss) d += S.lag + S.jitter + 60;
+      var at = Math.max(t + d, last);
+      last = at;
+      q.push({ at: at, f: f });
+      if (!timer) timer = setTimeout(run, Math.max(0, at - t));
+    }
+    push.pending = function () { return q.length; };
+    push.drainMs = function () { return q.length ? Math.max(0, q[q.length - 1].at - now()) : 0; };
+    push.clear = function () { q.length = 0; if (timer) { clearTimeout(timer); timer = null; } };
+    return push;
+  }
+  Net._delayLine = delayLine; // unit tests
+
   var ICE = Net.ICE = [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
@@ -451,16 +500,20 @@
           if (d.k === 'join' && d.to === 'host' && !shell.closed && !pipes[d.from]) openPipe(d.from);
           return;
         }
-        if (d.k === 'f' && pipes[d.from] && pipes[d.from].onrecv) pipes[d.from].onrecv(d.f);
+        if (d.k === 'f' && pipes[d.from]) pipes[d.from]._in(d.f);
       } catch (err) { report(err, 'net:local'); }
     }
     function openPipe(gid) {
+      var out = delayLine(function (f) { if (bc && pipes[gid] === p) post({ k: 'f', to: gid, f: f }); });
       var p = pipes[gid] = {
         maxChunk: 0,
-        send: function (f) { if (!bc) throw new Error('channel closed'); post({ k: 'f', to: gid, f: f }); },
-        close: function () { if (pipes[gid] === p) { delete pipes[gid]; } },
+        send: function (f) { if (!bc) throw new Error('channel closed'); out(f); },
+        close: function () {                                     // let simulated in-flight frames (bye) leave first
+          setTimeout(function () { if (pipes[gid] === p) { delete pipes[gid]; } }, out.drainMs());
+        },
         buffered: function () { return 0; }
       };
+      p._in = delayLine(function (f) { if (p.onrecv) p.onrecv(f); });
       shell._offer(p);
     }
     function tryCode(n) {
@@ -501,18 +554,21 @@
     var bc, gid = rid(), hostId = null, settled = false, joinTimer = null, giveUp = null, made = null;
     try { bc = new root.BroadcastChannel(PEER_PREFIX + c); } catch (e) { return Promise.reject(netError('unsupported', e)); }
     status('방을 찾는 중…', 'connecting');
+    var out = delayLine(function (f) { if (bc) bc.postMessage({ z: Z, k: 'f', from: gid, to: hostId, f: f }); });
+    var inp = delayLine(function (f) { if (pipe.onrecv) pipe.onrecv(f); });
     var pipe = {
       maxChunk: 0,
       send: function (f) {
         if (!bc) throw new Error('channel closed');
-        bc.postMessage({ z: Z, k: 'f', from: gid, to: hostId, f: f });
+        out(f);
       },
-      close: function () { cleanup(); },
+      close: function () { var ms = out.drainMs(); if (ms > 0) setTimeout(cleanup, ms + 5); else cleanup(); },
       buffered: function () { return 0; }
     };
     function cleanup() {
       clearInterval(joinTimer); clearTimeout(giveUp);
       if (bc) { try { bc.close(); } catch (e) { /* ignore */ } bc = null; }
+      out.clear(); inp.clear();
     }
     var connP = quiet(new Promise(function (resolve, reject) {
       made = makeConn(pipe, 'guest', 'local');
@@ -522,7 +578,7 @@
         if (!hostId) hostId = d.from;
         if (d.from !== hostId) return;                                   // a different host → ignore
         clearInterval(joinTimer);
-        if (pipe.onrecv) pipe.onrecv(d.f);
+        inp(d.f);
       };
       function sendJoin() { if (bc && !hostId) bc.postMessage({ z: Z, k: 'join', from: gid, to: 'host' }); }
       sendJoin();

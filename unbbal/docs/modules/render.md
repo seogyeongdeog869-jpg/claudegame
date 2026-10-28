@@ -3,7 +3,8 @@
 Everything drawn on the game canvas under the DOM HUD: layout, static layers, the animated world, units and monsters
 (via `UB.Sprites`), and every VFX driven by sim events. Classic scripts, `UB` namespace, no dependencies; both files
 load without a DOM (no-ops). Owned files: `js/art/fx.js`, `js/render/renderer.js`, `dev/render-test.html`,
-`tests/render-test.js`, `tests/render-shots.js`, `tests/render-prof.js`, `docs/modules/render.md`.
+`tests/render-test.js`, `tests/render-shots.js`, `tests/render-game-shots.js`, `tests/render-prof.js`,
+`docs/modules/render.md`.
 
 ## Integration (main.js)
 
@@ -33,23 +34,29 @@ if the canvas is not at 0,0). `resize()` sets the canvas backing store to `css �
 | `frame(game, alpha, dt)` | `alpha` ∈ [0,1] interpolates monsters between `px,py` and `x,y`. Never throws (errors → `UB.reportError`, rate-limited). Detects a new game object and resets all VFX state. Paused games freeze world VFX; the sky keeps twinkling. |
 | `onEvent(ev)` | any §5.6 event; garbage-safe. |
 | `hitTest(sx, sy)` | my field first; lucky box (radius ≥ 24 CSS px) beats slots; `{p, field:true}` for the island outside the grid; `null` elsewhere. |
-| `slotRect(p, s)` / `fieldRect(p)` / `fieldToScreen(p, x, y)` | per §6.2; `fieldRect` is the 760×460 play area (island margin/cliff extend beyond it); `null` for a field that is not laid out. |
-| `screenToField(sx, sy) → {p, x, y} \| null` | extra: inverse of `fieldToScreen`. |
+| `slotRect(p, s)` / `fieldRect(p)` / `fieldToScreen(p, x, y)` | per §6.2, orientation-aware. `fieldRect` is the play area **as drawn**: 760×460 field units × scale, or 460×760 when the board is upright (`rot: true`); the island margin/cliff extend beyond it. `null` for a field that is not laid out. Sim coordinates stay landscape (`fieldToScreen` rotates them). |
+| `screenToField(sx, sy) → {p, x, y} \| null` | extra: inverse of `fieldToScreen` (returns sim coordinates). |
 | `setSelection(sel)` | pulsing white tile + dashed rotating range circle (`UB.Sim.unitStats(...).range`, cached 0.5 s). |
 | `setDrag(d)` | source copies fade to 32 %, ghost stack follows `(sx, sy)` with a rarity glow, `over` slot glows green. |
-| `settings` | `{dmgNumbers, shake, quality}` — read live every frame; UI may mutate it or replace the object. |
+| `settings` | `{dmgNumbers, shake, quality:'high'\|'low', autoQuality:true, rotate?}` — read live every frame; UI may mutate it or replace the object. `autoQuality:false` pins the chosen quality; `rotate:false` keeps the solo portrait board landscape. |
 | `clear()` | drop all VFX/particles/floaters/pending impacts (e.g. on restart). |
-| `stats()` | `{ms, effects, projectiles, deferred, particles, floaters, fields, layout, dpr, quality, sprites}`. |
-| `layout()` | `{mode:'solo'|'stack'|'side', cssW, cssH, dpr, reserved, fields:[{p, mine, x, y, w, h, scale, plate}]}`. |
+| `stats()` | `{ms, effects, projectiles, deferred, particles, floaters, fields, layout, dpr, quality, auto, frameEma, autoDrops, focus, rot, sprites}` — `quality` is the effective one; `auto` = adaptive quality currently holding it at low; `focus` = fields showing the 보스 집중 lock-on. |
+| `layout()` | `{mode:'solo'|'stack'|'side', cssW, cssH, dpr, reserved, fields:[{p, mine, x, y, w, h, scale, plate, rot}]}` (`w/h` as drawn). |
 | `profile(true/false)`, `profile()` | dev: per-section timing (avg ms). `_dbg`, `_fx()` are dev-only probes used by the harness/tests. |
 
 ## Layout
-- Reserved HUD bands are never covered by a field. Solo: one centred field (scale ≤ 1.9). Co-op: **stacked** (partner
-  top, mine bottom) unless side-by-side gives a ≥ 4 % bigger scale (wide screens: mine left). 390×844 → stack at scale
-  0.487; 1280×800 → side at 0.789 (solo 1.24).
+- Reserved HUD bands are never covered by a field; fields are fitted as large as possible between them.
+- **Solo, portrait screens: upright board.** When a 90°-clockwise board scales ≥ 15 % bigger than the landscape one
+  it is drawn upright (portal top-right, path running clockwise down the right side; the sim is untouched — every sim
+  coordinate is converted at read time, the island/tile/glow layers are built per orientation). 390×844 → scale
+  **0.774 (upright) instead of 0.485: 2.5× the board area**. `settings.rotate = false` opts out.
+- **Co-op**: stacked (partner top, mine bottom) unless side-by-side gives a ≥ 8 % bigger scale. Side-by-side is
+  **asymmetric** — my board is up to 1.4× the partner's (partner ≥ 72 % of mine): 1280×800 → mine 0.918 / partner
+  0.661 (was 0.789 / 0.789; my board +35 % area). Phone portrait co-op stays stacked at 0.485 (width-limited).
+- Sheets: the UI shrinks `reserved.bottom` while a sheet is open, the field slides/re-fits above it and returns after.
 - Each co-op field has a canvas label plate (name, ★ on mine, monster icon + count, yellow→orange→pulsing red gauge),
   22 CSS px above it, drawn under the world so tall bosses overlap it naturally.
-- Each co-op field is clipped to its own half of the screen, so meteors, pillars and rays never spill into the partner.
+- Each co-op field is clipped to its own part of the screen, so meteors, pillars and rays never spill into the partner.
 - Field origins are snapped to device pixels; the island layer is a 1:1 blit (crisp at any DPR).
 
 ## Rendering pipeline (per frame)
@@ -60,11 +67,14 @@ swirl (red during boss entrance, pulses on spawns) → ground decals (scorch/fro
 rarity glows for 일반–영웅, live pulsing 전설, rainbow-cycling 신화, fortune 3×3 aura, paladin grid aura, chrono dial,
 selection, drag target, dashed rainbow outline on ingredients of a craftable myth) → ground FX (shadows of lobbed shots,
 meteor target shadow, black-hole disc) → monsters (counting-sorted by y, interpolated, hunt timer ring, hit flash,
-death-pop corpses) → time-stop desaturation (`saturation` blend + blue tint, high quality) → units (stack glide, drop-in
+death-pop corpses; LOD by crowd size, below) → time stop: a pre-built grey copy of the island cross-fades in and
+monsters switch to cached monochrome bodies (no full-screen blend pass) → units (stack glide, drop-in
 pop + landing squash, attack squash, facing the last target, idle bob desynced per copy, merge badge) → lucky box
 (rays, glow, timer ring, wobble, "터치!") → projectiles/beams → particles (normal, additive) → chains, meteors, pillars,
-rays, smite, black hole, dice, slashes → HP bars (batched, 4 fills) + boss bar (name, %, damage trail, shield, enrage
-flash; clamped inside the island, flips below the boss on the top path) → damage numbers → time-stop clock → screen:
+rays, smite, black hole, dice, slashes → 보스 집중 focus lines + lock-on reticle → HP bars (batched, 4 fills; one bar
+per ½–1 monster-tall screen cell in crowds > 36 so packed columns don't form "ladders") + boss bar (name, % inside
+the bar, damage trail, shield, enrage flash, 집중! tag; clamped inside the field clip/screen, flips below the boss on
+the top path) → damage numbers → time-stop clock → screen:
 myth spotlight dim, gift flights, drag ghost, emote bubbles, red vignette (danger ≥70/≥90, warn pulse, boss warning
 siren, boss entrance), flashes.
 
@@ -97,6 +107,10 @@ siren, boss entrance), flashes.
   fly-ups with numbers, box open by reward (coin shower / gems / sparkles / "꽝!" skulls), "도망!", rising arrows on
   upgraded units, card flying between fields (unit portrait) + arrival burst, bubbles, vignette pulses, portal pulse,
   win confetti / lose red flash.
+- `bossFocus` (`{t:'bossFocus', n, v}`, also read live from `game.wave.focus` so guests and late joins show it): a
+  red ring contracts onto the boss (lock-on snap), sparks + shake + flash; while focus lasts the boss carries a
+  pulsing, slowly turning reticle (pre-rotated sprite, scale-in), every unit that is firing draws a dashed moving
+  focus line to it (soft glow + `[9, 11]` dash), and its bar gets a red halo, a blinking outline and a "집중!" tag.
 - Board changes are also detected by diffing the board every frame (works identically for host games and guest views).
 
 ## FX toolkit (`UB.FX`, internal to RENDER)
@@ -104,57 +118,102 @@ siren, boss entrance), flashes.
 flame, star5, confetti, bubble, snow, leaf, debris, streak, ray, pillar, shadow, swirl, crescent, cross, skull,
 chevron, scorch/frost/puddle decals, clock dial, dice faces, coin, gem, clover, arrowUp, 15 projectile sprites);
 `emit(...)` struct-of-arrays particles (additive/rotate/streak/pop/hold/ground flags); `number(...)` glyph-atlas damage
-numbers (Black Han Sans, 8 styles, 만/억 abbreviations, merge per monster, hot-spot folding, stagger);
-`drawGlyphs`, `textSprite` (cached text), `bolt` (lightning), `shake`/`flash`, `setQuality`, `setPressure`, `n()`.
+numbers (Black Han Sans, 8 styles, 만/억 abbreviations); `drawGlyphs`, `textSprite` (cached text), `bolt` (lightning),
+`shake`/`flash`, `setQuality`, `setPressure`, `n(count, big)`; caches `rimg(id, a)` (pre-rotated copies, 24–32
+angles), `simg(id, px)` (pre-scaled small sprites for 1:1 blits); `setCull(rect)` (off-clip particles skipped);
+`setFieldMetrics(f, glyphUnits, rate, minY)` (number footprint / spawn budget / top clamp per field).
+
+**Damage-number policy** (readability on a crowded path): hits on the same monster merge; a new number never lands
+on another one — it folds into any number whose on-screen footprint (glyph count × size, at its current risen and
+clamped position, *or where both will be once the older one stops rising*) it would overlap, which then pops and keeps
+counting up from where it is; damage folds into damage, coin pops into coin pops; each field spawns at most 3–7 numbers
+per 0.15 s (scaled with board size), the rest fold into the nearest fresh number or are dropped (chip damage < 10
+first when busy); coin pops that would sit on a damage number on a crowded field are skipped (the coin still flies to
+the HUD); numbers never rise above the field top / name plate. Pool 160, ≤ 90 alive.
 Fonts: the atlas is rebuilt and text sprites re-rendered once `document.fonts.load()` resolves (3.5 s fallback).
 
 ## Performance design
-Pools for effects/projectiles (no per-frame allocation in hot loops), particle caps **800 high / 250 low**, adaptive
-emission as the pool fills and when the screen is crowded (`setPressure`), ≤ 8 decals/s per field, cached tile-glow
-layer (1 blit), pre-rotated chevrons, pre-scaled clouds, 4-band vignette, batched HP bars, projectile cap 180/70.
-**Status-overlay LOD**: each status costs `UB.Sprites` 1–4 extra blits per monster, so a field with > 60 monsters keeps
-the 2 most telling statuses and > 120 keeps 1 (freeze > stun > shield > enraged > burn > poison > slow > shred);
-bosses always show all. `quality:'low'` halves emission, caps particles at 250, drops projectile trails/glows, sky
-sparkles, decals, lightning glow/forks and the desaturation pass.
+The target is a CPU-rasterized 2D canvas (what a headless/low-end browser does), where the cost is dominated by the
+*kind* of blit: measured in headless Chromium, a rotated `drawImage` ≈ 35 µs, scaled ≈ 8 µs, fractional 1:1 ≈ 15 µs,
+integer 1:1 ≈ 4 µs, `lighter` ×1.7, a full-field `saturation` blend ≈ 1.2 ms. So:
+- **No per-frame rotation**: projectiles (32 pre-rotated angles × device scale, body + additive trail/glow per kind),
+  particles (`rimg`: streaks 32 angles, rotating sprites 24), portal swirls, black hole, vortices, meteors, crescents,
+  myth swirls, dice, reticle, lucky-box ray wheel and the time-stop dial use quantized pre-rotated copies;
+  `UB.Sprites` caches pre-rotated part copies for unit/monster rigs (see sprites.md).
+- **1:1 integer blits** for small particles, stars, sparkles, chevrons and number glyphs (pre-scaled atlases); big
+  soft sprites (glows/puffs > 150 px) are drawn with nearest sampling (≈ 3× cheaper, invisible on soft gradients).
+- **Cached layers per field and scale** (≤ 3 scales each, so asymmetric co-op doesn't thrash): island (+ grey
+  copy for time stop), tile-glow layer (rarity glows 일반–전설, fortune aura, paladin holy bed), 12 myth-hue frames,
+  15 chrono-dial frames, pre-scaled chevrons; sky stars/sparkles skipped where the island covers them.
+- **Crowd LOD** (per field, by live monsters; high: > 45 / > 100, low: > 26 / > 60, earlier for tiny monsters):
+  level 1 uses the light status overlays and keeps the 2 most telling (freeze > stun > shield > enraged > burn >
+  poison > slow > shred), level 2 keeps 1, drops shadows/glints and path chevrons and shortens hit flashes (0.13 →
+  0.06 s); bosses always render in full. Hit flashes are rate-limited per monster (≥ 0.16 s apart).
+- **Emission budget**: particle cap 720 high / 250 low, emission tapers from 28 % pool fill and with screen crowding;
+  the big moments (전설/신화 pillars, myth burst, boss death, end, hunt kills) are exempt. Decals ≤ 1 per 0.3 s per
+  field (≤ 110 units, life ≤ 1.6 s); impact glows landing on a hot spot within 0.3 s dim each other (×0.5 each);
+  repeating impact rings stop at 240 units; one 천둥신 sky bolt and one smite pillar standing per field at a time.
+- **Adaptive quality** (`settings.autoQuality`, default on): an EMA of the real frame time above 20.5 ms for 1.2 s
+  switches to `low`; it returns to `high` after the frame time is < 15.5 ms *and* the monster load has dropped to
+  < 60 % of what triggered it, for 4 s (back-off ×1.6 per drop, ≤ 30 s) — no flapping during a flood.
+  `quality:'low'` halves emission, caps particles at 250, drops projectile trails/glows, sky sparkles, decals,
+  lightning glow/forks.
 
-Measured (`node tests/render-test.js`, headless Chromium with **software raster**, forced raster flush per frame,
-co-op, both bots, 3x): calm early game ≈ 5 ms/frame; 60 s real-time 3x run ≈ 52 fps at 390×844@2 with 1.7 ms JS per
-frame. **220-monster flood on BOTH fields (≈ 450 monsters, 24 myths/legends firing):**
+Measured with `dev/render-test.html` (real `UB.Sim` + `UB.Bot` on **both** fields, 3× speed, headless Chromium with
+**software raster**, forced raster flush per frame, wall ms per frame, 200 frames, best of 2 runs; *early* = wave 3
+calm, *busy* = ≈ 85 monsters per field + legends/myths firing, *flood* = ≈ 230 monsters per field):
 
-| viewport | quality | avg | p50 | p95 |
+| viewport | quality | scene | before avg / p95 | after avg / p95 |
 |---|---|---|---|---|
-| 390×844 @2 | high | 35–38 ms | 33–36 | 52 |
-| 390×844 @2 | low | 32 ms | 31 | 43 |
-| 1280×800 @1 | high | 28–32 ms | 28–31 | 37–45 |
-| 1280×800 @1 | low | 26 ms | 25 | 41 |
+| 390×844 @2 | high | early | 7.1 / 9.8 | **5.6 / 7.5** |
+| 390×844 @2 | high | busy | 28.0 / 40.4 | **21.2 / 28.3** |
+| 390×844 @2 | high | flood | 33.2 / 44.9 | **22.0 / 33.6** |
+| 1280×800 @1 | high | early | 5.0 / 9.1 | **5.2 / 7.9** (my board +35 % area) |
+| 1280×800 @1 | high | busy | 22.8 / 32.4 | **16.9 / 24.9** |
+| 1280×800 @1 | high | flood | 27.1 / 39.6 | **19.3 / 28.3** |
+| 390×844 @2 | low | busy / flood | 22.4 / 38.9 · 32.8 / 41.3 | **16.8 / 22.8 · 19.3 / 25.9** |
+| 1280×800 @1 | low | busy / flood | 20.0 / 27.9 · 28.0 / 36.5 | **13.4 / 17.3 · 17.8 / 24.4** |
 
-JS-side work in the flood is ≈ 8–10 ms; the rest is the CPU rasterizer drawing ~560 sprites plus VFX (a
-GPU-composited mobile browser rasterizes this far faster). For reference, `UB.Sprites`' own 54 + 250 sprite bench
-costs 5.7–6.4 ms with raster in the same environment.
+(The machine is shared, so single runs vary ±10 %; the harness' `__rt.record(n)` / `__rt.replay(rec)` replays the same
+frames for a deterministic A/B.) `UB.Sprites`' own 54 units + 250 monsters bench, best run: 2.3 ms JS / 4.9 ms with
+raster (was 2.6 / 5.7).
 
 ## Deviations from DESIGN §6.2
 - Pop-ins are a drop-in + landing squash (+ pillar) rather than a 0→1.15→1 scale, so sprite size buckets are not churned.
-- Status overlays are LOD-limited on crowded fields (above). HP bars are drawn for every damaged monster as specified.
-- Damage numbers fold into nearby fresh numbers at hot spots (in addition to per-monster aggregation when > 40 alive).
-- In co-op each field is clipped to its own screen half (no cross-field spill); my myth spotlight dims the whole screen.
+- Status overlays are LOD-limited on crowded fields (above). HP bars: every damaged monster, except that in crowds
+  (> 36) only one bar is drawn per small screen cell.
+- Damage numbers fold at hot spots and are rate-limited per field (policy above).
+- Solo portrait boards are drawn upright; desktop co-op boards are asymmetric (mine bigger).
+- Time stop desaturates through cached grey layers/bodies instead of a `saturation` blend.
+- Adaptive quality may hold `low` while the frame time is high (`settings.autoQuality = false` to pin).
+- In co-op each field is clipped to its own screen part (no cross-field spill); my myth spotlight dims the whole screen.
 - Extras: `screenToField`, `clear`, `stats`, `layout`, `profile`, label plates with a monster gauge.
 
 ## Harness & tests
 ```
 node unbbal/tools/serve.js 8102 &
-open http://localhost:8102/dev/render-test.html        # ?mode=solo|ai &scene=early|mid|late|boss|myth|timestop|
-                                                       #   blackhole|flood|showcase &speed=1..3 &q=low &clean &bot=0
-node unbbal/tests/render-test.js 8102                  # hitTest round-trips, 60 s 3x run, flood bench, guest view
-node unbbal/tests/render-shots.js 8102 <outDir> [filter]   # screenshots 390×844@2 + 1280×800@1 of every moment
+open http://localhost:8102/dev/render-test.html        # ?mode=solo|ai &scene=early|mid|late|busy|boss|bossfocus|myth|
+                                                       #   timestop|blackhole|flood|showcase &speed=1..3 &q=low &clean
+                                                       #   &bot=0 &aq=0 (pin adaptive quality off)
+node unbbal/tests/render-test.js 8102                  # 40 checks: hitTest round-trips (both orientations), layout
+                                                       #   shapes, 60 s 3x run, flood bench, guest view, adaptive
+                                                       #   quality drop/restore/opt-out, bossFocus lock-on
+node unbbal/tests/render-shots.js 8102 <outDir> [filter]       # harness shots 390×844@2 + 1280×800@1 of every moment
+node unbbal/tests/render-game-shots.js 8102 <outDir> [filter] [--low]   # REAL index.html shots, phone + desktop,
+                                                       #   solo + AI co-op: early, mid, myth, danger, boss10–60,
+                                                       #   focus10–60, sheets, flood (+ render stats, console errors)
 node unbbal/tests/render-prof.js 1280 800 1 flood ai   # per-section profile + bench of one scene
 ```
 The harness runs a real `UB.Sim` game with `UB.Bot` on both fields, has buttons for every showcase moment (coins,
-stones, ×10 summons, legends, each myth recipe crafted live, boss waves, lucky boxes, hunts, gifts, emotes, meteors,
-merges, sells, quality/dmg/shake toggles), tap-to-select / drag-to-move input through `hitTest`, a mock HUD for the
-reserved bands and a frame-time overlay (fps, render avg/p95, sim ms, counts).
+stones, ×10 summons, legends, each myth recipe crafted live, boss waves, 보스 집중, lucky boxes, hunts, gifts, emotes,
+meteors, merges, sells, quality/dmg/shake toggles), tap-to-select / drag-to-move input through `hitTest`, a mock HUD
+for the reserved bands, a frame-time overlay (fps, render avg/p95, sim ms, counts) and `__rt.record(n)` /
+`__rt.replay(rec)` for deterministic A/B timing of the same frames.
 
 ## Known limitations
 - Software-raster headless numbers are pessimistic; on real devices the flood case is dominated by sprite blits.
 - Monster draw order is sorted by y in 4-unit buckets (ties keep spawn order).
+- A 4-myth hot spot at the front of a 200+ monster flood still reads as a bright impact zone (dimmed, not removed);
+  additive glows are clipped to the field rect, not the island shape, so they can spill a little past the island edge.
 - A brand-new game object resets all VFX, so events delivered before the first `frame()` of a new game are dropped
   (only the `ready` countdown in practice, which UI owns).

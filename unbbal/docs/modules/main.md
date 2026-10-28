@@ -20,8 +20,9 @@ game ──pause menu 나가기──▶ menu (solo/ai: Sim.quit → no result; 
   (`Bot.think` for every player that has a bot memory), drain. Backlog beyond 12 steps is dropped.
 - Drain after every step / command → `Render.onEvent` → `Audio.onEvent(ev, myIdx)` → `UI.onEvent(ev, myIdx)` →
   `bus.emit('sim', ev)`; `end` schedules the result screen (1.3 s).
-- Render: `Render.frame(game|view, alpha, dt)` with `alpha = acc / TICK` (guest: `session.alpha()`), then
-  `UI.update(game|view, myIdx, dt)`. On menu screens the canvas is drawn only for ~0.5 s after a transition (the menu
+- Render: `Render.frame(game|view, alpha, dt)` with `alpha = acc / TICK` (guest: `1` — the playout already placed
+  every monster for this frame, see *Guest playout*), then `UI.update(game|view, myIdx, dt)` and
+  `Audio.setField(monsterCount(my field), myIdx)` (exact count for the music's danger layers). On menu screens the canvas is drawn only for ~0.5 s after a transition (the menu
   screens are opaque), saving battery.
 - Resize: `window resize`, `orientationchange`, `visualViewport resize` and `ui:layout` set a flag; the next frame calls
   `Render.resize(innerWidth, innerHeight, dpr, UI.reserved())` (deduped by size + bands). Game start resizes immediately.
@@ -29,6 +30,9 @@ game ──pause menu 나가기──▶ menu (solo/ai: Sim.quit → no result; 
   (bottom / top sheet or side card), restoring on close. Min zoom 62 %; below that the sheet may cover the far edge.
 - Audio: unlocked on the first pointer/touch/key gesture (capture listeners); music: menu screens by UI, `game` on
   entering a game, the rest automatic from events (`UB.Audio.autoMusic === false` → main also sets victory/defeat).
+  Verified in the real game by `tests/e2e-audio.js`: title `menu` → countdown `game` → boss wave `boss` → next wave
+  `game` → pause muffled → 나가기 `menu` (un-muffled, no defeat stinger) · `victory` / `defeat` → 다시하기 `game` →
+  메인 `menu`; hidden tab suspends the context. All 30 sim event types reach `Audio.onEvent` and route to a sound.
 - Sprites: monster + boss buckets for the current field scale are warmed with `Sprites.warmAsync` during the 3-2-1
   countdown (the renderer warms units on layout).
 - Visibility: hidden tab → solo/ai auto-pause (stays paused with the menu when back). A hidden **P2P host** keeps
@@ -42,8 +46,8 @@ game ──pause menu 나가기──▶ menu (solo/ai: Sim.quit → no result; 
   `end` → `session.end(result, game)` (final snapshot + end). Result "대기실로" → `session.toLobby()`.
   Guest leaves mid-game → `bots[1]` takes over + toast "친구 연결이 끊겨 AI가 대신합니다" + plate badge "AI 대신".
   Guest leaves in the lobby → room reopened (`setAccepting(true)`; a manual offer is single-use → a new one is made).
-- **P2P guest** (player 1): never simulates. `start` → `Sim.createView()`; each `snap` → `applySnapshot` → unpacked
-  events dispatched with myIdx 1. Commands go through `session.sendCmd`. Host lost (game/result) → one-button dialog
+- **P2P guest** (player 1): never simulates. `start` → `Sim.createView()`; each `snap` is queued in the playout buffer
+  (below), applied on its clock and its events dispatched at their own ticks with myIdx 1. Commands go through `session.sendCmd`. Host lost (game/result) → one-button dialog
   `UI.alert('호스트와 연결이 끊겼어요', …, '메인으로')` → title. Host back to lobby → guest follows.
   `snapAge > 1.5 s` → "연결이 불안정해요" toast + "불안정" badge. Version mismatch → session error text in the lobby.
 - **Deep link** `?join=CODE` (method `peer`), `?join=CODE&m=local|manual` (manual: the raw offer blob) → lobby + join.
@@ -51,21 +55,72 @@ game ──pause menu 나가기──▶ menu (solo/ai: Sim.quit → no result; 
 ## Host → guest traffic shaping (`packEvents` / `unpackEvents`)
 The session calls main's `snapshot` hook right before it reads its event batch, so packing sees exactly the
 snapshot state. On the wire only (the host keeps full events locally):
-- `hit` coalesced per (monster, unit) per snapshot (damage summed, crit kept) unless that monster dies in the batch
-  (the renderer ties the kill pop to the landing projectile); a hit on a live monster is a bare `[m, d, code]`.
-- `atk / hit / chain / aoe / kill / spawn` → short arrays; unit / monster / fx ids → table indices; target positions
-  of live monsters and default shooter positions / fx are dropped and recomputed on the guest from the view.
-- Adaptive snapshot rate: 20 Hz ≤ 140 monsters total, 15 Hz ≤ 220, 12 Hz above (guest interpolation hides it).
-- Main also caps its own backlog at 6000 events (cosmetic ones dropped first) if the channel stays congested.
+- **Tick markers**: `drain()` puts a bare number (the sim tick) before each tick's events; packed relative to the
+  snapshot tick (`-3 … 0`). The guest plays every event back at its own tick.
+- **Hit folding (kill-aware, per monster)**: a live monster gets one `hit` per snapshot (damage summed, crit kept,
+  the first hit's unit). A monster that dies in the batch keeps its *killing blow* exactly where it is (the renderer
+  ties the kill pop to that landing projectile); all its earlier hits fold into its first one.
+- **Known monsters carry no coordinates**: alive in this snapshot or in the previous one the guest received (it
+  still holds the object — as a ghost until the kill plays). `atk` becomes `[−code, m]` when the slot still holds the
+  unit, fx is the default and the shooter is at its stack spot; `spawn` → `['S', p, m]`, `kill` → `['K', p, m, g]`,
+  `hit` → `[m, d, code]`. Everything else passes through. Unknown wire tags are ignored (own-property lookup).
+- Adaptive snapshot rate: 20 Hz ≤ 140 monsters total, 15 Hz ≤ 220, 12 Hz above.
+- Main caps its own backlog at 6000 events (cosmetic first); the session's congestion trim recognises the packed
+  cosmetic arrays too.
 
-Measured (two pages, `local`, wave 35, both boards 18 legends/myths, ~2×85 monsters kept topped up, 3x):
-**raw 20 Hz ≈ 220 KB/s → shaped ≈ 90 KB/s** (snapshot ≈ 4 KB × 15 Hz ≈ 60 KB/s, events ≈ 30 KB/s; ~1400 hit/s
-on the host → ~1100/s on the guest). Normal co-op play in the e2e runs: 25 KB/s average, ≤ 41 KB/s peak.
+**`UB.Sim.compactEvents` — measured, not used.** `tests/net-bw.js` (two pages, `local`, variants interleaved in 4 s
+windows ×3, tick-windowed so damage parity is exactly 1.000):
+
+| scenario (KB/s host→guest) | 1x | 3x | kill-pop sync (guest / host) |
+|---|---|---|---|
+| normal (W12, ~8 slots/board) — previous packing | 21.9 | 34.1 | = host |
+| late (W35, 2 × 18×3 legends/myths, 2 × 85 monsters) — previous packing | 80.9 | 114.9 | = host (81 / 87 %) |
+| late — `compactEvents` per tick + packing | 75.3 | 100.1 | **34 / 41 %** vs 77 / 83 % |
+| late — shipped (kill-aware fold + coordinate-free known monsters) | **71.0** | **84.0** | = host (83 / 87 %) |
+| normal — shipped | 22.5 | 32.8 | = host |
+
+`compactEvents` folds the dying monster's hits too, so the guest's kill pops stop waiting for the projectile
+(sync −45 points); with the shipped packing on top it no longer saves bytes (85.2 vs 86.5 KB/s). Late 3x events
+fell 62 → 32 KB/s; the rest (≈ 52 KB/s) is the snapshot itself (core format). Normal play is snapshot-bound.
+
+## Guest playout (jitter buffer)
+Snapshots are queued and applied on a smooth clock `pt` (sim ticks) that runs behind the newest snapshot by an
+adaptive delay = max(EMA interval + 2.5 × EMA jitter, decaying peak gap) + 12 ms, clamped 40–400 ms (≈ 70–110 ms on
+a clean link). The clock rate follows the buffer level gently (±12 %), skips ahead when ≥ 1 s behind, and stops
+`EXTRA_S` (150 ms) past the newest snapshot (extrapolation cap).
+- Monsters move along the **path distance**, not x/y: a per-monster tracker follows a predicted walk (catalogue
+  speed) and only corrects what falls outside the snapshot's whole-unit rounding band (±0.5 = ±15 % of a tick's
+  walk at 1x), retuning its velocity; stun/freeze stop at once, teleports snap. Late snapshot → keep walking at the
+  tracked speed (≤ 150 ms).
+- Events of tick t are dispatched when the display reaches t − 1 → t (threshold centred on the frame), so
+  projectiles leave when the target is where the host showed it.
+- Monsters killed (or escaped) inside a segment stay as `dead` ghosts until their kill plays (no vanish-then-pop);
+  `monsterCount()` skips them, so HUD numbers are the snapshot's.
+- Hidden tab / backlog > 40 / game end → catch up (apply all, dispatch all). The `end` message waits for the final
+  snapshot's own `end` event to play.
+
+Measured with `tests/net-smooth.js` (guest field with no units: every monster walks at catalogue speed; ratio =
+per-frame path distance / expected; host renderer CV 0.004–0.015 is the reference):
+
+| link (one side: ?lag/jitter/loss) | speed | CV before → after | stall % before → after | jump % before → after | aim error (ticks) before → after |
+|---|---|---|---|---|---|
+| none | 1x | 0.49 → **0.03** | 4.2 → 0 | 4.1 → 0 | 0.49 → 0.51 |
+| none | 3x | 0.33 → **0.04** | 1.9 → 0.01 | 2.2 → 0 | 1.39 → 0.56 |
+| 80 / 30 / 0 (RTT ≈ 160) | 1x | 0.89 → **0.06** | 10.3 → 0 | 8.1 → 0 | 0.47 → 0.46 |
+| 80 / 30 / 0 | 3x | 0.60 → **0.04** | 7.1 → 0 | 7.5 → 0 | 1.72 → 0.41 |
+| 200 / 60 / 1 % (RTT ≈ 330) | 1x | 0.89 → **0.11** | 18.5 → 0.7 | 12.7 → 0 | 0.47 → 0.31 |
+| 200 / 60 / 1 % | 3x | 0.78 → **0.06** | 16.6 → 0.07 | 10.9 → 0 | 1.87 → 0.55 |
+
+Guest numbers (coins, stones, monster count, wave, wave timer ±1 tick) equal the host's at the same snapshot tick
+(8/8 samples per row), HUD monster text = view count.
 
 ## `?debug=1` → `UB.debug`
 `game() view() app() myIdx() cmd(c, p?) coins(n, p?) stones(n, p?) give(id, n?, p?) wave(n) spawn(type, n, p?)
-win() lose() speed(v) step(n) bot(p, on) net() resetBw() netRaw(bool) evBytes() evCount() errors() render()`
+win() lose() speed(v) step(n) bot(p, on) net() resetBw() netRaw(bool) netPack('mon'|'unit'|'unit0'|'core') evBytes()
+evCount() errors() render() playout() playoutTrace(on) pt()` — `playout()`: guest buffer stats (lag/delay/jitter ms,
+extrapolated / starved frame %, jumps, catch-ups, ghosts, dispatch timing); `pt()`: playout clock (guest) / tick (host).
 (`UB.Sim.debug` underneath; modifiers work on the local authoritative game only). `?mute=1` starts muted.
+`?lag=L&jitter=J&loss=P` turns on the `local` transport's link simulator (see net.md).
 
 ## Cross-module edits (integration fixes, all marked `INTEGRATION` in the source)
 | file | change | why |
@@ -80,11 +135,11 @@ win() lose() speed(v) step(n) bot(p, on) net() resetBw() netRaw(bool) evBytes() 
 | `css/style.css` | `.dk-summon.full .ds-ico { display: none }`; `.gl.ended .dock { animation: none }` | "자리 없음" clipped on phones; the dock stayed visible under the result card (animation fill pinned opacity 1) |
 | `index.html` | inline SVG favicon, `<noscript>` | no favicon 404, friendly no-JS message |
 
-`tests/ui-test.js` (UI-owned) still asserts the old partner chip: **"co-op partner chip shown"** and **"co-op reserves an
-extra HUD row"** now fail by design (136/138); everything else passes. `tests/render-test.js` 30/30.
+Current state of the other owners' suites with this integration: `tests/ui-test.js` 185/185, `tests/render-test.js` 40/40,
+`tests/core-test.js` 34/34.
 
 ## Build
-`node unbbal/tools/build.js` → `unbbal/dist/unbbal.html` (~1.1 MB: CSS + 15 scripts inlined, Google Fonts link
+`node unbbal/tools/build.js` → `unbbal/dist/unbbal.html` (~1.25 MB: CSS + 15 scripts inlined, Google Fonts link
 kept, build stamp). Fails loudly if a local reference is left un-inlined. Runs from `file://` (solo/ai, local P2P
 between two file:// tabs, saves) and from any static host.
 
@@ -96,11 +151,28 @@ node unbbal/tests/e2e-ai.js    [--secs 60]   # 31 checks (2 viewports): both fie
 node unbbal/tests/e2e-p2p.js   [--only local|manual] [--secs 60]   # lobby, lock, version mismatch, guest commands, bandwidth, hidden host, rematch, both disconnects
 node unbbal/tests/e2e-peer.js                # PeerJS cloud unreachable → Korean errors, recovery
 node unbbal/tests/e2e-dist.js                # build + file:// + served dist + file:// local P2P
-node unbbal/tests/e2e-shots.js [--only bands|scenes]   # HUD bands on 360×640 / 390×844 / 430×932 / 844×390 / 1280×800 + all key screenshots
+node unbbal/tests/e2e-shots.js [--only bands|scenes]   # HUD bands on 360×640 / 390×844 / 430×932 / 844×390 / 1280×800 (landscape solo:
+                                                        #   side dock rail → field must stay left of it) + all key screenshots
+node unbbal/tests/e2e-audio.js [--secs 20]  # 17 checks: audio in the real game (event coverage, music states, my-field intensity,
+                                            #   partner bus, 3x late co-op voice/node stats, myth ducks combat + music)
+node unbbal/tests/e2e-robust.js [--loops 10] # 17 checks: restart/rematch loops (solo/ai/p2p) without leaks, hidden-tab pause,
+                                            #   resize storm, deep links, guest command spam + forged messages, quits, protocol mismatch
+node unbbal/tests/net-smooth.js [--check] [--links "0/0/0,80/30/0,200/60/0.01"]   # guest motion / aim / numbers table
+node unbbal/tests/net-bw.js [--modes unit0,unit,mon,core]                           # KB/s + kill-pop sync per packing
 ```
+`e2e-all.js` runs solo · ai · p2p · peer · audio · robust (`--loops 4` with `--quick`) · net-smooth --check (2 links)
+· dist · shots.
 `tests/e2e-lib.js` = shared helpers (server, pages with console-error capture, slot taps / drags, toast recorder).
+
+## Robustness (measured by `e2e-robust.js`, loop 2 → loop 10)
+Solo / AI (다시하기 and 메인 → title alternated) and P2P rematch: window/DOM listeners 78 → 78, intervals 1–2 → same,
+UB.bus handlers 3 → 3, rAF one main loop (+ the title lineup), open connections 1 → 1, audio tracks ≤ 2, heap after
+gc +0.7–0.8 MB (caches), DOM nodes ±8, zero errors. Guest spamming 650 commands + forged `snap/start/end/welcome`
+and a 200 KB command: flood guard drops ~545, host never errors, link stays up, next command works.
 
 ## Known limitations
 - Short phones (≤ 640 px tall): the 56 vh sheets leave ~100 px; the field shrinks to 62 % and shows its top rows.
 - A backgrounded **phone** browser freezes JS entirely; the host-side timer helps desktop tabs only.
 - No mid-game rejoin (a dropped guest is replaced by the bot for the rest of that game).
+- The guest's display runs ≈ 70–110 ms behind the newest snapshot on a clean link (up to 400 ms on a spiky one):
+  the price of zero stutter. Its own commands therefore show after RTT + that delay.

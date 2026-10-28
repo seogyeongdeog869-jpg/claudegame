@@ -69,7 +69,7 @@ async function startServer() {
 }
 
 const EVENT_TYPES = ['atk', 'chain', 'hit', 'aoe', 'kill', 'spawn', 'summon', 'merge', 'myth', 'sell', 'move', 'gamble', 'upgrade', 'gift',
-  'wave', 'bossWarn', 'ready', 'skill', 'bossSkill', 'coin', 'stone', 'hunt', 'box', 'emote', 'speed', 'pause', 'warn', 'end', 'err'];
+  'wave', 'bossWarn', 'bossFocus', 'ready', 'skill', 'bossSkill', 'coin', 'stone', 'hunt', 'box', 'emote', 'speed', 'pause', 'warn', 'end', 'err'];
 const FX = ['arrow', 'bomb', 'ice', 'hammer', 'coin', 'bolt', 'fire', 'frostorb', 'mace', 'card', 'snipe', 'cannon', 'frostnova', 'lightning',
   'poison', 'windarrow', 'fireball', 'meteor', 'icebeam', 'storm', 'star', 'dragonfire', 'clock', 'zeus', 'slash', 'dice', 'plague', 'holy', 'void'];
 const AOE = ['explode', 'frostnova', 'freeze', 'meteor', 'poison', 'holy', 'blackhole', 'dice6', 'dragonfire', 'smite'];
@@ -169,14 +169,50 @@ const UI = ['click', 'open', 'close', 'error', 'coin', 'toggle', 'countdown', 'g
   }
   check('music', 'intensity 1 adds high-frequency drive (≥ +25%)', mus.hf1 / mus.hf0 >= 1.25, 'ratio ' + (mus.hf1 / mus.hf0).toFixed(2));
 
+  // ── 4b. mix: big moments must cut through a late-game combat bed (offline render of the live voice engine) ──
+  console.log('rendering big moments over a 3× co-op combat bed offline…');
+  const mix = await page.evaluate(async () => {
+    const T = UB.Audio._test, A = UB.Audio;
+    const FX = ['windarrow', 'fireball', 'storm', 'dragonfire', 'zeus', 'slash', 'void', 'icebeam'], U = ['windarcher', 'meteor', 'stormlord', 'dragon', 'zeus', 'assassin', 'voidmage', 'icequeen'];
+    const bed = []; let sd = 7; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+    for (let t = 0.05; t < 3.2; t += 1 / 260) {                       // 260 combat events/s, 60 % mine / 40 % partner
+      const p = rnd() < 0.6 ? 0 : 1, k = (rnd() * 8) | 0, x = 30 + rnd() * 700, r = rnd();
+      if (r < 0.4) bed.push({ at: t, ev: { t: 'atk', p, s: k, k: 0, u: U[k], fx: FX[k], x, y: 200, tx: x, ty: 30, m: 1 } });
+      else if (r < 0.75) bed.push({ at: t, ev: { t: 'hit', p, m: 1, x, y: 30, d: 900, cr: rnd() < 0.15, u: U[k] } });
+      else if (r < 0.92) bed.push({ at: t, ev: { t: 'kill', p, m: 1, mt: 'slime', x, y: 30, g: 3 } });
+      else bed.push({ at: t, ev: { t: 'aoe', p, x, y: 30, r: 140, fx: rnd() < 0.5 ? 'explode' : 'dragonfire', u: 'dragon' } });
+    }
+    const rms = (r, a, b) => { const sr = r.sampleRate, i0 = Math.floor(a * sr), i1 = Math.min(r.data.length, Math.floor(b * sr)); let q = 0; for (let i = i0; i < i1; i++) q += r.data[i] * r.data[i] + r.right[i] * r.right[i]; return Math.sqrt(q / (2 * Math.max(1, i1 - i0))); };
+    const MOM = [['summon_3', { t: 'summon', p: 0, s: 3, u: 'windarcher', r: 3 }], ['summon_4', { t: 'summon', p: 0, s: 3, u: 'dragon', r: 4 }],
+      ['myth', { t: 'myth', p: 0, s: 3, u: 'dragon' }], ['boss_warn', { t: 'bossWarn', n: 10 }], ['gamble_fail', { t: 'gamble', p: 0, tier: 'legend', ok: false }],
+      ['boss_focus', { t: 'bossFocus', n: 10, v: 15 }]];
+    const out = [], AT = 0.8, t0 = performance.now();
+    for (const [name, ev] of MOM) {
+      const at = name === 'gamble_fail' ? AT + A.REVEAL : AT, win = 0.9;
+      const M = await T.renderMix({ seconds: 3.2, events: [{ at: AT, ev }] });
+      const B0 = await T.renderMix({ seconds: 3.2, events: bed.concat([{ at, duckOnly: name }]), noCombatDuck: true });
+      const B1 = await T.renderMix({ seconds: 3.2, events: bed.concat([{ at, duckOnly: name }]) });
+      const F = T.analyze(await T.renderMix({ seconds: 3.2, events: bed.concat([{ at: AT, ev }]) }));
+      const m = rms(M, at, at + win), b0 = rms(B0, at, at + win), b1 = rms(B1, at, at + win);
+      out.push({ name, snr0: 20 * Math.log10(m / b0), snr1: 20 * Math.log10(m / b1), bed: b0, ducked: b1, pre: rms(B1, 0.2, AT - 0.05), peak: F.peak, nan: F.nan });
+    }
+    return { rows: out, ms: performance.now() - t0 };
+  });
+  for (const r of mix.rows) {
+    check('mix', r.name + ' cuts through the combat bed (SNR ≥ 6 dB, duck ≥ +5 dB)', r.snr1 >= 6 && r.snr1 - r.snr0 >= 5 && r.peak <= 0.98 && r.nan === 0,
+      `snr ${r.snr0.toFixed(1)} → ${r.snr1.toFixed(1)} dB, bed ${r.bed.toFixed(3)} → ${r.ducked.toFixed(3)}, peak ${r.peak.toFixed(3)}`);
+  }
+  check('mix', 'combat bed untouched before the moment', mix.rows.every((r) => Math.abs(r.pre - mix.rows[0].pre) < 1e-6 && r.pre > 0.03), mix.rows.map((r) => r.pre.toFixed(4)).join(' '));
+
   // ── 5. event routing coverage ──
   const cov = await page.evaluate((types) => {
     const T = UB.Audio._test, list = T.list(), out = { byType: {}, unknown: [], partnerLeaks: [], silent: [] };
-    const GLOBAL = { wave: 1, bossWarn: 1, ready: 1, speed: 1, pause: 1, end: 1, emote: 1 };
+    const GLOBAL = { wave: 1, bossWarn: 1, bossFocus: 1, ready: 1, speed: 1, pause: 1, end: 1, emote: 1 };
     for (const [label, ev] of window.AUDIO_SAMPLES) {
       const mine = T.route(window.makeEvent(ev, false), 0), theirs = T.route(window.makeEvent(ev, true), 0);
       out.byType[ev.t] = (out.byType[ev.t] || 0) + 1;
-      if (!mine.length) out.silent.push(label);
+      if (!mine.length && !/\(silent\)/.test(label)) out.silent.push(label);
+      if (mine.length && /\(silent\)/.test(label)) out.silent.push(label + ' should be silent');
       mine.concat(theirs).forEach((r) => { if (!list.includes(r.name)) out.unknown.push(label + '→' + r.name); });
       if (!GLOBAL[ev.t]) theirs.forEach((r) => { if (!r.partner && r.name !== 'gift_recv') out.partnerLeaks.push(label + '→' + r.name); });
     }
@@ -188,7 +224,7 @@ const UI = ['click', 'open', 'close', 'error', 'coin', 'toggle', 'countdown', 'g
     return out;
   }, EVENT_TYPES);
   check('route', 'samples cover every DESIGN §5.6 event type', cov.missingTypes.length === 0, cov.missingTypes.join(','));
-  check('route', 'every sample routes to ≥1 sound (local)', cov.silent.length === 0, cov.silent.join(','));
+  check('route', 'every sample routes to ≥1 sound (local); 나가기 end is silent', cov.silent.length === 0, cov.silent.join(','));
   check('route', 'routed names all exist', cov.unknown.length === 0, cov.unknown.join(','));
   check('route', 'partner-field events use the partner bus', cov.partnerLeaks.length === 0, cov.partnerLeaks.join(','));
   check('route', 'gamble: reel now, result after REVEAL', cov.gamble.length === 2 && cov.gamble[0].name === 'gamble_reel' && cov.gamble[1].name === 'gamble_fail' && Math.abs(cov.gamble[1].delay - api.reveal) < 1e-9, JSON.stringify(cov.gamble));
@@ -244,6 +280,31 @@ const UI = ['click', 'open', 'close', 'error', 'coin', 'toggle', 'countdown', 'g
   check('live', 'auto: next wave → game theme at a new cycle', xf.backName === 'game' && xf.backCycle >= 1, xf.backName + '#' + xf.backCycle);
   check('live', 'auto: end(win) → victory stinger', xf.vic === 'victory');
   check('live', 'music(null) fades out and disposes all tracks', xf.after === 0, 'tracks ' + xf.after + ' musicNodes ' + xf.nodes);
+
+  const auto2 = await page.evaluate(async () => {
+    const A = UB.Audio, w = (ms) => new Promise((r) => setTimeout(r, ms));
+    A.music('game'); await w(200);
+    A.onEvent({ t: 'ready', n: 3 }, 0);
+    for (let i = 0; i < 90; i++) A.onEvent({ t: 'spawn', p: 1, m: 1000 + i, mt: 'slime', boss: false, hunt: -1 }, 0);
+    const partnerFlood = A.stats().intensity;                     // 90 monsters on the PARTNER field only
+    for (let i = 0; i < 80; i++) A.onEvent({ t: 'spawn', p: 0, m: 2000 + i, mt: 'slime', boss: false, hunt: -1 }, 0);
+    const myFlood = A.stats().intensity;
+    A.setField(10, 0); const exactCalm = A.stats().intensity;    // main's exact count wins over event counting
+    A.setField(85, 0); const exactBusy = A.stats().intensity;
+    A.onEvent({ t: 'pause', v: true }, 0); const paused = A.stats().paused;
+    A.onEvent({ t: 'end', win: false, reason: 'quit', wave: 3 }, 0); await w(100);
+    const afterQuit = { paused: A.stats().paused, music: A.currentMusic() };
+    A.music('menu'); await w(200);
+    const menu = { paused: A.stats().paused, music: A.currentMusic() };
+    A.onEvent({ t: 'pause', v: true }, 0); A.music('menu');      // menu while muffled → un-muffled
+    const menu2 = A.stats().paused;
+    A.setField(null); A.music(null); await w(1800);               // leave the context silent for the stress checks
+    return { partnerFlood, myFlood, exactCalm, exactBusy, paused, afterQuit, menu, menu2 };
+  });
+  check('live', 'intensity follows MY field (partner flood ignored)', auto2.partnerFlood === 0 && auto2.myFlood > 0.6, JSON.stringify([auto2.partnerFlood, auto2.myFlood]));
+  check('live', 'setField(n): exact count drives intensity', auto2.exactCalm === 0 && auto2.exactBusy > 0.6, JSON.stringify([auto2.exactCalm, auto2.exactBusy]));
+  check('live', '나가기 while paused: no defeat stinger, music un-muffled', auto2.paused === true && auto2.afterQuit.paused === false && auto2.afterQuit.music === 'game', JSON.stringify(auto2.afterQuit));
+  check('live', 'menu music is never muffled', auto2.menu.music === 'menu' && !auto2.menu.paused && auto2.menu2 === false, JSON.stringify(auto2.menu));
 
   const vis = await page.evaluate(async () => {
     const A = UB.Audio, ctx = A._test.ctx(), w = (ms) => new Promise((r) => setTimeout(r, ms));

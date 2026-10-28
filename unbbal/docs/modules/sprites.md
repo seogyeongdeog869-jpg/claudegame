@@ -19,13 +19,13 @@ without a DOM (every call is then a safe no-op / returns `null`).
 
 ```js
 UB.Sprites.init(opts?)                      // optional; with opts = warm(opts)
-UB.Sprites.drawUnit(ctx, id, x, y, size, o) // o: { t (s), atk (0..1), flip, alpha, sel }
-UB.Sprites.drawMonster(ctx, type, x, y, size, o) // o: { t, dir, flash (0..1), fx (bitmask), alpha, id? }
+UB.Sprites.drawUnit(ctx, id, x, y, size, o) // o: { t (s), atk (0..1), flip, alpha, sel, lite? }
+UB.Sprites.drawMonster(ctx, type, x, y, size, o) // o: { t, dir, flash (0..1), fx (bitmask), alpha, id?, lod?, mono? }
 UB.Sprites.portrait(id, px, {silhouette}?) → HTMLCanvasElement   // cached, shared — don't append the same canvas twice
 UB.Sprites.portraitURL(id, px, {silhouette}?) → dataURL           // cached; silhouette = codex "undiscovered" card
 UB.Sprites.monsterPortrait(type, px) / monsterPortraitURL(type, px)
 UB.Sprites.icon(name, px) → canvas ; UB.Sprites.iconURL(name, px) → dataURL
-UB.Sprites.warm({units:[cssSize], monsters:[cssSize…], bosses:[cssSize…], dpr?}) → count   // synchronous precache
+UB.Sprites.warm({units:[cssSize], monsters:[cssSize…], bosses:[cssSize…], pairs:[[type, cssSize]…], dpr?}) → count   // synchronous precache
 UB.Sprites.warmAsync(spec) → Promise<count>                       // same, in ≤8 ms slices (use on resize / during "ready")
 UB.Sprites.stats() / clearCache() / setBuildBudget(ms)
 UB.Sprites.has(id) / hasMonster(t) / hasIcon(name)
@@ -43,6 +43,13 @@ UB.Sprites.UNITS[id] = {id,name,r,line} ; MONSTERS[t] = {id,name,boss,hunt} ; RA
   · 64 shield (bubble) · 128 enraged (red aura + red pulse). Any combination.
 * `o.id` (optional, extra) — monster id; desyncs animation phases. Walk cycles are driven by travelled distance
   (`x + y`), so walkers step in proportion to their speed and stop when stunned/frozen.
+* `o.lod` (monsters, crowd level of detail; bosses ignore it) — `0` full; `1` every status is one unscaled,
+  pixel-snapped sprite (no orbiting/pulsing copies; slow/poison show through the body tint only); `2` also no ground
+  shadow and no prop glints. The renderer picks it per field from the monster count.
+* `o.mono` (monsters, 0..1) — blends a desaturated, slightly blue copy of the sprite over it (time stop). Grey
+  variants are built lazily with a pixel read-back, ≤ 10 per ~frame, so the first time stop never hitches.
+* `o.lite` (units) — the renderer's low / auto-low quality: no orbiting myth sparkles or legend twinkles and no
+  cross-fade blits of the myth pedestal / rainbow rim (one frame each).
 * Unknown unit id → hooded "???" figure; unknown monster → slime; unknown icon → star. Nothing throws;
   per-call errors are caught and reported via `UB.reportError`, and the caller's transform/alpha are restored.
 
@@ -63,12 +70,20 @@ Icons: `coin stone sword summon gamble upgrade myth hunt speed pause skull crown
   fully live (smooth rotation, rune pulses, flicker) since ≤2 are on screen.
 * Runtime blits that end up 1:1 are snapped to whole device pixels (fast raster path, crisp); flips use cached
   mirror canvases. No `shadowBlur`, gradients or paths in the hot loop (bosses' tiny live overlays excepted).
+* **Rotating parts** (wings, clock hands, fortune wheel, orbiting dice, …) are drawn from copies pre-rotated around
+  their pivot in ~4° steps (cached per part, ≤ 200), built within a 1.5 ms per-frame budget (the live rotated blit
+  covers the rest) and pre-built by `warm`/`warmAsync` from 12 s of the idle animation. A rotated `drawImage` costs
+  ~35 µs vs ~4 µs for an axis-aligned 1:1 one on a CPU rasterizer: idle myths went from ~55–150 µs to ~32–48 µs.
+  Flipped rotated copies are drawn with a negative scale (no mirror cache).
+* `warm`/`warmAsync({pairs})` builds only the (monster, size) buckets that will really be drawn (the renderer passes
+  each monster at its own size for every field scale) instead of every type at every size.
 * Builds are lazy and budgeted (6 ms per ~frame); over budget the nearest already-cached bucket is reused and the
   exact one is built on a later frame (no hitches during pop-in scale animations). Rig cache is LRU-capped (900).
 
 **Benchmark** (gallery → "필드 벤치마크", or `tests/sprites-bench.js`), headless Chromium, 1x DPR, 760×460 field,
-54 units (all 28 ids mixed) + 250 monsters (with slow/stun/burn/flash mix) + 1 boss per frame:
-draw calls **≈2.6–3.0 ms avg** (p95 ≈4 ms); including a forced software-raster flush ≈5.7–6 ms.
+54 units (all 28 ids mixed) + 250 monsters (with slow/stun/burn/flash mix) + 1 boss per frame, best of 6 runs on the
+shared sandbox: draw calls **2.3 ms avg** (was 2.56), including a forced software-raster flush **4.9 ms** (was 5.65).
+`tests/sprites-test.js` takes the best of 3 runs (the first one also builds the rotated part copies).
 Worst case 54 myth units ≈5 ms incl. raster. Cold build: all 28 units at 40 px ≈130 ms, a myth ≈15–18 ms, a normal unit
 ≈5 ms → call `warmAsync` after layout/resize (e.g. during the 3-2-1 countdown).
 

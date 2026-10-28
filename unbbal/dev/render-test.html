@@ -55,9 +55,9 @@
   <button data-a="speed1">1x</button><button data-a="speed2">2x</button><button data-a="speed3">3x</button><button data-a="pause">⏸</button>
   <button data-a="bots" id="bBots">봇</button><button data-a="restart">재시작</button>
   <h4>장면</h4>
-  <button data-s="early">초반</button><button data-s="mid">중반</button><button data-s="late">후반</button><button data-s="boss">보스</button>
+  <button data-s="early">초반</button><button data-s="mid">중반</button><button data-s="late">후반</button><button data-s="boss">보스</button><button data-s="bossfocus">보스 집중</button>
   <button data-s="myth">신화 조합</button><button data-s="timestop">시간정지</button><button data-s="blackhole">블랙홀</button>
-  <button data-s="flood">220 홍수</button><button data-s="showcase">쇼케이스</button>
+  <button data-s="busy">바쁜 후반</button><button data-s="flood">220 홍수</button><button data-s="showcase">쇼케이스</button>
   <h4>지급 (나)</h4>
   <button data-a="coins">🪙 +2000</button><button data-a="stones">💎 +20</button><button data-a="summon10">소환×10</button>
   <button data-a="legend">전설</button><button data-a="mythrand">신화</button><button data-a="gamble">도박</button>
@@ -133,7 +133,18 @@
       for (var i = 0; i < cs.length; i++) Sim.command(game, p, cs[i]);
     }
   }
+  var topUp = null, TOPT = ['slime', 'bat', 'goblin', 'turtle', 'ghost', 'mushroom', 'imp', 'golemite', 'skeleton'], topI = 0;
+  function keepTopped() {
+    if (!topUp || game.tick % 6) return;
+    for (var p = 0; p < game.players.length; p++) {
+      var mons = game.players[p].mons;
+      if (mons.length >= topUp.n) continue;
+      Sim.debug.spawn(game, p, TOPT[topI++ % TOPT.length], 1);
+      var m = mons[mons.length - 1]; if (m && !m.boss) { m.mhp = m.hp = m.hp * topUp.hp; }
+    }
+  }
   function stepOnce(render) {
+    keepTopped();
     Sim.step(game);
     if (render) drain(); else discard();
     if (game.tick % 15 === 0) { bots(); if (render) drain(); else discard(); }
@@ -189,6 +200,16 @@
       newGame(); ffToWave(19);
       at(0.15, function () { Sim.debug.wave(game, 20); drain(); });
     },
+    bossfocus: function () {      // boss wave fast-forwarded to its last 15 s (보스 집중)
+      newGame(); ffToWave(19);
+      for (var p = 0; p < game.players.length; p++) strongBoard(p, ['zeus']);
+      discard();
+      at(0.15, function () {
+        Sim.debug.wave(game, 20); drain();
+        game.players.forEach(function (P) { P.mons.forEach(function (m) { if (m.boss) { m.mhp *= 40; m.hp = m.mhp; } }); });
+      });
+      at(1.2, function () { game.wave.t = (D.BAL.BOSS_FOCUS_T || 15) + 0.4; });
+    },
     myth: function () {
       newGame(); ffToWave(12); ffTicks(30 * 4);
       clearBoard(0); discard();
@@ -212,6 +233,14 @@
       for (p = 0; p < game.players.length; p++) Sim.debug.spawn(game, p, 'slime', 40);
       discard();
     },
+    busy: function () {           // realistic late fight: myth boards firing into ~80 tough monsters per field (kept topped up)
+      newGame(); ffToWave(24);
+      strongBoard(0, ['dragon', 'zeus', 'chrono', 'paladin']);
+      if (game.players.length > 1) strongBoard(1, ['voidmage', 'assassin', 'casinoking', 'plague']);
+      discard();
+      D.BAL.MONSTER_LIMIT = 100000;         // harness only: wave spawns on top of the top-up must not end the run
+      topUp = { n: 75, hp: 260 };
+    },
     flood: function () {
       newGame(); ffToWave(8);
       for (var p = 0; p < game.players.length; p++) strongBoard(p, ['dragon', 'zeus', 'plague', 'paladin', 'casinoking', 'assassin']);
@@ -230,7 +259,7 @@
     }
   };
   function scene(name) {
-    D.BAL.MONSTER_LIMIT = 100;
+    D.BAL.MONSTER_LIMIT = 100; topUp = null;
     (scenes[name] || scenes.early)();
     R.clear();
     curScene = name;
@@ -387,6 +416,34 @@
                renderMax: +pct(ren, 1).toFixed(3), simAvg: +avg(sim).toFixed(3), mons: game.players.map(function (P) { return P.mons.length; }),
                stats: R.stats() };
     },
+    /** record n frames (sim snapshots + events) for deterministic A/B replays */
+    record: function (n) {
+      var out = [];
+      for (var i = 0; i < n; i++) {
+        var evs = [];
+        for (var k = 0; k < game.speed; k++) {
+          keepTopped(); Sim.step(game); Array.prototype.push.apply(evs, game.events); game.events = [];
+          if (game.tick % 15 === 0) { bots(); Array.prototype.push.apply(evs, game.events); game.events = []; }
+        }
+        out.push(JSON.stringify({ s: Sim.snapshot(game), e: evs }));
+      }
+      return out;
+    },
+    /** replay recorded frames through a guest view; returns per-frame render ms (incl. forced raster flush) */
+    replay: function (rec) {
+      var view = Sim.createView(), ms = [];
+      R.clear();
+      for (var i = 0; i < rec.length; i++) {
+        var f = JSON.parse(rec[i]);
+        Sim.applySnapshot(view, f.s);
+        var t0 = performance.now();
+        for (var j = 0; j < f.e.length; j++) R.onEvent(f.e[j]);
+        R.frame(view, 0.5, 1 / 60);
+        probeX.drawImage(cv, 0, 0, 1, 1, 0, 0, 1, 1); probeX.getImageData(0, 0, 1, 1);
+        ms.push(performance.now() - t0);
+      }
+      return ms;
+    },
     errors: function () { return UB.errors.slice(); },
     evAge: function (key) { return evAt[key] ? (performance.now() - evAt[key]) / 1000 : -1; },
     setBotP: function (p, v) { botP[p] = !!v; },
@@ -399,6 +456,7 @@
   doResize();
   if (Q.get('scene')) scene(Q.get('scene')); else newGame();
   if (Q.has('q')) R.settings.quality = Q.get('q');
+  if (Q.get('aq') === '0') R.settings.autoQuality = false;      // screenshots / benches: no adaptive quality drop
   window.__rtReady = true;
   requestAnimationFrame(loop);
 })();

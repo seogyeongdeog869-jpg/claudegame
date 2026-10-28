@@ -26,7 +26,10 @@ function up(port) {
 
 const VIEWS = [
   { name: 'phone', viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true },
-  { name: 'desktop', viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 }
+  { name: 'desktop', viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 },
+  // extra phones (only with --only short|land): compact sheets, side dock / slim co-op bar
+  { name: 'short', viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, optional: true },
+  { name: 'land', viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, optional: true }
 ];
 
 // helpers run in page
@@ -99,7 +102,9 @@ const SCENES = [
   ['settings', async (p) => { await p.evaluate(() => { UB.UI.show('settings'); }); await p.waitForTimeout(600); }],
   // ── game
   ['game-countdown', async (p) => { await start(p, 'solo'); await p.evaluate(() => { T.freeze(); T.emit({ t: 'ready', n: 3 }); }); await p.waitForTimeout(260); }],
+  ['coach-summon', async (p) => { await p.evaluate(() => { T.freeze(false); }); await p.waitForTimeout(900); }],
   ['game-board', async (p) => { await board(p); await p.evaluate(() => { document.querySelector('.bn') && document.querySelector('.bn').remove(); }); }],
+  ['coach-merge', async (p) => { await p.waitForTimeout(3200); }],
   ['panel-gamble', async (p) => { await p.click('[data-act=dk][data-arg=gamble]'); await p.waitForTimeout(600); }],
   ['panel-gamble-spin', async (p) => { await p.evaluate(() => { T.freeze(false); }); await p.click('[data-act=gamble][data-arg=legend]'); await p.waitForTimeout(380); }],
   ['panel-gamble-result', async (p) => { await p.waitForTimeout(1100); }],
@@ -145,6 +150,20 @@ const SCENES = [
     await p.waitForTimeout(2600);
   }],
   ['result-lose', async (p) => { await start(p, 'solo', 'hard'); await p.evaluate(() => { T.fastEnd = true; T.step(100); T.give('meteor'); T.wave(23); const st = T.game().players[0].stats; st.kills = 812; st.dmgByUnit = { meteor: 91000 }; T.lose(); }); await p.waitForTimeout(2300); }],
+  ['summon-stacks', async (p) => {
+    await start(p, 'solo');
+    await p.evaluate(() => { UB.Save.data.settings.tips = false; T.step(100); T.freeze(); const P = T.game().players[0]; P.slots.forEach((s) => { s.u = null; s.n = 0; });
+      UB.Data.UNIT_LIST.slice(0, 18).forEach((u) => T.give(u.id)); T.coins(800); });
+    await p.waitForTimeout(2600);
+  }],
+  ['summon-noroom', async (p) => { await p.evaluate(() => { T.game().players[0].slots.forEach((s) => { if (s.u) s.n = 3; }); }); await p.waitForTimeout(400); }],
+  ['banner-bossfocus', async (p) => {
+    await p.evaluate(() => { T.freeze(false); T.wave(10); });
+    await p.waitForTimeout(2500);
+    await p.evaluate(() => { T.game().wave.t = 15.3; });
+    await p.waitForTimeout(700);
+  }],
+  ['hud-bossfocus', async (p) => { await p.evaluate(() => T.freeze()); await p.waitForTimeout(1800); }],
   // ── co-op
   ['coop-ai', async (p) => { await start(p, 'ai'); await board(p); await p.evaluate(() => { ['archer', 'knight', 'pyro', 'gambler', 'sniper'].forEach((u) => T.givePartner(u)); T.spawn('slime', 20, 1); T.step(10); }); await p.waitForTimeout(500); }],
   ['coop-emotes', async (p) => { await p.click('[data-act=dk-emote]'); await p.waitForTimeout(500); }],
@@ -166,6 +185,7 @@ const SCENES = [
   let bad = 0;
   for (const V of VIEWS) {
     if (ONLY && V.name !== ONLY) continue;
+    if (V.optional && ONLY !== V.name) continue;
     const ctx = await browser.newContext(V);
     const page = await ctx.newPage();
     const errs = [];

@@ -330,6 +330,11 @@
       ['궁수×3', function () { T.give('archer', 3); }], ['전설', function () { T.give('windarcher'); }], ['신화', function () { T.give('zeus'); }],
       ['W9', function () { T.wave(9); }], ['보스', function () { T.wave(10); }], ['몬스터+80', function () { T.spawn('slime', 80); }],
       ['상자', function () { game.players[myIdx].box = { id: 999, x: 380, y: 30, t: 8 }; }],
+      ['보스 집중', function () { T.wave(10); setTimeout(function () { if (game) game.wave.t = 15.3; }, 400); }],
+      ['천장', function () { var P = game.players[myIdx]; P.pity.epic = 4; P.pity.legend = 7; T.stones(6); UB.UI.panel('gamble'); }],
+      ['꽉 찬 칸', function () { var P = game.players[myIdx]; P.slots.forEach(function (s) { s.u = null; s.n = 0; });
+        UB.Data.UNIT_LIST.slice(0, 18).forEach(function (u) { T.give(u.id); }); T.coins(500); }],
+      ['팁 다시', function () { UB.Save.data.settings.tips = true; UB.Save.resetTips(); }],
       ['승리', T.win], ['패배', T.lose], ['정지', function () { T.freeze(!frozen); }]
     ];
     B.forEach(function (b) { var e = document.createElement('button'); e.textContent = b[0]; e.onclick = function () { if (game || b[0] === '정지') b[1](); }; d.appendChild(e); });

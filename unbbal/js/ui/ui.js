@@ -19,16 +19,18 @@
   }
   function defaultSettings() {
     return { master: 0.8, music: 0.6, sfx: 0.85, muted: false, dmgNumbers: true, shake: !reducedMotion(),
-             quality: 'high', lastDiff: 'normal', method: 'peer' };
+             quality: 'high', lastDiff: 'normal', method: 'peer', tips: true };
   }
   function defaultName() { return '운빨러' + (1000 + Math.floor(Math.random() * 9000)); }
   function defaults() {
     return {
       v: 1, name: defaultName(), settings: defaultSettings(), best: {},
       codex: { units: {}, monsters: {} },
-      stats: { games: 0, wins: 0, kills: 0, summons: 0, myths: 0, time: 0, gambles: 0 }
+      stats: { games: 0, wins: 0, kills: 0, summons: 0, myths: 0, time: 0, gambles: 0 },
+      tut: { seen: {} }      // first-play coach marks already shown (key → 1)
     };
   }
+  var TUT_KEYS = ['summon', 'merge', 'myth', 'gamble', 'boss', 'speed'];
   function sanitizeName(v) {
     if (typeof v !== 'string') return '';
     return v.replace(/[\u0000-\u001f<>&"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
@@ -52,6 +54,7 @@
     if (typeof s.muted === 'boolean') S.muted = s.muted;
     if (typeof s.dmgNumbers === 'boolean') S.dmgNumbers = s.dmgNumbers;
     if (typeof s.shake === 'boolean') S.shake = s.shake;
+    if (typeof s.tips === 'boolean') S.tips = s.tips;
     if (s.quality === 'high' || s.quality === 'low') S.quality = s.quality;
     if (DIFFS.indexOf(s.lastDiff) >= 0) S.lastDiff = s.lastDiff;
     if (METHODS.indexOf(s.method) >= 0) S.method = s.method;
@@ -66,6 +69,9 @@
     if (c.monsters && typeof c.monsters === 'object') Object.keys(c.monsters).forEach(function (k) { if (validMon(k)) d.codex.monsters[k] = 1; });
     var st = raw.stats || {};
     Object.keys(d.stats).forEach(function (k) { d.stats[k] = nonNeg(st[k]); });
+    var tu = raw.tut && typeof raw.tut === 'object' ? raw.tut : null;
+    if (tu && tu.seen && typeof tu.seen === 'object') TUT_KEYS.forEach(function (k) { if (tu.seen[k]) d.tut.seen[k] = 1; });
+    else if (!tu && d.stats.games > 0) TUT_KEYS.forEach(function (k) { d.tut.seen[k] = 1; });   // saves from before coach marks: not new
     return d;
   }
   var saveTimer = 0;
@@ -137,6 +143,12 @@
       if (n) { Save.data.name = n; Save.saveSoon(); }
       return Save.data.name;
     },
+    tipSeen: function (k) { try { return !!Save.data.tut.seen[k]; } catch (e) { return true; } },
+    markTip: function (k) {
+      try { if (TUT_KEYS.indexOf(k) < 0 || Save.data.tut.seen[k]) return false; Save.data.tut.seen[k] = 1; Save.saveSoon(); return true; }
+      catch (e) { return false; }
+    },
+    resetTips: function () { try { Save.data.tut.seen = {}; Save.saveSoon(); } catch (e) { /* ignore */ } },
     reset: function () {
       Save.data = defaults();
       try { if (HAS_DOM && window.localStorage) window.localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ }
@@ -176,6 +188,12 @@
     var m = Math.floor(sec / 60), s = sec % 60;
     return m + ':' + (s < 10 ? '0' : '') + s;
   }
+  /** Korean particle by the final consonant: josa('미믹','이','가') → '미믹이', josa('고블린 킹','은','는') … */
+  function josa(word, withBatchim, without) {
+    var w = String(word || ''), c = w.charCodeAt(w.length - 1);
+    var has = c >= 0xac00 && c <= 0xd7a3 ? (c - 0xac00) % 28 !== 0 : /[0-9lmnLMN]$/.test(w);
+    return w + (has ? withBatchim : without);
+  }
   function tpl(html) { var d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstElementChild; }
   function refs(rootEl) {
     var o = {};
@@ -194,6 +212,7 @@
   }
   function setStyle(el, p, v) { if (el && el['_s' + p] !== v) { el['_s' + p] = v; el.style[p] = v; } }
   function setVar(el, p, v) { if (el && el['_v' + p] !== v) { el['_v' + p] = v; el.style.setProperty(p, v); } }
+  function setAttr(el, a, v) { if (el && el['_a' + a] !== v) { el['_a' + a] = v; el.setAttribute(a, v); } }
   function setDis(el, v) { if (el && el._d !== !!v) { el._d = !!v; el.disabled = !!v; } }
   function setSrc(el, v) { if (el && v && el._src !== v) { el._src = v; el.src = v; } }
   function show_(el, v) { setCls(el, 'hide', !v); }
@@ -272,7 +291,11 @@
       '<path d="M22 18 h40" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".9"/>' +
       '<circle cx="30" cy="28" r="7" fill="#ff4d6d"/><circle cx="66" cy="28" r="7" fill="#3a2466"/><circle cx="48" cy="46" r="7" fill="#3a2466"/>' +
       '<circle cx="30" cy="64" r="7" fill="#3a2466"/><circle cx="66" cy="64" r="7" fill="#3a2466"/></svg>',
-    sword: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 3H21v6.5L10.5 20 4 13.5z" fill="currentColor"/></svg>'
+    sword: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 3H21v6.5L10.5 20 4 13.5z" fill="currentColor"/></svg>',
+    aim: '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="15" fill="none" stroke="#1b1030" stroke-width="8"/>' +
+      '<circle cx="24" cy="24" r="15" fill="none" stroke="currentColor" stroke-width="4"/><circle cx="24" cy="24" r="4.5" fill="currentColor" stroke="#1b1030" stroke-width="2.5"/>' +
+      '<path d="M24 2v11M24 35v11M2 24h11M35 24h11" stroke="#1b1030" stroke-width="8" stroke-linecap="round"/>' +
+      '<path d="M24 3v9M24 36v9M3 24h9M36 24h9" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>'
   };
 
   // ═════════════════════════════════ state ═════════════════════════════════
@@ -299,6 +322,9 @@
   var mergeFromPanel = -1;
   var lastCmdBtn = null, lastCmdAt = 0;
   var lastResultKey = null;
+  var baseFieldH = 0, lastPanelClose = -1e9, lastFieldSample = 0;   // unfocused field height (renderer), for sheet caps
+  var dockSide = 0;      // > 0: vertical side dock (short landscape solo) — its width incl. margins
+  var boxSummon = 0;     // pending "행운 상자 무료 소환" toast (waits for the unit's summon event)
 
   function cmd(c, btn) {
     if (btn) { lastCmdBtn = btn; lastCmdAt = now(); }
@@ -406,7 +432,8 @@
       var c = cv.getContext('2d'), t = (now() - lineup.t0) / 1000;
       c.setTransform(DPR, 0, 0, DPR, 0, 0);
       c.clearRect(0, 0, w, hgt);
-      var cx = w / 2, unit = Math.min(hgt * 0.42, w * 0.2), base = hgt - unit * 0.95, py = base + unit * 0.52;
+      // the group (dragon 1.3 units above the ground line, the parade ~0.8 below) is centred in the canvas
+      var cx = w / 2, unit = Math.min(hgt * 0.4, w * 0.205), base = Math.min(hgt - unit * 0.95, hgt / 2 + unit * 0.3), py = base + unit * 0.52;
       // soft halo behind the hero
       var hg = c.createRadialGradient(cx, base - unit * 0.7, 2, cx, base - unit * 0.7, unit * 1.6);
       hg.addColorStop(0, 'rgba(255,190,90,.38)'); hg.addColorStop(0.5, 'rgba(255,77,141,.12)'); hg.addColorStop(1, 'rgba(255,77,141,0)');
@@ -475,10 +502,11 @@
     var r = S.difficulty.r;
     setText(r.title, diffMode === 'ai' ? 'AI와 협동' : '혼자 하기');
     setText(r.lead, diffMode === 'ai' ? 'AI 냥이와 두 필드를 함께 지켜요. 난이도를 골라 주세요!' : '난이도를 골라 주세요. 최고 기록이 저장돼요!');
+    var fresh = !(Save.data.stats && Save.data.stats.games > 0);
     DIFFS.forEach(function (k) {
       var b = Save.best(k), el = r['best_' + k];
       var html = b.win ? '<em class="df-clear">' + ico('crown', 18) + 'CLEAR</em><small>최고 W' + b.wave + '</small>'
-        : (b.wave ? '<small>최고 기록</small><b>W' + b.wave + '</b>' : '<small>기록 없음</small>');
+        : (b.wave ? '<small>최고 기록</small><b>W' + b.wave + '</b>' : (fresh && k === 'easy' ? '<em class="df-rec">처음이라면<br>추천!</em>' : '<small>기록 없음</small>'));
       setHTML(el, html);
     });
     var cards = S.difficulty.el.querySelectorAll('.df-card');
@@ -957,6 +985,7 @@
           slider('master', '전체 음량') + slider('music', '배경 음악') + slider('sfx', '효과음') + toggle('muted', '음소거', '모든 소리를 꺼요') + '</section>' +
         '<section class="card glass set-card"><h3>' + ico('star', 22) + '화면</h3>' +
           toggle('dmgNumbers', '데미지 숫자', '몬스터에게 준 피해를 표시해요') + toggle('shake', '화면 흔들림', '보스·폭발 때 화면이 흔들려요') +
+          toggle('tips', '초보 도움말', '버튼을 가리키는 짧은 팁 (켜면 처음부터 다시)') +
           '<div class="set-row"><span class="set-l">그래픽 품질<small>낮음은 파티클을 줄여 더 부드러워요</small></span>' +
             '<div class="seg mini" data-ref="quality"><button class="seg-b" data-act="set-quality" data-arg="high">높음</button><button class="seg-b" data-act="set-quality" data-arg="low">낮음</button></div></div>' +
         '</section>' +
@@ -975,7 +1004,10 @@
         var on = function (final) {
           var s = Save.data.settings;
           if (inp.type === 'range') { s[k] = clamp(+inp.value / 100, 0, 1); setText(S.settings.r['v_' + k], String(Math.round(s[k] * 100))); }
-          else { s[k] = !!inp.checked; sfx('toggle'); }
+          else {
+            s[k] = !!inp.checked; sfx('toggle');
+            if (k === 'tips') { if (s.tips) Save.resetTips(); coachReset(); }
+          }
           applySettings(true, final);
         };
         inp.addEventListener('input', function () { if (inp.type === 'range') on(false); });
@@ -1047,7 +1079,7 @@
           '<button class="hbtn hud-pause" data-act="hud-pause" aria-label="일시정지">' + ico('pause', 24) + '</button>' +
           '<div class="hud-wave" data-ref="wave">' +
             '<div class="hw-top"><span class="hw-lbl" data-ref="waveLbl">WAVE</span><b class="hw-n" data-ref="waveN">1</b><span class="hw-f" data-ref="waveF">/60</span>' +
-              '<span class="hw-name" data-ref="waveName"></span><span class="hw-sec" data-ref="waveSec"></span></div>' +
+              '<span class="hw-name" data-ref="waveName"></span><span class="hw-aim">' + SVG.aim + '</span><span class="hw-sec" data-ref="waveSec"></span></div>' +
             '<div class="hw-bar"><i data-ref="waveBar"></i></div>' +
           '</div>' +
           '<button class="hbtn hud-speed" data-act="hud-speed" data-ref="speed" aria-label="배속">' +
@@ -1059,11 +1091,6 @@
           '<div class="pill hud-res coin" data-ref="coin">' + ico('coin', 26, 'pi') + '<b data-ref="coinTxt">0</b><span class="pops" data-ref="coinPops"></span></div>' +
           '<div class="pill hud-res stone" data-ref="stone">' + ico('stone', 26, 'pi') + '<b data-ref="stoneTxt">0</b><span class="pops" data-ref="stonePops"></span></div>' +
         '</div>' +
-        '<div class="hud-r3" data-ref="r3">' +
-          '<div class="pill hud-partner" data-ref="partner"><span class="hp-av" data-ref="pAv">' + SVG.user + '</span><b class="hp-name" data-ref="pName">친구</b>' +
-            '<span class="hp-mon">' + ico('monster', 18) + '<b data-ref="pMon">0</b><span class="hp-bar"><i data-ref="pBar"></i></span></span>' +
-            '<span class="hp-ping" data-ref="pPing"></span></div>' +
-        '</div>' +
       '</div>' +
       '<div class="banners" data-ref="banners"></div>' +
       '<div class="toasts" data-ref="toasts"></div>' +
@@ -1074,16 +1101,23 @@
         '<div class="sh-body scroll" data-ref="shBody"></div>' +
       '</div>' +
       '<div class="emotes hide" data-ref="emotes"></div>' +
+      '<div class="coach hide" data-ref="coach" aria-live="polite">' +
+        '<div class="co-ring" data-ref="coRing"></div>' +
+        '<div class="co-bub" data-ref="coBub"><span class="co-mas">' + por('luckycat', 38, 'co-por') + '</span>' +
+          '<span class="co-t"><b data-ref="coTxt"></b><small data-ref="coSub"></small></span>' +
+          '<button class="co-x" data-act="coach-x" aria-label="팁 닫기">' + SVG.x + '</button><i class="co-arr" data-ref="coArr"></i></div>' +
+      '</div>' +
       '<div class="dock" data-ref="dock">' +
         '<div class="dock-tray">' +
           '<button class="dk dk-gamble" data-act="dk" data-arg="gamble" data-ref="dkGamble">' + ico('gamble', 30) + '<span>도박</span><kbd>Q</kbd><i class="badge" data-ref="gbBadge"></i></button>' +
           '<button class="dk dk-upgrade" data-act="dk" data-arg="upgrade" data-ref="dkUpgrade">' + ico('upgrade', 30) + '<span>강화</span><kbd>W</kbd><i class="badge dot" data-ref="upBadge"></i></button>' +
           '<button class="dk-summon" data-ref="summon" aria-label="소환">' +
             '<span class="ds-shine"></span><span class="ds-charge" data-ref="sumCharge"></span>' +
+            '<span class="ds-hint" data-ref="sumHint"></span>' +
             '<span class="ds-main">' + ico('summon', 38, 'ds-ico') + '<b class="ds-label" data-ref="sumLabel">소환</b></span>' +
             '<span class="ds-cost" data-ref="sumCostWrap">' + ico('coin', 18) + '<b data-ref="sumCost">20</b></span><kbd>Space</kbd></button>' +
           '<button class="dk dk-myth" data-act="dk" data-arg="myth" data-ref="dkMyth">' + ico('myth', 30) + '<span>신화</span><kbd>E</kbd><i class="badge" data-ref="mythBadge"></i></button>' +
-          '<button class="dk dk-hunt" data-act="dk" data-arg="hunt" data-ref="dkHunt"><span class="ring" data-ref="huntRing"></span>' + ico('hunt', 30) + '<span data-ref="huntLbl">사냥</span><kbd>R</kbd><i class="badge dot" data-ref="huntBadge"></i></button>' +
+          '<button class="dk dk-hunt" data-act="dk" data-arg="hunt" data-ref="dkHunt"><span class="dk-ic"><span class="ring" data-ref="huntRing"></span>' + ico('hunt', 30) + '</span><span data-ref="huntLbl">사냥</span><kbd>R</kbd><i class="badge dot" data-ref="huntBadge"></i></button>' +
           '<button class="dk dk-emote" data-act="dk-emote" data-ref="dkEmote" aria-label="이모트">' + ico('chat', 26) + '<span>이모트</span></button>' +
         '</div>' +
       '</div>' +
@@ -1122,7 +1156,10 @@
     if (target !== c.target) {
       var d = target - c.target;
       c.target = target;
-      c.pend += d; c.pendT = 0.16;
+      // aggregate a burst into one pop (fires 0.3 s after the first change); a spend never nets against gains
+      if (c.pend !== 0 && (c.pend > 0) !== (d > 0)) { spawnPop(c, c.pend); c.pend = 0; }
+      if (c.pend === 0) c.pendT = d < 0 ? 0.05 : 0.3;
+      c.pend += d;
       if (d > 0) { setCls(c.pill, 'gain', false); void c.pill.offsetWidth; setCls(c.pill, 'gain', true); }
     }
     if (c.pendT > 0) {
@@ -1143,11 +1180,11 @@
     el.textContent = (d > 0 ? '+' : '−') + fmtNum(Math.abs(d));
     el.className = d > 0 ? 'gain' : 'spend';
     var a = anim(el, [
-      { transform: 'translate(-50%, 4px) scale(.6)', opacity: 0 },
-      { transform: 'translate(-50%, -10px) scale(1.15)', opacity: 1, offset: 0.25 },
-      { transform: 'translate(-50%, -18px) scale(1)', opacity: 1, offset: 0.7 },
-      { transform: 'translate(-50%, -28px) scale(.95)', opacity: 0 }
-    ], { duration: d > 0 ? 900 : 700, easing: 'ease-out' });
+      { transform: 'translate(-50%, -12px) scale(.6)', opacity: 0 },
+      { transform: 'translate(-50%, -2px) scale(1.15)', opacity: 1, offset: 0.22 },
+      { transform: 'translate(-50%, 2px) scale(1)', opacity: 1, offset: 0.7 },
+      { transform: 'translate(-50%, 10px) scale(.95)', opacity: 0 }
+    ], { duration: d > 0 ? 950 : 750, easing: 'ease-out' });
     if (!a) { el.style.opacity = '0'; }
   }
 
@@ -1173,7 +1210,12 @@
       stop();
       sumHold = { n: 0, t: 0, iv: 0, id: e.pointerId };
       setCls(b, 'press', true);
-      if (!fire()) { shake(b); sfx('error'); return; }
+      if (!fire()) {
+        // one explanatory toast per press (coins / no room) — the sim's own 'err' message, never spammed by holds
+        if (summonBlockedByRules()) cmd({ c: 'summon' }, b);
+        else { shake(b); sfx('error'); }
+        return;
+      }
       sfx('click');
       sumHold.t = setTimeout(function () {
         if (!sumHold) return;
@@ -1199,7 +1241,18 @@
   function canSummonNow() {
     var P = myP();
     if (!P || !G || G.phase === 'won' || G.phase === 'lost' || G.paused) return false;
-    return P.coins >= P.summonCost && emptyCount(P) > 0;
+    if (UB.Sim && UB.Sim.canSummon) { try { return !!UB.Sim.canSummon(G, ME); } catch (e) { /* fallthrough */ } }
+    return P.coins >= P.summonCost && summonRoomOf(G, P).chance > 0;
+  }
+  /** the game is running but coins / room say no → the sim explains why (err toast) */
+  function summonBlockedByRules() {
+    return !!(myP() && G && !G.paused && G.phase !== 'won' && G.phase !== 'lost');
+  }
+  /** {empty, stacks, chance, pending}: can the next summon land (empty slot or a same-unit partial stack)? */
+  function summonRoomOf(g, P) {
+    if (UB.Sim && UB.Sim.summonRoom) { try { var r = UB.Sim.summonRoom(g, ME); if (r) return r; } catch (e) { /* fallthrough */ } }
+    var e = emptyCount(P);
+    return { empty: e, stacks: 0, chance: e > 0 ? 1 : 0, pending: null };
   }
   function emptyCount(P) {
     if (UB.Sim && UB.Sim.emptyCount) { try { return UB.Sim.emptyCount(P); } catch (e) { /* fallthrough */ } }
@@ -1232,6 +1285,8 @@
     if (!PANEL_META[name] || !P_[name]) return;
     if (cur !== 'game' || over) return;
     closeEmotes();
+    if (name === 'gamble') coachDone('gamble');
+    if (coach.k) coach.lastCheck = 0;
     var was = panelName;
     if (name !== 'unit' && sel) setSelection(null, true);
     panelName = name; panelOpts = opts || {};
@@ -1281,15 +1336,40 @@
       var f = UB.Render && UB.Render.fieldRect ? UB.Render.fieldRect(p) : null;
       var ok = f && f.h > 0 && f.w > 0;
       var ov = function (a0, a1, b0, b1) { return Math.max(0, Math.min(a1, b1) - Math.max(a0, b0)); };
-      if (vw >= 640 && vw >= vh * 1.15) {
+      var sideOK = vw >= 640 && vw >= vh * 1.15, compact = vh <= 700;
+      if (sideOK && dockSide) {
+        mode = 'right';                                    // a drawer sliding out of the side dock
+      } else if (sideOK) {
         var pw = (vh < 560 ? Math.min(300, vw * 0.36) : Math.min(400, vw * 0.34)) + 16;
         mode = 'right';
         if (ok && ov(f.x, f.x + f.w, 0, pw) + 24 < ov(f.x, f.x + f.w, vw - pw, vw)) mode = 'left';
-      } else if (ok) {
-        var hgt = sh.offsetHeight;
-        var bot0 = vh - dockH + 14 - hgt, bot1 = vh - dockH + 14, top0 = reservedCache.top - 2, top1 = top0 + hgt;
-        if (ov(top0, top1, f.y, f.y + f.h) + 24 < ov(bot0, bot1, f.y, f.y + f.h)) mode = 'top';
+      } else {
+        // phones: cap the sheet so the field above it keeps ≥ 74 % of its size (the renderer re-fits it into the
+        // free band) — the sheet body scrolls (compact rows) instead of hiding the field's bottom rows. fh = the
+        // field's unfocused height, sampled while no sheet is open (any board geometry the renderer picks; before the
+        // first sample: the classic 760×460 board fitted to the width)
+        var fh = baseFieldH > 0 ? baseFieldH * 1.13 : Math.min((vw - 6) * 522 / 792, vh - reservedCache.top - reservedCache.bottom);
+        var cap = Math.floor(vh - dockH + 14 - reservedCache.top - 0.74 * fh - 6);
+        var capped = !coop() && cap < vh * 0.47;           // short phone, or a tall (upright) board on any phone
+        compact = compact || (capped && cap < 340);
+        setCls(sh, 'compact', compact);                    // before measuring heights
+        if (capped) {
+          // never below what the panel needs to stay usable: the unit panel's 합성/판매 row and the gamble cards must
+          // be on screen (the field then shrinks further, down to the renderer's 62 % floor); lists just scroll
+          var floor = vh < 700 ? 210 : 240;
+          if (panelName === 'unit' || panelName === 'gamble') {
+            sh.style.removeProperty('--sheet-max'); sh['_v--sheet-max'] = null;
+            floor = Math.max(floor, Math.ceil(H.shBody.scrollHeight + sh.offsetHeight - H.shBody.clientHeight));
+          }
+          setVar(sh, '--sheet-max', Math.max(floor, cap) + 'px');
+        } else { sh.style.removeProperty('--sheet-max'); sh['_v--sheet-max'] = null; }
+        if (ok) {
+          var hgt = sh.offsetHeight;
+          var bot0 = vh - dockH + 14 - hgt, bot1 = vh - dockH + 14, top0 = reservedCache.top - 2, top1 = top0 + hgt;
+          if (ov(top0, top1, f.y, f.y + f.h) + 24 < ov(bot0, bot1, f.y, f.y + f.h)) mode = 'top';
+        }
       }
+      setCls(sh, 'compact', compact);
       if (snap || sh._mode !== mode) {
         if (snap) sh.classList.add('notrans');
         setCls(sh, 'top', mode === 'top');
@@ -1302,10 +1382,12 @@
       }
       ['--bn-top', '--bn-bot', '--bn-left', '--bn-right'].forEach(function (k) { root.style.removeProperty(k); });
       var rect = sh.getBoundingClientRect();
-      try { if (UB.bus) UB.bus.emit('ui:sheet', { panel: panelName, mode: mode, h: Math.round(rect.height), w: Math.round(rect.width) }); } catch (e2) { /* ignore */ }
+      // w = width covered from that screen edge — with the side dock the drawer sits next to it, so both count
+      var cw = Math.round(rect.width + (mode === 'right' && dockSide ? dockSide - 2 : 0));
+      try { if (UB.bus) UB.bus.emit('ui:sheet', { panel: panelName, mode: mode, h: Math.round(rect.height), w: cw }); } catch (e2) { /* ignore */ }
       if (mode === 'top') root.style.setProperty('--bn-top', Math.ceil(reservedCache.top - 2 + rect.height) + 'px');
       else if (mode === 'bottom') root.style.setProperty('--bn-bot', Math.ceil(dockH - 14 + rect.height) + 'px');
-      else if (mode === 'right') root.style.setProperty('--bn-right', Math.ceil(rect.width + 16) + 'px');
+      else if (mode === 'right') root.style.setProperty('--bn-right', Math.ceil(cw + 16) + 'px');
       else root.style.setProperty('--bn-left', Math.ceil(rect.width + 16) + 'px');
     } catch (e) { rep(e, 'ui.placeSheet'); }
   }
@@ -1313,6 +1395,7 @@
     if (!panelName) return;
     var was = panelName;
     panelName = null; panelOpts = null;
+    lastPanelClose = now();
     ['--bn-top', '--bn-bot', '--bn-left', '--bn-right'].forEach(function (k) { root.style.removeProperty(k); });
     try { if (UB.bus) UB.bus.emit('ui:sheet', null); } catch (e2) { /* ignore */ }
     setCls(S.game.el, 'side-r', false); setCls(S.game.el, 'side-l', false);
@@ -1397,7 +1480,7 @@
             '<span class="gc-cost">' + ico('stone', 18) + '<b data-ref="gc_' + T.k + '">1</b></span>' +
           '</button>';
         }).join('') + '</div>' +
-        '<div class="pn-foot"><span>꽝이 날 때마다 그 도박 확률 +2%p · 성공하면 초기화</span><b class="hide" data-ref="stones">0</b></div>' +
+        '<div class="pn-foot gb-foot"><span>' + gambleRuleText() + '</span><b class="hide" data-ref="stones">0</b></div>' +
       '</div>');
     P_.gamble = { el: gb, r: refs(gb), refresh: refreshGamble };
     reelInit();
@@ -1446,7 +1529,8 @@
           return '<div class="hn-row t' + i + '" style="--hc:' + (h.color || '#4fd36b') + '">' +
             '<div class="hn-por">' + mpor(h.id, 48) + '<em>' + (i + 1) + '단계</em></div>' +
             '<div class="hn-info"><b>' + esc(h.name) + '</b><div class="hn-rew">' +
-              (h.stones ? '<span>' + ico('stone', 18) + '×' + h.stones + '</span>' : '') + (h.coins ? '<span>' + ico('coin', 18) + '×' + h.coins + '</span>' : '') + '</div>' +
+              '<span data-ref="rs_' + i + '">' + ico('stone', 18) + '<b data-ref="rsn_' + i + '">×' + (h.stones || 0) + '</b></span>' +
+              '<span data-ref="rc_' + i + '">' + ico('coin', 18) + '<b data-ref="rcn_' + i + '">×' + (h.coins || 0) + '</b></span></div>' +
               '<small data-ref="hp_' + i + '"></small></div>' +
             '<button class="btn btn-green hn-btn" data-act="hunt" data-arg="' + i + '" data-ref="hb_' + i + '"><span class="hn-cd" data-ref="cd_' + i + '"></span><b data-ref="hl_' + i + '">사냥!</b></button>' +
           '</div>';
@@ -1582,7 +1666,9 @@
       if (u && u.r >= 3 && panelName === 'gamble') showBanner(u.r === 4 ? 'myth-gamble' : 'legend', { u: R.u, title: u.r === 4 ? '신화 획득!' : '전설 획득!' });
     } else {
       r.machine.className = 'gb-machine lose';
-      setHTML(r.res, '<span class="gr-lose"><b>꽝!</b><small>행운 게이지 +2%p</small></span>');
+      var od = gambleOddsOf(), o = od && od[reel.tier], step = Math.round(((D().BAL && D().BAL.PITY_STEP) || 0.02) * 1000) / 10;
+      var after = o && o.sure ? '다음은 확정!' : (o && o.ceil ? '확률 +' + step + '%p · 확정까지 ' + o.left + '회' : '행운 게이지 +' + step + '%p');
+      setHTML(r.res, '<span class="gr-lose' + (o && o.sure ? ' sure' : '') + '"><b>꽝!</b><small>' + esc(after) + '</small></span>');
       shake(r.win);
     }
     refreshGamble();
@@ -1614,27 +1700,50 @@
       var u = unitDef(R.u);
       if (u && u.r >= 3) showBanner(u.r === 4 ? 'myth-gamble' : 'legend', { u: R.u, title: u.r === 4 ? '신화 획득!' : '전설 획득!' });
       else if (u) toast(rarity(u.r).name + ' 도박 성공! ' + u.name, 'good', { por: R.u });
-    } else showBanner('fail', {});
+    } else {
+      var od = gambleOddsOf(), o = od && od[R.tier];
+      showBanner('fail', { sub: o && o.sure ? '다음 ' + o.name + '은 확정!' : (o && o.ceil ? '확정까지 ' + o.left + '회 남았어요' : '') });
+    }
+  }
+  /** "꽝마다 +2%p · 연속 꽝 4/8/12회 뒤엔 확정!" — straight from UB.Data.BAL */
+  function gambleRuleText() {
+    var B = D().BAL || {}, GB = B.GAMBLE || {}, step = Math.round((B.PITY_STEP || 0.02) * 1000) / 10;
+    var ceils = GTIERS.map(function (T) { return GB[T.k] && GB[T.k].ceil; }).filter(Boolean);
+    return '꽝마다 그 도박 확률 +' + step + '%p' + (ceils.length === GTIERS.length ? ' · 연속 꽝 ' + ceils.join('/') + '회면 다음은 확정!' : ' · 성공하면 초기화');
+  }
+  function gambleOddsOf() {
+    try { return UB.Sim && UB.Sim.gambleOdds ? UB.Sim.gambleOdds(G, ME) : null; } catch (e) { return null; }
   }
   function refreshGamble() {
     var r = P_.gamble.r, P = myP();
     if (!P) return;
-    var odds = null;
-    try { odds = UB.Sim && UB.Sim.gambleOdds ? UB.Sim.gambleOdds(G, ME) : null; } catch (e) { odds = null; }
+    var odds = gambleOddsOf(), GB = (D().BAL && D().BAL.GAMBLE) || {};
     var busy = reel && (reel.state === 'spin' || reel.state === 'land');
+    var ended = G.phase === 'won' || G.phase === 'lost';
     setText(r.stones, fmtNum(P.stones));
     if (panelName === 'gamble') setHTML(H.shSub, '보유 ' + ico('stone', 16) + '<b>' + fmtNum(P.stones) + '</b>');
     GTIERS.forEach(function (T) {
-      var o = odds && odds[T.k] || { cost: [1, 2, 3][T.r - 2], chance: [0.5, 0.2, 0.07][T.r - 2], base: [0.5, 0.2, 0.07][T.r - 2], pity: 0 };
+      var dflt = GB[T.k] || { cost: T.r - 1, chance: [0.5, 0.2, 0.07][T.r - 2], ceil: 0 };
+      var o = odds && odds[T.k] || { cost: dflt.cost, chance: dflt.chance, base: dflt.chance, pity: (P.pity && P.pity[T.k]) || 0,
+                                       ceil: dflt.ceil || 0, left: -1, sure: false, room: true };
       var ch = Math.round(o.chance * 1000) / 10;
       setText(r['ch_' + T.k], String(ch % 1 ? ch.toFixed(1) : ch));
       setText(r['gc_' + T.k], String(o.cost));
-      var bonus = Math.round((o.chance - o.base) * 100);
-      setText(r['pt_' + T.k], bonus > 0 ? '행운 +' + bonus + '%p' : '행운 게이지');
-      setStyle(r['pb_' + T.k], 'transform', 'scaleX(' + clamp((o.pity || 0) / 10, 0, 1).toFixed(3) + ')');
-      setCls(r['pt_' + T.k].parentNode, 'hot', bonus > 0);
-      setDis(r['gbtn_' + T.k], busy || P.stones < o.cost || G.phase === 'won' || G.phase === 'lost');
+      // 천장 gauge: progress toward the guaranteed win (pity / ceil), "확정 N회 남음" / "다음은 확정!"
+      var ceil = o.ceil || 0, pity = o.pity || 0, sure = !!o.sure || (ceil > 0 && pity >= ceil);
+      var left = typeof o.left === 'number' && o.left >= 0 ? o.left : Math.max(0, ceil - pity);
+      var noRoom = o.room === false;
+      var txt = noRoom ? '자리 없음' : (sure ? '다음은 확정!' : (ceil ? '확정까지 ' + left + '회' : (pity ? '행운 +' + Math.round((o.chance - o.base) * 100) + '%p' : '행운 게이지')));
+      setText(r['pt_' + T.k], txt);
+      setStyle(r['pb_' + T.k], 'transform', 'scaleX(' + clamp(ceil ? pity / ceil : pity / 10, 0, 1).toFixed(3) + ')');
+      setCls(r['pt_' + T.k].parentNode, 'hot', pity > 0 && !noRoom);
+      setCls(r['gbtn_' + T.k], 'sure', sure && !noRoom);
+      setCls(r['gbtn_' + T.k], 'noroom', noRoom);
+      // poor = soft-off: still tappable, the sim's err toast explains ("행운석이 부족해요!") — disabled only when it can't apply
+      setDis(r['gbtn_' + T.k], busy || ended || noRoom);
+      setCls(r['gbtn_' + T.k], 'soft-off', P.stones < o.cost);
       setCls(r['gbtn_' + T.k], 'poor', P.stones < o.cost);
+      setAttr(r['gbtn_' + T.k], 'aria-label', T.name + ' · 확률 ' + ch + '% · 행운석 ' + o.cost + '개 · ' + txt);
     });
   }
 
@@ -1655,7 +1764,8 @@
       var have = info.currency === 'stones' ? P.stones : P.coins;
       var html = max ? '<b>MAX</b>' : ico(info.currency === 'stones' ? 'stone' : 'coin', 20) + '<b>' + fmtNum(info.cost) + '</b>';
       setHTML(r['uc_' + U.k], html);
-      setDis(r['ub_' + U.k], max || have < info.cost || G.phase === 'won' || G.phase === 'lost');
+      setDis(r['ub_' + U.k], max || G.phase === 'won' || G.phase === 'lost');
+      setCls(r['ub_' + U.k], 'soft-off', !max && have < info.cost);
       setCls(r['ub_' + U.k], 'poor', !max && have < info.cost);
       setCls(r['row_' + U.k], 'maxed', max);
     });
@@ -1698,7 +1808,8 @@
       var row = r['row_' + m.id];
       setCls(row, 'ok', m.ok);
       setText(r['cnt_' + m.id], m.have + '/' + m.n);
-      setDis(r['mb_' + m.id], !m.ok || G.phase === 'won' || G.phase === 'lost');
+      setDis(r['mb_' + m.id], G.phase === 'won' || G.phase === 'lost');
+      setCls(r['mb_' + m.id], 'soft-off', !m.ok);
       var ings = row._ings || (row._ings = row.querySelectorAll('.my-ing'));
       for (var i = 0; i < ings.length; i++) setCls(ings[i], 'have', m.own[ings[i].getAttribute('data-ing')] > 0);
     });
@@ -1718,9 +1829,16 @@
     var info = UB.Sim.huntInfo(G, ME), A = P.hunt && P.hunt.active, Dd = D();
     var notYet = G.phase === 'ready';
     info.forEach(function (h, i) {
+      // live rewards: coins scale with the wave (huntInfo().coins), the static table is only the base
+      var coins = typeof h.coins === 'number' ? h.coins : (((Dd.HUNTS || [])[i] || {}).coins || 0);
+      setText(r['rsn_' + i], '×' + (h.stones || 0));
+      setText(r['rcn_' + i], '×' + fmtNum(coins));
+      show_(r['rs_' + i], (h.stones || 0) > 0);
+      show_(r['rc_' + i], coins > 0);
       setText(r['hp_' + i], '체력 ' + fmtBig(h.hp) + ' · 대기 ' + h.maxCd + '초');
       var cdOn = h.cd > 0;
-      setDis(r['hb_' + i], !h.ready || notYet || G.phase === 'won' || G.phase === 'lost');
+      setDis(r['hb_' + i], G.phase === 'won' || G.phase === 'lost');
+      setCls(r['hb_' + i], 'soft-off', !h.ready || notYet);
       setText(r['hl_' + i], cdOn ? Math.ceil(h.cd) + '초' : (A ? '사냥 중' : (notYet ? '대기' : '사냥!')));
       setVar(r['cd_' + i], '--p', cdOn ? (1 - h.cd / h.maxCd).toFixed(3) : '1');
       setCls(r['hb_' + i], 'cool', cdOn);
@@ -1794,7 +1912,8 @@
     if (mine) {
       var ended = G.phase === 'won' || G.phase === 'lost';
       var canMerge = u.r <= 2 && sl.n >= 3;
-      setDis(r.bMerge, !canMerge || ended);
+      setDis(r.bMerge, ended);
+      setCls(r.bMerge, 'soft-off', !canMerge);
       setText(r.mergeHint, u.r >= 3 ? '합성 불가' : (canMerge ? rarity(u.r + 1).name + ' 1개' : sl.n + '/3'));
       setCls(r.bMerge, 'glow', canMerge);
       var sv = null;
@@ -1861,6 +1980,16 @@
     try { updateDock(g, P); } catch (e) { rep(e, 'ui.update.dock'); }
     try { refreshPanel(false); } catch (e) { rep(e, 'ui.update.panel'); }
     try { updatePause(g); } catch (e) { rep(e, 'ui.update.pause'); }
+    try { updateCoach(g, P); } catch (e) { rep(e, 'ui.update.coach'); }
+    try { sampleField(); } catch (e) { rep(e, 'ui.update.field'); }
+  }
+  /** ~3×/s: remember the field's height while no sheet has been open for a moment (= not zoomed by a sheet) */
+  function sampleField() {
+    var t = now();
+    if (panelName || t - lastPanelClose < 700 || t - lastFieldSample < 330 || !(UB.Render && UB.Render.fieldRect)) return;
+    lastFieldSample = t;
+    var fr = UB.Render.fieldRect(ME);
+    if (fr && fr.h > 0) baseFieldH = fr.h;
   }
   function updateHUD(g, P, dt) {
     var W = g.wave || {}, co = g.players.length > 1;
@@ -1876,8 +2005,11 @@
     setText(H.waveN, String(Math.max(1, W.n || 0)));
     setText(H.waveF, W.final ? '/' + W.final : '/∞');
     var name = ready ? '곧 시작!' : (W.name || '');
+    var focus = boss && !!W.focus && !W.bossDown;           // 보스 집중: last BOSS_FOCUS_T s, every unit shoots the boss
     if (boss && W.bossDown) name = '격파!';
+    else if (focus) name = '보스 집중!';
     setText(H.waveName, name);
+    setCls(H.wave, 'focus', focus);
     var secs, frac;
     if (ready) { secs = Math.ceil(g.readyT || 0); frac = clamp((g.readyT || 0) / 3, 0, 1); }
     else { secs = Math.ceil(Math.max(0, W.t || 0)); frac = W.dur ? clamp(W.t / W.dur, 0, 1) : 0; }
@@ -1901,34 +2033,27 @@
     // resources
     tickCounter(counters.coins, P.coins | 0, dt);
     tickCounter(counters.stones, P.stones | 0, dt);
-    // partner chip
-    if (co) {
-      var qi = ME === 0 ? 1 : 0, Q = g.players[qi];
-      if (Q) {
-        setText(H.pName, Q.name || (g.mode === 'ai' ? 'AI 냥이' : '친구'));
-        var qc = monCount(g, qi);
-        setText(H.pMon, String(qc));
-        setStyle(H.pBar, 'transform', 'scaleX(' + clamp(qc / lim, 0, 1).toFixed(3) + ')');
-        setVar(H.partner, '--mc', monColor(clamp(qc / lim, 0, 1)));
-        setCls(H.partner, 'danger', qc >= 90);
-        var ai = g.mode === 'ai' || netInfo.ai;
-        if (H.pAv._ai !== ai) { H.pAv._ai = ai; H.pAv.innerHTML = ai ? por('luckycat', 24, 'hp-por') : SVG.user; setCls(H.pAv, 'ai', ai); }
-        var rtt = netInfo.rtt;
-        var pingHtml = ai ? '<em class="ai">AI</em>' : (typeof rtt === 'number' && isFinite(rtt) ? pingHTML(rtt) + '<b>' + Math.round(rtt) + 'ms</b>' : '<b class="dim">—</b>');
-        if (netInfo.unstable && !ai) pingHtml = '<em class="bad">불안정</em>';
-        setHTML(H.pPing, pingHtml);
-      }
-    }
+    // the partner's name / ping / monster gauge live on the renderer's plate above the partner field
   }
   function updateDock(g, P) {
     var ended = g.phase === 'won' || g.phase === 'lost';
-    var empty = emptyCount(P), cost = P.summonCost | 0;
-    var can = !ended && !g.paused && P.coins >= cost && empty > 0;
+    var room = summonRoomOf(g, P), cost = P.summonCost | 0;
+    var noRoom = !(room.chance > 0), full = room.empty === 0;
+    var can = !ended && !g.paused && P.coins >= cost && !noRoom;
     setText(H.sumCost, fmtNum(cost));
-    setText(H.sumLabel, empty === 0 ? '자리 없음' : '소환');
+    setText(H.sumLabel, noRoom ? '자리 없음' : '소환');
+    // full board: the hint says what can still happen (stack onto a partial stack / the kept roll / nothing)
+    var hint = '', pu = room.pending ? unitDef(room.pending) : null;
+    if (pu) hint = noRoom ? pu.name : pu.name + ' 대기';         // label "자리 없음" + the kept unit's name
+    else if (full && !noRoom) hint = '겹치기 ' + Math.max(1, Math.round(room.chance * 100)) + '%';
+    else if (noRoom) hint = '합성·판매 필요';
+    setText(H.sumHint, hint);
+    setCls(H.summon, 'hinted', !!hint);
     setCls(H.summon, 'off', !can);
-    setCls(H.summon, 'full', empty === 0);
+    setCls(H.summon, 'full', full);
+    setCls(H.summon, 'noroom', noRoom);
     setCls(H.summon, 'poor', P.coins < cost);
+    setAttr(H.summon, 'aria-label', noRoom ? '소환 · 자리 없음' : '소환 · ' + cost + '코인' + (hint ? ' · ' + hint : ''));
     setDis(H.dkGamble, ended);
     setCls(H.dkGamble, 'dim', P.stones < 1);
     setText(H.gbBadge, P.stones > 0 ? String(P.stones > 99 ? '99+' : P.stones) : '');
@@ -2021,11 +2146,188 @@
   }
   function closeEmotes(snd) { if (H && !H.emotes.classList.contains('hide')) { show_(H.emotes, false); if (snd) sfx('close'); } }
 
+  // ═════════════════════════════ first-play coach marks ═════════════════════════════
+  // One short tip at a time, pointing at the real button / slot. Never blocks input (pointer-events: none except
+  // the ✕), auto-dismissed by the action it teaches (or a timeout), each shown once per save (UB.Save.data.tut).
+  var TIPS = {
+    summon: { txt: '소환을 눌러 영웅을 뽑아요!', sub: '코인으로 몇 번이든 뽑을 수 있어요', pri: 6, ttl: 0 },
+    merge: { txt: '같은 영웅 3개 → 합성!', sub: '반짝이는 칸을 눌러 합성해요', pri: 5, ttl: 22 },
+    myth: { txt: '신화를 만들 수 있어요!', sub: '신화 버튼에서 조합해요', pri: 4, ttl: 18 },
+    boss: { txt: '보스는 시간 안에 잡아야 해요!', sub: '타이머가 0이 되면 패배 · 마지막 15초엔 보스 집중!', pri: 3, ttl: 7 },
+    gamble: { txt: '행운석이 생겼어요!', sub: '도박으로 영웅·전설·신화에 도전해요', pri: 2, ttl: 12 },
+    speed: { txt: '답답하면 배속!', sub: '눌러서 2배·3배로 빨리 감아요', pri: 1, ttl: 8 }
+  };
+  var coach = { k: null, t0: 0, slot: -1, key: '', want: {}, lastCheck: 0, xCount: 0, boxRect: '' };
+  function allTipsSeen() { for (var i = 0; i < TUT_KEYS.length; i++) if (!Save.tipSeen(TUT_KEYS[i])) return false; return true; }
+  function tipsOn() { return !!(Save.data.settings && Save.data.settings.tips !== false); }
+  function coachWant(k, slot) {
+    if (!tipsOn() || Save.tipSeen(k) || coach.k === k) return;
+    coach.want[k] = { at: now(), slot: slot };
+  }
+  function coachDone(k, keepHidden) {
+    delete coach.want[k];
+    Save.markTip(k);
+    if (coach.k === k) { coach.k = null; coach.key = ''; if (!keepHidden) hideCoach(); }
+  }
+  function hideCoach() { if (H) { show_(H.coach, false); coach.key = ''; } }
+  function coachReset() { coach.k = null; coach.want = {}; coach.key = ''; coach.xCount = 0; hideCoach(); }
+  /** per-frame (≈ 6 Hz): fire triggers from the game state, pick the top tip, place it next to its target */
+  function updateCoach(g, P) {
+    if (!H) return;
+    var t = now();
+    if (t - coach.lastCheck < 160) return;
+    if (!coach.k && allTipsSeen()) { if (coach.key) hideCoach(); coach.lastCheck = t; return; }
+    coach.lastCheck = t;
+    if (!tipsOn() || cur !== 'game' || over || g.phase === 'won' || g.phase === 'lost' || g.paused || (H.pause && H.pause._on)) { hideCoach(); return; }
+    // big moments first: a tip waits while a centre banner (countdown, boss, legend, myth, …) is up
+    var bigBanner = !!(banner.cur && banner.cur.pri >= 4 && banner.cur.kind !== 'countdown');
+    if (bigBanner) coach.hold = t + 450;              // no flicker between back-to-back banners
+    else if (coach.hold && t < coach.hold) bigBanner = true;
+    // state triggers
+    var units = 0, tri = -1, s;
+    for (s = 0; s < P.slots.length; s++) {
+      var sl = P.slots[s];
+      if (!sl.u) continue;
+      units++;
+      var ud = unitDef(sl.u);
+      if (tri < 0 && sl.n >= 3 && ud && ud.r <= 2) tri = s;
+    }
+    if (!units && !Save.tipSeen('summon')) coachWant('summon');
+    if (units && !Save.tipSeen('summon') && coach.k !== 'summon') Save.markTip('summon');
+    if (tri >= 0) { if (!Save.tipSeen('merge')) { if (coach.k === 'merge') coach.slot = tri; else coachWant('merge', tri); } }
+    else if (coach.k === 'merge') { coach.k = null; hideCoach(); coachWant('merge'); }
+    var nMyth = 0;
+    try { nMyth = UB.Sim && UB.Sim.craftable ? UB.Sim.craftable(g, ME).length : 0; } catch (e) { nMyth = 0; }
+    if (nMyth) coachWant('myth');
+    if (P.stones >= 1 && g.phase === 'playing') coachWant('gamble');
+    if (g.wave && g.wave.n >= 3 && (g.speed || 1) === 1 && g.phase === 'playing' && !g.wave.boss) coachWant('speed');
+    // drop stale wants (merge no longer possible, …)
+    if (coach.want.merge && tri < 0) delete coach.want.merge;
+    if (coach.want.myth && !nMyth) delete coach.want.myth;
+    if (coach.want.boss && now() - coach.want.boss.at > 9000) delete coach.want.boss;
+    // current tip expiry
+    if (coach.k) {
+      var T = TIPS[coach.k];
+      if (T.ttl && t - coach.t0 > T.ttl * 1000) { coachDone(coach.k); }
+    }
+    if (!coach.k) {
+      var best = null;
+      Object.keys(coach.want).forEach(function (k) { if (!best || TIPS[k].pri > TIPS[best].pri) best = k; });
+      if (best) {
+        coach.k = best; coach.t0 = t; coach.slot = coach.want[best].slot != null ? coach.want[best].slot : coach.slot;
+        if (best === 'merge' && tri >= 0) coach.slot = tri;
+        delete coach.want[best];
+        coach.key = '';
+      }
+    }
+    if (coach.k && !bigBanner) placeCoach(g, P); else hideCoach();
+  }
+  function coachTarget(g, P) {
+    var k = coach.k, el = null, rect = null, txt = TIPS[k].txt, sub = TIPS[k].sub;
+    if (k === 'summon') el = H.summon;
+    else if (k === 'merge') {
+      if (panelName === 'unit' && sel && sel.p === ME && sel.slot === coach.slot && P_.unit.r.bMerge && !P_.unit.r.bMerge.disabled && !P_.unit.r.bMerge.classList.contains('soft-off')) {
+        el = P_.unit.r.bMerge; sub = '합성 버튼을 눌러요 → 다음 등급 영웅!';
+      } else {
+        try { rect = UB.Render && UB.Render.slotRect ? UB.Render.slotRect(ME, coach.slot) : null; } catch (e) { rect = null; }
+      }
+    } else if (k === 'myth') {
+      if (panelName === 'myth') {
+        var b = P_.myth.el.querySelector('.my-row.ok .my-btn');
+        if (b) { el = b; sub = '조합을 눌러 신화를 불러요!'; }
+      } else el = H.dkMyth;
+    } else if (k === 'gamble') el = H.dkGamble;
+    else if (k === 'boss') el = H.wave;
+    else if (k === 'speed') el = H.speed;
+    if (el) { var r = el.getBoundingClientRect(); rect = { x: r.left, y: r.top, w: r.width, h: r.height }; }
+    return rect && rect.w > 0 && rect.h > 0 ? { r: rect, txt: txt, sub: sub, dom: !!el, dockBtn: !!el && H.dock.contains(el) } : null;
+  }
+  function placeCoach(g, P) {
+    var T = coachTarget(g, P);
+    // a dock tip waits while a sheet is open (its bubble would sit on the sheet); tips inside the sheet still show
+    if (!T || (panelName && T.dockBtn)) { hideCoach(); return; }
+    var vw = window.innerWidth, vh = window.innerHeight, R = T.r;
+    var inHud = T.dom && R.y < reservedCache.top;
+    if (inHud && panelName && H.sheet._mode === 'top') { hideCoach(); return; }
+    var key = coach.k + '|' + T.sub + '|' + Math.round(R.x) + ',' + Math.round(R.y) + ',' + Math.round(R.w) + ',' + Math.round(R.h) + '|' + vw + 'x' + vh +
+      '|' + (panelName || '') + (H.sheet._mode || '');
+    if (key === coach.key) return;
+    var first = !coach.key || coach.key.split('|')[0] !== coach.k;
+    coach.key = key;
+    setText(H.coTxt, T.txt); setText(H.coSub, T.sub);
+    show_(H.coach, true);
+    var pad = T.dom ? 5 : 2;
+    setStyle(H.coRing, 'transform', 'translate(' + Math.round(R.x - pad) + 'px,' + Math.round(R.y - pad) + 'px)');
+    setStyle(H.coRing, 'width', Math.round(R.w + pad * 2) + 'px');
+    setStyle(H.coRing, 'height', Math.round(R.h + pad * 2) + 'px');
+    setCls(H.coRing, 'slot', !T.dom);
+    // bubble: next to a DOM target (above / below / left of it in the side dock); for a slot it stays OFF the field
+    // (above or below the island, else in the side margin) so it never hides the board it talks about
+    var bw = Math.min(300, vw - 24), gap = 14, x, y, side, narrow = false;
+    var inDock = dockSide && R.x > vw - dockSide - 4;
+    var f = null;
+    if (!T.dom) { try { f = UB.Render && UB.Render.fieldRect ? UB.Render.fieldRect(ME) : null; } catch (e) { f = null; } }
+    var free0 = reservedCache.top + 2, free1 = vh - reservedCache.bottom - 2;
+    if (panelName && H.sheet._mode === 'bottom') free1 = Math.min(free1, H.sheet.getBoundingClientRect().top - 4);
+    if (panelName && H.sheet._mode === 'top') free0 = Math.max(free0, H.sheet.getBoundingClientRect().bottom + 4);
+    var fy0 = 0, fy1 = 0, fx0 = 0;
+    if (f) { fy0 = f.y - 18 * f.scale; fy1 = f.y + f.h + 50 * f.scale; fx0 = f.x - 16 * f.scale; }
+    if (inDock) { bw = Math.min(250, R.x - 24); narrow = bw < 230; }
+    else if (f && fy0 - gap - 72 < free0 && fy1 + gap + 72 > free1 && fx0 - 16 >= 150) { bw = Math.min(260, fx0 - 16); narrow = bw < 230; }
+    setCls(H.coBub, 'narrow', narrow);
+    setStyle(H.coBub, 'width', bw + 'px');
+    var bh = H.coBub.offsetHeight || 64;
+    if (inDock) { side = 'left'; x = R.x - gap - bw; y = R.y + R.h / 2 - bh / 2; }
+    else if (inHud) { side = 'down'; x = R.x + R.w / 2 - bw / 2; y = Math.max(R.y + R.h + gap, reservedCache.top + 10); }   // below the whole HUD: never hides the monster / coin pills
+    else if (f) {
+      x = R.x + R.w / 2 - bw / 2;
+      var pf = null;
+      if (coop()) { try { pf = UB.Render.fieldRect(ME === 0 ? 1 : 0); } catch (e) { pf = null; } }
+      if (fy0 - gap - bh >= free0) { side = 'up'; y = fy0 - gap - bh; }
+      else if (fy1 + gap + bh <= free1) { side = 'down'; y = fy1 + gap; }
+      else if (fx0 - 10 - bw >= 6) { side = 'left'; x = fx0 - 10 - bw; y = R.y + R.h / 2 - bh / 2; }
+      else if (pf && pf.x > f.x + f.w * 0.5 && !panelName) { side = 'right'; x = f.x + f.w + 6; y = R.y + R.h / 2 - bh / 2; }   // over the partner's field
+      else if (panelName) { show_(H.coach, false); return; }   // no spot that hides neither the board nor the sheet: wait (key kept → no churn)
+      else { side = 'up'; y = R.y - gap - bh; }
+    }
+    else if (R.y - gap - bh > reservedCache.top - 40 && R.y - gap - bh > 8) { side = 'up'; y = R.y - gap - bh; x = R.x + R.w / 2 - bw / 2; }
+    else { side = 'down'; y = R.y + R.h + gap; x = R.x + R.w / 2 - bw / 2; }
+    x = clamp(x, 10, vw - 10 - bw); y = clamp(y, 6, vh - bh - 6);
+    var ax = side === 'left' || side === 'right' ? clamp(R.y + R.h / 2 - y, 18, bh - 18) : clamp(R.x + R.w / 2 - x, 22, bw - 22);
+    setStyle(H.coBub, 'transform', 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)');
+    setVar(H.coBub, '--ax', Math.round(ax) + 'px');
+    setAttr(H.coBub, 'data-side', side);
+    if (first) {
+      H.coBub.classList.remove('in'); void H.coBub.offsetWidth; H.coBub.classList.add('in');
+      sfx('select');
+    }
+  }
+  function coachX() {
+    var k = coach.k;
+    if (!k) return;
+    coachDone(k);
+    sfx('close');
+    if (++coach.xCount === 1) toast('팁을 닫았어요 · 설정에서 초보 도움말을 끌 수 있어요', 'info', { dur: 2600 });
+  }
+  /** sim events that complete (or trigger) a tip */
+  function coachEvent(ev) {
+    if (!tipsOn()) return;
+    var mine = ev.p === ME;
+    if (ev.t === 'summon' && mine) coachDone('summon');
+    else if (ev.t === 'merge' && mine) coachDone('merge');
+    else if (ev.t === 'myth' && mine) coachDone('myth');
+    else if (ev.t === 'gamble' && mine) coachDone('gamble');
+    else if (ev.t === 'speed') coachDone('speed');
+    else if (ev.t === 'wave' && ev.boss && !Save.tipSeen('boss')) {
+      setTimeout(function () { if (cur === 'game') { coachWant('boss'); coach.lastCheck = 0; } }, 2300);   // after the BOSS banner
+    } else if (ev.t === 'end') coachReset();
+  }
+
   // ═════════════════════════════════ banners ═════════════════════════════════
   var BANNER_PRI = { countdown: 6, wave: 2, bossWave: 6, bossWarn: 8, legend: 7, myth: 10, 'myth-gamble': 9, 'myth-summon': 9,
-                     double: 6, fail: 5, timestop: 4, bossKill: 7, trap: 5, info: 3 };
+                     double: 6, fail: 5, timestop: 4, bossKill: 7, trap: 5, info: 3, bossFocus: 8 };
   var BANNER_DUR = { countdown: 850, wave: 1500, bossWave: 2200, bossWarn: 2600, legend: 2100, myth: 2900, 'myth-gamble': 2600,
-                     'myth-summon': 2700, double: 1700, fail: 1400, timestop: 1100, bossKill: 2000, trap: 1800, info: 1600 };
+                     'myth-summon': 2700, double: 1700, fail: 1400, timestop: 1100, bossKill: 2000, trap: 1800, info: 1600, bossFocus: 1900 };
   function showBanner(kind, d) {
     if (!H || cur !== 'game') return;
     d = d || {};
@@ -2074,6 +2376,9 @@
         html = '<div class="bn-pop"><b class="bn-title fail">꽝!</b><span class="bn-sub">몬스터 ' + (d.v || 5) + '마리 추가!</span></div>'; break;
       case 'timestop':
         html = '<div class="bn-ts">' + ico('clock', 54) + '<b class="bn-title ts">TIME STOP</b></div>'; break;
+      case 'bossFocus':
+        html = '<div class="bn-focus"><span class="bn-aim">' + SVG.aim + '</span><div class="bn-ft"><b class="bn-title focus">보스 집중!</b>' +
+          '<span class="bn-sub">' + (d.v ? '마지막 ' + d.v + '초 · ' : '') + '모든 영웅이 보스를 노려요</span></div></div>'; break;
       case 'bossKill':
         html = '<div class="bn-pop">' + ico('crown', 64) + '<b class="bn-title gold">보스 격파!</b>' + (d.g ? '<span class="bn-sub">' + ico('coin', 20) + '+' + fmtNum(d.g) + '</span>' : '') + '</div>'; break;
       default:
@@ -2179,6 +2484,7 @@
   }
   function handleEvent(ev) {
     var mine = ev.p === ME, u;
+    try { coachEvent(ev); } catch (e) { rep(e, 'ui.coach'); }
     switch (ev.t) {
       case 'ready':
         if (cur === 'game') showBanner('countdown', { n: ev.n });
@@ -2193,6 +2499,10 @@
       case 'bossWarn':
         showBanner('bossWarn', { n: ev.n, type: bossType(ev.n) });
         break;
+      case 'bossFocus':
+        showBanner('bossFocus', { n: ev.n, v: ev.v });
+        if (H) anim(H.wave, [{ transform: 'scale(1.12)' }, { transform: 'scale(.97)', offset: 0.55 }, { transform: 'none' }], { duration: 450, easing: 'ease-out' });
+        break;
       case 'spawn':
         if (mine && ev.mt) Save.discoverMonster(ev.mt);
         break;
@@ -2200,6 +2510,7 @@
         if (!mine) break;
         Save.discover(ev.u);
         u = unitDef(ev.u);
+        if (boxSummon) { clearTimeout(boxSummon); boxSummon = 0; toast('행운 상자 무료 소환! ' + (u ? u.name : ''), 'good', { por: ev.u }); }
         if (ev.dbl) showBanner('double', {});
         if (u && u.r === 4) showBanner('myth-summon', { u: ev.u, title: '신화 소환!' });
         else if (u && u.r === 3) showBanner('legend', { u: ev.u, title: '전설 소환!' });
@@ -2275,9 +2586,10 @@
         var HU = (D().HUNTS || [])[ev.tier] || {};
         if (ev.st === 'spawn') toast(HU.name + ' 등장! 30초 안에 잡아요', 'info', { icon: 'hunt' });
         else if (ev.st === 'win') {
-          toast('사냥 성공! 행운석 +' + (HU.stones || 0) + (HU.coins ? ' · 코인 +' + HU.coins : ''), 'good', { icon: 'stone' });
+          var hs = typeof ev.n === 'number' ? ev.n : (HU.stones || 0), hc = typeof ev.g === 'number' ? ev.g : (HU.coins || 0);
+          toast('사냥 성공! ' + (hs ? '행운석 +' + hs : '') + (hs && hc ? ' · ' : '') + (hc ? '코인 +' + fmtNum(hc) : ''), 'good', { icon: hs ? 'stone' : 'coin' });
           Save.discoverMonster(HU.id);
-        } else if (ev.st === 'fail') toast(HU.name + '이(가) 도망갔어요…', 'warn', { icon: 'hunt' });
+        } else if (ev.st === 'fail') toast(josa(HU.name || '사냥감', '이', '가') + ' 도망갔어요…', 'warn', { icon: 'hunt' });
         refreshPanel(true);
         break;
       case 'box':
@@ -2287,7 +2599,10 @@
           var rw = ev.reward;
           if (rw.k === 'coins') toast('행운 상자! 코인 +' + rw.v, 'good', { icon: 'coin' });
           else if (rw.k === 'stones') toast('행운 상자! 행운석 +' + rw.v, 'good', { icon: 'stone' });
-          else if (rw.k === 'summon') toast('행운 상자! 무료 소환!', 'good', { icon: 'summon' });
+          else if (rw.k === 'summon') {
+            // the free unit's 'summon' event follows in the same batch → name it with its portrait
+            boxSummon = setTimeout(function () { boxSummon = 0; toast('행운 상자! 무료 소환!', 'good', { icon: 'summon' }); }, 0);
+          }
           else if (rw.k === 'trap') showBanner('trap', { v: rw.v });
         } else if (ev.st === 'expire') toast('행운 상자가 사라졌어요…', 'info', { icon: 'box' });
         break;
@@ -2346,9 +2661,11 @@
         '<div class="rs-best hide" data-ref="best"><b>NEW</b><span>최고 기록!</span></div>' +
         '<div class="rs-diff" data-ref="diff"></div>' +
         '<div class="rs-stats">' +
-          '<div><span>도달 웨이브</span><b data-ref="wave">0</b></div><div><span>플레이 시간</span><b data-ref="time">0:00</b></div>' +
-          '<div><span>처치</span><b data-ref="kills">0</b></div><div><span>소환</span><b data-ref="sums">0</b></div>' +
+          '<div><span>' + ico('monster', 18) + '도달 웨이브</span><b data-ref="wave">0</b></div><div><span>' + ico('clock', 18) + '플레이 시간</span><b data-ref="time">0:00</b></div>' +
+          '<div><span>' + ico('skull', 18) + '처치</span><b data-ref="kills">0</b></div><div><span>' + ico('summon', 18) + '소환</span><b data-ref="sums">0</b></div>' +
         '</div>' +
+        '<div class="rs-chips" data-ref="chips"></div>' +
+        '<p class="rs-tip hide" data-ref="tip"></p>' +
         '<div class="rs-mvp hide" data-ref="mvp"><span class="rs-mvp-tag">MVP</span><span class="rs-mvp-por" data-ref="mvpPor"></span>' +
           '<div class="rs-mvp-info"><b data-ref="mvpName"></b><span data-ref="mvpDmg"></span><div class="rs-mvp-bar"><i data-ref="mvpBar"></i></div></div></div>' +
         '<div class="rs-team hide" data-ref="team"></div>' +
@@ -2358,6 +2675,11 @@
     root.appendChild(el);
     S.result = { el: el, r: refs(el) };
   }
+  // one short "next time" hint on a defeat (by reason)
+  var LOSE_TIPS = {
+    overflow: ['광역(폭발)·감속(냉기) 영웅으로 몰려드는 몬스터를 묶어 보세요', '같은 영웅 3개를 모아 합성하면 훨씬 강해져요', '사냥으로 행운석을 모아 소환 확률을 강화해 보세요'],
+    boss: ['보스 웨이브 전에 강화를 미리 해 두세요', '방깎(황금두꺼비·역병 박사)은 단단한 보스에게 특효예요', '마지막 15초 보스 집중 때 전 영웅이 보스를 노려요 — 그 전에 화력을 모아요']
+  };
   var REASON_TXT = {
     overflow: '몬스터가 100마리를 넘어 버렸어요…', boss: '보스를 제한 시간 안에 쓰러뜨리지 못했어요…',
     final: '최종 보스를 쓰러뜨렸어요! 진정한 운빨 마스터!', quit: '게임을 포기했어요'
@@ -2401,6 +2723,16 @@
     setText(r.time, fmtTime(time));
     countUp(r.kills, kills, fmtNum);
     countUp(r.sums, sums, fmtNum);
+    var tips = !win && LOSE_TIPS[reason];
+    setText(r.tip, tips ? '팁 · ' + tips[Math.floor(Math.random() * tips.length)] : '');
+    show_(r.tip, !!tips);
+    // extra chips: myths / merges / gamble luck
+    var chips = [];
+    if (st.myths) chips.push(ico('myth', 16) + '신화 ' + st.myths);
+    if (st.merges) chips.push(ico('merge', 16) + '합성 ' + st.merges);
+    if (st.gambles) chips.push(ico('gamble', 16) + '도박 ' + (st.gambleWins || 0) + '/' + st.gambles);
+    setHTML(r.chips, chips.map(function (c) { return '<span>' + c + '</span>'; }).join(''));
+    show_(r.chips, chips.length > 0);
     // MVP
     var mvp = null, total = 0;
     Object.keys(dbu).forEach(function (k) { total += dbu[k]; if (!mvp || dbu[k] > dbu[mvp]) mvp = k; });
@@ -2561,6 +2893,8 @@
     setCls(H.dkEmote, 'hide', !coopShown);   // INTEGRATION: before measure() — a 6th dock button wraps the solo tray
     P_.myth.order = ''; P_.unit.key = ''; P_.upgrade.oddsKey = '';
     lastResultKey = null;
+    coachReset();
+    baseFieldH = 0; lastFieldSample = 0;
     warmImages();
   }
   function current() { return over || cur; }
@@ -2663,9 +2997,11 @@
       case 'dk-emote': toggleEmotes(); break;
       case 'emote': cmd({ c: 'emote', e: +arg }, b); closeEmotes(); sfx('click'); break;
       case 'sheet-close': closePanel(); break;
+      case 'coach-x': coachX(); break;
       // panels
       case 'gamble':
         if (reel && (reel.state === 'spin' || reel.state === 'land')) break;
+        if (b.classList.contains('soft-off')) { cmd({ c: 'gamble', tier: arg }, b); break; }   // not enough stones: just the err toast
         reelStart(arg);
         cmd({ c: 'gamble', tier: arg }, b);
         break;
@@ -2718,15 +3054,33 @@
       var hb = H.hud.getBoundingClientRect(), db = H.dock.getBoundingClientRect(), sb = H.summon.getBoundingClientRect();
       // INTEGRATION: use the dock's layout position (bottom-anchored), not its animated rect — measuring during the
       // 0.5 s dockIn entry (translateY 40px) used to under-reserve the bottom band by up to 40 px.
-      var dTop = H.dock.offsetHeight ? vh - H.dock.offsetHeight : db.top;
-      var top = Math.ceil(hb.bottom), bottom = Math.ceil(vh - (dTop + Math.min(0, (sb.top || db.top) - db.top)));
+      var vw = window.innerWidth || document.documentElement.clientWidth;
+      var top = Math.ceil(hb.bottom), bottom, dockH, dockW = 0;
+      // short landscape phones (solo): the dock is a vertical side dock on the right (see style.css) — it reserves no
+      // bottom band; instead the bottom band grows just enough that the centred field never slides under the dock.
+      var side = db.width > 0 && db.width < vw * 0.45 && db.height > db.width;
+      if (side) {
+        dockW = Math.ceil(vw - H.dock.offsetLeft + 6);
+        var sab = parseFloat(getComputedStyle(H.dock).bottom) || 8;
+        bottom = Math.ceil(sab);
+        var M = vw < 500 ? 3 : 10, sMax = (vw - 2 * dockW) / 792, ah = vh - top - bottom;
+        if ((ah - 2 * M) / 522 > sMax) bottom = Math.max(bottom, Math.floor(vh - top - (522 * sMax + 2 * M)));
+        dockH = bottom;
+      } else {
+        var dTop = H.dock.offsetHeight ? vh - H.dock.offsetHeight : db.top;
+        bottom = Math.ceil(vh - (dTop + Math.min(0, (sb.top || db.top) - db.top)));
+        dockH = Math.ceil(vh - dTop);
+      }
       if (!(top > 0)) top = 0;
       if (!(bottom > 0)) bottom = 0;
       var changed = top !== reservedCache.top || bottom !== reservedCache.bottom;
       reservedCache = { top: top, bottom: bottom };
+      dockSide = side ? dockW : 0;
+      setCls(S.game.el, 'dock-side', side);
       root.style.setProperty('--res-top', top + 'px');
       root.style.setProperty('--res-bot', bottom + 'px');
-      root.style.setProperty('--dock-h', Math.ceil(vh - dTop) + 'px');
+      root.style.setProperty('--dock-h', dockH + 'px');
+      root.style.setProperty('--dock-w', dockW + 'px');
       if (changed && UB.bus) UB.bus.emit('ui:layout', { top: top, bottom: bottom });
     } catch (e) { rep(e, 'ui.measure'); }
     return reservedCache;

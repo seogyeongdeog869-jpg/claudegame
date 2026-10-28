@@ -101,6 +101,7 @@ S.run(async () => {
   // myth craft with debug-given ingredients
   await page.evaluate(() => { ['meteor', 'cannon', 'pyro', 'bomber'].forEach((u) => UB.debug.give(u)); });
   await sleep(300);
+  const pre = await page.evaluate(() => { const f = UB.Render.fieldRect(0); return { y: Math.round(f.y), s: f.scale }; });   // un-focused spot
   await page.click('[data-act="dk"][data-arg="myth"]');
   await H.waitFor(page, () => UB.UI.panelOpen() === 'myth', null, 3000);
   await sleep(600);                                                          // sheet open + field re-fit animation
@@ -125,7 +126,7 @@ S.run(async () => {
   await page.click('[data-act="pz-resume"]');
   await sleep(300);
   S.check(!(await page.evaluate(() => UB.App.game().paused)), '계속하기 resumes');
-  S.check(back.y > 200, 'field restored to its centred spot after the sheet closed', back);
+  S.check(Math.abs(back.y - pre.y) <= 2 && Math.abs(back.s - pre.s) < 0.005 && Math.abs(back.s - back.base) < 0.005, 'field restored to its un-focused spot after the sheet closed', { pre, back });
 
   // tab hidden → auto-pause (solo); visible again → stays paused with the menu until 계속하기
   await page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });

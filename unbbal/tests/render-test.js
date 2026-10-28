@@ -30,7 +30,7 @@ async function open(browser, vp, q) {
   const errors = [];
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.type() + ': ' + m.text().slice(0, 400)); });
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-  await page.goto(`${BASE}?${q}`, { waitUntil: 'load' });
+  await page.goto(`${BASE}?${q}${/aq=/.test(q) ? '' : '&aq=0'}`, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__rtReady === true, null, { timeout: 30000 });
   return { ctx, page, errors };
 }
@@ -84,6 +84,7 @@ async function testHit(browser) {
         if (h2 && h2.slot === 7 && h2.p === 0) out.ok++; else out.bad.push({ resize: h2 });
         R.resize(innerWidth, innerHeight, devicePixelRatio, { top: lay.reserved.top, bottom: lay.reserved.bottom });
         out.layoutMode = lay.mode;
+        out.shape = lay.fields.map((f) => ({ p: f.p, mine: f.mine, w: f.w, h: f.h, scale: f.scale, rot: !!f.rot }));
         return out;
       });
       const key = vp.name + '-' + mode;
@@ -91,6 +92,14 @@ async function testHit(browser) {
       check(r.bad.length === 0, `hitTest ${key}: ${JSON.stringify(r.bad.slice(0, 3))}`);
       check(r.ok >= (mode === 'solo' ? 76 : 152), `hitTest ${key}: too few checks (${r.ok})`);
       check(errors.length === 0, `hitTest ${key} console errors: ${errors.slice(0, 3).join(' | ')}`);
+      // space use: the portrait solo board turns upright (much bigger); wide co-op screens give my board the spare height
+      if (vp.name === 'phone' && mode === 'solo') check(r.shape[0].rot && r.shape[0].h > r.shape[0].w && r.shape[0].scale > 0.7, `portrait solo board upright + big: ${JSON.stringify(r.shape)}`);
+      if (vp.name === 'phone' && mode === 'ai') check(r.shape.every((f) => !f.rot) && r.layoutMode === 'stack', `portrait co-op stays stacked: ${JSON.stringify(r.shape)}`);
+      if (vp.name === 'desk' && mode === 'ai') {
+        const me = r.shape.find((f) => f.mine), pa = r.shape.find((f) => !f.mine);
+        check(r.layoutMode === 'side' && me.scale > pa.scale * 1.2 && pa.scale >= me.scale * 0.7, `desktop co-op: my board bigger, partner ≥ 70 %: ${JSON.stringify(r.shape)}`);
+      }
+      if (vp.name === 'desk' && mode === 'solo') check(!r.shape[0].rot, 'landscape solo board stays landscape');
       await ctx.close();
     }
   }
@@ -213,11 +222,50 @@ async function testGuestAndMisc(browser) {
   await ctx.close();
 }
 
+async function testAdaptiveAndFocus(browser) {
+  const vp = VPS[0];
+  // adaptive quality: slow frames → auto 'low'; calm + fast frames → back to 'high'
+  {
+    const { ctx, page, errors } = await open(browser, vp, 'mode=ai&scene=flood&speed=3&clean=1&hold=1&aq=0');
+    const r = await page.evaluate(() => {
+      const R = UB.Render, g = __rt.game(), out = {};
+      R.settings.autoQuality = true; R._aq.auto = false; R._aq.slow = 0; R._aq.ema = 16.7; R._aq.back = 4;
+      for (let i = 0; i < 70; i++) { UB.Sim.step(g); g.events = []; R.frame(g, 0.5, 0.034); }       // ~30 fps for 2.4 s
+      out.dropped = R.stats().quality === 'low' && R.stats().auto;
+      g.players.forEach((P) => { P.mons.length = 0; });
+      for (let i = 0; i < 600; i++) R.frame(g, 0.5, 0.012);                                          // calm, 83 fps
+      out.restored = R.stats().quality === 'high' && !R.stats().auto;
+      R.settings.autoQuality = false;
+      for (let i = 0; i < 90; i++) R.frame(g, 0.5, 0.05);
+      out.optOut = R.stats().quality === 'high';
+      R.settings.autoQuality = true;
+      return out;
+    });
+    results.misc.adaptive = r;
+    check(r.dropped, 'adaptive quality drops to low on sustained slow frames');
+    check(r.restored, 'adaptive quality restores high once calm and fast again');
+    check(r.optOut, 'settings.autoQuality = false pins the quality');
+    check(errors.length === 0, `adaptive errors: ${errors.slice(0, 3).join(' | ')}`);
+    await ctx.close();
+  }
+  // 보스 집중: the focus phase is detected on both fields and drawn without errors
+  {
+    const { ctx, page, errors } = await open(browser, vp, 'mode=ai&scene=bossfocus&speed=2&clean=1&aq=0');
+    await page.waitForFunction(() => __rt.evAge('bossFocus') > 0.6, null, { timeout: 30000 }).catch(() => {});
+    const st = await page.evaluate(() => ({ focus: UB.Render.stats().focus, fx: UB.Render._fx().length, ub: __rt.errors().length }));
+    results.misc.focus = st;
+    check(st.focus === 2, `boss focus shown on both fields (${JSON.stringify(st)})`);
+    check(errors.length === 0 && st.ub === 0, `boss focus errors: ${errors.slice(0, 3).join(' | ')}`);
+    await ctx.close();
+  }
+}
+
 (async () => {
   const browser = await chromium.launch();
   const t0 = Date.now();
   try {
     await testHit(browser);
+    await testAdaptiveAndFocus(browser);
     await testGuestAndMisc(browser);
     await testFlood(browser);
     await testRun(browser);

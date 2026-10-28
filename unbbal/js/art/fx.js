@@ -190,6 +190,32 @@
     e.addColorStop(0, 'rgba(0,0,0,0)'); e.addColorStop(0.5, 'rgba(0,0,0,1)'); e.addColorStop(1, 'rgba(0,0,0,0)');
     c.fillStyle = e; c.fillRect(0, 0, w, h);
   }];
+  B.reticle = [128, 128, function (c, w, h, col) {   // 보스 집중 lock-on crosshair (4-fold symmetric → rotated via rimg)
+    c.translate(64, 64); c.lineCap = 'round'; c.lineJoin = 'round';
+    function ring(lw, st, a0, r) {
+      for (var q = 0; q < 4; q++) { c.beginPath(); c.arc(0, 0, r, a0 + q * Math.PI / 2 + 0.2, a0 + (q + 1) * Math.PI / 2 - 0.2); c.lineWidth = lw; c.strokeStyle = st; c.stroke(); }
+    }
+    ring(9, INK, 0, 50); ring(5, col, 0, 50); ring(1.8, '#ffffff', 0, 50);
+    for (var i = 0; i < 4; i++) {                      // inward brackets at N/E/S/W
+      c.save(); c.rotate(i * Math.PI / 2);
+      c.beginPath(); c.moveTo(0, -60); c.lineTo(-9, -44); c.lineTo(0, -38); c.lineTo(9, -44); c.closePath();
+      c.fillStyle = col; c.fill(); c.lineWidth = 3; c.strokeStyle = INK; c.stroke();
+      c.beginPath(); c.moveTo(0, -56); c.lineTo(0, -42); c.lineWidth = 1.6; c.strokeStyle = '#ffffff'; c.stroke();
+      c.restore();
+    }
+    c.beginPath(); c.arc(0, 0, 30, 0, TAU); c.lineWidth = 5; c.strokeStyle = rgba(INK, 0.7); c.stroke();
+    c.beginPath(); c.arc(0, 0, 30, 0, TAU); c.lineWidth = 2.4; c.strokeStyle = rgba(col, 0.9); c.stroke();
+  }];
+  B.raywheel = [160, 160, function (c, w, h, col) {   // 8 soft rays (lucky box) — rotated as a whole via rimg()
+    var rc = mk(64, 256);
+    B.ray[2](rc.getContext('2d'), 64, 256, col);
+    c.translate(80, 80);
+    for (var i = 0; i < 8; i++) {
+      c.save(); c.rotate(i * TAU / 8);
+      c.drawImage(rc, -11, -80, 22, 80);
+      c.restore();
+    }
+  }];
   B.pillar = [96, 256, function (c, w, h, col, col2) {
     var g = c.createLinearGradient(0, 0, w, 0);
     g.addColorStop(0, rgba(col, 0)); g.addColorStop(0.22, rgba(col, 0.35)); g.addColorStop(0.4, rgba(col2 || col, 0.85));
@@ -478,14 +504,17 @@
     c.fillStyle = g; c.fill(); c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke();
   }];
 
-  var SPR = [], SPRK = new Map();
+  var SPR = [], SPRK = new Map(), SPRN = [], SOFT = [];
+  // smooth radial sprites: drawn large (> SOFT_PX device px) they use nearest-neighbour sampling — ~3× cheaper on a
+  // CPU rasterizer, and their gradients are soft enough that it does not show
+  var SOFT_NAMES = { glow: 1, soft: 1, ring: 1, shock: 1, disc: 1, scorch: 1, frost: 1, puddle: 1 }, SOFT_PX = 150;
   function sid(name, col, col2) {
     var key = name + '|' + (col || '') + '|' + (col2 || '');
     var id = SPRK.get(key);
     if (id !== undefined) return id;
     id = SPR.length;
     SPRK.set(key, id);
-    SPR.push(null);
+    SPR.push(null); SPRN.push(key); SOFT.push(SOFT_NAMES[name] ? 1 : 0);
     if (HAS_DOM) {
       var b = B[name] || B.glow, cv = mk(b[0], b[1]), c = cv.getContext('2d');
       try { b[2](c, b[0], b[1], col || '#ffffff', col2); } catch (e) { if (UB.reportError) UB.reportError(e, 'FX.sprite:' + name); }
@@ -495,21 +524,56 @@
   }
   function img(id) { return SPR[id]; }
 
+  // ── pre-rotated copies: a rotated drawImage costs ~8× an axis-aligned one in a CPU rasterizer, so rotating
+  //    sprites are drawn from lazily built, angle-quantized copies (axis-aligned, scaled) ──
+  var ROT = [];
+  /**
+   * Rotated copy of sprite `id` at angle `a`, quantized to `nr` steps over `period` (use the sprite's symmetry, e.g.
+   * TAU/4 for 4-arm swirls), built at ≤ `maxPx` along its longest side. `asp` (optional) first squashes the sprite to
+   * that height/width ratio (streaks). Returns {cv, f} where f = rotated-canvas px per *source* px; draw the canvas
+   * centred with width cv.width × (sourceScale / f).
+   */
+  function rimg(id, a, nr, period, maxPx, asp) {
+    var src = SPR[id];
+    if (!src) return null;
+    period = period || TAU;
+    var t = a % period; if (t < 0) t += period;
+    var q = Math.round(t / period * nr) % nr;
+    var slot = ROT[id] || (ROT[id] = {}), key = nr + '|' + period + '|' + maxPx + '|' + (asp || 0), arr = slot[key];
+    if (!arr) arr = slot[key] = new Array(nr);
+    var e = arr[q];
+    if (e) return e;
+    var w = src.width, h = src.height, f = Math.min(1, maxPx / Math.max(w, h)), sw = w * f, sh = asp ? sw * asp : h * f;
+    var ang = q / nr * period, cs = Math.abs(Math.cos(ang)), sn = Math.abs(Math.sin(ang));
+    var W = Math.ceil(sw * cs + sh * sn) + 2, H = Math.ceil(sw * sn + sh * cs) + 2;
+    var cv = mk(W, H), c = cv.getContext('2d');
+    c.imageSmoothingQuality = 'high';
+    c.translate(W / 2, H / 2); c.rotate(ang);
+    c.drawImage(src, -sw / 2, -sh / 2, sw, sh);
+    e = arr[q] = { cv: cv, f: f, asp: asp ? (sh / sw) / (h / w) : 1 };
+    return e;
+  }
+
   // ═══════════════════════════ QUALITY ═══════════════════════════
-  var Q = { high: true, cap: 800, mul: 1 };
+  var Q = { high: true, cap: 720, mul: 1 };
   function setQuality(q) {
     Q.high = q !== 'low';
-    Q.cap = Q.high ? 800 : 250;
+    Q.cap = Q.high ? 720 : 250;
     Q.mul = Q.high ? 1 : 0.5;
   }
   var nAcc = 0, pressure = 0;
   /** 0 (calm) … 1 (flooded screen): the renderer lowers emission when the world itself is expensive to draw */
   function setPressure(v) { pressure = v < 0 ? 0 : (v > 1 ? 1 : v); }
   /** scale an emission count by quality (fractional parts accumulate so low quality still emits on average). */
-  function n(count) {
-    // adaptive budget: emission tapers off as the pool fills so busy scenes never saturate the cap
-    var fill = pN / Q.cap, m = fill < 0.45 ? 1 : (fill > 0.95 ? 0.15 : 1 - (fill - 0.45) * 1.7);
-    m *= 1 - pressure * 0.55;
+  function n(count, big) {
+    // adaptive budget: emission tapers off early as the pool fills, so busy scenes keep ~300 live particles (each
+    // one is a resampled blit) — the big moments (legend/myth summons, boss kills, wins) pass `big` and only respect
+    // the hard cap
+    var fill = pN / Q.cap, m = 1;
+    if (!big) {
+      m = fill < 0.28 ? 1 : (fill > 0.9 ? 0.12 : 1 - (fill - 0.28) * 1.42);
+      m *= 1 - pressure * 0.55;
+    }
     var v = count * Q.mul * m + nAcc, k = Math.floor(v);
     nAcc = v - k;
     return k;
@@ -564,8 +628,31 @@
    * Draw particles of field f. Device transform: X = ox + x*k, Y = oy + y*k (uniform scale, no rotation).
    * pass: 0 = normal-blend non-ground, 1 = additive, 2 = ground layer (normal blend).
    */
+  // pre-scaled copies for small particles: a 1:1 integer blit is ~2× cheaper than a resampled one on a CPU rasterizer
+  var SIMG = [], simgN = 0;
+  function simg(id, px) {
+    var b = px <= 16 ? Math.round(px) : (px <= 32 ? Math.round(px / 2) * 2 : Math.round(px / 4) * 4);
+    if (b < 1) b = 1;
+    var row = SIMG[id] || (SIMG[id] = []), cv = row[b];
+    if (cv) return cv;
+    var src = SPR[id]; if (!src) return null;
+    if (simgN > 2400) { SIMG.length = 0; simgN = 0; row = SIMG[id] = []; }
+    var w = src.width, h = src.height, f = b / (w > h ? w : h);
+    cv = mk(Math.max(1, Math.round(w * f)), Math.max(1, Math.round(h * f)));
+    var c = cv.getContext('2d');
+    c.imageSmoothingQuality = 'high';
+    c.drawImage(src, 0, 0, cv.width, cv.height);
+    row[b] = cv; simgN++;
+    return cv;
+  }
+  var CB = [0, 0, 0, 0], CULL = null;
+  /** device-px rectangle outside of which particles are skipped (null = no culling) */
+  function setCull(x0, y0, x1, y1) {
+    if (x0 == null) { CULL = null; return; }
+    CB[0] = x0; CB[1] = y0; CB[2] = x1; CB[3] = y1; CULL = CB;
+  }
   function drawParticles(ctx, f, k, ox, oy, pass) {
-    var any = false, i;
+    var any = false, i, cl = CULL;
     for (i = 0; i < pN; i++) {
       if (PF[i] !== f) continue;
       var fl = PFL[i];
@@ -574,32 +661,43 @@
       else if (((fl & 1) !== 0) !== (pass === 1)) continue;
       var cv = SPR[PSP[i]];
       if (!cv) continue;
-      if (!any) { any = true; if (pass === 1) ctx.globalCompositeOperation = 'lighter'; }
       var u = PAGE[i] / PMAX[i];
       var s = PS0[i] + (PS1[i] - PS0[i]) * u;
       if (fl & 16) s *= u < 0.18 ? 0.35 + 0.65 * (u / 0.18) * (2 - u / 0.18) : 1;
       var al = PA[i] * ((fl & 32) ? (u > 0.7 ? (1 - u) / 0.3 : 1) : (1 - u));
       if ((fl & 8) && u < 0.15) al *= u / 0.15;
-      if (al <= 0.004 || s <= 0) continue;
-      ctx.globalAlpha = al > 1 ? 1 : al;
-      var X = ox + PX[i] * k, Y = oy + PY[i] * k, w = cv.width, h = cv.height, sc = s * k / (w > h ? w : h);
-      if (fl & 4) {                                   // streak: length grows with speed
-        var vx = PVX[i], vy = PVY[i], sp = Math.sqrt(vx * vx + vy * vy) + 1e-6;
-        var len = s * k * (1 + sp * 0.012), th = s * k * 0.22;
-        ctx.setTransform(vx / sp * len / w, vy / sp * len / w, -vy / sp * th / h, vx / sp * th / h, X, Y);
-        ctx.drawImage(cv, -w, -h / 2);
+      if (al <= 0.01 || s <= 0) continue;
+      var X = ox + PX[i] * k, Y = oy + PY[i] * k, w = cv.width, h = cv.height, sp = s * k;
+      if (sp < 0.6) continue;
+      var r, dw, dh, cx = X, cy = Y;
+      if (fl & 4) {                                   // streak: pre-rotated fixed-aspect copy, length grows with speed
+        var vx = PVX[i], vy = PVY[i], spd = Math.sqrt(vx * vx + vy * vy) + 1e-6, len = sp * (1 + spd * 0.012);
+        r = rimg(PSP[i], Math.atan2(vy, vx), 32, TAU, 96, 0.11);
+        if (!r) continue;
+        var g = len / (w * r.f);
+        dw = r.cv.width * g; dh = r.cv.height * g; cx = X - vx / spd * len * 0.5; cy = Y - vy / spd * len * 0.5; cv = r.cv;
       } else if (fl & 2) {
-        var cs = Math.cos(PROT[i]) * sc, sn = Math.sin(PROT[i]) * sc;
-        ctx.setTransform(cs, sn, -sn, cs, X, Y);
-        ctx.drawImage(cv, -w / 2, -h / 2);
+        r = rimg(PSP[i], PROT[i], 24, TAU, 64);
+        if (!r) continue;
+        var g2 = sp / (w > h ? w : h) / r.f;
+        dw = r.cv.width * g2; dh = r.cv.height * g2; cv = r.cv;
       } else {
-        var dw = w * sc, dh = h * sc;
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.drawImage(cv, X - dw / 2, Y - dh / 2, dw, dh);
+        var sc = sp / (w > h ? w : h);
+        dw = w * sc; dh = h * sc;
+        if (sp <= 56) { var sm = simg(PSP[i], sp); if (sm) { cv = sm; dw = -sm.width; dh = sm.height; } }
       }
+      var aw = dw < 0 ? -dw : dw;
+      if (cl && (cx + aw * 0.5 < cl[0] || cx - aw * 0.5 > cl[2] || cy + dh * 0.5 < cl[1] || cy - dh * 0.5 > cl[3])) continue;
+      if (!any) { any = true; ctx.setTransform(1, 0, 0, 1, 0, 0); if (pass === 1) ctx.globalCompositeOperation = 'lighter'; }
+      ctx.globalAlpha = al > 1 ? 1 : al;
+      if (dw < 0) ctx.drawImage(cv, Math.round(cx - aw * 0.5), Math.round(cy - dh * 0.5));   // pre-scaled: 1:1, snapped
+      else if (dw > SOFT_PX && SOFT[PSP[i]]) {
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(cv, cx - dw * 0.5, cy - dh * 0.5, dw, dh);
+        ctx.imageSmoothingEnabled = true;
+      } else ctx.drawImage(cv, cx - dw * 0.5, cy - dh * 0.5, dw, dh);
     }
     if (any) {
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = 'source-over';
     }
@@ -654,6 +752,7 @@
       }
     }
     ATL = cv;
+    SATL.length = 0;
   }
   function fmtGlyphs(v, plus, bang, out, o) {   // writes glyph indices, returns length (≤ 10)
     var len = 0, s;
@@ -696,41 +795,75 @@
     FBANG[i] = FBANG[j]; FID[i] = FID[j]; FTEX[i] = FTEX[j]; FTEX[j] = null;
     for (var g = 0; g < 10; g++) FGL[i * 10 + g] = FGL[j * 10 + g];
   }
+  // per-field number footprint (field units of one glyph line) + spawn-rate window, set by the renderer each frame
+  var FGU = [24, 24, 24], FRATE = [6, 6, 6], FMINY = [-1e9, -1e9, -1e9], RN = [0, 0, 0], RT = [0, 0, 0], nClock = 0;
+  /** f: field; gu = glyph height in field units (on-screen footprint); rate = new numbers allowed per 0.15 s;
+   *  minY = highest a number may rise to (field units) — the same clamp drawFloaters applies */
+  function setFieldMetrics(f, gu, rate, minY) {
+    var j = f < 0 ? 2 : f;
+    FGU[j] = gu > 4 ? gu : 24; FRATE[j] = rate > 0 ? rate : 6; FMINY[j] = minY == null ? -1e9 : minY;
+  }
+  function riseOf(i) { var u = FT[i] / FDUR[i]; return FRISE[i] * (1 - Math.pow(1 - Math.min(1, u * 1.25), 3)); }
+  /** where number i is drawn right now (field units, y) */
+  function curY(i, j) { var y = FY_[i] - riseOf(i); return y < FMINY[j] ? FMINY[j] : y; }
+  function foldInto(i, value, st, scale, important, bang, j) {
+    var cy = curY(i, j);
+    FVAL[i] += value;
+    if (important || FSC[i] < scale) FSC[i] = Math.max(FSC[i], scale);
+    if (important) { FST[i] = st; if (bang) FBANG[i] = 1; FDUR[i] = Math.max(FDUR[i], 1.05); }
+    FT[i] = Math.min(FT[i], 0.06);                  // pops again …
+    FY_[i] = cy + riseOf(i);                        // … from where it is now (no jump back down)
+    FLEN[i] = fmtGlyphs(FVAL[i], FPLUS[i], FBANG[i], FGL, i * 10);
+    return true;
+  }
   /**
    * Damage/coin number. f field, (x,y) field units, value, style key, scale (1 = normal), id (monster id for
    * aggregation, 0 = none), plus (prefix '+'), bang (suffix '!'). Returns true if shown/merged.
+   * Readability rules: hits on the same monster merge; a number never lands on top of another one (it folds into it
+   * instead — damage into damage, coins into coins); each field spawns at most FRATE numbers per 0.15 s, the rest fold
+   * into the nearest fresh number or are dropped (chip damage first).
    */
   function number(f, x, y, value, style, scale, id, plus, bang) {
-    var st = STYLE_IX[style] == null ? 0 : STYLE_IX[style], i;
-    var important = style === 'c' || scale >= 1.3;
+    var st = STYLE_IX[style] == null ? 0 : STYLE_IX[style], i, j = f < 0 ? 2 : f;
+    var important = scale >= 1.3 || (style === 'c' && value >= 100);
+    var busy = fN >= aggAt, gu = FGU[j], rx = gu * (busy ? 2.6 : 2.0), ry = gu * (busy ? 1.4 : 1.05), isPlus = plus ? 1 : 0;
     if (id) {                                   // merge into a recent floater of the same monster (busy: longer window)
-      var win = fN >= aggAt ? 0.42 : 0.07;
+      var win = busy ? 0.42 : 0.12;
       for (i = fN - 1; i >= 0; i--) {
-        if (FID[i] === id && FF[i] === f && FT[i] < win && !FTEX[i]) {
-          FVAL[i] += value;
-          if (important) { FST[i] = st; FSC[i] = Math.max(FSC[i], scale); FBANG[i] = bang ? 1 : FBANG[i]; }
-          FT[i] = Math.min(FT[i], 0.05);
-          FLEN[i] = fmtGlyphs(FVAL[i], FPLUS[i], FBANG[i], FGL, i * 10);
-          return true;
-        }
+        if (FID[i] === id && FF[i] === f && FT[i] < win && !FTEX[i]) return foldInto(i, value, st, scale, important || style === 'c', bang, j);
       }
-      if (fN >= aggAt * 1.6 && !important) return false;
     }
-    if (fN >= aggAt && !important && value < 10 && !plus) return false;   // busy: drop tiny chip damage
-    // hot spots (e.g. monsters melting at the portal): fold into a fresh number right there instead of stacking
-    var rad = fN >= aggAt ? 34 : (fN >= 14 ? 22 : 0);
-    if (rad && !plus) {
+    if (busy && !important && value < 10 && !plus) return false;      // busy: drop tiny chip damage
+    // fold into a number whose on-screen footprint (glyph count × size, at its current risen + clamped position) this
+    // one would overlap — damage into damage, coins into coins; coin pops are low priority, so they gather from
+    // further away. Hot spots therefore show one number that keeps counting up instead of a pile.
+    var best = -1, bd = 1e9, nl = (value >= 1e4 ? 4 : (value >= 1e3 ? 4 : (value >= 100 ? 3 : (value >= 10 ? 2 : 1)))) + isPlus + (bang ? 1 : 0);
+    var pry = isPlus ? ry * 1.8 : ry, mY = FMINY[j], y0 = y < mY ? mY : y, yE = y - (important ? 34 : 26);
+    if (yE < mY) yE = mY;
+    var onDmg = false, nf = 0;
+    for (i = fN - 1; i >= 0; i--) {
+      if (FF[i] !== f || FTEX[i]) continue;
+      nf++;
+      var dx = Math.abs(FX_[i] - x), hw = (FLEN[i] * FSC[i] + nl * (scale || 1)) * 0.42 * gu + gu * 0.25;
+      if (dx >= Math.max(rx, hw)) continue;
+      // overlap now, or later: the older number stops rising while this one still climbs into it
+      var ey = FY_[i] - FRISE[i], dn = curY(i, j) - y0, de = (ey < mY ? mY : ey) - yE;
+      var dy = (dn < 0) !== (de < 0) ? 0 : Math.min(Math.abs(dn), Math.abs(de));
+      if (FPLUS[i] !== isPlus || (isPlus && FST[i] !== st)) { if (isPlus && !FPLUS[i] && dy < ry) onDmg = true; continue; }
+      if (dy < pry) { var d2 = dx + dy * 1.6; if (d2 < bd) { bd = d2; best = i; } }
+    }
+    if (best >= 0) return foldInto(best, value, st, scale, important || style === 'c', bang, j);
+    // a coin pop that would sit on a damage number on a crowded field is skipped (its coin still flies to the HUD)
+    if (onDmg && !important && (busy || nf >= 6)) return false;
+    // spawn-rate budget per field: past it, fold into the nearest fresh number (wide radius) or drop
+    if (nClock - RT[j] > 0.15) { RT[j] = nClock; RN[j] = 0; }
+    if (RN[j] >= FRATE[j] && !important) {
       for (i = fN - 1; i >= 0; i--) {
-        if (FF[i] !== f || FTEX[i] || FPLUS[i] || FT[i] > 0.3) continue;
-        if (Math.abs(FX_[i] - x) < rad && Math.abs(FY_[i] - y) < rad * 0.7) {
-          FVAL[i] += value;
-          if (important || FSC[i] < scale) { FSC[i] = Math.max(FSC[i], scale); }
-          if (important) { FST[i] = st; FBANG[i] = 1; FDUR[i] = 1.05; }
-          FT[i] = Math.min(FT[i], 0.06);
-          FLEN[i] = fmtGlyphs(FVAL[i], 0, FBANG[i], FGL, i * 10);
-          return true;
-        }
+        if (FF[i] !== f || FTEX[i] || FPLUS[i] !== isPlus || FT[i] > 0.4) continue;
+        var ex = Math.abs(FX_[i] - x), ey = Math.abs(curY(i, j) - y0);
+        if (ex < rx * 3 && ey < ry * 3) { var e2 = ex + ey * 1.6; if (e2 < bd) { bd = e2; best = i; } }
       }
+      return best >= 0 ? foldInto(best, value, st, scale, style === 'c', bang, j) : false;
     }
     if (fN >= floatCap) {
       if (!important) return false;
@@ -738,19 +871,11 @@
       for (i = 1; i < fN; i++) if (FT[i] / FDUR[i] > FT[old] / FDUR[old]) old = i;
       killF(old);
     }
-    // stagger: never stack exactly on top of a fresh number at the same spot
-    for (var tries = 0; tries < 4; tries++) {
-      var hit = false;
-      for (i = fN - 1; i >= 0 && i >= fN - 24; i--) {
-        if (FF[i] === f && FT[i] < 0.3 && Math.abs(FX_[i] - x) < 22 && Math.abs(FY_[i] - y) < 13) { hit = true; break; }
-      }
-      if (!hit) break;
-      y -= 14; x += (tries & 1 ? 9 : -9);
-    }
+    RN[j]++;
     i = fN++;
     FX_[i] = x; FY_[i] = y; FT[i] = 0; FDUR[i] = important ? 1.05 : 0.85; FVAL[i] = value; FSC[i] = scale || 1;
     FRISE[i] = important ? 34 : 26; FDX[i] = (Math.random() - 0.5) * 10; FST[i] = st; FF[i] = f;
-    FPLUS[i] = plus ? 1 : 0; FBANG[i] = bang ? 1 : 0; FID[i] = id || 0; FTEX[i] = null;
+    FPLUS[i] = isPlus; FBANG[i] = bang ? 1 : 0; FID[i] = id || 0; FTEX[i] = null;
     FLEN[i] = fmtGlyphs(value, plus, bang, FGL, i * 10);
     return true;
   }
@@ -763,6 +888,7 @@
     FDX[i] = 0; FST[i] = 0; FF[i] = f; FLEN[i] = 0; FPLUS[i] = 0; FBANG[i] = 0; FID[i] = 0; FTEX[i] = cv;
   }
   function updateFloaters(dt) {
+    nClock += dt;
     for (var i = 0; i < fN; i++) {
       FT[i] += dt;
       if (FT[i] >= FDUR[i]) { killF(i); i--; }
@@ -772,8 +898,9 @@
    * Draw floaters of field f. Positions: X = ox + x*k (device). hPx = glyph height in device px at scale 1.
    * `rk` converts the rise (field units) into device px.
    */
-  function drawFloaters(ctx, f, k, ox, oy, hPx) {
+  function drawFloaters(ctx, f, k, ox, oy, hPx, minY) {
     if (!fN) return;
+    if (minY == null) minY = -1e9;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     for (var i = 0; i < fN; i++) {
       if (FF[i] !== f) continue;
@@ -782,41 +909,70 @@
       var rise = FRISE[i] * (1 - Math.pow(1 - Math.min(1, u * 1.25), 3));
       var al = u > 0.72 ? (1 - u) / 0.28 : 1;
       var X = ox + (FX_[i] + FDX[i] * u) * k, Y = oy + (FY_[i] - rise) * k;
+      if (Y < minY) Y = minY;                          // never rise over the name plate / off the island
       ctx.globalAlpha = al;
       if (FTEX[i]) {
         var cv = FTEX[i], sc = FSC[i] * pop;
         ctx.drawImage(cv, X - cv.width * sc / 2, Y - cv.height * sc / 2, cv.width * sc, cv.height * sc);
         continue;
       }
-      if (!ATL) continue;
-      var h = hPx * FSC[i] * pop, gs = h / ATL_GH, len = FLEN[i], o = i * 10, w = 0, g;
-      for (g = 0; g < len; g++) w += ATL_ADV[FGL[o + g]] * gs;
-      var x = X - w / 2, sy = FST[i] * ATL_CH, dh = ATL_CH * gs, padx = (ATL_GH * 0.16) * gs;
-      for (g = 0; g < len; g++) {
-        var gl = FGL[o + g];
-        ctx.drawImage(ATL, ATL_X[gl], sy, ATL_W[gl], ATL_CH, x - padx, Y - dh / 2, ATL_W[gl] * gs, dh);
-        x += ATL_ADV[gl] * gs;
-      }
+      if (!ATL || !FLEN[i]) continue;
+      drawRun(ctx, FGL, i * 10, FLEN[i], FST[i], X, Y, hPx * FSC[i], pop, 0.5);
     }
     ctx.globalAlpha = 1;
+  }
+  // pre-scaled copies of the glyph atlas (integer cells): a settled number is drawn with 1:1 integer-snapped glyph
+  // blits (≈2× cheaper than resampling the 64 px master on a CPU rasterizer, and crisper)
+  var SATL = [];
+  function satlas(h) {
+    var i, A;
+    for (i = 0; i < SATL.length; i++) { A = SATL[i]; if (Math.abs(A.gh - h) <= A.gh * 0.05) return A; }
+    if (!ATL || h < 4 || h > 96) return null;
+    if (SATL.length >= 10) SATL.shift();
+    var gh = Math.round(h), gs = gh / ATL_GH, n = GLYPHS.length, X = new Int16Array(n), W = new Int16Array(n), ADV = new Float32Array(n), x = 0;
+    for (i = 0; i < n; i++) { X[i] = x; W[i] = Math.ceil(ATL_W[i] * gs); ADV[i] = ATL_ADV[i] * gs; x += W[i] + 1; }
+    var ch = Math.ceil(ATL_CH * gs), cv = mk(x, ch * STYLE_KEYS.length), c = cv.getContext('2d');
+    c.imageSmoothingQuality = 'high';
+    for (var st = 0; st < STYLE_KEYS.length; st++) for (i = 0; i < n; i++) c.drawImage(ATL, ATL_X[i], st * ATL_CH, ATL_W[i], ATL_CH, X[i], st * ch, W[i], ch);
+    A = { gh: gh, gs: gs, cv: cv, x: X, w: W, adv: ADV, ch: ch, padx: ATL_GH * 0.16 * gs };
+    SATL.push(A);
+    return A;
+  }
+  /** glyph run (indices gl[o..o+len)) centred-ish at device (X,Y): align 0 left · 0.5 centre · 1 right; pop scales */
+  function drawRun(ctx, gl, o, len, st, X, Y, h, pop, align) {
+    var g, w = 0, A = pop === 1 ? satlas(h) : null;
+    if (A) {
+      for (g = 0; g < len; g++) w += A.adv[gl[o + g]];
+      var x = X - w * align, y0 = Math.round(Y - A.ch / 2), sy = st * A.ch;
+      for (g = 0; g < len; g++) {
+        var q = gl[o + g];
+        ctx.drawImage(A.cv, A.x[q], sy, A.w[q], A.ch, Math.round(x - A.padx), y0, A.w[q], A.ch);
+        x += A.adv[q];
+      }
+      return w;
+    }
+    var hh = h * pop, gs = hh / ATL_GH;
+    for (g = 0; g < len; g++) w += ATL_ADV[gl[o + g]] * gs;
+    var x2 = X - w * align, sy2 = st * ATL_CH, dh = ATL_CH * gs, padx = ATL_GH * 0.16 * gs;
+    for (g = 0; g < len; g++) {
+      var q2 = gl[o + g];
+      ctx.drawImage(ATL, ATL_X[q2], sy2, ATL_W[q2], ATL_CH, x2 - padx, Y - dh / 2, ATL_W[q2] * gs, dh);
+      x2 += ATL_ADV[q2] * gs;
+    }
+    return w / pop;
   }
 
   /**
    * Draw a short string of atlas glyphs (digits . + - x ! 만 억 % /) at device px (X,Y = anchor, vertical centre).
    * align: 0 left, 0.5 centre, 1 right. Returns the drawn width. Unknown chars are skipped.
    */
+  var GBUF = new Int8Array(32);
   function drawGlyphs(ctx, str, X, Y, style, hPx, align, alpha) {
     if (!ATL || !str) return 0;
-    var st = STYLE_IX[style] == null ? 0 : STYLE_IX[style], gs = hPx / ATL_GH, w = 0, i, gl;
-    for (i = 0; i < str.length; i++) { gl = GI[str[i]]; if (gl !== undefined) w += ATL_ADV[gl] * gs; }
-    var x = X - w * (align == null ? 0.5 : align), sy = st * ATL_CH, dh = ATL_CH * gs, padx = ATL_GH * 0.16 * gs;
+    var st = STYLE_IX[style] == null ? 0 : STYLE_IX[style], n = 0;
+    for (var i = 0; i < str.length && n < 32; i++) { var gl = GI[str[i]]; if (gl !== undefined) GBUF[n++] = gl; }
     ctx.globalAlpha = alpha == null ? 1 : alpha;
-    for (i = 0; i < str.length; i++) {
-      gl = GI[str[i]];
-      if (gl === undefined) continue;
-      ctx.drawImage(ATL, ATL_X[gl], sy, ATL_W[gl], ATL_CH, x - padx, Y - dh / 2, ATL_W[gl] * gs, dh);
-      x += ATL_ADV[gl] * gs;
-    }
+    var w = drawRun(ctx, GBUF, 0, n, st, X, Y, hPx, 1, align == null ? 0.5 : align);
     ctx.globalAlpha = 1;
     return w;
   }
@@ -865,27 +1021,32 @@
   function bolt(ctx, pts, seed, w, col, alpha, forks) {
     if (!pts || pts.length < 2) return;
     boltSeed = (seed * 7919) | 1;
-    var m = 0, i, j;
+    var m = 0, i, j, n = pts.length;
     BP[m++] = pts[0][0]; BP[m++] = pts[0][1];
-    for (i = 1; i < pts.length && m < 500; i++) {
+    for (i = 1; i < n && m < 500; i++) {
       var ax = pts[i - 1][0], ay = pts[i - 1][1], bx = pts[i][0], by = pts[i][1];
       var dx = bx - ax, dy = by - ay, L = Math.sqrt(dx * dx + dy * dy) + 1e-6, nx = -dy / L, ny = dx / L;
-      var seg = Math.max(2, Math.min(9, Math.round(L / 22)));
+      // stroking costs ~per vertex on a CPU rasterizer: ≤ 5 kinks per link (≈ one per 34 field units)
+      var seg = Math.max(2, Math.min(5, Math.round(L / 34)));
       for (j = 1; j <= seg && m < 500; j++) {
-        var t = j / seg, off = j === seg ? 0 : (brand() - 0.5) * Math.min(26, L * 0.28);
+        var t = j / seg, off = j === seg ? 0 : (brand() - 0.5) * Math.min(26, L * 0.3);
         BP[m++] = ax + dx * t + nx * off; BP[m++] = ay + dy * t + ny * off;
       }
     }
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     ctx.globalCompositeOperation = 'lighter';
-    for (var pass = 0; pass < 3; pass++) {
-      ctx.beginPath(); ctx.moveTo(BP[0], BP[1]);
-      for (i = 2; i < m; i += 2) ctx.lineTo(BP[i], BP[i + 1]);
-      if (pass === 0) { if (!forks) continue; ctx.globalAlpha = alpha * 0.3; ctx.strokeStyle = col; ctx.lineWidth = w * 3.6; }
-      else if (pass === 1) { ctx.globalAlpha = alpha * 0.85; ctx.strokeStyle = col; ctx.lineWidth = w * 2; }
-      else { ctx.globalAlpha = alpha; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = w * 0.8; }
+    if (forks) {                                   // soft glow: one wide stroke along the straight links (few vertices)
+      ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+      for (i = 1; i < n; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+      ctx.globalAlpha = alpha * 0.26; ctx.strokeStyle = col; ctx.lineWidth = w * 4.2;
       ctx.stroke();
     }
+    ctx.beginPath(); ctx.moveTo(BP[0], BP[1]);
+    for (i = 2; i < m; i += 2) ctx.lineTo(BP[i], BP[i + 1]);
+    ctx.globalAlpha = alpha * 0.85; ctx.strokeStyle = col; ctx.lineWidth = w * 2;
+    ctx.stroke();
+    ctx.globalAlpha = alpha; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = w * 0.8;
+    ctx.stroke();                                  // same path, white core
     if (forks) {                                   // little side branches
       ctx.globalAlpha = alpha * 0.7; ctx.strokeStyle = col; ctx.lineWidth = w * 0.9;
       ctx.beginPath();
@@ -960,15 +1121,25 @@
     } catch (e) { fontsReady = true; }
   }
 
-  function stats() { return { particles: pN, floaters: fN, cap: Q.cap, fonts: fontsReady }; }
+  function stats() { return { particles: pN, floaters: fN, cap: Q.cap, fonts: fontsReady, atlases: SATL.length }; }
+  /** dev probe: live particles grouped by sprite id → {n, area (field units², current size), add (additive count)} */
+  function pstats() {
+    var out = {};
+    for (var i = 0; i < pN; i++) {
+      var u = PAGE[i] / PMAX[i], s = PS0[i] + (PS1[i] - PS0[i]) * u, k = PSP[i];
+      var o = out[SPRN[k]] || (out[SPRN[k]] = { n: 0, area: 0, add: 0 });
+      o.n++; o.area += s * s; if (PFL[i] & 1) o.add++;
+    }
+    return out;
+  }
   function clear() { pN = 0; fN = 0; for (var i = 0; i < FCAP; i++) FTEX[i] = null; SH.trauma = 0; FL.length = 0; }
 
   UB.FX = {
-    init: init, clear: clear, stats: stats, setQuality: setQuality, setPressure: setPressure, n: n, Q: Q,
-    sid: sid, img: img, rgba: rgba, shade: shade, rrect: rrect, star5Path: star5Path, mk: mk,
-    emit: emit, updateParticles: updateParticles, drawParticles: drawParticles, clearParticles: clearParticles,
+    init: init, clear: clear, stats: stats, _pstats: pstats, setQuality: setQuality, setPressure: setPressure, pressure: function () { return pressure; }, n: n, Q: Q,
+    sid: sid, img: img, soft: function (id) { return !!SOFT[id]; }, SOFT_PX: SOFT_PX, rgba: rgba, shade: shade, rrect: rrect, star5Path: star5Path, mk: mk,
+    emit: emit, updateParticles: updateParticles, drawParticles: drawParticles, clearParticles: clearParticles, setCull: setCull, rimg: rimg, simg: simg,
     number: number, textFloat: textFloat, updateFloaters: updateFloaters, drawFloaters: drawFloaters,
-    setFloaterCap: function (cap, agg) { floatCap = Math.min(FCAP, cap | 0); aggAt = agg | 0; },
+    setFloaterCap: function (cap, agg) { floatCap = Math.min(FCAP, cap | 0); aggAt = agg | 0; }, setFieldMetrics: setFieldMetrics,
     floaterCount: function () { return fN; },
     drawGlyphs: drawGlyphs, textSprite: textSprite, onFonts: onFonts, fontsReady: function () { return fontsReady; },
     bolt: bolt,

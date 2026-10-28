@@ -93,7 +93,8 @@
   </div>
 </div>
 <p class="hint" style="margin:-4px 0 14px">패널 하나가 한 명의 플레이어예요. 한 탭에서 A↔B로 써도 되고, 두 탭(또는 두 기기)에서 각각 패널 A를 써도 돼요.
-  호스트는 가짜 몬스터 200마리를 20 Hz 스냅샷(~10 KB)으로 보내고, 게스트는 보간해서 그려요. 게스트 캔버스를 누르면 명령(cmd)이 호스트로 가요.</p>
+  호스트는 가짜 몬스터 200마리를 20 Hz 스냅샷(~10 KB)으로 보내고, 게스트는 보간해서 그려요. 게스트 캔버스를 누르면 명령(cmd)이 호스트로 가요.
+  같은 기기 방식은 주소에 <code>?lag=120&amp;jitter=40&amp;loss=1</code>을 붙이면 지연·흔들림·손실을 흉내 내요.</p>
 <div class="grid" id="grid"></div>
 
 <template id="tpl">
@@ -658,7 +659,9 @@
   };
 
   // ── boot ──
-  document.getElementById('ver').textContent = 'v' + UB.VERSION + ' · proto ' + UB.PROTOCOL;
+  var SIM = UB.Net.simLink && UB.Net.simLink();
+  document.getElementById('ver').textContent = 'v' + UB.VERSION + ' · proto ' + UB.PROTOCOL +
+    (SIM ? ' · 링크 시뮬레이터(같은 기기): lag ' + SIM.lag + ' ms · jitter ' + SIM.jitter + ' ms · loss ' + Math.round(SIM.loss * 1000) / 10 + ' %' : '');
   var avail = document.getElementById('avail');
   [['peer', '자동 (PeerJS)'], ['manual', '수동 (WebRTC)'], ['local', '같은 기기 (BroadcastChannel)']].forEach(function (m) {
     var c = document.createElement('span');

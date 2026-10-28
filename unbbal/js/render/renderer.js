@@ -81,11 +81,51 @@
     return PP;
   }
 
+  // ── field orientation ("upright frame") ──
+  // Everything the renderer draws lives in a per-field upright frame (u → screen right, v → screen down, field
+  // units). Normally it is the sim frame; on tall portrait screens the solo field is turned 90° clockwise (sim x → v,
+  // sim y → FH − u) so the 760×460 board fills the screen. Sim positions are converted once, where the renderer reads
+  // them (events, monsters, slots, box, path); sprites, particles, text and gravity stay upright either way.
+  function makeGeo(rot) {
+    var g = { rot: rot, uw: rot ? FH : FW, uh: rot ? FW : FH }, s, n, k;
+    g.vx0 = -PAD; g.vy0 = -PAD; g.vx1 = g.uw + PAD; g.vy1 = g.uh + PAD + CLIFF; g.vw = g.vx1 - g.vx0; g.vh = g.vy1 - g.vy0;
+    g.scx = new Float32Array(NS); g.scy = new Float32Array(NS); g.tlx = new Float32Array(NS); g.tly = new Float32Array(NS);
+    g.upx = new Float32Array(NS * 12); g.upy = new Float32Array(NS * 12);
+    for (s = 0; s < NS; s++) {
+      var col = s % COLS, row = Math.floor(s / COLS);
+      g.scx[s] = rot ? FH - SCY[s] : SCX[s]; g.scy[s] = rot ? SCX[s] : SCY[s];
+      g.tlx[s] = rot ? FH - GY - CELL * (row + 1) : GX + CELL * col; g.tly[s] = rot ? GX + CELL * col : GY + CELL * row;
+      for (n = 1; n <= 3; n++) for (k = 0; k < n; k++) {
+        var off = GEOM.STACK[n][k];
+        g.upx[s * 12 + n * 3 + k] = g.scx[s] + off[0]; g.upy[s * 12 + n * 3 + k] = g.scy[s] + off[1] + UY_OFF;
+      }
+    }
+    var P0 = GEOM.PATH[0], P2 = GEOM.PATH[2];
+    g.grid = rot ? [FH - GY - ROWS * CELL, GX, ROWS * CELL, COLS * CELL] : [GX, GY, COLS * CELL, ROWS * CELL];
+    g.path = rot ? [FH - P2[1], P0[0], FH - P0[1], P2[0]] : [P0[0], P0[1], P2[0], P2[1]];
+    g.portal = rot ? [FH - P0[1], P0[0]] : [P0[0], P0[1]];
+    return g;
+  }
+  var GEO0 = makeGeo(0), GEO1 = makeGeo(1), GEO = [GEO0, GEO0];
+  var PU = { x: 0, y: 0, ang: 0 };
+  /** sim path position d → upright frame of geometry g */
+  function pathU(g, d) {
+    var q = pathXY(d);
+    if (!g.rot) { PU.x = q.x; PU.y = q.y; PU.ang = q.ang; }
+    else { PU.x = FH - q.y; PU.y = q.x; PU.ang = q.ang + Math.PI / 2; if (PU.ang > Math.PI) PU.ang -= TAU; }
+    return PU;
+  }
+  /** sim (x, y) on field p → upright u / v */
+  function UX(p, x, y) { return GEO[p] && GEO[p].rot ? FH - y : x; }
+  function UY(p, x, y) { return GEO[p] && GEO[p].rot ? x : y; }
+  var DIRR = { r: 'd', d: 'l', l: 'u', u: 'r' };
+  function UDIR(p, d) { return GEO[p] && GEO[p].rot ? (DIRR[d] || d) : d; }
+
   // ── module state ────────────────────────────────────────────
   var canvas = null, ctx = null, cssW = 0, cssH = 0, dpr = 1, DW = 0, DH = 0;
   var reserved = { top: 0, bottom: 0 };
   var viewOpt = { myIdx: 0, mode: 'solo' };
-  var settings = { dmgNumbers: true, shake: true, quality: 'high' };
+  var settings = { dmgNumbers: true, shake: true, quality: 'high', autoQuality: true };
   var FIELDS = [], FBP = [null, null], nFieldsLaid = -1, needLayout = true, layoutMode = 'solo';
   var now = 0, rt = 0, curAlpha = 1, lastGame = null, frameNo = 0;
   var sel = null, drag = null;
@@ -94,7 +134,7 @@
   var lastFrameMs = 0;
   var S = {};                                   // FX sprite ids
   var SKYIMG = { tw: null, sp: null }, PIL_W = [44, 54, 66, 92, 104], PIL_H = [150, 190, 250, 560, 640], PIL_DUR = [0.6, 0.65, 0.8, 1.25, 1.55];
-  var sky = null, island = null, islandOX = 0, islandOY = 0, islandK = 0, islandCache = [];
+  var sky = null, islandOX = 0, islandOY = 0, islandCache = [];
   // INTEGRATION (main.js): partner connection badge on the co-op name plate (UB.Render.setNet)
   var netInfo = { rtt: null, unstable: false, ai: false, takeover: false };
   // INTEGRATION (main.js): solo field re-fit into the area a UI sheet leaves free (UB.Render.setFocus)
@@ -111,7 +151,7 @@
     this.paladin = false; this.chrono = -1; this.hintDirty = true;
     this.emoteRef = null; this.emoteT0 = -9; this.boxId = 0; this.boxT0 = -9;
     this.tsI = 0; this.tsT0 = -9; this.tsSlot = 0; this.portal = 0; this.portalRed = 0;
-    this.count = 0; this.countShown = 0; this.glowCv = null; this.glowDirty = true; this.glowK = 0; this.glowOX = 0; this.glowOY = 0;
+    this.count = 0; this.countShown = 0; this.lod = 0; this.focusT0 = -9; this.glowCv = null; this.glowDirty = true; this.glowK = 0; this.glowOX = 0; this.glowOY = 0;
     this.reset();
   }
   PState.prototype.reset = function () {
@@ -120,7 +160,7 @@
     this.monMap.clear(); this.flash.clear(); this.bossDisp.clear();
     this.merge.fill(0); this.ingr.fill(0); this.fortune.fill(0); this.paladin = false; this.chrono = -1; this.hintDirty = true;
     this.emoteRef = null; this.emoteT0 = -9; this.boxId = 0; this.boxT0 = -9; this.tsI = 0; this.tsT0 = -9;
-    this.portal = 0; this.portalRed = 0; this.count = 0; this.countShown = 0; this.glowDirty = true;
+    this.portal = 0; this.portalRed = 0; this.count = 0; this.countShown = 0; this.glowDirty = true; this.focusT0 = -9;
   };
   var PS = [new PState(), new PState()];
   var vig = { danger: 0, boss: 0, warnT: -9, bossWarnT: -9, dim: 0 };
@@ -161,7 +201,7 @@
     S.streakW = F.sid('streak', '#ffffff'); S.streakY = F.sid('streak', '#ffc23a', '#fffbe0'); S.streakB = F.sid('streak', '#5fd0ff', '#ffffff');
     S.streakG = F.sid('streak', '#5be37d', '#efffef'); S.streakP = F.sid('streak', '#b46bff', '#f6eaff'); S.streakO = F.sid('streak', '#ff6a1a', '#fff0b0');
     S.streakV = F.sid('streak', '#9a4aff', '#f0e0ff'); S.streakTox = F.sid('streak', '#7ae04a', '#f0ffe0');
-    S.ray = [F.sid('ray', '#fff1b0'), F.sid('ray', '#ffd23a'), F.sid('ray', '#ffffff')];
+    S.ray = [F.sid('ray', '#fff1b0'), F.sid('ray', '#ffd23a'), F.sid('ray', '#ffffff')]; S.rayWheel = F.sid('raywheel', '#fff1b0'); S.reticle = F.sid('reticle', '#ff3a4a');
     S.rayR = RAINBOW.map(function (c) { return F.sid('ray', c); });
     S.pillar = [F.sid('pillar', '#e8eef6', '#ffffff'), F.sid('pillar', '#4da3ff', '#a8dcff'), F.sid('pillar', '#a86bff', '#e0c0ff'),
       F.sid('pillar', '#ffb526', '#ffe9a8'), F.sid('pillar', '#ff4d8d', '#ffd0e0')];
@@ -187,8 +227,8 @@
     S.sparkR5 = [S.sparkW, S.sparkB, S.sparkP, S.sparkY, S.sparkPk]; S.ringR5 = [S.ringW, S.ringB, S.ringP, S.ringY, S.ringPk];
     S.glowR5 = [S.glowW, S.glowB, S.glowP, S.glowY, S.glowPk]; S.swirlR5 = [S.swirlB, S.swirlB, S.swirlP, S.swirlY];
     S.ringMy = [S.ringPk, S.ringY, S.ringB];
-    SKYIMG.tw = [F.img(S.twinkle), F.img(S.twinkleY), F.img(S.twinkleP)];
-    SKYIMG.sp = [F.img(S.softPk), F.img(S.softB), F.img(S.softY), F.img(S.softP)];
+    SKYIMG.tw = [S.twinkle, S.twinkleY, S.twinkleP];
+    SKYIMG.sp = [S.softPk, S.softB, S.softY, S.softP];
     buildProjKinds();
     spritesReady = true;
   }
@@ -198,7 +238,8 @@
   // glow sprite, impact kind, shadow (lobbed), flameTrail
   var PK = {};
   function buildProjKinds() {
-    function k(name, o) { o.name = name; PK[name] = o; }
+    var ix = 0;
+    function k(name, o) { o.name = name; o.ix = ix++; PK[name] = o; }
     k('arrow', { spr: S.arrow, size: 30, dur: 0.16, arc: 12, trail: S.streakW, tl: 30, imp: 'pierce' });
     k('bolt', { spr: S.bolt, size: 27, dur: 0.11, arc: 4, trail: S.streakB, tl: 36, imp: 'pierce' });
     k('windarrow', { spr: S.windarrow, size: 42, dur: 0.15, arc: 8, trail: S.streakG, tl: 52, glow: S.glowG, imp: 'wind', leaves: true });
@@ -231,7 +272,7 @@
     for (var r = 0; r < 5; r++) tileGlow.push(makeTileGlow(RCOL[r], RGLOW[r], r));
     tileMyth = RAINBOW.map(function (c) { return makeTileGlow(c, '#ffffff', 4); });
     vigRed = makeVignette('#ff1430'); vigDark = makeVignette('#05010f');
-    holyBed = makeHolyBed();
+    holyBed = [makeHolyBed(0), makeHolyBed(1)];
     chev = [S.chevron, S.chevronC].map(function (id) { return [0, 1, 2, 3].map(function (r) { return rotSprite(F.img(id), r); }); });
     spot = makeSpot();
     clouds = [makeCloud(1), makeCloud(3)];
@@ -250,21 +291,63 @@
     F.rrect(c, 18, 18, 92, 92, 18); c.lineWidth = 1.5; c.strokeStyle = F.rgba('#ffffff', r === 0 ? 0.25 : 0.45); c.stroke();
     return cv;
   }
+  // cached per-field tile layer (rebuilt on board change / rescale): rarity glows 일반–전설 (static), fortune
+  // neighbourhood aura, paladin holy bed — one integer blit per frame instead of ~20 scaled blits + path fills
+  var GLM = 34;                                   // layer margin around the slot grid (field units; holy bed reaches 30)
   function buildGlowLayer(L, Pl, st) {
-    var F = X(), k = L.k, ox = Math.floor((GX - 12) * k), oy = Math.floor((GY - 12) * k);
-    var w = Math.ceil((COLS * CELL + 24) * k) + 2, h = Math.ceil((ROWS * CELL + 24) * k) + 2;
+    var F = X(), k = L.k, G = L.g, R = G.grid, ox = Math.floor((R[0] - GLM) * k), oy = Math.floor((R[1] - GLM) * k);
+    var w = Math.ceil((R[2] + GLM * 2) * k) + 2, h = Math.ceil((R[3] + GLM * 2) * k) + 2;
     var cv = st.glowCv && st.glowCv.width === w && st.glowCv.height === h ? st.glowCv : F.mk(w, h), c = cv.getContext('2d');
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, h);
     c.setTransform(k, 0, 0, k, -ox, -oy);
+    c.globalAlpha = 1;
+    if (st.paladin) {
+      c.globalAlpha = 0.62;
+      c.drawImage(holyBed[G.rot ? 1 : 0], R[0] - 30, R[1] - 30, R[2] + 60, R[3] + 60);
+      c.globalAlpha = 1;
+    }
     for (var s = 0; s < NS; s++) {
+      var cx = G.tlx[s], cy = G.tly[s];
+      if (st.fortune[s] === 1) {
+        c.globalAlpha = 0.27; c.fillStyle = '#ffd84a';
+        F.rrect(c, cx + 3, cy + 3, CELL - 6, CELL - 6, 18); c.fill();
+        c.globalAlpha = 1;
+      }
       var u = Pl.slots[s].u, def = u && UNITS[u];
-      if (!def || def.r >= 3) continue;
-      c.drawImage(tileGlow[def.r], GX + CELL * (s % COLS) - 8, GY + CELL * Math.floor(s / COLS) - 8, CELL + 16, CELL + 16);
+      if (!def || def.r >= 4) continue;
+      c.globalAlpha = def.r === 3 ? 0.93 : 1;
+      c.drawImage(tileGlow[def.r], cx - 8, cy - 8, CELL + 16, CELL + 16);
+      c.globalAlpha = 1;
     }
     st.glowCv = cv; st.glowOX = ox; st.glowOY = oy; st.glowK = k; st.glowDirty = false;
   }
-  function makeHolyBed() {           // golden aura around the whole slot grid (paladin buff), 1 blit per frame
-    var F = X(), W = COLS * CELL + 60, H = ROWS * CELL + 60, sc = 0.5, cv = F.mk(W * sc, H * sc), c = cv.getContext('2d');
+  // per-scale caches of animated tile sprites at device size (1:1 integer blits): 12 myth hue frames, 15 dial ticks
+  var TCS = [];
+  function tileCache(k) {
+    for (var q = 0; q < TCS.length; q++) if (TCS[q].k === k) return TCS[q];
+    var TC = { k: k, myth: [], dial: null };
+    TCS.push(TC); if (TCS.length > 3) TCS.shift();
+    var F = X(), d = Math.round((CELL + 16) * k), i;
+    for (i = 0; i < 12; i++) {
+      var cv = F.mk(d, d), c = cv.getContext('2d'), h0 = i >> 1;
+      c.drawImage(tileMyth[h0], 0, 0, d, d);
+      if (i & 1) { c.globalAlpha = 0.5; c.drawImage(tileMyth[(h0 + 1) % 6], 0, 0, d, d); }
+      TC.myth.push(cv);
+    }
+    // chrono dial: 60 ticks with a 90° symmetry → 15 frames of 6° (it "ticks" like a clock)
+    var dd = Math.round(130 * k), dimg = F.img(S.dial);
+    TC.dial = [];
+    for (i = 0; i < 15; i++) {
+      var dc = F.mk(dd + 2, dd + 2), x = dc.getContext('2d');
+      x.imageSmoothingQuality = 'high';
+      x.translate((dd + 2) / 2, (dd + 2) / 2); x.rotate(i * Math.PI / 30); x.globalAlpha = 0.38;
+      x.drawImage(dimg, -dd / 2, -dd / 2, dd, dd);
+      TC.dial.push(dc);
+    }
+    return TC;
+  }
+  function makeHolyBed(rot) {        // golden aura around the whole slot grid (paladin buff), baked into the glow layer
+    var F = X(), W = (rot ? ROWS : COLS) * CELL + 60, H = (rot ? COLS : ROWS) * CELL + 60, sc = 0.5, cv = F.mk(W * sc, H * sc), c = cv.getContext('2d');
     c.scale(sc, sc);
     c.save(); c.shadowColor = '#ffd84a'; c.shadowBlur = 26;
     F.rrect(c, 22, 22, W - 44, H - 44, 30); c.lineWidth = 7; c.strokeStyle = 'rgba(255,220,110,0.95)'; c.stroke();
@@ -374,6 +457,23 @@
     }
     hills(h * 0.935, h * 0.014, 1.3, 2.9, 1, '#100728');
   }
+  // device-px inner rects of the islands drawn this frame (sky details under them are invisible)
+  var HIDR = new Float32Array(8), hidN = 0;
+  function skyHidden() {
+    hidN = 0;
+    if (!lastGame || !FIELDS.length) return false;
+    for (var i = 0; i < FIELDS.length && i < 2; i++) {
+      var L = FIELDS[i], k = L.k, o = i * 4;
+      var G = L.g;
+      HIDR[o] = L.dx + (G.vx0 + 26) * k; HIDR[o + 1] = L.dy + (G.vy0 + 26) * k; HIDR[o + 2] = L.dx + (G.vx1 - 26) * k; HIDR[o + 3] = L.dy + (G.vy1 - 8) * k;
+      hidN++;
+    }
+    return hidN > 0;
+  }
+  function underIsland(x, y) {
+    for (var i = 0; i < hidN; i++) { var o = i * 4; if (x > HIDR[o] && x < HIDR[o + 2] && y > HIDR[o + 1] && y < HIDR[o + 3]) return true; }
+    return false;
+  }
   function drawSky(dtR) {
     var F = X();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -388,23 +488,28 @@
       ctx.globalAlpha = 0.16 + 0.06 * i;
       ctx.drawImage(cc, Math.round(cx + px), Math.round(cy + py));
     }
-    // twinkling stars
-    var tw = SKYIMG.tw;
+    // twinkling stars (pre-scaled 1:1 blits; the ones hidden behind an island are skipped)
+    var tw = SKYIMG.tw, hid = skyHidden();
     for (i = 0; i < STARS.length; i++) {
       var st = STARS[i], a = 0.35 + 0.65 * Math.abs(Math.sin(rt * st.w + st.ph));
-      var sx = ((st.x * w + rt * st.z * 2.5 * dpr) % w), sy = st.y * h * 0.92, sz = st.s * dpr * (0.6 + 0.4 * a);
+      var sx = ((st.x * w + rt * st.z * 2.5 * dpr) % w) + px * st.z, sy = st.y * h * 0.92 + py * st.z;
+      if (hid && underIsland(sx, sy)) continue;
+      var si = F.simg(tw[st.c], st.s * dpr * (0.6 + 0.4 * a));
+      if (!si) continue;
       ctx.globalAlpha = a * (st.z === 2 ? 0.95 : 0.6);
-      ctx.drawImage(tw[st.c], sx - sz / 2 + px * st.z, sy - sz / 2 + py * st.z, sz, sz);
+      ctx.drawImage(si, Math.round(sx - si.width / 2), Math.round(sy - si.height / 2));
     }
     // floating sparkles (additive)
-    if (high) {
+    if (high && crowd < 0.5) {
       ctx.globalCompositeOperation = 'lighter';
       var sp2 = SKYIMG.sp;
       for (i = 0; i < SPARKS.length; i++) {
         var q = SPARKS[i], yy = ((q.y * h - rt * q.v * dpr) % h + h) % h, xx = q.x * w + Math.sin(rt * 0.6 + q.ph) * 18 * dpr;
-        var al = 0.25 + 0.25 * Math.sin(rt * 1.7 + q.ph), s2 = q.s * dpr;
+        if (hid && underIsland(xx, yy)) continue;
+        var al = 0.25 + 0.25 * Math.sin(rt * 1.7 + q.ph), s3 = F.simg(sp2[q.c], q.s * dpr);
+        if (!s3) continue;
         ctx.globalAlpha = al;
-        ctx.drawImage(sp2[q.c], xx - s2 / 2, yy - s2 / 2, s2, s2);
+        ctx.drawImage(s3, Math.round(xx - s3.width / 2), Math.round(yy - s3.height / 2));
       }
       // shooting star
       if (rt > SHOOT.next) {
@@ -428,11 +533,14 @@
   }
 
   // ═══════════════════════════ ISLAND (static) ═══════════════════════════
-  function islandPath(c, grow) {
+  function islandPath(c, grow, G) {
     var g = grow || 0;
-    X().rrect(c, VX0 - g, VY0 - g, FW + PAD * 2 + g * 2, FH + PAD * 2 + g * 2, 38 + g);
+    G = G || GEO0;
+    X().rrect(c, G.vx0 - g, G.vy0 - g, G.uw + PAD * 2 + g * 2, G.uh + PAD * 2 + g * 2, 38 + g);
   }
-  function buildIsland(k) {
+  function buildIsland(k, G) {
+    G = G || GEO0;
+    var VX0 = G.vx0, VY0 = G.vy0, VX1 = G.vx1, VW = G.vw, VH = G.vh, FW = G.uw, FH = G.uh;    // upright frame
     var F = X(), x0 = Math.floor((VX0 - 6) * k), y0 = Math.floor((VY0 - 6) * k);
     var w = Math.ceil((VW + 12) * k) + 2, h = Math.ceil((VH + SHADOW + 12) * k) + 2;
     var cv = F.mk(w, h), c = cv.getContext('2d'), i, j, s = 777;
@@ -476,7 +584,7 @@
     }
     // surface
     c.save();
-    islandPath(c);
+    islandPath(c, 0, G);
     var gg = c.createLinearGradient(0, VY0, 0, FH + PAD);
     gg.addColorStop(0, '#52d07e'); gg.addColorStop(0.55, '#43bd6c'); gg.addColorStop(1, '#36a85d');
     c.fillStyle = gg; c.fill();
@@ -487,11 +595,11 @@
       c.beginPath(); c.ellipse(px, py, pr * 1.4, pr, r() * 3, 0, TAU); c.fill();
     }
     // garden bed behind the slot grid
-    F.rrect(c, GX - 14, GY - 14, COLS * CELL + 28, ROWS * CELL + 28, 26);
+    F.rrect(c, G.grid[0] - 14, G.grid[1] - 14, G.grid[2] + 28, G.grid[3] + 28, 26);
     c.fillStyle = 'rgba(20,90,45,0.20)'; c.fill();
     c.lineWidth = 3; c.strokeStyle = 'rgba(160,255,190,0.25)'; c.stroke();
     // path band
-    var P0 = GEOM.PATH[0], P2 = GEOM.PATH[2], pw = P2[0] - P0[0], ph = P2[1] - P0[1];
+    var P0 = [G.path[0], G.path[1]], pw = G.path[2] - G.path[0], ph = G.path[3] - G.path[1];
     F.rrect(c, P0[0], P0[1], pw, ph, 14);
     c.lineWidth = 54; c.strokeStyle = 'rgba(20,70,30,0.35)'; c.stroke();     // grass shade around path
     F.rrect(c, P0[0], P0[1], pw, ph, 14);
@@ -505,7 +613,7 @@
     F.rrect(c, P0[0] - 9, P0[1] - 9, pw + 18, ph + 18, 22); c.stroke();
     F.rrect(c, P0[0] + 9, P0[1] + 9, pw - 18, ph - 18, 8); c.stroke();
     for (i = 0; i < 170; i++) {
-      var d = r() * PLEN, q = pathXY(d), off = (r() - 0.5) * 36, nx = -Math.sin(q.ang), ny = Math.cos(q.ang);
+      var d = r() * PLEN, q = pathU(G, d), off = (r() - 0.5) * 36, nx = -Math.sin(q.ang), ny = Math.cos(q.ang);
       var bx = q.x + nx * off, by = q.y + ny * off, br = 1.2 + r() * 2.6;
       c.fillStyle = r() < 0.5 ? 'rgba(196,150,90,0.75)' : 'rgba(255,240,205,0.8)';
       c.beginPath(); c.ellipse(bx, by, br * 1.3, br, r() * 3, 0, TAU); c.fill();
@@ -513,14 +621,14 @@
     // grass tufts (avoiding the path band)
     for (i = 0; i < 260; i++) {
       var tx = VX0 + r() * VW, ty = VY0 + r() * (FH + PAD * 2);
-      if (onPath(tx, ty, 30) || onTiles(tx, ty, 6)) continue;
+      if (onPath(G, tx, ty, 30) || onTiles(G, tx, ty, 6)) continue;
       var tl = 4 + r() * 5;
       c.strokeStyle = r() < 0.6 ? 'rgba(30,120,60,0.75)' : 'rgba(160,250,180,0.7)'; c.lineWidth = 1.6;
       c.beginPath(); c.moveTo(tx - 2.5, ty); c.lineTo(tx - 3.5, ty - tl); c.moveTo(tx, ty); c.lineTo(tx, ty - tl * 1.25); c.moveTo(tx + 2.5, ty); c.lineTo(tx + 3.8, ty - tl); c.stroke();
     }
     // tufts poking over the path edges
     for (i = 0; i < 70; i++) {
-      var dd = r() * PLEN, qq = pathXY(dd), side = r() < 0.5 ? -1 : 1, nx2 = -Math.sin(qq.ang) * side, ny2 = Math.cos(qq.ang) * side;
+      var dd = r() * PLEN, qq = pathU(G, dd), side = r() < 0.5 ? -1 : 1, nx2 = -Math.sin(qq.ang) * side, ny2 = Math.cos(qq.ang) * side;
       var ex = qq.x + nx2 * 25, ey = qq.y + ny2 * 25;
       c.strokeStyle = 'rgba(40,150,70,0.9)'; c.lineWidth = 1.8;
       c.beginPath(); c.moveTo(ex, ey); c.lineTo(ex - nx2 * 6 + (r() - 0.5) * 4, ey - ny2 * 6 - 2); c.moveTo(ex + 2, ey); c.lineTo(ex - nx2 * 5 + 3, ey - ny2 * 5 - 3); c.stroke();
@@ -529,7 +637,7 @@
     var FL = ['#ffffff', '#ffe14a', '#ff9ad6', '#a8dcff'];
     for (i = 0; i < 70; i++) {
       var fx = VX0 + 6 + r() * (VW - 12), fy = VY0 + 6 + r() * (FH + PAD * 2 - 12);
-      if (onPath(fx, fy, 30) || onTiles(fx, fy, 10)) continue;
+      if (onPath(G, fx, fy, 30) || onTiles(G, fx, fy, 10)) continue;
       var fc = FL[Math.floor(r() * FL.length)], fr = 2 + r() * 1.6;
       for (j = 0; j < 5; j++) {
         var fa = j / 5 * TAU;
@@ -540,7 +648,7 @@
     // little rocks
     for (i = 0; i < 12; i++) {
       var ox = VX0 + 10 + r() * (VW - 20), oy = VY0 + 10 + r() * (FH + PAD * 2 - 20);
-      if (onPath(ox, oy, 32) || onTiles(ox, oy, 12)) continue;
+      if (onPath(G, ox, oy, 32) || onTiles(G, ox, oy, 12)) continue;
       var orr = 3 + r() * 3;
       c.fillStyle = '#8a8ea8'; c.beginPath(); c.ellipse(ox, oy, orr * 1.4, orr, 0, 0, TAU); c.fill();
       c.lineWidth = 1.4; c.strokeStyle = 'rgba(27,16,48,0.6)'; c.stroke();
@@ -549,7 +657,7 @@
     c.restore();
     // surface rim: top light, bottom overhang
     c.save();
-    islandPath(c);
+    islandPath(c, 0, G);
     c.lineWidth = 3; c.strokeStyle = 'rgba(190,255,200,0.55)'; c.stroke();
     c.restore();
     c.save();
@@ -562,7 +670,7 @@
     c.restore();
     // slot tiles
     for (var t = 0; t < NS; t++) {
-      var col = t % COLS, row = Math.floor(t / COLS), x = GX + CELL * col + 6, y = GY + CELL * row + 6, ts = CELL - 12;
+      var x = G.tlx[t] + 6, y = G.tly[t] + 6, ts = CELL - 12;
       F.rrect(c, x, y + 5, ts, ts, 16); c.fillStyle = 'rgba(16,70,36,0.55)'; c.fill();
       F.rrect(c, x, y, ts, ts, 16);
       var tg = c.createLinearGradient(0, y, 0, y + ts);
@@ -575,7 +683,7 @@
       c.fillStyle = 'rgba(20,90,45,0.18)'; c.beginPath(); c.ellipse(x + ts / 2, y + ts * 0.8, ts * 0.32, ts * 0.09, 0, 0, TAU); c.fill();
     }
     // portal stone base (top-left path corner)
-    var PX = P0[0], PY = P0[1];
+    var PX = G.portal[0], PY = G.portal[1];
     c.beginPath(); c.arc(PX, PY + 3, 33, 0, TAU); c.fillStyle = 'rgba(20,6,40,0.45)'; c.fill();
     c.beginPath(); c.arc(PX, PY, 32, 0, TAU);
     var pg = c.createRadialGradient(PX - 8, PY - 10, 4, PX, PY, 34);
@@ -587,26 +695,45 @@
       c.fillStyle = 'rgba(220,190,255,0.85)';
       c.beginPath(); c.arc(PX + Math.cos(ra) * 28.5, PY + Math.sin(ra) * 28.5, 1.8, 0, TAU); c.fill();
     }
-    islandOX = x0; islandOY = y0; islandK = k;
+    islandOX = x0; islandOY = y0;
     return cv;
   }
-  /** island for scale k (device px per field unit); a tiny cache so a sheet opening/closing never rebuilds twice */
-  function useIsland(k) {
-    for (var i = 0; i < islandCache.length; i++) {
-      var c = islandCache[i];
-      if (Math.abs(c.k - k) < 1e-6) { island = c.cv; islandOX = c.ox; islandOY = c.oy; islandK = c.k; return; }
-    }
-    island = buildIsland(k);
-    islandCache.push({ k: k, cv: island, ox: islandOX, oy: islandOY });
-    if (islandCache.length > 2) islandCache.shift();
+  /** cached island canvas for a field's scale + orientation (≤ 3 kept: two co-op scales, or a sheet opening/closing
+   *  on the solo board never rebuild twice) */
+  function islandFor(L) {
+    var k = L.k, rot = L.g.rot ? 1 : 0, i, c;
+    for (i = 0; i < islandCache.length; i++) { c = islandCache[i]; if (Math.abs(c.k - k) < 1e-6 && c.rot === rot) return c; }
+    var cv = buildIsland(k, L.g);
+    c = { k: k, rot: rot, cv: cv, ox: islandOX, oy: islandOY, grey: null };
+    islandCache.push(c);
+    if (islandCache.length > 3) islandCache.shift();
+    return c;
   }
-  function onPath(x, y, half) {
-    var P0 = GEOM.PATH[0], P2 = GEOM.PATH[2];
-    var inOuter = x > P0[0] - half && x < P2[0] + half && y > P0[1] - half && y < P2[1] + half;
-    var inInner = x > P0[0] + half && x < P2[0] - half && y > P0[1] + half && y < P2[1] - half;
+  /** desaturated + blue-tinted copy of an island (time stop): one extra 1:1 blit instead of a 'saturation' blend
+   *  pass (a non-separable blend mode costs ~1.2 ms per field on a CPU rasterizer) */
+  function islandGrey(c) {
+    if (!c) return null;
+    if (c.grey) return c.grey;
+    var src = c.cv, w = src.width, h = src.height, cv = X().mk(w, h), x = cv.getContext('2d', { willReadFrequently: true });
+    x.drawImage(src, 0, 0);
+    try {
+      var id = x.getImageData(0, 0, w, h), d = id.data;
+      for (var i = 0; i < d.length; i += 4) {
+        var L = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11;
+        d[i] = L * 0.78 + 8; d[i + 1] = L * 0.84 + 12; d[i + 2] = Math.min(255, L * 1.02 + 40);
+      }
+      x.putImageData(id, 0, 0);
+    } catch (e) { x.globalCompositeOperation = 'saturation'; x.fillStyle = '#808080'; x.fillRect(0, 0, w, h); }
+    c.grey = cv;
+    return cv;
+  }
+  function onPath(G, x, y, half) {
+    var P = G.path;
+    var inOuter = x > P[0] - half && x < P[2] + half && y > P[1] - half && y < P[3] + half;
+    var inInner = x > P[0] + half && x < P[2] - half && y > P[1] + half && y < P[3] - half;
     return inOuter && !inInner;
   }
-  function onTiles(x, y, m) { return x > GX - m && x < GX + COLS * CELL + m && y > GY - m && y < GY + ROWS * CELL + m; }
+  function onTiles(G, x, y, m) { var R = G.grid; return x > R[0] - m && x < R[0] + R[2] + m && y > R[1] - m && y < R[1] + R[3] + m; }
 
   // ═══════════════════════════ LAYOUT ═══════════════════════════
   function fieldCount(game) {
@@ -615,66 +742,77 @@
     return n;
   }
   function layout(n) {
-    FIELDS.length = 0; FBP[0] = FBP[1] = null;
+    FIELDS.length = 0; FBP[0] = FBP[1] = null; GEO[0] = GEO[1] = GEO0;
     nFieldsLaid = n; needLayout = false;
     if (!cssW || !cssH) return;
     var top = clamp(reserved.top || 0, 0, cssH * 0.45), bot = clamp(reserved.bottom || 0, 0, cssH * 0.45);
     var aw = cssW, ah = Math.max(60, cssH - top - bot), M = cssW < 500 ? 3 : 10, plate = 22, gap = 8, s, i;
-    var mine = viewOpt.myIdx === 1 ? 1 : 0, other = 1 - mine;
+    var mine = viewOpt.myIdx === 1 ? 1 : 0, other = 1 - mine, G = GEO0, VW = G.vw, VH = G.vh;
     var boxes = [];
     if (n === 1) {
-      s = Math.min((aw - 2 * M) / VW, (ah - 2 * M) / VH, SMAX);
-      boxes.push({ p: mine, bx: (aw - VW * s) / 2, by: top + (ah - VH * s) / 2, s: s, plate: false });
+      // solo: the board turns upright when that makes it substantially bigger (tall portrait screens)
+      var sA = Math.min((aw - 2 * M) / VW, (ah - 2 * M) / VH, SMAX);
+      var sB = Math.min((aw - 2 * M) / GEO1.vw, (ah - 2 * M) / GEO1.vh, SMAX);
+      if (settings.rotate !== false && sB > sA * 1.15) { G = GEO1; s = sB; } else s = sA;
+      boxes.push({ p: mine, bx: (aw - G.vw * s) / 2, by: top + (ah - G.vh * s) / 2, s: s, plate: false, g: G });
       layoutMode = 'solo';
     } else {
       var s1 = Math.min((aw - 2 * M) / VW, (ah - 2 * M - 2 * plate - gap) / (2 * VH), SMAX);
       var s2 = Math.min((aw - 3 * M) / (2 * VW), (ah - 2 * M - plate) / VH, SMAX);
       if (s2 > s1 * 1.04) {
-        s = s2; layoutMode = 'side';
-        var tw = 2 * VW * s + M, bx0 = (aw - tw) / 2, by0 = top + (ah - (VH * s + plate)) / 2 + plate;
-        boxes.push({ p: mine, bx: bx0, by: by0, s: s, plate: true });
-        boxes.push({ p: other, bx: bx0 + VW * s + M, by: by0, s: s, plate: true });
+        layoutMode = 'side';
+        // wide screens leave height to spare: my board grows into it, the partner's shrinks (≥ 72 % of mine)
+        var hLim = Math.min((ah - 2 * M - plate) / VH, SMAX), sm = s2, sp = s2;
+        if (hLim > s2 * 1.08) {
+          var cand = Math.min(hLim, (aw - 3 * M) / (VW * 1.72));
+          if (cand > s2 * 1.05) { sm = cand; sp = Math.min(cand, (aw - 3 * M) / VW - cand); }
+        }
+        var tw = VW * (sm + sp) + M, bx0 = (aw - tw) / 2;
+        var bym = top + (ah - (VH * sm + plate)) / 2 + plate, byp = top + (ah - (VH * sp + plate)) / 2 + plate;
+        boxes.push({ p: mine, bx: bx0, by: bym, s: sm, plate: true, g: G });
+        boxes.push({ p: other, bx: bx0 + VW * sm + M, by: byp, s: sp, plate: true, g: G });
       } else {
         s = s1; layoutMode = 'stack';
         var th = 2 * (VH * s + plate) + gap, by1 = top + (ah - th) / 2;
-        boxes.push({ p: other, bx: (aw - VW * s) / 2, by: by1 + plate, s: s, plate: true });
-        boxes.push({ p: mine, bx: (aw - VW * s) / 2, by: by1 + plate + VH * s + gap + plate, s: s, plate: true });
+        boxes.push({ p: other, bx: (aw - VW * s) / 2, by: by1 + plate, s: s, plate: true, g: G });
+        boxes.push({ p: mine, bx: (aw - VW * s) / 2, by: by1 + plate + VH * s + gap + plate, s: s, plate: true, g: G });
       }
     }
     for (i = 0; i < boxes.length; i++) {
-      var b = boxes[i], L = { p: b.p, mine: b.p === mine, s: b.s, k: b.s * dpr, x: 0, y: 0, ox: 0, oy: 0, dx: 0, dy: 0, plate: null,
+      var b = boxes[i], g = b.g, L = { p: b.p, mine: b.p === mine, s: b.s, k: b.s * dpr, x: 0, y: 0, ox: 0, oy: 0, dx: 0, dy: 0, plate: null, g: g,
         base: { s: b.s, bx: b.bx, by: b.by } };
-      L.ox = Math.round((b.bx - VX0 * b.s) * dpr); L.oy = Math.round((b.by - VY0 * b.s) * dpr);
+      L.ox = Math.round((b.bx - g.vx0 * b.s) * dpr); L.oy = Math.round((b.by - g.vy0 * b.s) * dpr);
       L.x = L.ox / dpr; L.y = L.oy / dpr;
-      if (b.plate) L.plate = { x: L.x + VX0 * b.s + 8, y: L.y + VY0 * b.s - plate, w: VW * b.s - 16, h: plate - 3 };
-      FIELDS.push(L); FBP[b.p] = L;
+      if (b.plate) L.plate = { x: L.x + g.vx0 * b.s + 8, y: L.y + g.vy0 * b.s - plate, w: g.vw * b.s - 16, h: plate - 3 };
+      FIELDS.push(L); FBP[b.p] = L; GEO[b.p] = g;
     }
     // per-field clip (device px) so big effects never spill into the other field
     if (FIELDS.length === 2) {
       var A = FIELDS[0], Bf = FIELDS[1];
       if (layoutMode === 'stack') {
-        var cut = Math.round(((A.y + (VY1 + SHADOW * 0.5) * A.s) + Bf.plate.y) / 2 * dpr);
+        var cut = Math.round(((A.y + (A.g.vy1 + SHADOW * 0.5) * A.s) + Bf.plate.y) / 2 * dpr);
         A.clip = [0, 0, DW, cut]; Bf.clip = [0, cut, DW, DH - cut];
       } else {
-        var mid = Math.round(((A.x + VX1 * A.s) + (Bf.x + VX0 * Bf.s)) / 2 * dpr);
+        var mid = Math.round(((A.x + A.g.vx1 * A.s) + (Bf.x + Bf.g.vx0 * Bf.s)) / 2 * dpr);
         A.clip = [0, 0, mid, DH]; Bf.clip = [mid, 0, DW - mid, DH];
       }
     }
     if (FOC.rect && layoutMode === 'solo' && FIELDS[0]) { var T = focusTarget(FIELDS[0]); geom(FIELDS[0], T.s, T.bx, T.by); FOC.anim = null; }
     if (FIELDS.length && spritesReady) {
       var k = FIELDS[0].k;
-      if (!island || Math.abs(islandK - k) > 1e-6) useIsland(k);
+      for (i = 0; i < FIELDS.length; i++) FIELDS[i].isl = islandFor(FIELDS[i]);
+      for (i = 0; i < 2; i++) PS[i].glowDirty = true;
       warm();
     }
   }
   // ── focus: animated pan/zoom of the solo field (CSS px boxes of the island's visual extent) ──
   function geom(L, s, bx, by) {
     L.s = s; L.k = s * dpr;
-    L.ox = Math.round((bx - VX0 * s) * dpr); L.oy = Math.round((by - VY0 * s) * dpr);
+    L.ox = Math.round((bx - L.g.vx0 * s) * dpr); L.oy = Math.round((by - L.g.vy0 * s) * dpr);
     L.x = L.ox / dpr; L.y = L.oy / dpr;
   }
   function focusTarget(L) {
-    var B = L.base, R = FOC.rect;
+    var B = L.base, R = FOC.rect, VW = L.g.vw, VH = L.g.vh;
     if (!R) return B;
     var M = cssW < 500 ? 4 : 10, w0 = VW * B.s, h0 = VH * B.s;
     var f = Math.min(1, (R.w - 2 * M) / w0, (R.h - 2 * M) / h0);
@@ -691,7 +829,7 @@
     FOC.rect = r && r.w > 40 && r.h > 40 ? { x: +r.x || 0, y: +r.y || 0, w: +r.w, h: +r.h, edge: r.edge || 'bottom' } : null;
     var L = layoutMode === 'solo' ? FIELDS[0] : null;
     if (!L || !L.base) { FOC.anim = null; return; }
-    var T = focusTarget(L), from = { s: L.s, bx: L.x + VX0 * L.s, by: L.y + VY0 * L.s };
+    var T = focusTarget(L), from = { s: L.s, bx: L.x + L.g.vx0 * L.s, by: L.y + L.g.vy0 * L.s };
     if (Math.abs(T.s - from.s) < 1e-6 && Math.abs(T.bx - from.bx) < 0.5 && Math.abs(T.by - from.by) < 0.5) { FOC.anim = null; return; }
     if (snap || reduced) { geom(L, T.s, T.bx, T.by); FOC.anim = null; focusSettle(L); return; }
     FOC.anim = { from: from, to: T, t0: focusNow(), dur: FOC.rect ? 0.42 : 0.34 };
@@ -704,18 +842,27 @@
     if (u >= 1) { FOC.anim = null; focusSettle(L); }
   }
   function focusSettle(L) {                     // crisp static layers at the final scale (cached per scale)
-    if (spritesReady && Math.abs(islandK - L.k) > 1e-6) useIsland(L.k);
+    if (spritesReady && (!L.isl || Math.abs(L.isl.k - L.k) > 1e-6)) L.isl = islandFor(L);
     warm();
   }
   var warmKey = '';
+  /** pre-build unit + monster sprite buckets for every field scale on screen (co-op fields may differ) */
   function warm() {
     var Sp = SPR();
     if (!Sp || !Sp.warmAsync || !FIELDS.length) return;
-    var s = FIELDS[0].s, key = s.toFixed(3) + '|' + dpr;
+    var key = FIELDS.map(function (L) { return L.s.toFixed(3); }).join(',') + '|' + dpr;
     if (key === warmKey) return;
     warmKey = key;
+    var units = [], pairs = [], seen = {};
+    FIELDS.forEach(function (L) {
+      var s = L.s, sk = s.toFixed(3);
+      if (seen[sk]) return;
+      seen[sk] = 1;
+      units.push(USIZE[1] * s, USIZE[2] * s, USIZE[3] * s);
+      for (var t in MONS) pairs.push([t, 2 * (MONS[t].size || 16) * s]);   // each monster only at its own size
+    });
     try {
-      Sp.warmAsync({ units: [USIZE[1] * s, USIZE[2] * s, USIZE[3] * s], bosses: [], monsters: [], dpr: dpr }).catch(function () {});
+      Sp.warmAsync({ units: units, pairs: pairs, dpr: dpr }).catch(function () {});
     } catch (e) { report(e, 'Render.warm'); }
   }
 
@@ -768,11 +915,19 @@
   var MP = { x: 0, y: 0, s: 30, ok: false, dir: 'r' };
   /** interpolated position (ground point) of monster id on field p → MP */
   function monPos(p, id, fx, fy) {
-    var st = PS[p], m = st && st.monMap.get(id);
+    var st = PS[p], m = st && st.monMap.get(id), x, y;
     if (m) {
-      MP.x = m.px + (m.x - m.px) * curAlpha; MP.y = m.py + (m.y - m.py) * curAlpha; MP.s = 2 * (m.size || 16); MP.ok = true; MP.dir = m.dir || 'r';
-    } else { MP.x = fx || 0; MP.y = fy || 0; MP.s = 32; MP.ok = false; MP.dir = 'r'; }
+      x = m.px + (m.x - m.px) * curAlpha; y = m.py + (m.y - m.py) * curAlpha; MP.s = 2 * (m.size || 16); MP.ok = true; MP.dir = UDIR(p, m.dir || 'r');
+    } else { x = fx || 0; y = fy || 0; MP.s = 32; MP.ok = false; MP.dir = 'r'; }
+    MP.x = UX(p, x, y); MP.y = UY(p, x, y);                     // upright frame
     return MP;
+  }
+  /** upright interpolated position of a live monster object on field p → RQ */
+  var RQ = { x: 0, y: 0 };
+  function refPos(p, m) {
+    var x = m.px + (m.x - m.px) * curAlpha, y = m.py + (m.y - m.py) * curAlpha;
+    RQ.x = UX(p, x, y); RQ.y = UY(p, x, y);
+    return RQ;
   }
   function isMine(p) { return p === viewOpt.myIdx || layoutMode === 'solo'; }
   function shakeIf(p, amt) {
@@ -786,22 +941,35 @@
   }
   // particle shortcuts (field p)
   function P(p, spr, x, y, vx, vy, life, s0, s1, a, g, drag, fl, rot, vr) { return X().emit(p, spr, x, y, vx, vy, life, s0, s1, a, g, drag, fl, rot, vr); }
+  var BIG = false;                                 // set around the big moments so their bursts skip the taper
+  // impact glows landing on the same hot spot (several AoE heroes on one crowd front) dim each other instead of
+  // stacking additively into a white blob: ≤ 8 recent glows per field, each one within 90 units in the last 0.3 s
+  // halves the next one's alpha
+  var HG = [new Float32Array(24), new Float32Array(24)], HGI = [0, 0];
+  function hotA(p, x, y) {
+    var h = HG[p] || HG[0], c = 0;
+    for (var i = 0; i < 24; i += 3) if (now - h[i + 2] < 0.3 && Math.abs(h[i] - x) < 90 && Math.abs(h[i + 1] - y) < 90) c++;
+    var j = HGI[p] = ((HGI[p] || 0) + 3) % 24; h[j] = x; h[j + 1] = y; h[j + 2] = now;
+    return c ? Math.pow(0.5, c) : 1;
+  }
   function burst(p, spr, x, y, count, spMin, spMax, life, s0, s1, a, g, drag, fl, spin) {
-    var c = X().n(count);
+    var c = X().n(count, BIG);
     for (var i = 0; i < c; i++) {
       var ang = Math.random() * TAU, sp = rnd(spMin, spMax);
       P(p, spr, x, y, Math.cos(ang) * sp, Math.sin(ang) * sp, life * rnd(0.75, 1.2), s0, s1, a, g, drag, fl, ang, spin ? rnd(-spin, spin) : 0);
     }
   }
   function ring(p, spr, x, y, s0, s1, life, a) { return P(p, spr, x, y, 0, 0, life, s0, s1, a == null ? 1 : a, 0, 0, 1); }
+  // repeating AoE impact rings stop at 240 units (≈ ⅔ of the board): bigger additive rings read as a wash, not a ring
+  function iring(p, spr, x, y, s0, s1, life, a) { return ring(p, spr, x, y, s0, Math.min(s1, 240), life, a); }
   var decalN = [0, 0], decalT = [0, 0];
   function decal(p, spr, x, y, size, life, a) {
     if (!high || p < 0 || p > 1) return;
-    if (now - decalT[p] > 0.25) { decalT[p] = now; decalN[p] = 0; }
-    if (decalN[p] >= 2 || crowd > 0.6 || X().stats().particles > X().Q.cap * 0.55) return;   // ≤ 8 new decals/s per field
+    if (now - decalT[p] > 0.3) { decalT[p] = now; decalN[p] = 0; }
+    if (decalN[p] >= 1 || crowd > 0.6 || X().stats().particles > X().Q.cap * 0.5) return;   // ≤ ~3 new decals/s per field
     decalN[p]++;
-    size = Math.min(size, 170);
-    P(p, spr, x, y, 0, 0, Math.min(life, 1.8), size, size * 1.05, a, 0, 0, 64 | 32, Math.random() * TAU, 0);
+    size = Math.min(size, 110);                    // stays on the path band instead of washing over the island edge
+    P(p, spr, x, y, 0, 0, Math.min(life, 1.6), size, size * 1.04, a * 0.85, 0, 0, 64 | 32, Math.random() * TAU, 0);
   }
 
   // ═══════════════════════════ EVENTS ═══════════════════════════
@@ -856,6 +1024,7 @@
       case 'warn': if (ev.p === viewOpt.myIdx) vig.warnT = rt; break;
       case 'bossWarn': vig.bossWarnT = rt; break;
       case 'wave': onWave(ev); break;
+      case 'bossFocus': onBossFocus(ev); break;
       case 'end': onEnd(ev); break;
       default: break;
     }
@@ -866,12 +1035,12 @@
     var p = ev.p, st = PS[p];
     AC.on = true; AC.p = p; AC.u = ev.u; AC.n = 0; AC.arrive = now;
     if (!st || !FBP[p]) return;
-    var idx = ev.s * 3 + ev.k;
+    var idx = ev.s * 3 + ev.k, ux0 = UX(p, ev.x, ev.y), ux1 = UX(p, ev.tx, ev.ty);
     if (idx >= 0 && idx < 54) {
       st.atkT[idx] = now;
-      if (ev.tx !== ev.x) st.face[idx] = ev.tx < ev.x ? 1 : 0;
+      if (ux1 !== ux0) st.face[idx] = ux1 < ux0 ? 1 : 0;
     }
-    var fx = ev.fx, x = ev.x, y = ev.y - 8;
+    var fx = ev.fx, x = ux0, y = UY(p, ev.x, ev.y) - 8;
     var tg = monPos(p, ev.m, ev.tx, ev.ty);
     var tx = tg.x, ty = tg.y - tg.s * 0.4;
     var dist = Math.sqrt((tx - x) * (tx - x) + (ty - y) * (ty - y));
@@ -967,7 +1136,8 @@
   function onHit(ev) {
     var p = ev.p, st = PS[p];
     if (!st || !FBP[p]) return;
-    st.flash.set(ev.m, now);
+    var pf = st.flash.get(ev.m);                    // a monster under constant fire blinks instead of staying white
+    if (pf === undefined || now - pf > 0.16) st.flash.set(ev.m, now);
     if (!settings.dmgNumbers) return;
     var m = monPos(p, ev.m, ev.x, ev.y), def = UNITS[ev.u];
     var style = ev.cr ? 'c' : (def && def.dmg === 'magic' ? 'm' : (def && def.dmg === 'true' ? 't' : 'w'));
@@ -993,18 +1163,19 @@
     var mo = st.monMap.get(ev.m), e = efx(E_CORPSE, p, (popAt - now) + 0.2);
     if (!e) return;
     e.u = ev.mt; e.a = popAt; e.ref = mo || null;
-    if (mo) { e.x = mo.x; e.y = mo.y; e.s = 2 * (mo.size || 16); e.k = mo.dir || 'r'; e.v = mo.fx || 0; e.b = mo.id; }
-    else { e.x = ev.x; e.y = ev.y; e.s = 2 * ((MONS[ev.mt] && MONS[ev.mt].size) || 16); e.k = 'r'; e.b = ev.m; }
+    if (mo) { e.x = UX(p, mo.x, mo.y); e.y = UY(p, mo.x, mo.y); e.s = 2 * (mo.size || 16); e.k = UDIR(p, mo.dir || 'r'); e.v = mo.fx || 0; e.b = mo.id; }
+    else { e.x = UX(p, ev.x, ev.y); e.y = UY(p, ev.x, ev.y); e.s = 2 * ((MONS[ev.mt] && MONS[ev.mt].size) || 16); e.k = 'r'; e.b = ev.m; }
   }
   function onKill(ev, deferred) {
     var p = ev.p, st = PS[p];
     if (!st || !FBP[p]) return;
     if (!deferred) corpse(ev, now);
-    var mo = st.monMap.get(ev.m), x = mo ? mo.x : ev.x, y = mo ? mo.y : ev.y;
+    var mo = st.monMap.get(ev.m), sx0 = mo ? mo.x : ev.x, sy0 = mo ? mo.y : ev.y, x = UX(p, sx0, sy0), y = UY(p, sx0, sy0);
     var S2 = 2 * ((MONS[ev.mt] && MONS[ev.mt].size) || 16), cy = y - S2 * 0.3;
     var F = X();
     if (ev.boss) { bossDeath(p, x, cy, S2, ev); return; }
     var big = ev.hunt >= 0;
+    BIG = big;
     burst(p, S.puffW, x, cy, big ? 10 : 3, 40, big ? 150 : 90, 0.3, S2 * 0.3, S2 * 0.5, 0.7, -40, 3, 16);
     burst(p, monSpark(ev.mt), x, cy, big ? 14 : 4, 80, big ? 260 : 170, 0.32, 16, 6, 1, 0, 3, 1);
     ring(p, S.ringW, x, cy, S2 * 0.4, S2 * 1.4, 0.22, 0.75);
@@ -1015,13 +1186,15 @@
     if (big) {
       var hc = [S.sparkY, S.sparkG, S.sparkY][ev.hunt] || S.sparkY;
       burst(p, hc, x, cy, 20, 100, 320, 0.6, 22, 8, 1, 60, 2, 1);
-      for (var i = 0; i < F.n(24); i++) P(p, S.conf[i % 6], x, cy, rnd(-220, 220), rnd(-380, -140), rnd(0.9, 1.4), 9, 9, 1, 520, 1, 2 | 32, rnd(0, 6), rnd(-12, 12));
+      for (var i = 0, nI = F.n(24, BIG); i < nI; i++) P(p, S.conf[i % 6], x, cy, rnd(-220, 220), rnd(-380, -140), rnd(0.9, 1.4), 9, 9, 1, 520, 1, 2 | 32, rnd(0, 6), rnd(-12, 12));
       ring(p, S.shockY, x, cy, 20, 180, 0.45, 1);
       shakeIf(p, 0.25);
     }
+    BIG = false;
   }
   function bossDeath(p, x, y, S2, ev) {
-    var F = X(), i;
+    var F = X(), i, nni;
+    BIG = true;
     flashIf(p, '#ffffff', 0.38, 0.4);
     shakeIf(p, 0.7);
     ring(p, S.shockW, x, y, 30, 520, 0.6, 1);
@@ -1030,17 +1203,18 @@
     P(p, S.glowW, x, y, 0, 0, 0.5, 60, 300, 1, 0, 0, 1);
     burst(p, S.puffW, x, y, 18, 80, 320, 0.8, 40, 80, 0.9, -40, 2.5, 16);
     burst(p, S.sparkY, x, y, 34, 160, 560, 0.8, 26, 8, 1, 120, 1.6, 1);
-    for (i = 0; i < F.n(26); i++) P(p, S.coin, x, y, rnd(-260, 260), rnd(-520, -220), rnd(1, 1.5), 16, 16, 1, 820, 0.6, 2 | 16 | 32, 0, rnd(-6, 6));
-    for (i = 0; i < F.n(36); i++) P(p, S.conf[i % 6], x, y, rnd(-300, 300), rnd(-560, -200), rnd(1.2, 1.8), 11, 11, 1, 620, 1, 2 | 32, rnd(0, 6), rnd(-14, 14));
+    for (i = 0, nni = F.n(26, BIG); i < nni; i++) P(p, S.coin, x, y, rnd(-260, 260), rnd(-520, -220), rnd(1, 1.5), 16, 16, 1, 820, 0.6, 2 | 16 | 32, 0, rnd(-6, 6));
+    for (i = 0, nni = F.n(36, BIG); i < nni; i++) P(p, S.conf[i % 6], x, y, rnd(-300, 300), rnd(-560, -200), rnd(1.2, 1.8), 11, 11, 1, 620, 1, 2 | 32, rnd(0, 6), rnd(-14, 14));
     var e = efx(E_RAYS, p, 1.4); if (e) { e.x = x; e.y = y; e.r = 300; e.v = 1; }
     if (ev.g > 0) F.number(p, x, y - S2 * 0.6, ev.g, 'g', 1.7, 0, true, false);
     decal(p, S.scorch, x, y + S2 * 0.25, S2 * 1.6, 3, 0.55);
+    BIG = false;
   }
 
   // ── area effects ──
   function onAoe(ev) {
     var p = ev.p; if (!FBP[p]) return;
-    var x = ev.x, y = ev.y - 8, r = ev.r || 60, u = ev.u;
+    var x = UX(p, ev.x, ev.y), y = UY(p, ev.x, ev.y) - 8, r = ev.r || 60, u = ev.u;
     switch (ev.fx) {
       case 'explode': explosion(p, x, y, r, u); break;
       case 'frostnova': frostNova(p, x, y, r); break;
@@ -1069,7 +1243,7 @@
     if (heavy) shakeIf(p, 0.06);
   }
   function frostNova(p, x, y, r) {
-    P(p, S.glowB, x, y, 0, 0, 0.22, r * 0.8, r * 2.1, 0.85, 0, 0, 1);
+    P(p, S.glowB, x, y, 0, 0, 0.22, r * 0.8, r * 2.1, 0.85 * hotA(p, x, y), 0, 0, 1);
     ring(p, S.ringB, x, y, r * 0.3, r * 2.2, 0.3, 1);
     ring(p, S.ringW, x, y, r * 0.2, r * 1.6, 0.22, 0.7);
     var c = X().n(5 + r / 16);
@@ -1081,9 +1255,9 @@
     if (r >= 90) decal(p, S.frost, x, y + 4, r * 1.7, 1.6, 0.5);
   }
   function freezeBurst(p, x, y, r) {
-    P(p, S.glowW, x, y, 0, 0, 0.3, r, r * 2.4, 1, 0, 0, 1);
-    ring(p, S.shockB, x, y, r * 0.3, r * 2.4, 0.4, 1);
-    for (var i = 0; i < X().n(12); i++) {
+    P(p, S.glowW, x, y, 0, 0, 0.3, r, r * 2.4, hotA(p, x, y), 0, 0, 1);
+    iring(p, S.shockB, x, y, r * 0.3, r * 2.4, 0.4, 1);
+    for (var i = 0, nI = X().n(12, BIG); i < nI; i++) {
       var a = i / 12 * TAU, d = r * rnd(0.35, 0.85);
       P(p, S.shardW, x + Math.cos(a) * d, y + Math.sin(a) * d * 0.7 - 10, 0, -8, 0.75, 22, 34, 1, 0, 0, 2 | 16 | 32, rnd(-0.4, 0.4), 0);
     }
@@ -1092,10 +1266,11 @@
     shakeIf(p, 0.1);
   }
   function meteorImpact(p, x, y, r) {
-    P(p, S.glowW, x, y, 0, 0, 0.16, r * 0.6, r * 1.5, 1, 0, 0, 1);
-    P(p, S.glowO, x, y, 0, 0, 0.32, r * 0.9, r * 1.9, 1, 0, 0, 1);
-    ring(p, S.shockO, x, y, r * 0.3, r * 2.4, 0.42, 1);
-    ring(p, S.shockW, x, y, r * 0.2, r * 1.8, 0.3, 0.8);
+    var ha = hotA(p, x, y);
+    P(p, S.glowW, x, y, 0, 0, 0.16, r * 0.6, r * 1.5, ha, 0, 0, 1);
+    P(p, S.glowO, x, y, 0, 0, 0.32, r * 0.9, r * 1.9, ha, 0, 0, 1);
+    iring(p, S.shockO, x, y, r * 0.3, r * 2.4, 0.42, ha);
+    ring(p, S.shockW, x, y, r * 0.2, r * 1.8, 0.3, 0.8 * ha);
     burst(p, S.puffR, x, y, 10, r * 1.2, r * 3.2, 0.42, r * 0.28, r * 0.55, 0.95, -20, 4, 16);
     burst(p, S.puffD, x, y, 6, r * 0.6, r * 1.8, 0.9, r * 0.25, r * 0.6, 0.75, -50, 2, 8);
     burst(p, S.streakO, x, y, 14, r * 4, r * 8, 0.35, 22, 8, 1, 0, 3, 1 | 4);
@@ -1106,29 +1281,34 @@
   }
   function poisonCloud(p, x, y, r) {
     ring(p, S.ringG, x, y, r * 0.3, r * 1.9, 0.3, 0.45);
-    P(p, S.glowT, x, y, 0, 0, 0.22, r * 0.5, r * 1.0, 0.25, 0, 0, 1);
+    P(p, S.glowT, x, y, 0, 0, 0.22, r * 0.5, r * 1.0, 0.25 * hotA(p, x, y), 0, 0, 1);
     var e = efx(E_ZONE, p, 1.3); if (e) { e.x = x; e.y = y; e.r = r; e.v = 0; }
     decal(p, S.puddle, x, y + 6, r * 1.6, 1.8, 0.55);
   }
   function smite(p, x, y, r) {
-    var e = efx(E_SMITE, p, 0.6); if (e) { e.x = x; e.y = y + 8; e.r = r; }
-    ring(p, S.shockY, x, y + 6, r * 0.3, r * 2.3, 0.4, 1);
-    P(p, S.glowY, x, y, 0, 0, 0.32, r, r * 2.4, 1, 0, 0, 1);
-    for (var i = 0; i < X().n(10); i++) P(p, S.cross, x + rnd(-r, r) * 0.7, y + rnd(-r, r) * 0.45, 0, rnd(-90, -40), rnd(0.4, 0.7), 14, 24, 1, 0, 0, 1 | 16);
+    var ha = hotA(p, x, y);
+    if (now - SMT[p] > 0.35) {                    // a rapid-fire smiter keeps one pillar standing, not a stack of them
+      SMT[p] = now;
+      var e = efx(E_SMITE, p, 0.6); if (e) { e.x = x; e.y = y + 8; e.r = r; e.v = ha; }
+    }
+    iring(p, S.shockY, x, y + 6, r * 0.3, r * 1.9, 0.4, 0.85 * ha);
+    P(p, S.glowY, x, y, 0, 0, 0.3, r * 0.7, r * 1.5, 0.7 * ha, 0, 0, 1);
+    for (var i = 0, nI = X().n(7, BIG); i < nI; i++) P(p, S.cross, x + rnd(-r, r) * 0.7, y + rnd(-r, r) * 0.45, 0, rnd(-90, -40), rnd(0.4, 0.7), 14, 24, 1, 0, 0, 1 | 16);
     burst(p, S.sparkY, x, y, 10, r, r * 3, 0.4, 16, 6, 1, 0, 3, 1);
     shakeIf(p, 0.12);
   }
   function dice6(p, x, y, r) {
-    P(p, S.glowY, x, y, 0, 0, 0.3, r, r * 2.6, 1, 0, 0, 1);
-    ring(p, S.shockY, x, y, r * 0.3, r * 2.4, 0.4, 1);
+    P(p, S.glowY, x, y, 0, 0, 0.3, r, r * 2.6, hotA(p, x, y), 0, 0, 1);
+    iring(p, S.shockY, x, y, r * 0.3, r * 2.4, 0.4, 1);
     burst(p, S.coin, x, y, 10, 120, 300, 0.8, 14, 14, 1, 620, 0.6, 2 | 16 | 32, 6);
     burst(p, S.sparkY, x, y, 12, r * 1.5, r * 4, 0.4, 18, 6, 1, 0, 3, 1);
     burst(p, S.puffY, x, y, 5, r, r * 2.4, 0.4, r * 0.4, r * 0.7, 0.9, 0, 4, 16 | 1);
     shakeIf(p, 0.14);
   }
   function dragonBurst(p, x, y, r) {
-    P(p, S.glowR, x, y, 0, 0, 0.26, r * 0.6, r * 1.3, 1, 0, 0, 1);
-    ring(p, S.shockO, x, y, r * 0.3, r * 2.1, 0.34, 1);
+    var ha = hotA(p, x, y);
+    P(p, S.glowR, x, y, 0, 0, 0.26, r * 0.6, r * 1.3, ha, 0, 0, 1);
+    iring(p, S.shockO, x, y, r * 0.3, r * 2.1, 0.34, ha);
     burst(p, S.flameR, x, y, 10, r * 0.8, r * 2.4, 0.45, 24, 8, 1, -60, 2.5, 1);
     burst(p, S.puffR, x, y, 5, r * 1.0, r * 2.4, 0.4, r * 0.22, r * 0.42, 0.95, -30, 4, 16);
     burst(p, S.puffD, x, y, 3, r * 0.5, r * 1.4, 0.85, r * 0.2, r * 0.5, 0.7, -60, 2, 8);
@@ -1137,20 +1317,26 @@
     shakeIf(p, 0.1);
   }
 
+  var SKYT = [-9, -9], SMT = [-9, -9];
   function onChain(ev) {
     var p = ev.p; if (!FBP[p] || !ev.pts || ev.pts.length < 2) return;
     var zeus = ev.u === 'zeus', storm = ev.u === 'stormlord';
     var e = efx(E_CHAIN, p, zeus ? 0.32 : 0.24); if (!e) return;
-    e.pts = ev.pts; e.u = ev.u; e.v = zeus ? 2 : (storm ? 1 : 0);
-    for (var i = 1; i < ev.pts.length; i++) {
-      var q = ev.pts[i];
+    var pts = ev.pts;
+    if (GEO[p].rot) { pts = []; for (var j = 0; j < ev.pts.length; j++) pts.push([UX(p, ev.pts[j][0], ev.pts[j][1]), UY(p, ev.pts[j][0], ev.pts[j][1])]); }
+    e.pts = pts; e.u = ev.u; e.v = zeus ? 2 : (storm ? 1 : 0);
+    for (var i = 1; i < pts.length; i++) {
+      var q = pts[i];
       P(p, zeus ? S.sparkY : S.sparkB, q[0], q[1] - 12, 0, 0, 0.2, 22, 34, 1, 0, 0, 1, Math.random() * 3);
       if (i === 1 || X().Q.high) burst(p, zeus ? S.streakY : S.streakB, q[0], q[1] - 12, 2, 100, 220, 0.16, 12, 5, 1, 0, 4, 1 | 4);
     }
     if (zeus) {
-      var f = ev.pts[1], sb = efx(E_SKYBOLT, p, 0.3);
-      if (sb) { sb.x = f[0]; sb.y = f[1] - 10; }
-      ring(p, S.shockY, f[0], f[1], 20, 140, 0.3, 1);
+      var f = pts[1], ha = hotA(p, f[0], f[1]);
+      if (now - (SKYT[p] || -9) > 0.22) {         // one sky bolt at a time per field (several crossing the board wash it out)
+        SKYT[p] = now;
+        var sb = efx(E_SKYBOLT, p, 0.3); if (sb) { sb.x = f[0]; sb.y = f[1] - 10; }
+      }
+      ring(p, S.shockY, f[0], f[1], 20, 140, 0.3, ha);
       shakeIf(p, 0.08);
     }
   }
@@ -1160,11 +1346,12 @@
   function onSpawn(ev) {
     var st = PS[ev.p]; if (!st || !FBP[ev.p]) return;
     var mon = MONS[ev.mt];
+    var PO = GEO[ev.p].portal;
     if (ev.boss) {
       st.portalRed = 1;
-      var e = efx(E_BOSSIN, ev.p, 1.6); if (e) { var q = pathXY(0); e.x = q.x; e.y = q.y; e.u = ev.mt; }
-      ring(ev.p, S.shockR, GEOM.PATH[0][0], GEOM.PATH[0][1], 20, 360, 0.6, 1);
-      burst(ev.p, S.puffV, GEOM.PATH[0][0], GEOM.PATH[0][1], 14, 60, 220, 0.9, 30, 60, 0.8, -20, 2, 16);
+      var e = efx(E_BOSSIN, ev.p, 1.6); if (e) { e.x = PO[0]; e.y = PO[1]; e.u = ev.mt; }
+      ring(ev.p, S.shockR, PO[0], PO[1], 20, 360, 0.6, 1);
+      burst(ev.p, S.puffV, PO[0], PO[1], 14, 60, 220, 0.9, 30, 60, 0.8, -20, 2, 16);
       if (now - lastBossFx > 0.3) {
         lastBossFx = now;
         vig.boss = 1;
@@ -1173,8 +1360,8 @@
       return;
     }
     if (ev.hunt >= 0) {
-      ring(ev.p, S.shockY, GEOM.PATH[0][0], GEOM.PATH[0][1], 10, 200, 0.45, 1);
-      burst(ev.p, S.sparkY, GEOM.PATH[0][0], GEOM.PATH[0][1], 16, 80, 240, 0.5, 20, 6, 1, 0, 2, 1);
+      ring(ev.p, S.shockY, PO[0], PO[1], 10, 200, 0.45, 1);
+      burst(ev.p, S.sparkY, PO[0], PO[1], 16, 80, 240, 0.5, 20, 6, 1, 0, 2, 1);
       st.portal = 1;
       return;
     }
@@ -1182,10 +1369,31 @@
   }
   function onWave(ev) {
     for (var i = 0; i < FIELDS.length; i++) {
-      var p = FIELDS[i].p, q = GEOM.PATH[0];
+      var p = FIELDS[i].p, q = GEO[p].portal;
       ring(p, ev.boss ? S.shockR : S.shockP, q[0], q[1], 16, ev.boss ? 260 : 150, 0.5, 0.9);
       PS[p].portal = 1;
     }
+  }
+  // ── 보스 집중 (last BOSS_FOCUS_T s of a boss wave: every unit in range shoots the boss) ──
+  /** the boss every unit is focusing on field p right now (null when no focus phase) */
+  function focusBossOf(game, p) {
+    var W = game && game.wave, Pl = game && game.players && game.players[p];
+    if (!W || !W.focus || W.bossDown || !Pl) return null;
+    for (var i = 0; i < Pl.mons.length; i++) { var m = Pl.mons[i]; if (m.boss && !m.dead && (m.w == null || m.w === W.n)) return m; }
+    return null;
+  }
+  function onBossFocus(ev) {
+    for (var i = 0; i < FIELDS.length; i++) {
+      var p = FIELDS[i].p, st = PS[p], b = focusBossOf(lastGame, p);
+      if (!b) continue;
+      st.focusT0 = now;
+      var m = monPos(p, b.id, b.x, b.y), cy = m.y - m.s * 0.45;
+      ring(p, S.shockR, m.x, cy, m.s * 3.2, m.s * 0.8, 0.4, 1);         // contracting: the lock snaps on
+      ring(p, S.ringW, m.x, cy, m.s * 0.6, m.s * 2.4, 0.3, 0.9);
+      burst(p, S.sparkR, m.x, cy, 12, 120, 300, 0.4, 18, 6, 1, 0, 3, 1);
+      shakeIf(p, 0.22);
+    }
+    flashIf(viewOpt.myIdx, '#ff3a4a', 0.12, 0.25);
   }
   function onBossSkill(ev) {
     var p = ev.p; if (!FBP[p]) return;
@@ -1196,7 +1404,7 @@
         burst(p, S.puffGr, x, y, 12, 80, 240, 0.6, 20, 40, 0.95, 120, 2, 16);
         ring(p, S.shockG, x, y, 20, r * 3, 0.4, 1); shakeIf(p, 0.2); break;
       case 'regen':
-        for (var i = 0; i < X().n(6); i++) P(p, S.sparkG, x + rnd(-r, r) * 0.4, y + rnd(-r, r) * 0.3, 0, rnd(-90, -50), 0.7, 16, 8, 1, 0, 0, 1);
+        for (var i = 0, nI = X().n(6, BIG); i < nI; i++) P(p, S.sparkG, x + rnd(-r, r) * 0.4, y + rnd(-r, r) * 0.3, 0, rnd(-90, -50), 0.7, 16, 8, 1, 0, 0, 1);
         if (ev.v > 0) X().number(p, x + r * 0.5, y - r * 0.5, ev.v, 'h', 1, 0, true, false); break;
       case 'summon':
         ring(p, S.ringV, x, m.y, r * 0.5, r * 2.2, 0.5, 1);
@@ -1216,48 +1424,54 @@
   }
 
   // ── board events ──
-  function slotLocal(s) { return { x: SCX[s], y: SCY[s] }; }
   function pillar(p, s, r, dbl, delay) {
+    BIG = r >= 3 || !!dbl;                        // legend / myth / 럭키 더블 bursts skip the emission taper
+    try { pillarFx(p, s, r, dbl, delay); } finally { BIG = false; }
+  }
+  function pillarFx(p, s, r, dbl, delay) {
+    var g = GEO[p] || GEO0;
     var st = PS[p]; if (!st || !FBP[p] || s < 0 || s >= NS) return;
     st.pend[s] = now + (delay || 0.08);
     var e = efx(E_PILLAR, p, PIL_DUR[r] || 0.6); if (!e) return;
-    e.x = SCX[s]; e.y = SCY[s] + 36; e.v = r; e.s = s; e.a = dbl ? 1 : 0;
-    var x = SCX[s], y = SCY[s], c = S.sparkR5[r] || S.sparkW;
+    e.x = g.scx[s]; e.y = g.scy[s] + 36; e.v = r; e.s = s; e.a = dbl ? 1 : 0;
+    var x = g.scx[s], y = g.scy[s], c = S.sparkR5[r] || S.sparkW;
     ring(p, S.ringR5[r] || S.ringW, x, y + 30, 20, 90 + r * 22, 0.4, 0.95);
-    for (var i = 0; i < X().n(6 + r * 5); i++) P(p, c, x + rnd(-24, 24), y + rnd(-10, 34), rnd(-10, 10), rnd(-260, -90), rnd(0.4, 0.8), rnd(12, 20), 4, 1, 0, 1, 1);
+    for (var i = 0, nI = X().n(6 + r * 5, BIG); i < nI; i++) P(p, c, x + rnd(-24, 24), y + rnd(-10, 34), rnd(-10, 10), rnd(-260, -90), rnd(0.4, 0.8), rnd(12, 20), 4, 1, 0, 1, 1);
     if (r >= 3) {
       var rays = efx(E_RAYS, p, r === 4 ? 1.5 : 1.15); if (rays) { rays.x = x; rays.y = y; rays.r = r === 4 ? 260 : 200; rays.v = r === 4 ? 1 : 0; }
       ring(p, r === 4 ? S.shockPk : S.shockY, x, y, 30, r === 4 ? 620 : 460, 0.6, 1);
       ring(p, S.shockW, x, y, 20, 300, 0.45, 0.8);
       burst(p, c, x, y, r === 4 ? 30 : 20, 120, 420, 0.7, 22, 6, 1, 0, 2, 1);
-      if (r === 4) for (var j = 0; j < X().n(30); j++) P(p, S.conf[j % 6], x, y, rnd(-260, 260), rnd(-460, -160), rnd(1, 1.5), 9, 9, 1, 560, 1, 2 | 32, rnd(0, 6), rnd(-12, 12));
+      if (r === 4) for (var j = 0, nJ = X().n(30, BIG); j < nJ; j++) P(p, S.conf[j % 6], x, y, rnd(-260, 260), rnd(-460, -160), rnd(1, 1.5), 9, 9, 1, 560, 1, 2 | 32, rnd(0, 6), rnd(-12, 12));
       flashIf(p, r === 4 ? '#ffe0f0' : '#fff3c0', r === 4 ? 0.34 : 0.22, r === 4 ? 0.4 : 0.3);
       shakeIf(p, r === 4 ? 0.4 : 0.26);
     }
     if (dbl) {
-      for (var d = 0; d < X().n(14); d++) P(p, S.clover, x + rnd(-30, 30), y + rnd(-20, 20), rnd(-160, 160), rnd(-300, -120), rnd(0.8, 1.2), 16, 14, 1, 420, 1, 2 | 32, rnd(0, 6), rnd(-8, 8));
+      for (var d = 0, nD = X().n(14, BIG); d < nD; d++) P(p, S.clover, x + rnd(-30, 30), y + rnd(-20, 20), rnd(-160, 160), rnd(-300, -120), rnd(0.8, 1.2), 16, 14, 1, 420, 1, 2 | 32, rnd(0, 6), rnd(-8, 8));
       ring(p, S.shockG, x, y, 20, 260, 0.5, 1);
     }
   }
   function onSummon(ev) { pillar(ev.p, ev.s, ev.r | 0, !!ev.dbl, 0.08); }
   function onMerge(ev) {
+    var g = GEO[ev.p] || GEO0;
     var p = ev.p, st = PS[p]; if (!st || !FBP[p]) return;
     var from = ev.from, dest = ev.s, oldU = st.prevU[from] || null;
     var e = efx(E_VORTEX, p, 0.42);
-    if (e) { e.x = SCX[from]; e.y = SCY[from] + 4; e.u = oldU; e.v = Math.max(0, (ev.r | 0) - 1); }
+    if (e) { e.x = g.scx[from]; e.y = g.scy[from] + 4; e.u = oldU; e.v = Math.max(0, (ev.r | 0) - 1); }
     if (dest >= 0) st.pend[dest] = now + 0.5;
     later(0.4, function () {
-      var x = SCX[from], y = SCY[from];
+      var x = g.scx[from], y = g.scy[from];
       P(p, S.glowW, x, y, 0, 0, 0.25, 30, 120, 1, 0, 0, 1);
       burst(p, [S.sparkB, S.sparkP, S.sparkY][Math.min(2, Math.max(0, (ev.r | 0) - 1))], x, y, 14, 100, 300, 0.4, 18, 6, 1, 0, 3, 1);
       if (dest >= 0 && dest !== from) {
         var o = efx(E_ORB, p, 0.18);
-        if (o) { o.x = x; o.y = y; o.x2 = SCX[dest]; o.y2 = SCY[dest]; o.v = ev.r | 0; o.a = 20; }
+        if (o) { o.x = x; o.y = y; o.x2 = g.scx[dest]; o.y2 = g.scy[dest]; o.v = ev.r | 0; o.a = 20; }
       }
       if (dest >= 0) later(dest !== from ? 0.18 : 0, function () { pillar(p, dest, ev.r | 0, false, 0.02); });
     });
   }
   function onMyth(ev) {
+    var g = GEO[ev.p] || GEO0;
     var p = ev.p, st = PS[p]; if (!st || !FBP[p]) return;
     var dest = ev.s, mine = isMine(p), recipe = (D.RECIPES && D.RECIPES[ev.u]) || [];
     var G = lastGame, Pl = G && G.players && G.players[p], used = {};
@@ -1273,30 +1487,35 @@
       if (src < 0) continue;
       used[src] = 1;
       var o = efx(E_ORB, p, T - 0.05);
-      if (o) { o.x = SCX[src]; o.y = SCY[src]; o.x2 = SCX[dest]; o.y2 = SCY[dest]; o.v = UNITS[ing] ? UNITS[ing].r : 0; o.a = 90 + i * 25; o.u = ing; }
-      burst(p, S.sparkW, SCX[src], SCY[src], 8, 60, 160, 0.3, 14, 4, 1, 0, 3, 1);
+      if (o) { o.x = g.scx[src]; o.y = g.scy[src]; o.x2 = g.scx[dest]; o.y2 = g.scy[dest]; o.v = UNITS[ing] ? UNITS[ing].r : 0; o.a = 90 + i * 25; o.u = ing; }
+      burst(p, S.sparkW, g.scx[src], g.scy[src], 8, 60, 160, 0.3, 14, 4, 1, 0, 3, 1);
     }
     st.pend[dest] = now + T + 0.04;
-    var e = efx(E_MYTH, p, 2.2); if (e) { e.x = SCX[dest]; e.y = SCY[dest]; e.v = T; e.mine = mine; e.u = ev.u; }
+    var e = efx(E_MYTH, p, 2.2); if (e) { e.x = g.scx[dest]; e.y = g.scy[dest]; e.v = T; e.mine = mine; e.u = ev.u; }
     if (mine) vig.dim = Math.max(vig.dim, 0.01);
     later(T, function () {
-      var x = SCX[dest], y = SCY[dest], F = X();
+      BIG = true;
+      try { mythBurst(); } finally { BIG = false; }
+    });
+    function mythBurst() {
+      var x = g.scx[dest], y = g.scy[dest], F = X();
       flashIf(p, '#fff4fb', mine ? 0.22 : 0.4, 0.32);
       shakeIf(p, 0.5);
       ring(p, S.shockPk, x, y, 30, 760, 0.7, 1);
       ring(p, S.shockY, x, y, 20, 520, 0.6, 1);
       ring(p, S.shockB, x, y, 10, 340, 0.5, 1);
       P(p, S.glowW, x, y, 0, 0, 0.45, 60, 340, 1, 0, 0, 1);
-      for (var j = 0; j < F.n(46); j++) P(p, S.conf[j % 6], x, y, rnd(-340, 340), rnd(-600, -180), rnd(1.2, 1.8), 10, 10, 1, 560, 1, 2 | 32, rnd(0, 6), rnd(-14, 14));
+      for (var j = 0, nJ = F.n(46, BIG); j < nJ; j++) P(p, S.conf[j % 6], x, y, rnd(-340, 340), rnd(-600, -180), rnd(1.2, 1.8), 10, 10, 1, 560, 1, 2 | 32, rnd(0, 6), rnd(-14, 14));
       burst(p, S.sparkPk, x, y, 26, 150, 520, 0.8, 24, 6, 1, 0, 1.6, 1);
       burst(p, S.sparkY, x, y, 20, 120, 420, 0.8, 22, 6, 1, 0, 1.6, 1);
       var rays = efx(E_RAYS, p, 1.6); if (rays) { rays.x = x; rays.y = y; rays.r = 330; rays.v = 1; }
       var pe = efx(E_PILLAR, p, 1.4); if (pe) { pe.x = x; pe.y = y + 36; pe.v = 4; pe.s = dest; pe.a = 0; pe.b = 1; }
-    });
+    }
   }
   function onSell(ev) {
+    var g = GEO[ev.p] || GEO0;
     var p = ev.p; if (!FBP[p] || ev.s < 0) return;
-    var x = SCX[ev.s], y = SCY[ev.s];
+    var x = g.scx[ev.s], y = g.scy[ev.s];
     burst(p, S.puffW, x, y, 6, 40, 120, 0.4, 16, 30, 0.9, -40, 3, 16);
     ring(p, S.ringW, x, y + 20, 10, 70, 0.3, 0.8);
     if (ev.coins > 0) {
@@ -1309,12 +1528,13 @@
     }
   }
   function onMove(ev) {
+    var g = GEO[ev.p] || GEO0;
     var p = ev.p, st = PS[p]; if (!st || !FBP[p]) return;
     var a = ev.from, b = ev.to, i, t;
     if (a < 0 || b < 0 || a >= NS || b >= NS) return;
     st.moved[a] = now; st.moved[b] = now; st.glowDirty = true; st.hintDirty = true;
     if (st.prevU[a] && st.prevU[a] === st.prevU[b]) {          // pour: copies of a join b
-      for (i = st.prevN[b]; i < 3; i++) { st.cx[b * 3 + i] = SCX[a]; st.cy[b * 3 + i] = SCY[a]; st.born[b * 3 + i] = -9; }
+      for (i = st.prevN[b]; i < 3; i++) { st.cx[b * 3 + i] = g.scx[a]; st.cy[b * 3 + i] = g.scy[a]; st.born[b * 3 + i] = -9; }
       return;
     }
     for (i = 0; i < 3; i++) {                                  // swap: per-copy state travels with the units
@@ -1327,16 +1547,17 @@
     }
     var pu = st.prevU[a]; st.prevU[a] = st.prevU[b]; st.prevU[b] = pu;
     var pn = st.prevN[a]; st.prevN[a] = st.prevN[b]; st.prevN[b] = pn;
-    burst(p, S.puffW, SCX[b], SCY[b] + 30, 4, 30, 80, 0.35, 12, 22, 0.8, -20, 3, 16);
+    burst(p, S.puffW, g.scx[b], g.scy[b] + 30, 4, 30, 80, 0.35, 12, 22, 0.8, -20, 3, 16);
   }
   function onUpgrade(ev) {
+    var g = GEO[ev.p] || GEO0;
     var p = ev.p, G = lastGame, Pl = G && G.players && G.players[p]; if (!Pl || !FBP[p]) return;
     var R = { basic: [0, 1], epic: [2], legend: [3, 4] }[ev.k], spr = ev.k === 'luck' ? S.clover : (ev.k === 'legend' ? S.arrowUpY : S.arrowUp);
     for (var s = 0; s < NS; s++) {
       var u = Pl.slots[s].u; if (!u) continue;
       if (R && R.indexOf(UNITS[u] ? UNITS[u].r : -1) < 0) continue;
-      P(p, spr, SCX[s] + rnd(-14, 14), SCY[s] + 10, 0, -70, 0.7, 14, 16, 1, 0, 0.5, 16 | 32);
-      P(p, ev.k === 'legend' ? S.sparkY : S.sparkG, SCX[s], SCY[s], 0, -40, 0.4, 30, 10, 0.9, 0, 0, 1);
+      P(p, spr, g.scx[s] + rnd(-14, 14), g.scy[s] + 10, 0, -70, 0.7, 14, 16, 1, 0, 0.5, 16 | 32);
+      P(p, ev.k === 'legend' ? S.sparkY : S.sparkG, g.scx[s], g.scy[s], 0, -40, 0.4, 30, 10, 0.9, 0, 0, 1);
       if (!R) break;
     }
   }
@@ -1346,20 +1567,22 @@
     var dur = 0.85;
     PS[ev.to].pend[ev.ds] = now + dur;
     var e = efx(E_GIFT, ev.to, dur); if (!e) return;
-    e.x = A.x + SCX[ev.s] * A.s; e.y = A.y + SCY[ev.s] * A.s; e.x2 = B.x + SCX[ev.ds] * B.s; e.y2 = B.y + SCY[ev.ds] * B.s;
+    var ga = GEO[ev.p] || GEO0, gb = GEO[ev.to] || GEO0;
+    e.x = A.x + ga.scx[ev.s] * A.s; e.y = A.y + ga.scy[ev.s] * A.s; e.x2 = B.x + gb.scx[ev.ds] * B.s; e.y2 = B.y + gb.scy[ev.ds] * B.s;
     e.u = ev.u; e.s = ev.ds; e.v = UNITS[ev.u] ? UNITS[ev.u].r : 0;
-    burst(ev.p, S.sparkPk, SCX[ev.s], SCY[ev.s], 10, 60, 180, 0.4, 16, 5, 1, 0, 3, 1);
+    burst(ev.p, S.sparkPk, ga.scx[ev.s], ga.scy[ev.s], 10, 60, 180, 0.4, 16, 5, 1, 0, 3, 1);
   }
   function onSkill(ev) {
     var p = ev.p, st = PS[p]; if (!st || !FBP[p]) return;
+    var ex = UX(p, ev.x, ev.y), ey = UY(p, ev.x, ev.y);
     if (ev.k === 'timestop') {
       st.tsT0 = now;
-      ring(p, S.shockW, ev.x, ev.y, 30, 1500, 0.7, 1);
-      ring(p, S.shockB, ev.x, ev.y, 20, 900, 0.55, 1);
+      ring(p, S.shockW, ex, ey, 30, 1050, 0.6, 1);       // ≈ the field's diagonal: bigger is clipped anyway
+      ring(p, S.shockB, ex, ey, 20, 760, 0.5, 1);
       flashIf(p, '#cfe8ff', 0.32, 0.35);
       shakeIf(p, 0.2);
     } else if (ev.k === 'blackhole') {
-      var b = efx(E_BH, p, 1.15); if (b) { b.x = ev.x; b.y = ev.y - 6; b.r = 150; }
+      var b = efx(E_BH, p, 1.15); if (b) { b.x = ex; b.y = ey - 6; b.r = 150; }
       shakeIf(p, 0.28);
     } else if (ev.k === 'dice') {
       var cnt = 0;
@@ -1371,17 +1594,17 @@
   }
   function onCoin(ev) {
     var p = ev.p; if (!FBP[p]) return;
-    var y = ev.y - 20;
-    P(p, S.coin, ev.x, y, rnd(-20, 20), -160, 0.65, 15, 15, 1, 360, 0, 16 | 32);
-    P(p, S.sparkY, ev.x, y, 0, -60, 0.3, 26, 10, 1, 0, 0, 1);
-    X().number(p, ev.x, y - 18, ev.g, 'g', ev.g >= 5 ? 1.1 : 0.85, 0, true, false);
+    var x = UX(p, ev.x, ev.y), y = UY(p, ev.x, ev.y) - 20;
+    P(p, S.coin, x, y, rnd(-20, 20), -160, 0.65, 15, 15, 1, 360, 0, 16 | 32);
+    P(p, S.sparkY, x, y, 0, -60, 0.3, 26, 10, 1, 0, 0, 1);
+    X().number(p, x, y - 18, ev.g, 'g', ev.g >= 5 ? 1.1 : 0.85, 0, true, false);
   }
   function onStone(ev) {
     var p = ev.p; if (!FBP[p]) return;
-    var y = ev.y - 24;
-    for (var i = 0; i < Math.min(6, ev.n || 1); i++) P(p, S.gem, ev.x + rnd(-10, 10), y, rnd(-80, 80), rnd(-260, -160), 0.9, 17, 17, 1, 480, 0, 2 | 16 | 32, 0, rnd(-4, 4));
-    P(p, S.glowB, ev.x, y, 0, 0, 0.4, 30, 90, 0.9, 0, 0, 1);
-    X().number(p, ev.x, y - 26, ev.n || 1, 's', 1.25, 0, true, false);
+    var x = UX(p, ev.x, ev.y), y = UY(p, ev.x, ev.y) - 24;
+    for (var i = 0; i < Math.min(6, ev.n || 1); i++) P(p, S.gem, x + rnd(-10, 10), y, rnd(-80, 80), rnd(-260, -160), 0.9, 17, 17, 1, 480, 0, 2 | 16 | 32, 0, rnd(-4, 4));
+    P(p, S.glowB, x, y, 0, 0, 0.4, 30, 90, 0.9, 0, 0, 1);
+    X().number(p, x, y - 26, ev.n || 1, 's', 1.25, 0, true, false);
   }
   function onHunt(ev) {
     var p = ev.p; if (!FBP[p] || ev.st !== 'fail') return;
@@ -1392,7 +1615,7 @@
   }
   function onBox(ev) {
     var p = ev.p, st = PS[p]; if (!st || !FBP[p]) return;
-    var x = ev.x, y = ev.y - 18;
+    var x = UX(p, ev.x, ev.y), y = UY(p, ev.x, ev.y) - 18;
     if (ev.st === 'spawn') {
       st.boxT0 = now;
       ring(p, S.shockY, x, y, 10, 200, 0.45, 1);
@@ -1417,10 +1640,14 @@
     }
   }
   function onEnd(ev) {
+    BIG = !!ev.win;
+    try { endFx(ev); } finally { BIG = false; }
+  }
+  function endFx(ev) {
     for (var i = 0; i < FIELDS.length; i++) {
-      var p = FIELDS[i].p;
+      var p = FIELDS[i].p, uw = FIELDS[i].g.uw;
       if (ev.win) {
-        for (var j = 0; j < X().n(70); j++) P(p, S.conf[j % 6], rnd(40, 720), rnd(-60, 0), rnd(-60, 60), rnd(40, 160), rnd(2, 3.2), 11, 11, 1, 60, 0.3, 2 | 32, rnd(0, 6), rnd(-6, 6));
+        for (var j = 0, nJ = X().n(70, BIG); j < nJ; j++) P(p, S.conf[j % 6], rnd(40, uw - 40), rnd(-60, 0), rnd(-60, 60), rnd(40, 160), rnd(2, 3.2), 11, 11, 1, 60, 0.3, 2 | 32, rnd(0, 6), rnd(-6, 6));
       }
     }
     if (ev.win) X().flash('#fff6d0', 0.45 * (reduced ? 0.4 : 1), 0.8);
@@ -1429,7 +1656,7 @@
 
   // ═══════════════════════════ PER-FRAME BOARD STATE ═══════════════════════════
   function scanBoard(p, Pl, game, dt) {
-    var st = PS[p], slots = Pl.slots, s, k, changed = false, glide = 1 - Math.exp(-dt * 16);
+    var st = PS[p], slots = Pl.slots, s, k, changed = false, glide = 1 - Math.exp(-dt * 16), G = GEO[p] || GEO0;
     for (s = 0; s < NS; s++) {
       var sl = slots[s], u = sl.u || null, n = u ? clamp(sl.n | 0, 1, 3) : 0, pu = st.prevU[s], pn = st.prevN[s];
       var moved = now - st.moved[s] < 0.05, pend = st.pend[s];
@@ -1438,20 +1665,20 @@
         for (k = 0; k < 3; k++) {
           var i = s * 3 + k;
           if (k < n) {
-            if (!moved) { st.born[i] = pend > now - 0.5 ? pend : now; st.cx[i] = NaN; st.atkT[i] = -9; st.face[i] = (s % COLS) < COLS / 2 ? 1 : 0; }
+            if (!moved) { st.born[i] = pend > now - 0.5 ? pend : now; st.cx[i] = NaN; st.atkT[i] = -9; st.face[i] = G.scx[s] < G.uw / 2 ? 1 : 0; }
           }
         }
       } else if (n !== pn) {
         changed = true;
         for (k = pn; k < n; k++) {
           var j = s * 3 + k;
-          if (!moved) { st.born[j] = pend > now - 0.5 ? pend : now; st.cx[j] = NaN; st.atkT[j] = -9; st.face[j] = (s % COLS) < COLS / 2 ? 1 : 0; }
+          if (!moved) { st.born[j] = pend > now - 0.5 ? pend : now; st.cx[j] = NaN; st.atkT[j] = -9; st.face[j] = G.scx[s] < G.uw / 2 ? 1 : 0; }
         }
       }
       st.prevU[s] = u; st.prevN[s] = n;
       if (pend > 0 && pend < now - 0.5) st.pend[s] = -1;
       for (k = 0; k < n; k++) {                               // glide copies toward their stack positions
-        var q = s * 3 + k, tx = UPX[s * 12 + n * 3 + k], ty = UPY[s * 12 + n * 3 + k];
+        var q = s * 3 + k, tx = G.upx[s * 12 + n * 3 + k], ty = G.upy[s * 12 + n * 3 + k];
         if (st.cx[q] !== st.cx[q]) { st.cx[q] = tx; st.cy[q] = ty; }
         else { st.cx[q] += (tx - st.cx[q]) * glide; st.cy[q] += (ty - st.cy[q]) * glide; }
       }
@@ -1504,7 +1731,7 @@
       switch (e.type) {
         case E_PROJ:
           var kd = e.k;
-          if (e.ref && !e.ref.dead) { e.x2 = e.ref.px + (e.ref.x - e.ref.px) * curAlpha; e.y2 = e.ref.py + (e.ref.y - e.ref.py) * curAlpha - (e.ref.size || 16) * 0.8; }
+          if (e.ref && !e.ref.dead) { var rq = refPos(p, e.ref); e.x2 = rq.x; e.y2 = rq.y - (e.ref.size || 16) * 0.8; }
           if (kd.flame && (frameNo & 1) === 0) {
             var q = projPos(e, u);
             P(p, kd.flame, q.x, q.y, rnd(-20, 20), rnd(-40, -10), 0.28, kd.size * 0.5, 4, 0.9, 0, 2, 1);
@@ -1526,12 +1753,12 @@
             P(p, S.puffD, mx, my, rnd(-20, 20), -20, 0.6, 20, 40, 0.5, -20, 1, 0);
           }
           break;
-        case E_ZONE:
-          if (Math.random() < dt * 22 * X().Q.mul) {
-            var a = Math.random() * TAU, d = Math.sqrt(Math.random()) * e.r * 0.8;
-            P(p, Math.random() < 0.6 ? S.puffTox : S.puffGr, e.x + Math.cos(a) * d, e.y + Math.sin(a) * d * 0.7, rnd(-14, 14), rnd(-30, -6), 0.8, e.r * 0.22, e.r * 0.4, 0.45, 0, 1, 8);
-            if (Math.random() < 0.35) P(p, S.bubbleTox, e.x + Math.cos(a) * d, e.y + Math.sin(a) * d * 0.7, 0, -40, 0.6, 5, 10, 0.95, 0, 0, 16);
-            if (Math.random() < 0.06) P(p, S.skull, e.x + Math.cos(a) * d * 0.5, e.y - 10, 0, -50, 0.8, 14, 18, 0.8, 0, 0, 8 | 16);
+        case E_ZONE:                          // fewer, larger, longer-lived puffs: same coverage, half the draws
+          if (Math.random() < dt * 11 * X().Q.mul * (1 - X().pressure() * 0.5)) {
+            var a = Math.random() * TAU, d = Math.sqrt(Math.random()) * e.r * 0.75;
+            P(p, Math.random() < 0.6 ? S.puffTox : S.puffGr, e.x + Math.cos(a) * d, e.y + Math.sin(a) * d * 0.7, rnd(-12, 12), rnd(-26, -6), 1.0, e.r * 0.3, e.r * 0.5, 0.42, 0, 1, 8);
+            if (Math.random() < 0.4) P(p, S.bubbleTox, e.x + Math.cos(a) * d, e.y + Math.sin(a) * d * 0.7, 0, -40, 0.6, 5, 10, 0.95, 0, 0, 16);
+            if (Math.random() < 0.08) P(p, S.skull, e.x + Math.cos(a) * d * 0.5, e.y - 10, 0, -50, 0.8, 14, 18, 0.8, 0, 0, 8 | 16);
           }
           break;
         case E_BH:
@@ -1575,7 +1802,8 @@
     return GQ;
   }
   function giftArrive(e) {
-    var p = e.p, x = SCX[e.s], y = SCY[e.s];
+    var g = GEO[e.p] || GEO0;
+    var p = e.p, x = g.scx[e.s], y = g.scy[e.s];
     ring(p, S.shockPk, x, y, 10, 220, 0.45, 1);
     burst(p, S.sparkPk, x, y, 16, 80, 260, 0.5, 18, 6, 1, 0, 2, 1);
     burst(p, S.star5Pk, x, y, 5, 80, 200, 0.6, 12, 10, 1, 300, 1, 2 | 16, 6);
@@ -1588,16 +1816,40 @@
   }
 
   // ═══════════════════════════ DRAW: FIELD ═══════════════════════════
-  var UO = { t: 0, atk: 0, flip: false, alpha: 1, sel: false };
-  var MO = { t: 0, dir: 'r', flash: 0, fx: 0, alpha: 1, id: 0 };
+  var UO = { t: 0, atk: 0, flip: false, alpha: 1, sel: false, lite: false };
+  var MO = { t: 0, dir: 'r', flash: 0, fx: 0, alpha: 1, id: 0, lod: 0, mono: 0 };
+  /** monster-crowd LOD level of a field: 0 full, 1 lite statuses, 2 + no shadows (thresholds lower on 'low'/auto-low) */
+  function crowdLevel(n, tiny) {
+    var a = high ? (tiny ? 28 : 45) : (tiny ? 16 : 26), b = high ? 100 : 60;
+    return n > b ? 2 : (n > a ? 1 : 0);
+  }
   var ORDER = new Int32Array(1024), RX = new Float32Array(1024), RY = new Float32Array(1024), BK = new Int32Array(160), BK2 = new Int32Array(160);
+  var BARS = new Uint8Array(1024), BARC = new Set();
 
-  function setT(L) { ctx.setTransform(L.k, 0, 0, L.k, L.dx, L.dy); }
+  function setT(L) { ctx.setTransform(L.k, 0, 0, L.k, L.dx, L.dy); dImgK = L.k; }
+  var dImgK = 1;                                   // device px per unit of the current transform (set by setT)
   function dImg(id, x, y, size, a) {                  // centred sprite (field units) in current transform
-    var cv = X().img(id); if (!cv) return;
+    var F = X(), cv = F.img(id); if (!cv) return;
     var w = cv.width, h = cv.height, sc = size / (w > h ? w : h);
     if (a != null) ctx.globalAlpha = a;
+    if (size * dImgK > F.SOFT_PX && F.soft(id)) {      // big soft glow: nearest-neighbour sampling (≈3× cheaper)
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(cv, x - w * sc / 2, y - h * sc / 2, w * sc, h * sc);
+      ctx.imageSmoothingEnabled = true;
+      return;
+    }
     ctx.drawImage(cv, x - w * sc / 2, y - h * sc / 2, w * sc, h * sc);
+  }
+  /** like dImgR (uniform scale) but from an angle-quantized pre-rotated copy → axis-aligned draw (~4× cheaper on a
+   *  CPU rasterizer). `sym` = rotational symmetry of the sprite (4 for 4-arm swirls); 16 steps per symmetric period. */
+  function dImgQ(L, id, x, y, size, rot, a, sym, maxPx, steps) {
+    var F = X(), src = F.img(id); if (!src) return;
+    var r = F.rimg(id, rot, steps || (sym ? 16 : 32), TAU / (sym || 1), maxPx || 112);
+    if (!r) return;
+    var g = size / (src.width > src.height ? src.width : src.height) * L.k / r.f, w = r.cv.width * g, h = r.cv.height * g;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (a != null) ctx.globalAlpha = a;
+    ctx.drawImage(r.cv, L.dx + x * L.k - w / 2, L.dy + y * L.k - h / 2, w, h);
   }
   function dImgR(L, id, x, y, size, rot, a, sx, sy) { // rotated / scaled sprite in field units
     var cv = X().img(id); if (!cv) return;
@@ -1620,69 +1872,96 @@
     var t = performance.now();
     PROF[name] = (PROF[name] || 0) + (t - profT);
     profT = t;
+    if (DBG.onMark) DBG.onMark(name);
   }
   function drawField(L, Pl, game) {
     var p = L.p, st = PS[p], F = X();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     var clipped = !!L.clip;
-    if (clipped) { ctx.save(); ctx.beginPath(); ctx.rect(L.clip[0], L.clip[1], L.clip[2], L.clip[3]); ctx.clip(); }
-    if (island) {
-      if (Math.abs(L.k - islandK) < 1e-6) ctx.drawImage(island, L.dx + islandOX, L.dy + islandOY);
-      else { var iq = L.k / islandK; ctx.drawImage(island, L.dx + islandOX * iq, L.dy + islandOY * iq, island.width * iq, island.height * iq); }
+    if (clipped) { ctx.save(); ctx.beginPath(); ctx.rect(L.clip[0], L.clip[1], L.clip[2], L.clip[3]); ctx.clip(); F.setCull(L.clip[0], L.clip[1], L.clip[0] + L.clip[2], L.clip[1] + L.clip[3]); }
+    else F.setCull(0, 0, DW, DH);
+    var I = L.isl;
+    if (!I && spritesReady) I = L.isl = islandFor(L);
+    if (I) {
+      if (Math.abs(L.k - I.k) < 1e-6) {
+        ctx.drawImage(I.cv, L.dx + I.ox, L.dy + I.oy);
+        var ig = st.tsI > 0.01 || st.chrono >= 0 ? islandGrey(I) : null;     // pre-built as soon as a 시간술사 exists
+        if (ig && st.tsI > 0.01) { ctx.globalAlpha = Math.min(1, st.tsI * 0.92); ctx.drawImage(ig, L.dx + I.ox, L.dy + I.oy); ctx.globalAlpha = 1; }
+      } else { var iq = L.k / I.k; ctx.drawImage(I.cv, L.dx + I.ox * iq, L.dy + I.oy * iq, I.cv.width * iq, I.cv.height * iq); }
     }
     pmark('island');
     setT(L);
     drawPathFlow(L, st);
+    pmark('g.path');
     drawPortal(L, st);
+    pmark('g.portal');
     F.drawParticles(ctx, p, L.k, L.dx, L.dy, 2);          // ground decals
+    pmark('g.decals');
     setT(L);
-    drawTiles(L, Pl, st);
-    drawGroundFx(L);
-    pmark('ground');
+    if (!DBG.noTiles) drawTiles(L, Pl, st);
+    pmark('g.tiles');
+    if (!DBG.noGfx) drawGroundFx(L);
+    var fb = focusBossOf(game, p);
+    if (fb) drawFocusLines(L, Pl, st, fb);
+    pmark('g.fx');
     drawMonsters(L, Pl, st);
     pmark('monsters');
-    if (st.tsI > 0.01) drawTimeStopTint(L, st);
     if (!DBG.noUnits) drawUnits(L, Pl, st);
     pmark('units');
     drawBox(L, Pl, st);
-    drawFxMid(L);
+    if (!DBG.noFxMid) drawFxMid(L);
     pmark('fxmid');
     if (!DBG.noPart) { F.drawParticles(ctx, p, L.k, L.dx, L.dy, 0); F.drawParticles(ctx, p, L.k, L.dx, L.dy, 1); }
     pmark('particles');
     setT(L);
-    drawFxTop(L);
+    if (!DBG.noFxTop) drawFxTop(L);
     pmark('fxtop');
     if (!DBG.noBars) drawBars(L, Pl, st);
     pmark('bars');
     var hPx = (11.5 + 6 * clamp((L.s - 0.45) / 0.8, 0, 1)) * dpr;
-    if (!DBG.noFloat) F.drawFloaters(ctx, p, L.k, L.dx, L.dy, hPx);
+    var nMinY = L.g.vy0 + 4 + hPx * 0.55 / L.k;            // numbers never rise above the island (name plate)
+    if (!DBG.noFloat) F.drawFloaters(ctx, p, L.k, L.dx, L.dy, hPx, L.dy + nMinY * L.k);
+    // number footprint + spawn budget for the next events: ~1 new number per 120 CSS px of field width per 0.15 s
+    F.setFieldMetrics(p, hPx / L.k, clamp(Math.round(L.g.uw * L.s / 120), 3, 7), nMinY);
     if (st.tsI > 0.01) drawTimeStopClock(L, st);
     if (clipped) { ctx.restore(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
     pmark('floaters');
   }
 
+  var CHS = [];
+  function chevScaled(k) {                   // chevrons pre-scaled to device px → 1:1 integer blits (per scale)
+    for (var q = 0; q < CHS.length; q++) if (CHS[q].k === k) return CHS[q].set;
+    var F = X(), px = Math.max(4, Math.round(15 * k));
+    var set = chev.map(function (dirs) { return dirs.map(function (src) { var cv = F.mk(px, px), c = cv.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(src, 0, 0, px, px); return cv; }); });
+    CHS.push({ k: k, set: set }); if (CHS.length > 3) CHS.shift();
+    return set;
+  }
   function drawPathFlow(L, st) {
     if (!chev) return;
-    var chrono = st.chrono >= 0, set = chev[chrono ? 1 : 0], spacing = 60;
+    var chrono = st.chrono >= 0, spacing = 60;
     var off = (now * (chrono ? 20 : 34)) % spacing, n = Math.floor(PLEN / spacing), sz = 15;
-    if (crowd > 0.7) return;                 // the path is carpeted with monsters anyway
+    if (crowd > 0.7 || st.lod === 2) return;         // the path is carpeted with monsters anyway
+    var fast = !FOC.anim, set = fast ? chevScaled(L.k)[chrono ? 1 : 0] : chev[chrono ? 1 : 0];
+    if (fast) ctx.setTransform(1, 0, 0, 1, 0, 0);
     for (var i = 0; i < n; i++) {
-      var d = i * spacing + off, q = pathXY(d);
+      var d = i * spacing + off, q = pathU(L.g, d);
       var a = d < 50 ? d / 50 : 1;
       a *= chrono ? 0.7 + 0.3 * Math.sin(now * 3 + i) : 0.5;
-      var dir = q.ang > 2.5 || q.ang < -2.5 ? 2 : (q.ang > 0.7 ? 1 : (q.ang < -0.7 ? 3 : 0));
+      var dir = q.ang > 2.5 || q.ang < -2.5 ? 2 : (q.ang > 0.7 ? 1 : (q.ang < -0.7 ? 3 : 0)), cv = set[dir];
       ctx.globalAlpha = a;
-      ctx.drawImage(set[dir], q.x - sz / 2, q.y - sz / 2, sz, sz);
+      if (fast) ctx.drawImage(cv, Math.round(L.dx + q.x * L.k - cv.width / 2), Math.round(L.dy + q.y * L.k - cv.height / 2));
+      else ctx.drawImage(cv, q.x - sz / 2, q.y - sz / 2, sz, sz);
     }
     ctx.globalAlpha = 1;
+    if (fast) setT(L);
   }
   function drawPortal(L, st) {
-    var q = GEOM.PATH[0], x = q[0], y = q[1], pulse = st.portal, red = st.portalRed;
+    var q = L.g.portal, x = q[0], y = q[1], pulse = st.portal, red = st.portalRed;
     ctx.globalCompositeOperation = 'lighter';
     dImg(red > 0.05 ? S.glowR : S.glowP, x, y, 70 + pulse * 40, 0.55 + pulse * 0.4);
-    dImgR(L, red > 0.5 ? S.swirlR : S.swirlP, x, y, 52 + pulse * 10, -now * 2.2, 0.95);
-    dImgR(L, S.swirlPk, x, y, 34, now * 3.1, 0.6 + pulse * 0.3);
+    dImgQ(L, red > 0.5 ? S.swirlR : S.swirlP, x, y, 52 + pulse * 10, -now * 2.2, 0.95, 4);
+    dImgQ(L, S.swirlPk, x, y, 34, now * 3.1, 0.6 + pulse * 0.3, 4);
     setT(L);
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
@@ -1692,16 +1971,7 @@
     }
   }
   function drawTiles(L, Pl, st) {
-    var p = L.p, slots = Pl.slots, s, i, F = X();
-    // fortune aura (golden neighbourhood)
-    for (s = 0; s < NS; s++) {
-      if (st.fortune[s] !== 1) continue;
-      var fx = GX + CELL * (s % COLS), fy = GY + CELL * Math.floor(s / COLS);
-      ctx.globalAlpha = 0.22 + 0.1 * Math.sin(now * 3 + s);
-      ctx.fillStyle = '#ffd84a';
-      F.rrect(ctx, fx + 3, fy + 3, CELL - 6, CELL - 6, 18); ctx.fill();
-    }
-    ctx.globalAlpha = 1;
+    var p = L.p, slots = Pl.slots, s, i, F = X(), g = L.g;
     if (st.glowDirty || !st.glowCv || (st.glowK !== L.k && !FOC.anim)) buildGlowLayer(L, Pl, st);
     if (st.glowCv) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1709,20 +1979,21 @@
       else { var gq = L.k / st.glowK; ctx.drawImage(st.glowCv, L.dx + st.glowOX * gq, L.dy + st.glowOY * gq, st.glowCv.width * gq, st.glowCv.height * gq); }
       setT(L);
     }
+    var TCc = FOC.anim ? null : tileCache(L.k);
     for (s = 0; s < NS; s++) {
-      var sl = slots[s], u = sl.u, x = GX + CELL * (s % COLS), y = GY + CELL * Math.floor(s / COLS);
-      if (u && UNITS[u] && UNITS[u].r >= 3) {
-        var r = UNITS[u].r, g;
-        if (r === 4) {
-          var hp = (now * 1.6 + s * 0.4) % 6, h0 = Math.floor(hp), hf = hp - h0;
+      var sl = slots[s], u = sl.u, x = g.tlx[s], y = g.tly[s];
+      if (u && UNITS[u] && UNITS[u].r === 4) {
+        var hp = (now * 1.6 + s * 0.4) % 6;
+        if (TCc) {
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.drawImage(TCc.myth[Math.floor(hp * 2) % 12], Math.round(L.dx + (x - 8) * L.k), Math.round(L.dy + (y - 8) * L.k));
+          setT(L);
+        } else {
+          var h0 = Math.floor(hp), hf = hp - h0;
           ctx.globalAlpha = 1; ctx.drawImage(tileMyth[h0], x - 8, y - 8, CELL + 16, CELL + 16);
           ctx.globalAlpha = hf; ctx.drawImage(tileMyth[(h0 + 1) % 6], x - 8, y - 8, CELL + 16, CELL + 16);
-        } else {
-          g = tileGlow[r];
-          ctx.globalAlpha = r === 3 ? 0.85 + 0.15 * Math.sin(now * 3 + s) : 1;
-          ctx.drawImage(g, x - 8, y - 8, CELL + 16, CELL + 16);
+          ctx.globalAlpha = 1;
         }
-        ctx.globalAlpha = 1;
       }
       if (sel && sel.p === p && sel.slot === s) {
         ctx.globalAlpha = 0.75 + 0.25 * Math.sin(rt * 7);
@@ -1747,20 +2018,21 @@
         ctx.globalAlpha = 1;
       }
     }
-    // paladin: holy glow under every own unit
+    // paladin: holy bed is baked into the glow layer; rising sparkles keep it alive
     if (st.paladin) {
-      ctx.globalAlpha = 0.55 + 0.3 * Math.sin(now * 2.4);
-      ctx.drawImage(holyBed, GX - 30, GY - 30, COLS * CELL + 60, ROWS * CELL + 60);
-      ctx.globalAlpha = 1;
       if (high && Math.random() < 0.3) {
         var ps = (Math.random() * NS) | 0;
-        if (slots[ps].u) P(p, S.sparkY, SCX[ps] + rnd(-26, 26), SCY[ps] + rnd(0, 30), 0, rnd(-60, -30), 0.8, 10, 4, 0.9, 0, 0, 1 | 8);
+        if (slots[ps].u) P(p, S.sparkY, g.scx[ps] + rnd(-26, 26), g.scy[ps] + rnd(0, 30), 0, rnd(-60, -30), 0.8, 10, 4, 0.9, 0, 0, 1 | 8);
       }
     }
-    // chrono: slow clock dial under the chrono
+    // chrono: clock dial under the chrono, ticking forward one minute mark (6°) at a time
     if (st.chrono >= 0) {
       ctx.globalCompositeOperation = 'lighter';
-      dImgR(L, S.dial, SCX[st.chrono], SCY[st.chrono] + 6, 130, now * 0.4, 0.38);
+      if (TCc) {
+        var tk = now * 0.4 / (Math.PI / 30), ti = Math.floor(tk), tf = tk - ti, dc = TCc.dial[(ti + (tf > 0.82 ? 1 : 0)) % 15];
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.drawImage(dc, Math.round(L.dx + g.scx[st.chrono] * L.k - dc.width / 2), Math.round(L.dy + (g.scy[st.chrono] + 6) * L.k - dc.height / 2));
+      } else dImgR(L, S.dial, g.scx[st.chrono], g.scy[st.chrono] + 6, 130, now * 0.4, 0.38);
       setT(L);
       ctx.globalCompositeOperation = 'source-over';
     }
@@ -1771,7 +2043,7 @@
         var rs = rangeOf(lastGame, p, su, sel.slot);
         if (rs > 0) {
           ctx.globalAlpha = 0.1; ctx.fillStyle = '#ffffff';
-          ctx.beginPath(); ctx.arc(SCX[sel.slot], SCY[sel.slot], rs, 0, TAU); ctx.fill();
+          ctx.beginPath(); ctx.arc(g.scx[sel.slot], g.scy[sel.slot], rs, 0, TAU); ctx.fill();
           ctx.globalAlpha = 0.85; ctx.lineWidth = Math.max(2.5, 1.6 / L.s); ctx.strokeStyle = '#ffffff';
           ctx.setLineDash(DASH2); ctx.lineDashOffset = -rt * 30;
           ctx.stroke(); ctx.setLineDash(NODASH); ctx.globalAlpha = 1;
@@ -1810,10 +2082,11 @@
     if (n > 1024) n = 1024;
     // interpolate + counting sort by y (feet)
     BK.fill(0);
+    var rot = L.g.rot;
     for (i = 0; i < n; i++) {
       var m = mons[i];
       var x = m.px + (m.x - m.px) * curAlpha, y = m.py + (m.y - m.py) * curAlpha;
-      RX[i] = x; RY[i] = y;
+      if (rot) { RX[i] = FH - y; RY[i] = x; } else { RX[i] = x; RY[i] = y; }
       var b = (RY[i] + 60) >> 2; if (b < 0) b = 0; else if (b > 159) b = 159;
       BK[b]++;
     }
@@ -1821,17 +2094,25 @@
     for (i = 0; i < 160; i++) { BK2[i] = acc; acc += BK[i]; }
     for (i = 0; i < n; i++) { var bb = (RY[i] + 60) >> 2; if (bb < 0) bb = 0; else if (bb > 159) bb = 159; ORDER[BK2[bb]++] = i; }
     var hunt = Pl.hunt && Pl.hunt.active;
-    var lod = n > (high ? 120 : 60) ? 1 : (n > (high ? 60 : 30) ? 2 : 0);
-    MO.t = now;
+    // crowd LOD: 1 = one cheap sprite per status (≤ 2 statuses), 2 = also no ground shadows / glints (≤ 1 status)
+    var tiny = 32 * L.k < 27, lvl = crowdLevel(n, tiny);
+    var flashDur = lvl === 2 ? 0.06 : (lvl === 1 ? 0.09 : 0.13);
+    st.lod = lvl;
+    var mono = st.tsI > 0.01 ? st.tsI * 0.85 : 0;           // time stop: monsters drained of colour
+    // 시간술사's aura slows every monster on the field: the cyan path flow already says so, a per-monster ice tint
+    // on all of them would only cost a blit each and tell nothing
+    var auraMask = st.chrono >= 0 ? 254 : 255;
+    MO.t = now; MO.mono = mono;
     for (var o = 0; o < n; o++) {
       i = ORDER[o];
       var mm = mons[i], sz = 2 * (mm.size || 16), rx = RX[i], ry = RY[i];
+      var special = mm.boss || mm.hunt >= 0;
       if (mm.hunt >= 0) drawHuntRing(L, mm, rx, ry, sz, hunt);
       var ft = st.flash.get(mm.id);
-      MO.flash = ft !== undefined ? clamp(1 - (now - ft) / 0.13, 0, 1) : 0;
-      var fxm = mm.fx & 255;
-      if (lod && !mm.boss) fxm = lod === 1 ? LOD1[fxm] : LOD2[fxm];
-      MO.dir = mm.dir || 'r'; MO.fx = fxm; MO.alpha = 1; MO.id = mm.id;
+      MO.flash = ft !== undefined ? clamp(1 - (now - ft) / (special ? 0.1 : flashDur), 0, 1) * (mm.boss ? 0.55 : 1) : 0;
+      var fxm = mm.fx & auraMask;
+      if (lvl && !special) fxm = lvl === 2 ? LOD1[fxm] : LOD2[fxm];
+      MO.dir = rot ? (DIRR[mm.dir] || 'r') : (mm.dir || 'r'); MO.fx = fxm; MO.alpha = 1; MO.id = mm.id; MO.lod = special ? 0 : lvl; MO.mono = mono;
       if (DBG.nofx) MO.fx = 0; if (DBG.noflash) MO.flash = 0; if (DBG.skip) continue;
       if (Sp) Sp.drawMonster(ctx, mm.t, rx, ry - sz * 0.22, sz, MO);
     }
@@ -1840,13 +2121,13 @@
       var e = EFX[i];
       if (e.type !== E_CORPSE || e.p !== L.p) continue;
       var cx = e.x, cy = e.y, s2 = e.s;
-      if (e.ref) { cx = e.ref.x; cy = e.ref.y; }
+      if (e.ref) { cx = UX(e.p, e.ref.x, e.ref.y); cy = UY(e.p, e.ref.x, e.ref.y); }
       var pu = now < e.a ? 0 : (now - e.a) / 0.2;
       if (pu > 1) continue;
       var sq = 1 + 0.5 * pu, sx = sq, sy = 1 / sq;
       var fx2 = cx, fy2 = cy + s2 * 0.28;
       ctx.setTransform(L.k * sx, 0, 0, L.k * sy, L.dx + fx2 * L.k * (1 - sx), L.dy + fy2 * L.k * (1 - sy));
-      MO.flash = pu > 0 ? 1 - pu * 0.5 : 0; MO.dir = e.k || 'r'; MO.fx = pu > 0 ? 0 : e.v; MO.alpha = 1 - pu; MO.id = e.b;
+      MO.flash = pu > 0 ? 1 - pu * 0.5 : 0; MO.dir = e.k || 'r'; MO.fx = pu > 0 ? 0 : (st.lod ? LOD1[e.v & 255] : e.v); MO.alpha = 1 - pu; MO.id = e.b; MO.lod = st.lod;
       if (Sp) Sp.drawMonster(ctx, e.u, cx, cy - s2 * 0.22, s2, MO);
     }
     setT(L);
@@ -1867,28 +2148,11 @@
     void F;
   }
 
-  function drawTimeStopTint(L, st) {
-    var I = st.tsI;
-    ctx.save();
-    islandPath(ctx);
-    ctx.clip();
-    if (high) {
-      ctx.globalCompositeOperation = 'saturation';
-      ctx.globalAlpha = 0.88 * I; ctx.fillStyle = '#808080';
-      ctx.fillRect(VX0 - 10, VY0 - 10, VW + 20, VH + 20);
-    }
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.globalAlpha = 0.2 * I; ctx.fillStyle = '#4a5aff';
-    ctx.fillRect(VX0 - 10, VY0 - 10, VW + 20, VH + 20);
-    ctx.restore();
-    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-    setT(L);
-  }
   function drawTimeStopClock(L, st) {
-    var I = st.tsI, F = X(), cx = FW / 2, cy = FH / 2, age = now - st.tsT0;
+    var I = st.tsI, F = X(), cx = L.g.uw / 2, cy = L.g.uh / 2, age = now - st.tsT0;
     var spin = age < 0.5 ? (1 - easeOut(age / 0.5)) * -14 : 0, tremble = Math.sin(now * 40) * 0.01;
     ctx.globalCompositeOperation = 'lighter';
-    dImgR(L, S.dial, cx, cy, 360 + 20 * Math.sin(age * 3), age * 0.2, 0.55 * I);
+    dImgQ(L, S.dial, cx, cy, 360 + 20 * Math.sin(age * 3), age * 0.2, 0.55 * I, 4, 160, 8);
     setT(L);
     ctx.globalCompositeOperation = 'source-over';
     // hands
@@ -1916,6 +2180,7 @@
 
   function drawUnits(L, Pl, st) {
     var p = L.p, slots = Pl.slots, Sp = SPR(); if (!Sp) return;
+    UO.lite = !high;
     for (var s = 0; s < NS; s++) {
       var sl = slots[s], u = sl.u; if (!u) continue;
       var n = clamp(sl.n | 0, 1, 3), size = USIZE[n], dragging = drag && drag.p === p && drag.from === s;
@@ -1923,7 +2188,7 @@
         var i = s * 3 + k, b = st.born[i];
         if (now < b) continue;
         var x = st.cx[i], y = st.cy[i];
-        if (x !== x) { x = UPX[s * 12 + n * 3 + k]; y = UPY[s * 12 + n * 3 + k]; }
+        if (x !== x) { x = L.g.upx[s * 12 + n * 3 + k]; y = L.g.upy[s * 12 + n * 3 + k]; }
         var al = 1, dy = 0, pu = (now - b) / 0.17, atk = 1 - (now - st.atkT[i]) / 0.26;
         if (pu < 1) { al = 0.25 + 0.75 * pu; dy = -(1 - pu) * (1 - pu) * 40; }
         else if (pu < 2.6) { var la = 1 - (pu - 1) / 1.6; if (la > atk) atk = la; }
@@ -1935,7 +2200,7 @@
     }
   }
   function drawMergeBadge(L, s) {
-    var x = GX + CELL * (s % COLS) + CELL - 16, y = GY + CELL * Math.floor(s / COLS) + 16 + Math.sin(rt * 5 + s) * 3;
+    var tx = L.g.tlx[s], ty = L.g.tly[s], x = tx + CELL - 16, y = ty + 16 + Math.sin(rt * 5 + s) * 3;
     ctx.globalCompositeOperation = 'lighter';
     dImg(S.glowG, x, y, 40, 0.7);
     ctx.globalCompositeOperation = 'source-over';
@@ -1946,25 +2211,19 @@
     var tw = Math.sin(rt * 4 + s * 1.7);
     if (tw > 0) {
       ctx.globalCompositeOperation = 'lighter';
-      dImg(S.sparkW, GX + CELL * (s % COLS) + 22, GY + CELL * Math.floor(s / COLS) + 30, 22 * tw, tw);
-      dImg(S.sparkG, GX + CELL * (s % COLS) + 74, GY + CELL * Math.floor(s / COLS) + 78, 18 * (1 - tw * 0.5), 0.8);
+      dImg(S.sparkW, tx + 22, ty + 30, 22 * tw, tw);
+      dImg(S.sparkG, tx + 74, ty + 78, 18 * (1 - tw * 0.5), 0.8);
       ctx.globalCompositeOperation = 'source-over';
     }
     ctx.globalAlpha = 1;
   }
   function drawBox(L, Pl, st) {
     var B = Pl.box; if (!B) return;
-    var Sp = SPR(), x = B.x, y = B.y - 18 + Math.sin(rt * 4) * 4, F = X();
+    var Sp = SPR(), x = UX(L.p, B.x, B.y), y = UY(L.p, B.x, B.y) - 18 + Math.sin(rt * 4) * 4, F = X();
     var age = now - st.boxT0, pop = age < 0.3 ? easeOut(age / 0.3) * 1.15 - 0.15 * Math.max(0, age / 0.3 - 0.7) : 1;
     var blink = B.t < 2 ? (Math.sin(rt * 18) > 0 ? 1 : 0.45) : 1;
     ctx.globalCompositeOperation = 'lighter';
-    for (var r = 0; r < 8; r++) {
-      var a = rt * 0.9 + r * TAU / 8, cv = F.img(S.ray[0]), len = 70 * pop, wdt = 22;
-      var cs = Math.cos(a), sn = Math.sin(a);
-      ctx.setTransform(cs * wdt / cv.width * L.k, sn * wdt / cv.width * L.k, -sn * len / cv.height * L.k, cs * len / cv.height * L.k, L.dx + x * L.k, L.dy + y * L.k);
-      ctx.globalAlpha = 0.35 * blink;
-      ctx.drawImage(cv, -cv.width / 2, -cv.height);
-    }
+    dImgQ(L, S.rayWheel, x, y, 140 * pop, rt * 0.9, 0.35 * blink, 8, 160, 12);
     setT(L);
     dImg(S.glowY, x, y, 90 * pop, 0.6 * blink);
     ctx.globalCompositeOperation = 'source-over';
@@ -2004,7 +2263,7 @@
       if (e.type === E_BH) {
         var grow = u < 0.15 ? easeOut(u / 0.15) : (u > 0.82 ? 1 - (u - 0.82) / 0.18 : 1);
         dImg(S.discV, e.x, e.y + 8, e.r * 2.1 * grow, 0.5);
-        dImgR(L, S.swirlV, e.x, e.y, e.r * 2.0 * grow, -now * 7, 0.55);
+        dImgQ(L, S.swirlV, e.x, e.y, e.r * 2.0 * grow, -now * 7, 0.55, 4, 160);
         setT(L);
       } else if (e.type === E_METEOR) {
         var sh = clamp(u * 1.1, 0, 1);
@@ -2042,7 +2301,7 @@
           break;
         }
         case E_BEAM: {
-          if (e.ref && !e.ref.dead) { e.x2 = e.ref.px + (e.ref.x - e.ref.px) * curAlpha; e.y2 = e.ref.py + (e.ref.y - e.ref.py) * curAlpha - (e.ref.size || 16) * 0.8; }
+          if (e.ref && !e.ref.dead) { var rq = refPos(e.p, e.ref); e.x2 = rq.x; e.y2 = rq.y - (e.ref.size || 16) * 0.8; }
           var bw = (u < 0.2 ? u / 0.2 : 1 - (u - 0.2) / 0.8), ddx = e.x2 - e.x, ddy = e.y2 - e.y, bl = Math.sqrt(ddx * ddx + ddy * ddy) + 1e-6;
           ctx.globalCompositeOperation = 'lighter';
           ctx.lineCap = 'round';
@@ -2052,7 +2311,7 @@
           ctx.globalAlpha = bw; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3.5 * bw; ctx.stroke();
           for (var j = 0; j < 4; j++) {
             var t = ((now * 3 + j / 4) % 1);
-            dImgR(L, S.shardW, e.x + ddx * t, e.y + ddy * t, 14 * bw, Math.atan2(ddy, ddx) + Math.PI / 2, bw);
+            dImgQ(L, S.shardW, e.x + ddx * t, e.y + ddy * t, 14 * bw, Math.atan2(ddy, ddx) + Math.PI / 2, bw, 2);
           }
           setT(L);
           dImg(S.glowB, e.x2, e.y2, 60 * bw, bw);
@@ -2081,10 +2340,76 @@
     }
     ctx.globalAlpha = 1;
   }
+  // ── projectile sprite cache: body / additive (trail + glow) pre-rendered per kind × 32 angles at the field's device
+  //    scale, so each projectile is ≤ 2 integer-snapped 1:1 blits (a rotated draw costs ~8× that on a CPU rasterizer) ──
+  var NROT = 32, PJ = null, PJS = [];
+  function qAng(a) { var t = a % TAU; if (t < 0) t += TAU; return Math.round(t / TAU * NROT) % NROT; }
+  function pjReset(k) {                       // select the cache of this scale (≤ 3 scales kept: co-op fields may differ)
+    if (PJ && PJ.k === k) return;
+    for (var i = 0; i < PJS.length; i++) if (PJS[i].k === k) { PJ = PJS[i]; return; }
+    PJ = { k: k, body: new Map(), add: new Map() };
+    PJS.push(PJ); if (PJS.length > 3) PJS.shift();
+  }
+  function pjBody(kd, sprId, q, flipLv, k) {
+    var key = ((kd.ix * 2048 + sprId) * NROT + q) * 8 + flipLv, e = PJ.body.get(key);
+    if (e) return e;
+    var src = X().img(sprId); if (!src) return null;
+    var w = src.width, h = src.height, sc = kd.size * k / (w > h ? w : h), sx = flipLv ? [1, 0.72, 0.42, 0.14][flipLv] : 1;
+    var a = q / NROT * TAU, cs = Math.abs(Math.cos(a)), sn = Math.abs(Math.sin(a)), dw = w * sc * sx, dh = h * sc;
+    var W = Math.ceil(dw * cs + dh * sn) + 2, H = Math.ceil(dw * sn + dh * cs) + 2, cv = X().mk(W, H), c = cv.getContext('2d');
+    c.imageSmoothingQuality = 'high';
+    c.translate(W / 2, H / 2); c.rotate(a); c.drawImage(src, -dw / 2, -dh / 2, dw, dh);
+    e = { cv: cv, ox: W / 2, oy: H / 2 };
+    PJ.body.set(key, e);
+    return e;
+  }
+  function pjAdd(kd, q, trail, glow, k) {
+    var key = (kd.ix * NROT + q) * 4 + (trail ? 1 : 0) + (glow ? 2 : 0), e = PJ.add.get(key);
+    if (e) return e;
+    var F = X(), a = q / NROT * TAU, cs = Math.cos(a), sn = Math.sin(a), tl = kd.tl * k, th = kd.size * 0.32 * k, gs = kd.size * 2 * k;
+    // bounds around the head (0,0): trail runs back to (−cs·tl, −sn·tl)
+    var x0 = -gs / 2 * (glow ? 1 : 0), y0 = x0, x1 = -x0, y1 = -y0, m = th + 2;
+    if (trail) { x0 = Math.min(x0, -cs * tl - m, -m); x1 = Math.max(x1, -cs * tl + m, m); y0 = Math.min(y0, -sn * tl - m, -m); y1 = Math.max(y1, -sn * tl + m, m); }
+    var W = Math.ceil(x1 - x0) + 2, H = Math.ceil(y1 - y0) + 2, ox = Math.round(-x0) + 1, oy = Math.round(-y0) + 1;
+    var cv = F.mk(W, H), c = cv.getContext('2d');
+    c.globalCompositeOperation = 'lighter';
+    if (trail) {
+      var tc = F.img(kd.trail);
+      c.setTransform(cs * tl / tc.width, sn * tl / tc.width, -sn * th / tc.height, cs * th / tc.height, ox, oy);
+      c.globalAlpha = 0.85; c.drawImage(tc, -tc.width, -tc.height / 2);
+    }
+    if (glow) {
+      var gc = F.img(kd.glow);
+      c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 0.75; c.drawImage(gc, ox - gs / 2, oy - gs / 2, gs, gs);
+    }
+    e = { cv: cv, ox: ox, oy: oy };
+    PJ.add.set(key, e);
+    return e;
+  }
+  function drawProjFast(L, e, x, y, ang) {
+    var kd = e.k, k = L.k, X0 = L.dx + x * k, Y0 = L.dy + y * k;
+    pjReset(Math.round(k * 1000) / 1000);
+    var trail = !!(kd.trail && high), glow = !!(kd.glow && high && crowd < 0.5);
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
+    if (trail || glow) {
+      var A = pjAdd(kd, qAng(ang), trail, glow, PJ.k);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.drawImage(A.cv, Math.round(X0 - A.ox), Math.round(Y0 - A.oy));
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    var spr = kd.spr, rot = kd.spin ? (now - e.t0) * kd.spin + e.seed : ang, flipLv = 0;
+    if (kd.dice) spr = S.die[1 + (((now * 18) | 0) + e.v) % 6];
+    if (kd.flip) { var fx = Math.abs(Math.cos((now - e.t0) * 30)); flipLv = fx > 0.86 ? 0 : (fx > 0.57 ? 1 : (fx > 0.28 ? 2 : 3)); rot = 0; }
+    if (kd.point) rot = ang + Math.PI / 2;
+    if (kd.spin === 0.001) rot = 0;
+    var B = pjBody(kd, spr, qAng(rot), flipLv, PJ.k);
+    if (B) ctx.drawImage(B.cv, Math.round(X0 - B.ox), Math.round(Y0 - B.oy));
+  }
   function drawProj(L, e, u) {
     var F = X(), kd = e.k, q = projPos(e, u), x = q.x, y = q.y;
     var q2x = lerp(e.x, e.x2, clamp(u + 0.04, 0, 1)), q2y = lerp(e.y, e.y2, clamp(u + 0.04, 0, 1)) - Math.sin(clamp(u + 0.04, 0, 1) * Math.PI) * e.a;
     var ang = Math.atan2(q2y - y, q2x - x);
+    if (!FOC.anim && !DBG.slowProj) { drawProjFast(L, e, x, y, ang); setT(L); return; }
     if (kd.trail && high) {
       var cv = F.img(kd.trail), tl = kd.tl, cs = Math.cos(ang), sn = Math.sin(ang), th = kd.size * 0.32;
       ctx.globalCompositeOperation = 'lighter';
@@ -2109,7 +2434,7 @@
   function drawVortex(L, e, u) {
     var Sp = SPR();
     ctx.globalCompositeOperation = 'lighter';
-    dImgR(L, S.swirlR5[e.v] || S.swirlB, e.x, e.y, 150 * (1 - u * 0.6), now * 9, 0.95);
+    dImgQ(L, S.swirlR5[e.v] || S.swirlB, e.x, e.y, 150 * (1 - u * 0.6), now * 9, 0.95, 4, 160);
     setT(L);
     ctx.globalCompositeOperation = 'source-over';
     if (Sp && e.u) {
@@ -2151,7 +2476,7 @@
           ctx.setTransform(cs * tl / cv.width * L.k, sn * tl / cv.width * L.k, -sn * th / cv.height * L.k, cs * th / cv.height * L.k, L.dx + mx * L.k, L.dy + my * L.k);
           ctx.globalAlpha = 0.95 * ma; ctx.drawImage(cv, -cv.width, -cv.height / 2);
           ctx.globalCompositeOperation = 'source-over';
-          dImgR(L, S.fireball, mx, my, 90, ang, ma);
+          dImgQ(L, S.fireball, mx, my, 90, ang, ma);
           setT(L);
           break;
         }
@@ -2169,7 +2494,7 @@
         case E_BOSSIN: {
           var bx = e.x, by = e.y;
           ctx.globalCompositeOperation = 'lighter';
-          dImgR(L, S.swirlR, bx, by, 160 * (1 - u * 0.4), -now * 5, (1 - u) * 0.95);
+          dImgQ(L, S.swirlR, bx, by, 160 * (1 - u * 0.4), -now * 5, (1 - u) * 0.95, 4, 160);
           setT(L);
           dImg(S.glowR, bx, by, 260 * (0.6 + 0.4 * Math.sin(u * 10)), (1 - u) * 0.8);
           ctx.globalCompositeOperation = 'source-over';
@@ -2178,7 +2503,7 @@
         case E_BH: {
           var grow = u < 0.15 ? easeOut(u / 0.15) : (u > 0.82 ? 1 - (u - 0.82) / 0.18 : 1);
           ctx.globalCompositeOperation = 'lighter';
-          dImgR(L, S.swirlP, e.x, e.y, e.r * 0.9 * grow, -now * 11, 0.7);
+          dImgQ(L, S.swirlP, e.x, e.y, e.r * 0.9 * grow, -now * 11, 0.7, 4, 160);
           setT(L);
           dImg(S.ringV, e.x, e.y, e.r * 2.3 * grow * (0.95 + 0.05 * Math.sin(now * 30)), 0.75);
           ctx.globalCompositeOperation = 'source-over';
@@ -2191,7 +2516,7 @@
           break;
         }
         case E_SMITE: {
-          var su = u < 0.12 ? u / 0.12 : 1 - (u - 0.12) / 0.88, pcv = F.img(S.pillarHoly), pw = e.r * 1.1 * (0.6 + 0.4 * su), ph = 520;
+          var su = (u < 0.12 ? u / 0.12 : 1 - (u - 0.12) / 0.88) * 0.8 * (e.v > 0 ? e.v : 1), pcv = F.img(S.pillarHoly), pw = e.r * 0.95 * (0.6 + 0.5 * su), ph = 400;
           ctx.globalCompositeOperation = 'lighter';
           ctx.setTransform(pw / pcv.width * L.k, 0, 0, ph / pcv.height * L.k, L.dx + e.x * L.k, L.dy + e.y * L.k);
           ctx.globalAlpha = su; ctx.drawImage(pcv, -pcv.width / 2, -pcv.height);
@@ -2204,8 +2529,8 @@
         case E_SLASH: {
           var sl = 1 - u;
           ctx.globalCompositeOperation = 'lighter';
-          dImgR(L, S.crescent, e.x, e.y - 10, 70 * (0.6 + u * 0.6), e.a, sl);
-          dImgR(L, S.crescentW, e.x, e.y - 10, 60 * (0.6 + u * 0.6), e.a + Math.PI * 0.9, sl * 0.9);
+          dImgQ(L, S.crescent, e.x, e.y - 10, 70 * (0.6 + u * 0.6), e.a, sl);
+          dImgQ(L, S.crescentW, e.x, e.y - 10, 60 * (0.6 + u * 0.6), e.a + Math.PI * 0.9, sl * 0.9);
           setT(L);
           ctx.globalCompositeOperation = 'source-over';
           break;
@@ -2266,7 +2591,7 @@
         var rr = (1 - ((g + i / 3) % 1)) * 260 + 30;
         dImg(S.ringMy[i], e.x, e.y, rr, 0.8 * g);
       }
-      dImgR(L, S.swirlPk, e.x, e.y, 120 + g * 60, now * 8, g);
+      dImgQ(L, S.swirlPk, e.x, e.y, 120 + g * 60, now * 8, g, 4, 160);
       setT(L);
     } else {
       var a = clamp(1 - (t - T) / (e.dur - T), 0, 1);
@@ -2278,7 +2603,7 @@
   }
   function drawDice(L, e, u) {
     var F = X(), t = now - e.t0, sc = e.r || 1;
-    if (e.ref && !e.ref.dead && e.mine) { e.x = e.ref.px + (e.ref.x - e.ref.px) * curAlpha; e.y = e.ref.py + (e.ref.y - e.ref.py) * curAlpha - (e.ref.size || 40) * 2; }
+    if (e.ref && !e.ref.dead && e.mine) { var rq = refPos(e.p, e.ref); e.x = rq.x; e.y = rq.y - (e.ref.size || 40) * 2; }
     var roll = t < 0.38, face = roll ? 1 + (((now * 22) | 0) % 6) : e.v;
     var hop = roll ? -Math.sin(t / 0.38 * Math.PI) * 26 : 0;
     var land = roll ? 1 : (t < 0.5 ? 1 + 0.35 * Math.sin((t - 0.38) / 0.12 * Math.PI) : 1);
@@ -2289,7 +2614,7 @@
       dImg(S.glowY, e.x, y, size * 3, a);
       ctx.globalCompositeOperation = 'source-over';
     }
-    dImgR(L, (gold ? S.dieG : S.die)[face], e.x, y, size, roll ? t * 16 : Math.sin(t * 20) * 0.05 * (1 - u), a);
+    dImgQ(L, (gold ? S.dieG : S.die)[face], e.x, y, size, roll ? t * 16 : Math.sin(t * 20) * 0.05 * (1 - u), a, 4, 64, 8);
     setT(L);
     if (!roll) {
       var str = 'x' + e.v, st = e.v === 6 ? 'c' : (e.v >= 4 ? 'g' : 'w');
@@ -2304,13 +2629,22 @@
     var mons = Pl.mons, n = Math.min(1024, mons.length), k = L.k, ox = L.dx, oy = L.dy, i, m;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     var minW = 13 * dpr, bh = Math.max(2.5 * dpr, 3.6 * k), pad = Math.max(1, Math.round(dpr * 0.75));
+    // crowds: one bar per bar-sized screen cell (a column of overlapping monsters would otherwise draw a "ladder")
+    var dedupe = n > 36, cw = Math.max(minW, 22 * k), ch = Math.max(bh * 3.2, 32 * k * (n > 80 ? 1 : 0.6));   // ≈ ½–1 monster tall
+    if (dedupe) { if (BARC.size) BARC.clear(); for (i = 0; i < n; i++) BARS[i] = 1; }
+    if (dedupe) for (i = 0; i < n; i++) {
+      m = mons[i];
+      if (m.boss || m.hunt >= 0 || !(m.hp < m.mhp) || m.hp <= 0) continue;
+      var szc = 2 * (m.size || 16), key = Math.floor((ox + RX[i] * k) / cw) * 4096 + Math.floor((oy + (RY[i] - szc * 0.72 - 7) * k) / ch);
+      if (BARC.has(key)) BARS[i] = 0; else BARC.add(key);
+    }
     // pass 0: backgrounds, pass 1..3: green/yellow/red fills (fewer fillStyle switches)
     for (var pass = 0; pass < 4; pass++) {
       ctx.fillStyle = pass === 0 ? INK : (pass === 1 ? '#6dee8e' : (pass === 2 ? '#ffd84a' : '#ff5470'));
       ctx.globalAlpha = pass === 0 ? 0.78 : 1;
       for (i = 0; i < n; i++) {
         m = mons[i];
-        if (m.boss || !(m.hp < m.mhp) || m.hp <= 0) continue;
+        if (m.boss || !(m.hp < m.mhp) || m.hp <= 0 || (dedupe && !BARS[i])) continue;
         var r = m.hp / m.mhp;
         if (pass === 1 && r <= 0.5) continue;
         if (pass === 2 && (r > 0.5 || r <= 0.25)) continue;
@@ -2333,15 +2667,45 @@
         break;
       }
     }
-    // boss bars
+    // boss bars (+ the 보스 집중 lock-on reticle)
+    var fb = focusBossOf(lastGame, L.p);
     for (i = 0; i < n; i++) {
       m = mons[i];
       if (!m.boss) continue;
-      drawBossBar(L, st, m, RX[i], RY[i]);
+      if (m === fb) drawReticle(L, st, m, RX[i], RY[i]);
+      drawBossBar(L, st, m, RX[i], RY[i], m === fb);
     }
     setT(L);
   }
-  function drawBossBar(L, st, m, x, y) {
+  function drawFocusLines(L, Pl, st, b) {
+    var bq = refPos(L.p, b), bx = bq.x, by = bq.y, sz = 2 * (b.size || 44), ty = by - sz * 0.32, SX = L.g.scx, SY = L.g.scy;
+    var grow = easeOut((now - st.focusT0) / 0.35), slots = Pl.slots, any = false;
+    if (st.focusT0 < -1) grow = 1;
+    ctx.beginPath();
+    for (var s = 0; s < NS; s++) {
+      var u = slots[s].u, def = u && UNITS[u];
+      if (!def) continue;
+      var dx = bx - SX[s], dy = by - SY[s], rg = (def.range || 250) + 20;
+      if (dx * dx + dy * dy > rg * rg) continue;
+      ctx.moveTo(SX[s], SY[s] - 6); ctx.lineTo(SX[s] + (bx - SX[s]) * grow, SY[s] - 6 + (ty - SY[s] + 6) * grow);
+      any = true;
+    }
+    if (!any) return;
+    var k = L.k, pulse = 0.7 + 0.3 * Math.sin(now * 9);
+    ctx.lineCap = 'round';
+    ctx.globalAlpha = 0.3 * pulse; ctx.strokeStyle = '#ff2a3a'; ctx.lineWidth = 6 / k * dpr; ctx.stroke();
+    ctx.globalAlpha = 0.85; ctx.strokeStyle = '#ffe0e4'; ctx.lineWidth = 1.6 / k * dpr;
+    ctx.setLineDash(FDASH); ctx.lineDashOffset = -now * 90; ctx.stroke(); ctx.setLineDash(NODASH);
+    ctx.globalAlpha = 1;
+  }
+  var FDASH = [9, 11];
+  function drawReticle(L, st, m, x, y) {
+    var sz = 2 * (m.size || 44), cy = y - sz * 0.22, age = now - st.focusT0, lock = st.focusT0 < -1 ? 1 : easeOut(age / 0.4);
+    var sc = (1 + (1 - lock) * 1.6) * (1 + 0.06 * Math.sin(now * 8)), rot = now * 0.8 + (1 - lock) * 3;
+    dImgQ(L, S.reticle, x, cy, sz * 1.5 * sc, rot, 0.25 + 0.75 * lock, 4, 128);
+    ctx.globalAlpha = 1;
+  }
+  function drawBossBar(L, st, m, x, y, focus) {
     var F = X(), k = L.k, sz = 2 * (m.size || 44), ratio = clamp(m.hp / Math.max(1, m.mhp), 0, 1);
     var bd = st.bossDisp.get(m.id);
     if (bd === undefined) bd = ratio;
@@ -2350,9 +2714,18 @@
     var bw = Math.max(110 * dpr, 150 * k), bh = Math.max(9 * dpr, 12 * k);
     var top = y - sz * 0.22 - sz * 0.5 - 18;
     var Y = oyOf(L) + top * k - bh;
-    if (top < VY0 + 30) Y = oyOf(L) + (y + sz * 0.32 + 10) * k;
-    var xmin = L.dx + (VX0 + 10) * k, xmax = L.dx + (VX1 - 10) * k - bw;
+    if (top < L.g.vy0 + 30) Y = oyOf(L) + (y + sz * 0.32 + 10) * k;
+    // keep the bar on screen (inside this field's clip), not inside the island: a boss on the edge path then keeps
+    // its bar above itself instead of over the slot grid
+    var cx0 = L.clip ? L.clip[0] : 0, cx1 = L.clip ? L.clip[0] + L.clip[2] : DW;
+    var xmin = cx0 + 4 * dpr, xmax = cx1 - 4 * dpr - bw;
     var X0 = Math.round(clamp(L.dx + x * k - bw / 2, xmin, Math.max(xmin, xmax))), Y0 = Math.round(Y), pad = Math.max(2, Math.round(2 * dpr));
+    var blink = focus && Math.sin(rt * 16) > 0;
+    if (focus) {                                       // 보스 집중: pulsing red halo behind the bar
+      ctx.globalAlpha = 0.35 + 0.3 * Math.sin(rt * 8); ctx.fillStyle = '#ff2a3a';
+      F.rrect(ctx, X0 - pad * 4, Y0 - pad * 4, bw + pad * 8, bh + pad * 8, bh); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
     ctx.fillStyle = INK; F.rrect(ctx, X0 - pad * 1.5, Y0 - pad * 1.5, bw + pad * 3, bh + pad * 3, bh * 0.6); ctx.fill();
     ctx.fillStyle = '#3a1f52'; ctx.fillRect(X0, Y0, bw, bh);
     ctx.fillStyle = '#fff3c0'; ctx.fillRect(X0, Y0, bw * bd, bh);
@@ -2363,12 +2736,17 @@
       var shr = clamp(m.sh / Math.max(1, m.mhp), 0, 1);
       ctx.fillStyle = 'rgba(110,220,255,0.85)'; ctx.fillRect(X0, Y0 + bh * 0.55, bw * shr, bh * 0.45);
     }
-    ctx.strokeStyle = '#ffcf4a'; ctx.lineWidth = Math.max(1.5, 1.6 * dpr);
+    ctx.strokeStyle = blink ? '#ffffff' : (focus ? '#ff4d5e' : '#ffcf4a'); ctx.lineWidth = Math.max(1.5, (focus ? 2.2 : 1.6) * dpr);
     F.rrect(ctx, X0 - pad * 0.5, Y0 - pad * 0.5, bw + pad, bh + pad, bh * 0.45); ctx.stroke();
     var def = MONS[m.t], name = def ? def.name : m.t;
     var tc = F.textSprite(name, { font: 'bhs', px: Math.round(Math.max(12 * dpr, 15 * k)), grad: ['#ffffff', '#ffd0d8'], stroke: INK, sw: 0.22 });
     if (tc) ctx.drawImage(tc, Math.round(X0 - pad), Math.round(Y0 - tc.height * 0.82));
-    F.drawGlyphs(ctx, Math.ceil(ratio * 100) + '%', X0 + bw + pad, Y0 - tc.height * 0.3, 'w', Math.max(11 * dpr, 13 * k), 1, 1);
+    if (focus && tc) {                                 // "집중!" tag after the name
+      var fc = F.textSprite('집중!', { font: 'bhs', px: Math.round(Math.max(11 * dpr, 13 * k)), grad: ['#fff2a8', '#ff4d5e'], stroke: INK, sw: 0.24 });
+      if (fc) { ctx.globalAlpha = blink ? 1 : 0.8; ctx.drawImage(fc, Math.round(X0 - pad + tc.width + 3 * dpr), Math.round(Y0 - tc.height * 0.82 + (tc.height - fc.height) / 2)); ctx.globalAlpha = 1; }
+    }
+    // HP % inside the bar's right end (keeps the line above free for the name, whatever its length)
+    F.drawGlyphs(ctx, Math.ceil(ratio * 100) + '%', X0 + bw - pad, Y0 + bh * 0.5, 'w', bh * 1.12, 1, 1);
   }
   function oyOf(L) { return L.dy; }
 
@@ -2418,6 +2796,7 @@
       var g = EFX[i]; if (g.type !== E_GIFT) continue;
       drawGift(g, (now - g.t0) / g.dur);
     }
+    F.setCull(0, 0, DW, DH);
     F.drawParticles(ctx, -1, dpr, 0, 0, 0);
     F.drawParticles(ctx, -1, dpr, 0, 0, 1);
     // drag ghost
@@ -2531,7 +2910,7 @@
     var tc = F.textSprite(txt, { font: 'bhs', px: Math.round(19 * dpr), fill: '#2a1240' });
     if (!tc) return;
     var bw = tc.width + 22 * dpr, bh = tc.height + 10 * dpr;
-    var ax = (L.plate ? L.plate.x + L.plate.w * 0.36 : L.x + FW * L.s * 0.3) * dpr, ay = (L.plate ? L.plate.y + L.plate.h + 4 : L.y + 6) * dpr;
+    var ax = (L.plate ? L.plate.x + L.plate.w * 0.36 : L.x + L.g.uw * L.s * 0.3) * dpr, ay = (L.plate ? L.plate.y + L.plate.h + 4 : L.y + 6) * dpr;
     var cx = ax, cy = ay + bh / 2 + 6 * dpr + Math.sin(rt * 3) * 2 * dpr;
     ctx.setTransform(pop, 0, 0, pop, cx, cy);
     ctx.globalAlpha = a;
@@ -2576,7 +2955,7 @@
   var lastDt = 0.016, crowd = 0;
   var SPF = [1, 1, 1.45, 1.8];               // VFX clock vs game speed: 2x/3x feel faster without turning into a blur
   function frame(game, alpha, dtReal) {
-    if (!inited || !ctx) return;
+    if (!inited || !ctx || DBG.noFrame) return;
     var t0 = typeof performance !== 'undefined' ? performance.now() : 0;
     try { frameInner(game, alpha, dtReal); } catch (e) { report(e, 'Render.frame'); try { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; } catch (e2) { /* ignore */ } }
     if (t0) lastFrameMs = performance.now() - t0;
@@ -2587,7 +2966,8 @@
     if (!spritesReady) { initSprites(); if (spritesReady) { buildStatic(); needLayout = true; seedSky(); if (DW) buildSky(); } }
     var s2 = UB.Render.settings || settings;
     settings = s2;
-    var q = s2.quality === 'low' ? 'low' : 'high';
+    adaptQuality(+dtReal || 0);
+    var q = s2.quality === 'low' || (AQ.auto && s2.autoQuality !== false) ? 'low' : 'high';
     if ((q === 'high') !== high) { high = q === 'high'; F.setQuality(q); F.setFloaterCap(high ? 90 : 46, high ? 40 : 24); }
     var dt = clamp(+dtReal || 0, 0, 0.1);
     lastDt = dt; rt += dt; frameNo++;
@@ -2641,12 +3021,34 @@
         if (P2) drawField(L2, P2, game);
       }
     }
-    drawScreen(game);
+    if (!DBG.noScreen) drawScreen(game);
     pmark('screen');
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   }
+  // ── adaptive quality: when real frames stay slow (EMA of the rAF interval > 20.5 ms for 1.2 s) the 'low' paths
+  //    switch on automatically; they switch back once frames are fast again *and* the scene has calmed down to < 60 %
+  //    of the load that triggered the drop (hysteresis + growing back-off, so it never flip-flops) ──
+  var AQ = { ema: 16.7, slow: 0, auto: false, loadAt: 0, calm: 0, back: 4, drops: 0 };
+  function sceneLoad() {
+    var n = 0, G = lastGame;
+    if (G && G.players) for (var i = 0; i < G.players.length; i++) n += G.players[i].mons.length;
+    return n + X().stats().particles * 0.2 + projCount * 0.5 + EFX.length * 0.3;
+  }
+  function adaptQuality(dt) {
+    if (!(dt > 0.002) || dt >= 0.099 || !lastGame) return;      // ignore synthetic/zero dt, hitches, tab switches
+    var ms = dt * 1000;
+    AQ.ema += (ms - AQ.ema) * 0.08;
+    if (!AQ.auto) {
+      if (AQ.ema > 20.5) AQ.slow += dt; else AQ.slow = Math.max(0, AQ.slow - dt * 2);
+      if (AQ.slow > 1.2) { AQ.auto = true; AQ.slow = 0; AQ.calm = 0; AQ.loadAt = sceneLoad(); AQ.drops++; }
+    } else {
+      if (AQ.ema < 15.5 && sceneLoad() < AQ.loadAt * 0.6) AQ.calm += dt; else AQ.calm = Math.max(0, AQ.calm - dt);
+      if (AQ.calm > AQ.back) { AQ.auto = false; AQ.calm = 0; AQ.ema = 16.7; AQ.back = Math.min(30, AQ.back * 1.6); }
+    }
+  }
   function resetAll() {
+    AQ.auto = false; AQ.slow = 0; AQ.calm = 0; AQ.ema = 16.7;
     PS[0].reset(); PS[1].reset();
     for (var i = 0; i < EFX.length; i++) { EFX[i].ref = null; EFX[i].pts = null; EFX[i].k = null; EPOOL.push(EFX[i]); }
     EFX.length = 0; projCount = 0; LQ.length = 0;
@@ -2683,7 +3085,7 @@
     if (canvas.width !== DW) canvas.width = DW;
     if (canvas.height !== DH) canvas.height = DH;
     if (canvas.style) { canvas.style.width = cssW + 'px'; canvas.style.height = cssH + 'px'; }
-    if (spritesReady) { buildSky(); island = null; islandCache.length = 0; }
+    if (spritesReady) { buildSky(); islandCache.length = 0; }
     needLayout = true;
     layout(nFieldsLaid > 0 ? nFieldsLaid : fieldCount(lastGame));
   }
@@ -2697,36 +3099,39 @@
     if (needLayout && cssW) layout(fieldCount(lastGame));
     var order = FIELDS.slice().sort(function (a, b) { return (b.mine ? 1 : 0) - (a.mine ? 1 : 0); });
     for (var i = 0; i < order.length; i++) {
-      var L = order[i], fx = (sx - L.x) / L.s, fy = (sy - L.y) / L.s;
+      var L = order[i], G = L.g, fu = (sx - L.x) / L.s, fv = (sy - L.y) / L.s;
+      var fx = G.rot ? fv : fu, fy = G.rot ? FH - fu : fv;            // upright → sim
       var Pl = lastGame && lastGame.players && lastGame.players[L.p];
       if (Pl && Pl.box) {
-        var dx = fx - Pl.box.x, dy = fy - (Pl.box.y - 18), rr = Math.max(38, 24 / L.s);
+        var bu = UX(L.p, Pl.box.x, Pl.box.y), bv = UY(L.p, Pl.box.x, Pl.box.y) - 18;   // the box hovers 18 above its spot
+        var dx = fu - bu, dy = fv - bv, rr = Math.max(38, 24 / L.s);
         if (dx * dx + dy * dy <= rr * rr) return { p: L.p, box: true };
       }
       if (fx >= GX && fx < GX + COLS * CELL && fy >= GY && fy < GY + ROWS * CELL) {
         var col = Math.floor((fx - GX) / CELL), row = Math.floor((fy - GY) / CELL);
         return { p: L.p, slot: row * COLS + col };
       }
-      if (fx >= VX0 && fx <= VX1 && fy >= VY0 && fy <= FH + PAD) return { p: L.p, field: true };
+      if (fu >= G.vx0 && fu <= G.vx1 && fv >= G.vy0 && fv <= G.uh + PAD) return { p: L.p, field: true };
     }
     return null;
   }
   function slotRect(p, s) {
     var L = FBP[p]; if (!L || !(s >= 0 && s < NS)) return null;
-    return { x: L.x + (GX + CELL * (s % COLS)) * L.s, y: L.y + (GY + CELL * Math.floor(s / COLS)) * L.s, w: CELL * L.s, h: CELL * L.s };
+    return { x: L.x + L.g.tlx[s] * L.s, y: L.y + L.g.tly[s] * L.s, w: CELL * L.s, h: CELL * L.s };
   }
+  /** the 760×460 play area on screen (CSS px); `rot` = drawn upright (portrait solo), then w/h are swapped */
   function fieldRect(p) {
     var L = FBP[p]; if (!L) return null;
-    return { x: L.x, y: L.y, w: FW * L.s, h: FH * L.s, scale: L.s };
+    return { x: L.x, y: L.y, w: L.g.uw * L.s, h: L.g.uh * L.s, scale: L.s, rot: !!L.g.rot };
   }
   function fieldToScreen(p, x, y) {
     var L = FBP[p]; if (!L) return null;
-    return { x: L.x + x * L.s, y: L.y + y * L.s };
+    return { x: L.x + UX(p, x, y) * L.s, y: L.y + UY(p, x, y) * L.s };
   }
   function screenToField(sx, sy) {
     for (var i = 0; i < FIELDS.length; i++) {
-      var L = FIELDS[i], fx = (sx - L.x) / L.s, fy = (sy - L.y) / L.s;
-      if (fx >= VX0 && fx <= VX1 && fy >= VY0 && fy <= VY1) return { p: L.p, x: fx, y: fy };
+      var L = FIELDS[i], G = L.g, fu = (sx - L.x) / L.s, fv = (sy - L.y) / L.s;
+      if (fu >= G.vx0 && fu <= G.vx1 && fv >= G.vy0 && fv <= G.vy1) return { p: L.p, x: G.rot ? fv : fu, y: G.rot ? FH - fu : fv };
     }
     return null;
   }
@@ -2740,11 +3145,13 @@
     var f = X() ? X().stats() : {};
     return { ms: Math.round(lastFrameMs * 100) / 100, effects: EFX.length, projectiles: projCount, deferred: dqN, particles: f.particles || 0,
       floaters: f.floaters || 0, fields: FIELDS.length, layout: layoutMode, dpr: dpr, quality: high ? 'high' : 'low',
+      auto: AQ.auto, frameEma: Math.round(AQ.ema * 10) / 10, autoDrops: AQ.drops,
+      focus: FIELDS.filter(function (L) { return !!focusBossOf(lastGame, L.p); }).length, rot: FIELDS.some(function (L) { return !!L.g.rot; }),
       sprites: SPR() && SPR().stats ? SPR().stats() : null };
   }
   function layoutInfo() {
     return { mode: layoutMode, cssW: cssW, cssH: cssH, dpr: dpr, reserved: { top: reserved.top, bottom: reserved.bottom },
-      fields: FIELDS.map(function (L) { return { p: L.p, mine: L.mine, x: L.x, y: L.y, w: FW * L.s, h: FH * L.s, scale: L.s, plate: L.plate }; }) };
+      fields: FIELDS.map(function (L) { return { p: L.p, mine: L.mine, x: L.x, y: L.y, w: L.g.uw * L.s, h: L.g.uh * L.s, scale: L.s, plate: L.plate, rot: !!L.g.rot }; }) };
   }
 
   UB.Render = {
@@ -2760,7 +3167,7 @@
       if ('takeover' in o) netInfo.takeover = !!o.takeover;
     },
     settings: settings,
-    clear: resetAll, stats: stats, layout: layoutInfo, _dbg: DBG,
+    clear: resetAll, stats: stats, layout: layoutInfo, _dbg: DBG, _aq: AQ,
     _fx: function () { return EFX.map(function (e) { return { type: e.type, p: e.p, t: +(now - e.t0).toFixed(3), dur: e.dur, mine: e.mine, v: e.v }; }); },
     /** dev: profile(true) starts per-section timing, profile() returns {section: avg ms}, profile(false) stops */
     profile: function (on) {

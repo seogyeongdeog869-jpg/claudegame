@@ -22,6 +22,8 @@
   // ── Tuning constants ─────────────────────────────────────────
   var MAX_VOICES = 30;        // global SFX voice limit (low priority voices get stolen/dropped beyond this)
   var HARD_VOICES = 40;       // absolute ceiling, even for priority sounds
+  var SAME_MAX = [9, 9, 3, 2]; // concurrent instances of one priority sound (prio 2 / 3); a burst of 100 summons ≠ 100 fanfares
+  var NODE_SOFT = 1400, NODE_HARD = 2200;   // held audio nodes: above SOFT only prio-3 sounds start, above HARD nothing
   var LOOKAHEAD = 0.18;       // seconds of music scheduled ahead of ctx.currentTime
   var TIMER_MS = 25;          // scheduler wake-up period (timing itself is on AudioContext time)
   var REVEAL = 0.95;          // gamble: reel ticks before the result sting (UI reel should match)
@@ -149,6 +151,10 @@
     C.pLP = c.createBiquadFilter(); C.pLP.type = 'lowpass'; C.pLP.frequency.value = 2400; C.pLP.Q.value = 0.5;
     C.partner = g(PARTNER_GAIN); C.partner.connect(C.pLP); C.pLP.connect(C.sfx);
     C.partner._wet = g(PARTNER_GAIN); C.partner._wet.connect(C.sfx._wet);
+    // combat sub-buses: every low-priority voice (attacks, hits, kills, aoe, coins, portal blips) of either field.
+    // Big moments duck them briefly so a 신화 / 전설 / 꽝 / boss alarm cuts through a wall of combat.
+    C.combat = g(1); C.combat.connect(C.sfx); C.combat._wet = g(1); C.combat._wet.connect(C.sfx._wet);
+    C.pcombat = g(1); C.pcombat.connect(C.partner); C.pcombat._wet = g(1); C.pcombat._wet.connect(C.partner._wet);
     // music bus
     C.musicIn = g(1);
     C.mLP = c.createBiquadFilter(); C.mLP.type = 'lowpass'; C.mLP.frequency.value = 20000; C.mLP.Q.value = 0.5;
@@ -1032,6 +1038,21 @@
       noise(c, d, t, { hp: 6000, sw: 0.15, d: 0.3, v: 0.03 }));
   });
 
+  def('boss_focus', 'boss', { prio: 3, once: 1, duck: [0.45, 1.5] }, function (c, d, t) {   // 보스 집중: lock-on + impact
+    var e = mx(noise(c, d, t, { bp: { f: 420, pts: [[0.46, 3400]], q: 2.5 }, sw: 0.44, d: 0.05, v: 0.07 }),            // riser
+      tone(c, d, t, { w: 'sawtooth', uni: 2, spread: 12, f: 170, fpts: [[0.46, 880]], sw: 0.44, d: 0.05, v: 0.035, lp: 2600 })), i, T;
+    for (i = 0; i < 3; i++) {                                                                                         // targeting beeps
+      T = t + 0.1 + i * 0.12;
+      e = mx(e, tone(c, d, T, { w: 'p25', f: m2f(81 + i * 3), a: 0.002, h: 0.035, d: 0.05, v: 0.05, lp: 5200 }));
+    }
+    T = t + 0.48;                                                                                                     // impact
+    e = mx(e, DR.kick(c, d, T, 1), tone(c, d, T, { w: 'sine', f: 110, f2: 36, ft: 0.4, a: 0.0015, d: 0.65, v: 0.36 }),
+      noise(c, d, T, { lp: 650, a: 0.002, d: 0.32, v: 0.15 }), DR.crash(c, d, T, 0.55));
+    var ch = [38, 45, 50, 53];
+    for (i = 0; i < 4; i++) e = mx(e, brass(c, d, T, ch[i], 0.42, 0.05, { b: 0.75, wet: 0.35 }));
+    return mx(e, bell(c, d, T + 0.4, { f: m2f(86), ratio: 3.01, idx: 0.8, d: 0.7, v: 0.04, wet: 0.45 }));                // high ping tail
+  });
+
   // ── Myth actives ──
   def('skill_timestop', 'skill', { prio: 3, duck: [0.3, 1.6], fx: function (t) { muffleFor(900, 1.5, t + 0.62); } }, function (c, d, t) {
     var e = t, i, T = t + 0.62;
@@ -1174,9 +1195,18 @@
     upgrade_luck: 1.15, wave: 0.55, wave_boss: 0.4, boss_warn: 0.55, boss_split: 1.85, boss_regen: 0.95, boss_summon: 1.05,
     boss_enrage: 1.05, boss_dice: 1, boss_shield: 1.1, skill_timestop: 0.55, skill_blackhole: 0.35, skill_dice: 0.8,
     stone: 1.6, hunt_spawn: 0.55, hunt_win: 1.3, hunt_fail: 0.65, box_spawn: 1.85, box_open: 1.5, box_trap: 1,
-    box_expire: 3.1, emote: 1.1, speed: 2.15, pause: 3.1, unpause: 2.45, warn: 0.6, end_win: 0.9, end_lose: 0.65
+    box_expire: 3.1, emote: 1.1, speed: 2.15, pause: 3.1, unpause: 2.45, warn: 0.6, end_win: 0.9, end_lose: 0.65,
+    boss_focus: 0.45
   };
   (function () { for (var k in GAIN) if (LIB[k]) LIB[k].gain = GAIN[k]; })();
+  // Combat duck per big moment: [depth 0..1, hold s] applied to the combat sub-buses (own moments only).
+  var CDUCK = {
+    summon_3: [0.7, 1.1], summon_4: [0.75, 2.2], myth: [0.8, 2.8], lucky_double: [0.45, 0.8],
+    gamble_win_legend: [0.65, 1.3], gamble_win_myth: [0.75, 2.2], gamble_fail: [0.68, 2.1],
+    boss_warn: [0.62, 2.3], spawn_boss: [0.6, 1.5], kill_boss: [0.6, 1.4], boss_focus: [0.7, 1.2], wave_boss: [0.45, 0.9],
+    skill_timestop: [0.4, 1.4], hunt_win: [0.3, 0.8]
+  };
+  (function () { for (var k in CDUCK) if (LIB[k]) LIB[k].cduck = CDUCK[k]; })();
 
   // ══════════════════════════════════════════════════════════════
   //  Music — lookahead step sequencer (16th-note grid on AudioContext time)
@@ -1588,10 +1618,11 @@
   var vol = { master: 0.9, music: 0.7, sfx: 0.9 }, muted = false, paused = false;
   var live = [], liveNodes = 0, musicLive = [], musicNodes = 0;
   var lastFam = {}, lastName = {}, rates = {}, marks = {};
-  var stats = { played: 0, dropped: 0, stolen: 0, delayed: 0, deduped: 0, peakVoices: 0, peakNodes: 0 };
+  var stats = { played: 0, dropped: 0, stolen: 0, delayed: 0, deduped: 0, peakVoices: 0, peakNodes: 0, partner: 0 };
   var tracks = [], curMusic = null, wantMusic = null, gameCycle = 0;
   var intensity = 0, appliedI = -1, appliedT = -9, manualInt = false, mons = [0, 0], bossWave = false;
-  var duckSt = { lvl: 1, until: 0 }, EMIT = null;
+  var duckSt = { lvl: 1, until: 0 }, duckC = { lvl: 1, until: 0 }, EMIT = null, OFFLINE = false, NO_CDUCK = false;
+  var exactMine = null;                // main's exact monster count of my field (setField), else event counting
 
   function now() { return ctx ? ctx.currentTime : 0; }
   function curve(x) { x = clamp(+x || 0, 0, 1); return x * x; }
@@ -1612,6 +1643,7 @@
   function activeCount(t) { var n = 0, i; for (i = 0; i < live.length; i++) if (live[i].end > t) n++; return n; }
   function activeNodes(list, t) { var n = 0, i; for (i = 0; i < list.length; i++) if (list[i].end > t) n += list[i].n; return n; }
   function famCount(fk, t) { var n = 0, i; for (i = 0; i < live.length; i++) if (live[i].fam === fk && live[i].end > t && live[i].prio >= 0) n++; return n; }
+  function nameCount(nk, t) { var n = 0, i; for (i = 0; i < live.length; i++) if (live[i].nk === nk && live[i].end > t + 0.05 && live[i].prio >= 0) n++; return n; }
   function victim(prio, t) {
     var best = null, i, v, lim = prio >= 2 ? 1 : prio - 1;
     for (i = 0; i < live.length; i++) {
@@ -1640,7 +1672,7 @@
 
   function voice(name, E, delay, partner, prioOv, vm, pan, pm) {
     var S = LIB[name];
-    if (!S || !ctx || !CH || muted || ctx.state !== 'running') return false;
+    if (!S || !ctx || !CH || muted || (ctx.state !== 'running' && !OFFLINE)) return false;
     var n0 = ctx.currentTime, t = n0 + 0.006 + (delay || 0), prio = prioOv === undefined ? S.prio : prioOv;
     var fk = partner ? S.fam + '@' : S.fam, nk = partner ? name + '@' : name, lf, ln;
     if (prio < 2) {
@@ -1653,6 +1685,11 @@
         if (S.once && Math.abs(t - ln) < S.once) { stats.deduped++; return false; }
         if (t - ln < 0.04 && t - ln > -0.5) { t = ln + 0.05; stats.delayed++; }
       }
+      if (nameCount(nk, n0) >= SAME_MAX[prio > 3 ? 3 : prio]) { stats.deduped++; return false; }
+    }
+    if (liveNodes > NODE_SOFT) {                         // node budget (bursts of heavy sounds would stall the audio thread)
+      reap(n0);
+      if (liveNodes > NODE_HARD || (liveNodes > NODE_SOFT && prio < 3)) { stats.dropped++; return false; }
     }
     var act = activeCount(n0), cap = lowPower ? 18 : MAX_VOICES;
     if (act >= cap) {
@@ -1661,7 +1698,7 @@
       if (vic) steal(vic, n0);
       else if (prio < 2 || act >= HARD_VOICES) { stats.dropped++; return false; }
     }
-    var out = partner ? CH.partner : CH.sfx, vg = ctx.createGain(), vw = ctx.createGain(), pnode = null, gv = vm === undefined ? 1 : vm;
+    var out = prio < 2 ? (partner ? CH.pcombat : CH.combat) : (partner ? CH.partner : CH.sfx), vg = ctx.createGain(), vw = ctx.createGain(), pnode = null, gv = vm === undefined ? 1 : vm;
     gv *= S.gain;
     vg.gain.value = gv; vw.gain.value = gv;
     if (pan && ctx.createStereoPanner) { pnode = ctx.createStereoPanner(); pnode.pan.value = clamp(pan, -1, 1); vg.connect(pnode); pnode.connect(out); }
@@ -1672,28 +1709,37 @@
     try { end = S.fn(ctx, vg, t, E || EMPTY); } catch (err) { end = t; UB.reportError(err, 'audio.sfx:' + name); }
     var n = VC.n; VC = null; PM = 1;
     if (!(end > t)) end = t + 0.05;
-    live.push({ name: name, fam: fk, prio: prio, t: t, end: end, g: vg, w: vw, pn: pnode, n: n });
-    liveNodes += n; lastFam[fk] = t; lastName[nk] = t; stats.played++;
+    live.push({ name: name, nk: nk, fam: fk, prio: prio, t: t, end: end, g: vg, w: vw, pn: pnode, n: n });
+    liveNodes += n; lastFam[fk] = t; lastName[nk] = t; stats.played++; if (partner) stats.partner++;
     if (act + 1 > stats.peakVoices) stats.peakVoices = act + 1;
     if (S.duck && !partner) duck(S.duck[0], S.duck[1], t);
+    if (S.cduck && !partner && !NO_CDUCK) duckCombat(S.cduck[0], S.cduck[1], t);
     if (S.fx && !partner) { try { S.fx(t, end); } catch (err2) { UB.reportError(err2, 'audio.fx:' + name); } }
     return true;
   }
 
-  function duck(amount, hold, t) {
-    if (!CH) return;
-    var p = CH.duck.gain, n = ctx.currentTime, lvl = 1 - amount, end = t + hold;
-    if (duckSt.until > t) { // overlapping ducks merge
-      var cur = duckSt.lvl;
-      lvl = Math.min(lvl, cur); end = Math.max(end, duckSt.until);
-      p.cancelScheduledValues(n); p.setValueAtTime(p.value, n);
-      p.setTargetAtTime(cur, n, 0.035);
-      if (lvl < cur) p.setTargetAtTime(lvl, Math.max(n, t - 0.02), 0.035);
-    } else {
-      p.setTargetAtTime(lvl, Math.max(n, t - 0.02), 0.035);
+  // Gain ducking on a set of params with merge semantics: overlapping ducks keep the deepest level and the latest end.
+  function duckOn(ps, st, amount, hold, t, att, rel) {
+    var n = ctx.currentTime, lvl = 1 - amount, end = t + hold, cur = st.lvl, merge = st.until > t, i, p;
+    if (merge) { lvl = Math.min(lvl, cur); end = Math.max(end, st.until); }
+    for (i = 0; i < ps.length; i++) {
+      p = ps[i];
+      if (merge) {
+        p.cancelScheduledValues(n); p.setValueAtTime(p.value, n);
+        p.setTargetAtTime(cur, n, att);
+        if (lvl < cur) p.setTargetAtTime(lvl, Math.max(n, t - 0.02), att);
+      } else p.setTargetAtTime(lvl, Math.max(n, t - 0.02), att);
+      p.setTargetAtTime(1, end, rel);
     }
-    p.setTargetAtTime(1, end, 0.35);
-    duckSt.lvl = lvl; duckSt.until = end;
+    st.lvl = lvl; st.until = end;
+  }
+  function duck(amount, hold, t) {                     // music under big moments
+    if (!CH) return;
+    duckOn([CH.duck.gain], duckSt, amount, hold, t, 0.035, 0.35);
+  }
+  function duckCombat(amount, hold, t) {               // combat noise of both fields under my big moments
+    if (!CH || !CH.combat) return;
+    duckOn([CH.combat.gain, CH.combat._wet.gain, CH.pcombat.gain, CH.pcombat._wet.gain], duckC, amount, hold, t, 0.02, 0.28);
   }
   function muffleFor(fq, hold, t) {
     if (paused || !CH || !ctx) return;
@@ -1775,6 +1821,7 @@
       case 'upgrade': return fire(ev.k === 'luck' ? 'upgrade_luck' : 'upgrade', ev, 0, partner);
       case 'wave': return fire(ev.boss ? 'wave_boss' : 'wave', ev, 0, false);
       case 'bossWarn': return fire('boss_warn', ev, 0, false);
+      case 'bossFocus': return fire('boss_focus', ev, 0, false);
       case 'ready': return fire(ev.n > 0 ? 'countdown' : 'go', ev, 0, false);
       case 'skill':
         n = 'skill_' + ev.k;
@@ -1799,7 +1846,7 @@
       case 'speed': return fire('speed', ev, 0, false);
       case 'pause': return fire(ev.v ? 'pause' : 'unpause', ev, 0, false);
       case 'warn': return fire('warn', ev, 0, partner, partner ? 2 : undefined, partner ? 1.6 : 1, 0);
-      case 'end': return fire(ev.win ? 'end_win' : 'end_lose', ev, 0, false);
+      case 'end': return ev.reason === 'quit' ? false : fire(ev.win ? 'end_win' : 'end_lose', ev, 0, false);   // 나가기: no stinger
       case 'err': return partner ? false : fire('error', ev, 0, false);
     }
     return false;
@@ -1810,20 +1857,28 @@
     var api = UB.Audio, w = wantMusic;
     switch (ev.t) {
       case 'ready':
-        if (ev.n >= 3) { mons[0] = mons[1] = 0; bossWave = false; }
+        if (ev.n >= 3) { mons[0] = mons[1] = 0; bossWave = false; exactMine = null; if (paused) setPaused(false); }
         if (api.autoMusic && w !== 'game' && w !== 'boss') music('game');
         break;
       case 'wave':
         bossWave = !!ev.boss;
         if (api.autoMusic) { if (ev.boss) music('boss'); else if (w !== 'game') music('game'); }
         break;
-      case 'end': if (api.autoMusic) music(ev.win ? 'victory' : 'defeat'); break;
+      case 'end':
+        if (paused) setPaused(false);
+        if (api.autoMusic && ev.reason !== 'quit') music(ev.win ? 'victory' : 'defeat');   // 나가기 → the menu takes over
+        break;
       case 'spawn': if (ev.p === 0 || ev.p === 1) mons[ev.p]++; break;
       case 'kill': if (ev.p === 0 || ev.p === 1) mons[ev.p] = Math.max(0, mons[ev.p] - 1); break;
       case 'hunt': if (ev.st === 'fail' && (ev.p === 0 || ev.p === 1)) mons[ev.p] = Math.max(0, mons[ev.p] - 1); break;
       case 'pause': setPaused(!!ev.v); break;
     }
-    if (!manualInt) applyIntensity(clamp((Math.max(mons[0], mons[1]) - 25) / 60, 0, 1) * 0.85 + (bossWave ? 0.25 : 0));
+    if (!manualInt) autoIntensity(me);
+  }
+  // Danger layers follow MY field (exact count from main when available, else spawn/kill counting) + boss waves.
+  function autoIntensity(me) {
+    var n = exactMine !== null ? exactMine : mons[me === 1 ? 1 : 0];
+    applyIntensity(clamp((n - 25) / 60, 0, 1) * 0.85 + (bossWave ? 0.25 : 0));
   }
 
   function applyIntensity(x) {
@@ -1847,6 +1902,7 @@
   function music(name) {
     if (name !== null && name !== undefined && !SONGS[name]) name = null;
     wantMusic = name || null;
+    if (paused && (wantMusic === 'menu' || !wantMusic)) setPaused(false);   // leaving a paused game: no muffled menu
     if (!ctx || !CH) return;
     if (wantMusic === curMusic) return;
     var n = ctx.currentTime, from = curMusic, to = wantMusic, f = fades(from, to), i;
@@ -1952,7 +2008,8 @@
       nodes: activeNodes(live, n) + activeNodes(musicLive, n), tracks: tracks.length, music: curMusic, intensity: intensity, muted: muted,
       quality: quality, lowPower: lowPower, clockRatio: drift.ratio,
       played: stats.played, dropped: stats.dropped, stolen: stats.stolen, delayed: stats.delayed, deduped: stats.deduped,
-      peakVoices: stats.peakVoices, peakNodes: stats.peakNodes
+      peakVoices: stats.peakVoices, peakNodes: stats.peakNodes, partnerPlayed: stats.partner, combatDuck: CH && CH.combat ? +CH.combat.gain.value.toFixed(3) : 1,
+      musicDuck: CH ? +CH.duck.gain.value.toFixed(3) : 1, paused: paused
     };
   }
 
@@ -2013,6 +2070,12 @@
     setMuted: function (b) { muted = !!b; applyVolumes(false); },
     isMuted: function () { return muted; },
     setIntensity: function (x) { manualInt = true; applyIntensity(x); },
+    /** Exact monster count of MY field (per frame from main): the automatic danger layers follow it. */
+    setField: function (n, me) {
+      if (typeof n !== 'number' || !isFinite(n)) { exactMine = null; return; }
+      exactMine = Math.max(0, n);
+      if (!manualInt) autoIntensity(me);
+    },
     setQuality: function (q) { // 'auto' (default, adaptive) | 'high' | 'low' — e.g. tie to UB.Render.settings.quality
       quality = q === 'low' || q === 'high' ? q : 'auto';
       lowPower = quality === 'low';
@@ -2080,6 +2143,45 @@
         var schedMs = Date.now() - st;
         return oc.startRendering().then(function (buf) {
           return { name: name, data: buf.getChannelData(0), right: buf.getChannelData(1), sampleRate: sr, seconds: secs, cycle: tr.cyc, section: tr.secName, schedMs: schedMs };
+        });
+      },
+      /** Offline render of the LIVE voice engine (routing, throttles, priorities, buses, music + combat ducking).
+       *  spec: { seconds, me (0), noCombatDuck, events: [{at, ev} | {at, name, opts?, vol?} | {at, duckOnly: name}] }
+       *  — {at, ev} goes through onEvent routing; duckOnly triggers a sound's ducks without playing it. */
+      renderMix: function (spec) {
+        spec = spec || {};
+        if (!OAC) return Promise.reject(new Error('OfflineAudioContext unavailable'));
+        var sr = spec.sampleRate || 44100, secs = spec.seconds || 4, oc = new OAC(2, Math.ceil(sr * secs), sr), chn = buildChain(oc);
+        setChainLevels(chn, 1, 1, 1, false);
+        var evs = (spec.events || []).slice().sort(function (a, b) { return a.at - b.at; }), idx = 0, CHUNK = 0.02, me = spec.me || 0;
+        var off = { ctx: oc, CH: chn, live: [], liveNodes: 0, lastFam: {}, lastName: {}, rates: {}, marks: {}, duckSt: { lvl: 1, until: 0 },
+                    duckC: { lvl: 1, until: 0 }, seed: 4321, OFFLINE: true, NO_CDUCK: !!spec.noCombatDuck, EMIT: null, muted: false };
+        function swap() { // exchange the engine globals with the offline engine's (only inside synchronous scheduling)
+          var t;
+          t = ctx; ctx = off.ctx; off.ctx = t; t = CH; CH = off.CH; off.CH = t; t = live; live = off.live; off.live = t;
+          t = liveNodes; liveNodes = off.liveNodes; off.liveNodes = t; t = lastFam; lastFam = off.lastFam; off.lastFam = t;
+          t = lastName; lastName = off.lastName; off.lastName = t; t = rates; rates = off.rates; off.rates = t; t = marks; marks = off.marks; off.marks = t;
+          t = duckSt; duckSt = off.duckSt; off.duckSt = t; t = duckC; duckC = off.duckC; off.duckC = t; t = seed; seed = off.seed; off.seed = t;
+          t = OFFLINE; OFFLINE = off.OFFLINE; off.OFFLINE = t; t = NO_CDUCK; NO_CDUCK = off.NO_CDUCK; off.NO_CDUCK = t;
+          t = EMIT; EMIT = off.EMIT; off.EMIT = t; t = muted; muted = off.muted; off.muted = t;
+        }
+        function sched(upTo) {
+          swap();
+          try {
+            while (idx < evs.length && evs[idx].at < upTo) {
+              var e = evs[idx++], dl = Math.max(0, e.at - oc.currentTime);
+              if (e.ev) route(e.ev, me);                         // (quantised to the 20 ms scheduling chunk)
+              else if (e.duckOnly) { var S = LIB[e.duckOnly], tt = oc.currentTime + dl; if (S && S.duck) duck(S.duck[0], S.duck[1], tt); if (S && S.cduck && !NO_CDUCK) duckCombat(S.cduck[0], S.cduck[1], tt); }
+              else if (e.name) voice(e.name, e.opts || EMPTY, dl, !!e.partner, undefined, e.vol === undefined ? 1 : e.vol, e.pan || 0);
+            }
+          } finally { VC = null; PM = 1; swap(); }
+        }
+        try {
+          sched(CHUNK);
+          for (var k = CHUNK; k < secs - 0.01; k += CHUNK) (function (at) { oc.suspend(at).then(function () { sched(at + CHUNK); oc.resume(); }); })(k);
+        } catch (e) { return Promise.reject(e); }
+        return oc.startRendering().then(function (buf) {
+          return { data: buf.getChannelData(0), right: buf.getChannelData(1), sampleRate: sr, seconds: secs };
         });
       },
       analyze: analyze,

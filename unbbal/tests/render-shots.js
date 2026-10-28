@@ -49,7 +49,7 @@ const SHOTS = [
       const page = await ctx.newPage();
       page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errors.push(id + ' ' + m.type() + ': ' + m.text()); });
       page.on('pageerror', (e) => errors.push(id + ' pageerror: ' + e.message));
-      const q = `scene=${s.scene}&mode=${s.mode}&speed=${s.speed || 2}&clean=1${s.q || ''}`;
+      const q = `scene=${s.scene}&mode=${s.mode}&speed=${s.speed || 2}&clean=1&aq=0${s.q || ''}`;
       await page.goto(`http://localhost:${PORT}/dev/render-test.html?${q}`, { waitUntil: 'load' });
       await page.waitForFunction(() => window.__rtReady === true, null, { timeout: 30000 });
       await page.evaluate(() => document.fonts && document.fonts.ready);

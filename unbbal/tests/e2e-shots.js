@@ -22,11 +22,16 @@ async function bandsCheck(page, tag) {
     const hud = document.querySelector('.hud').getBoundingClientRect(), dock = document.querySelector('.dock-tray').getBoundingClientRect();
     const sum = document.querySelector('.dk-summon').getBoundingClientRect();
     const over = Array.from(document.querySelectorAll('#ui .gl .hud *, #ui .gl .dock *')).filter((e) => { const b = e.getBoundingClientRect(); return b.width && (b.right > vw + 1 || b.left < -1); }).length;
-    return { res, rr: L.reserved, hudB: Math.round(hud.bottom), dockT: Math.round(Math.min(dock.top, sum.top)), vh, vw, over,
+    const gl = document.querySelector('#ui .gl'), side = !!(gl && gl.classList.contains('dock-side'));   // landscape: dock rail on the right
+    return { res, rr: L.reserved, hudB: Math.round(hud.bottom), dockT: Math.round(Math.min(dock.top, sum.top)), dockL: Math.round(Math.min(dock.left, sum.left)), side, vh, vw, over,
       fields: L.fields.map((f) => ({ top: Math.round(f.plate ? f.plate.y : f.y), bot: Math.round(f.y + f.h), l: Math.round(f.x), r: Math.round(f.x + f.w) })) };
   });
   S.check(r.res.top === r.rr.top && r.res.bottom === r.rr.bottom, tag + ' renderer bands = UI bands', r.res);
-  S.check(Math.abs(r.res.top - r.hudB) <= 1 && Math.abs(r.vh - r.res.bottom - r.dockT) <= 1, tag + ' bands match the real HUD / dock edges', { hudBottom: r.hudB, dockTop: r.dockT });
+  if (r.side) {
+    S.check(Math.abs(r.res.top - r.hudB) <= 1 && r.fields.every((f) => f.r <= r.dockL + 1), tag + ' bands match the HUD; field clear of the side dock', { hudBottom: r.hudB, dockLeft: r.dockL, fields: r.fields });
+  } else {
+    S.check(Math.abs(r.res.top - r.hudB) <= 1 && Math.abs(r.vh - r.res.bottom - r.dockT) <= 1, tag + ' bands match the real HUD / dock edges', { hudBottom: r.hudB, dockTop: r.dockT });
+  }
   S.check(r.fields.every((f) => f.top >= r.res.top - 1 && f.bot <= r.vh - r.res.bottom + 1 && f.l >= -1 && f.r <= r.vw + 1), tag + ' fields inside the free band', r.fields);
   S.check(r.over === 0, tag + ' no HUD/dock element overflows horizontally', r.over);
 }

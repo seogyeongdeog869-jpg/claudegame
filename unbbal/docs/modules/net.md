@@ -138,6 +138,15 @@ Methods:
 - **local** — `BroadcastChannel('ubzm-<CODE>')`, code-collision probe, join/accept handshake, frames addressed by
   random ids; third parties and junk are ignored.
 
+### Link simulator (test only, `local`)
+`?lag=L&jitter=J&loss=P` in the page URL (or `UB.Net.simLink({lag, jitter, loss})`, `simLink(null)` = off; `loss` 0..1
+or a percentage) delays every frame this endpoint **sends or receives** by `L/2 + U(0, J)` ms through an in-order
+delay line — a reliable, ordered channel never reorders, so a late frame holds back the frames behind it. A "lost"
+frame (probability P) is redelivered one retransmit round later (`L + J + 60` ms) and stalls everything queued
+behind it (SCTP head-of-line blocking). With one side simulated, RTT ≈ L + J. `close()` waits for in-flight frames so
+`bye` still arrives. `Net._delayLine(fn)` is exposed for unit tests. Used by `tests/net-smooth.js` and
+`dev/net-test.html` (shows the active settings next to the version).
+
 ---
 
 ## 3. Session API (`session.js`)
@@ -155,11 +164,11 @@ Properties: `role`, `myIdx` (0/1), `state` (`handshake → lobby → game → en
 | `setReady(v)` | both | guest → host is authoritative and echoes `lobby` |
 | `setDiff(d)` | host | validated against `UB.Data.DIFF_LIST` (fallback easy/normal/hard/hell); resets guest ready |
 | `canStart()` / `start({seed?, force?}) → {seed, diff, names} \| null` | host | needs guest ready unless `force` |
-| `hostFrame(game, events, nowMs?) → bool` | host | call every frame; ≤ 20 Hz; defers while `conn.buffered` > 256 KB (events keep batching; cosmetic `atk/hit/chain/aoe/coin/stone` trimmed first past 4000 pending) |
-| `pushEvents(evs)`, `flush(game, force?)` | host | low-level parts of `hostFrame` |
+| `hostFrame(game, events, nowMs?) → bool` | host | call every frame; ≤ 20 Hz; defers while `conn.buffered` > 256 KB (events keep batching; cosmetic `atk/hit/chain/aoe/coin/stone` — also main's packed `[number…]` / `a h c o` arrays — trimmed first past 4000 pending) |
+| `pushEvents(evs)`, `flush(game, force?)` | host | low-level parts of `hostFrame`; objects, packed arrays and bare finite numbers (the app's tick markers) pass through |
 | `end(result, game?)`, `toLobby()` | host | |
 | `sendCmd(cmd) → bool` | guest | only in state `game` |
-| `alpha(nowMs?)` → 0..1 | guest | `(now − cur.at) / smoothed snapshot interval` → pass to `Render.frame` |
+| `alpha(nowMs?)` → 0..1 | guest | `(now − cur.at) / smoothed snapshot interval` (simple interpolation; main uses its own playout buffer instead) |
 | `snapAge(nowMs?)` | guest | ms since the latest snapshot |
 | `emote(e)` | both | lobby/game passthrough (in game prefer sim cmd `{c:'emote', e}`) |
 | `leave()` / `close()` | both | bye + close (`close` event with reason `local`) |
@@ -183,7 +192,8 @@ Wire messages: `hello{ver,proto,name}` → `welcome{idx:1,name,ver,proto}` | `re
 `lobby{diff,ready,names}` · `ready{v}` · `start{seed,diff,names}` · `cmd{cmd,n}` · `snap{n,s,ev}` · `end{r}` ·
 `emote{e}`. Unknown types are ignored (apps may share the conn, e.g. the harness's `nt-*` messages). Version check:
 `UB.PROTOCOL` and `UB.VERSION` must match exactly; both sides show
-"친구와 게임 버전이 달라요 (내 버전 … · 상대 …). 둘 다 새로고침해 주세요".
+"친구와 게임 버전이 달라요 (내 버전 … · 상대 …). 둘 다 새로고침해 주세요" (when only the protocol differs the
+versions are shown with it, e.g. "1.0.0 p1 · 상대 1.0.0 p2").
 
 ---
 
@@ -203,14 +213,17 @@ Wire messages: `hello{ver,proto,name}` → `welcome{idx:1,name,ver,proto}` | `re
 - `local` is for two windows of one browser; a hidden tab pauses `requestAnimationFrame`, so keep both visible.
 - Snapshot size is whatever `UB.Sim.snapshot` returns (~13 KB for 200 monsters in the harness → ~260 KB/s at 20 Hz);
   over `peer` the PeerJS json double-encoding chunks such snapshots into 2 frames (handled transparently).
+  In the real game (main's packing + adaptive rate) late 3x co-op is ≈ 84 KB/s, normal play 20–35 KB/s (main.md).
 - A backgrounded phone browser may freeze timers/sockets; the partner then sees a timeout after ~8 s.
 
 ## 6. How to test
 ```
-node unbbal/tests/net-unit.js        # Node: codec, JS inflate vs zlib, chunking, heartbeat, session fuzz, local (26 tests, ~7 s)
+node unbbal/tests/net-unit.js        # Node: codec, JS inflate vs zlib, chunking, heartbeat, session fuzz, local, link simulator (28 tests, ~10 s)
 node unbbal/tests/net-e2e.js         # Playwright: local + manual + peer (+PeerJS mock, hang) — 53 checks, ~135 s
      [--only local|manual|peer] [--game-ms 20000]
 node unbbal/tests/net-ui.js [outDir] # click-driven harness run + screenshots (desktop/local, phone/manual)
+node unbbal/tests/net-smooth.js      # real game: guest motion smoothness / aim / numbers under simulated lag (main.md)
+node unbbal/tests/net-bw.js          # real game: host→guest KB/s + guest kill-pop sync per packing variant (main.md)
 ```
 e2e/ui start `tools/serve.js` on `PORT` (default 8104) if nothing is listening. `tests/net-peermock.js` is a
 PeerJS-API stand-in (json 16300-byte limit, id clashes, peer-unavailable, hung signaling) used to cover the `peer`

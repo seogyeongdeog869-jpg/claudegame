@@ -356,7 +356,10 @@
   function blit(ctx, cmp) {
     var a = mA, d = mD;
     if (mB === 0 && mC === 0) {
-      if (a < 0) { cmp = mirrorOf(cmp); a = -a; }
+      if (a < 0) {
+        if (cmp.nm) { ctx.setTransform(a, 0, 0, d, mE, mF); ctx.drawImage(cmp.cv, -cmp.ax, -cmp.ay); return; }   // no cached mirror
+        cmp = mirrorOf(cmp); a = -a;
+      }
       if (a > 1 - SNAP_EPS && a < 1 + SNAP_EPS && d > 1 - SNAP_EPS && d < 1 + SNAP_EPS) {
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.drawImage(cmp.cv, Math.round(mE - cmp.ax), Math.round(mF - cmp.ay));
@@ -2283,6 +2286,29 @@
     rig.st[name] = v;
     return v;
   }
+  /** Crowd LOD (o.lod ≥ 1): one unscaled (1:1, pixel-snapped) sprite per status; slow/poison rely on the body tint. */
+  function statusLite(ctx, def, rig, m, gx, gy, u, su, t, fxm, A0) {
+    var hb = def.hb || [36, 70], hw = hb[0], hh = hb[1], head = def.head || [0, -hh], th, c2;
+    if (fxm & 32) { mset(m.a, m.b, m.c, m.d, m.e, m.f); mtr(gx, gy); msc(u, u); ctx.globalAlpha = A0 * 0.92; blit(ctx, stSprite(rig, 'ice', def)); }
+    if (fxm & 4) {
+      c2 = (t * 0.85) % 1;
+      mset(m.a, m.b, m.c, m.d, m.e, m.f); mtr(gx + Math.sin(t * 3) * 3 * su, gy + (-hh * 0.55 - c2 * hh * 0.6) * su); msc(u, u);
+      ctx.globalAlpha = A0 * (c2 < 0.8 ? 1 : (1 - c2) * 5); blit(ctx, stSprite(rig, 'bubble', def));
+    }
+    if (fxm & 8) {
+      mset(m.a, m.b, m.c, m.d, m.e, m.f); mtr(gx, gy - hh * 0.36 * su); msc(u, u);
+      ctx.globalAlpha = A0 * (0.8 + 0.2 * Math.sin(t * 31)); blit(ctx, stSprite(rig, 'flame', def));
+    }
+    if (fxm & 16) { mset(m.a, m.b, m.c, m.d, m.e, m.f); mtr(gx + hw * 0.78 * su, gy - hh * 0.86 * su); msc(u, u); ctx.globalAlpha = A0; blit(ctx, stSprite(rig, 'crack', def)); }
+    if (fxm & 64) { mset(m.a, m.b, m.c, m.d, m.e, m.f); mtr(gx, gy - hh * 0.5 * su); msc(u, u); ctx.globalAlpha = A0 * 0.9; blit(ctx, stSprite(rig, 'shield', def)); }
+    if (fxm & 2) {
+      th = t * 5.5;
+      mset(m.a, m.b, m.c, m.d, m.e, m.f);
+      mtr(gx + (head[0] + Math.cos(th) * Math.max(16, hw * 0.65)) * su, gy + (head[1] - 6 + Math.sin(th) * 5.5) * su); msc(u, u);
+      ctx.globalAlpha = A0; blit(ctx, stSprite(rig, 'star', def));
+    }
+    ctx.globalAlpha = A0;
+  }
   function statusOverlays(ctx, def, rig, m, gx, gy, u, su, t, fxm, A0) {
     var hb = def.hb || [36, 70], hw = hb[0], hh = hb[1], i, s, th, c2, img;
     var head = def.head || [0, -hh];
@@ -3283,12 +3309,33 @@
     return v;
   }
   var VARIANT_COL = { flash: '#ffffff', ice: '#9fe8ff', poison: '#86ff5c', rage: '#ff2a3a', dark: '#1b1030' };
-  /** Solid-colour variant (flash / ice / poison / rage / dark) of one component. */
+  var greyT0 = 0, greyN = 0;
+  /** ≤ 10 new grey variants per ~frame (pixel read-back), so the first time-stop never hitches */
+  function greyOk() {
+    var t = now();
+    if (t - greyT0 > 14) { greyT0 = t; greyN = 0; }
+    return greyN++ < 10;
+  }
+  /** Desaturated, slightly blue copy (luminance kept) — the "time stopped" look, blended over the coloured sprite. */
+  function greyCanvas(src) {
+    var w = src.width, h = src.height, cv = mk(w, h), c = cv.getContext('2d', { willReadFrequently: true });
+    c.drawImage(src, 0, 0);
+    try {
+      var id = c.getImageData(0, 0, w, h), d = id.data;
+      for (var i = 0; i < d.length; i += 4) {
+        var L = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11;
+        d[i] = L * 0.84; d[i + 1] = L * 0.9; d[i + 2] = Math.min(255, L * 1.12 + 10);
+      }
+      c.putImageData(id, 0, 0);
+    } catch (e) { /* tainted / no readback: fall back to a flat silhouette */ return silhouette(src, '#8a93b8'); }
+    return cv;
+  }
+  /** Solid-colour variant (flash / ice / poison / rage / dark) — or 'grey' (desaturated) — of one component. */
   function tintOf(cmp, name) {
     var v = cmp.v || (cmp.v = {});
     var t = v[name];
     if (!t) {
-      t = v[name] = { cv: silhouette(cmp.cv, VARIANT_COL[name] || '#ffffff'), ax: cmp.ax, ay: cmp.ay, px: cmp.px, py: cmp.py, anim: cmp.anim, def: cmp.def };
+      t = v[name] = { cv: name === 'grey' ? greyCanvas(cmp.cv) : silhouette(cmp.cv, VARIANT_COL[name] || '#ffffff'), ax: cmp.ax, ay: cmp.ay, px: cmp.px, py: cmp.py, anim: cmp.anim, def: cmp.def };
     }
     return t;
   }
@@ -3321,12 +3368,66 @@
     }
     return PA;
   }
+  // Rotating parts (wings, clock hands, wheels, orbiting dice…) are drawn from cached copies pre-rotated around
+  // their pivot (≈4° steps): a rotated drawImage costs ~8× an axis-aligned one on a CPU rasterizer.
+  var PR_N = 90, PR_STEP = TAU / PR_N;
+  var rotT0 = 0, rotUsed = 0;
+  function rotPart(p, r, sx, sy, force) {
+    var tq = r % TAU; if (tq < 0) tq += TAU;
+    var qr = Math.round(tq / PR_STEP) % PR_N, qs = Math.round((sx - 1) / 0.04), qt = Math.round((sy - 1) / 0.04);
+    if (qs < -30 || qs > 30 || qt < -30 || qt > 30) return null;
+    var tab = p.rc || (p.rc = new Map()), key = (qr * 64 + qs + 32) * 64 + qt + 32, e = tab.get(key);
+    if (e) return e;
+    if (tab.size >= 200) return null;
+    if (!force) {                                     // ≤ 1.5 ms of copies per ~frame; the live rotated blit covers the rest
+      var tn = now();
+      if (tn - rotT0 > 14) { rotT0 = tn; rotUsed = 0; }
+      if (rotUsed > 1.5) return null;
+      var tb = tn;
+    }
+    var rr = qr * PR_STEP, fx = 1 + qs * 0.04, fy = 1 + qt * 0.04, co = Math.cos(rr), si = Math.sin(rr);
+    var W = p.cv.width, H = p.cv.height, px = p.px, py = p.py, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (var c4 = 0; c4 < 4; c4++) {
+      var qx = (c4 & 1 ? W : 0) - p.ax - px, qy = (c4 & 2 ? H : 0) - p.ay - py;
+      var wx = px + co * qx * fx - si * qy * fy, wy = py + si * qx * fx + co * qy * fy;
+      if (wx < x0) x0 = wx; if (wx > x1) x1 = wx; if (wy < y0) y0 = wy; if (wy > y1) y1 = wy;
+    }
+    var ax = Math.round(-x0) + 1, ay = Math.round(-y0) + 1, cv = mk(Math.ceil(x1 - x0) + 3, Math.ceil(y1 - y0) + 3), c = cv.getContext('2d');
+    c.imageSmoothingQuality = 'high';
+    c.setTransform(1, 0, 0, 1, ax, ay); c.translate(px, py); c.rotate(rr); c.scale(fx, fy); c.translate(-px, -py);
+    c.drawImage(p.cv, -p.ax, -p.ay);
+    e = { cv: cv, ax: ax, ay: ay, nm: 1 };
+    tab.set(key, e);
+    if (!force) rotUsed += now() - tb;
+    return e;
+  }
+  /** pre-build the rotated part copies an idle rig will use (sampled over 12 s of its animation clock) */
+  function warmRot(rig) {
+    var lists = [rig.back, rig.front], n = 0;
+    for (var l = 0; l < 2; l++) {
+      var list = lists[l] || [];
+      for (var i = 0; i < list.length; i++) {
+        var p = list[i];
+        if (!p.anim) continue;
+        for (var t = 0; t < 12; t += 1 / 40) {
+          partAnim(p, t, 0, 0);
+          if (PA.r && rotPart(p, PA.r, PA.sx, PA.sy, true)) n++;
+          if (p.rc && p.rc.size >= 200) break;
+        }
+      }
+    }
+    return n;
+  }
   function drawParts(ctx, list, t, a, ph, b0, b1, b2, b3, b4, b5, k) {
     for (var i = 0; i < list.length; i++) {
       var p = list[i];
       mset(b0, b1, b2, b3, b4, b5);
       if (p.anim) {
         partAnim(p, t, a, ph);
+        if (PA.r) {
+          var rp = rotPart(p, PA.r, PA.sx, PA.sy);
+          if (rp) { mtr(PA.dx * k, PA.dy * k); blit(ctx, rp); continue; }
+        }
         mtr(p.px + PA.dx * k, p.py + PA.dy * k); mrot(PA.r); msc(PA.sx, PA.sy); mtr(-p.px, -p.py);
       }
       blit(ctx, p);
@@ -3365,7 +3466,7 @@
       var p = 1 - a, env = a * a, osc = Math.cos(p * 7.2);
       sy = 1 - 0.17 * env * osc; sx = 1 + 0.14 * env * osc; rec = 5.5 * env;
     }
-    var R = def.r | 0;
+    var R = def.r | 0, lite = !!o.lite;               // lite (renderer's low/auto-low quality): no sparkles, no cross-fades
     ctx.globalAlpha = A0;
     if (R === 4) {                                     // soft pulsing aura
       mset(m.a, m.b, m.c, m.d, m.e, m.f); mtr(fx, fy - 44 * su); msc(u, u);
@@ -3377,7 +3478,7 @@
     if (R === 4) {
       var rp = (t * RING_FRAMES / 2.4 + ph) % RING_FRAMES, r0 = Math.floor(rp), rf = rp - r0;
       blit(ctx, rig.ringF[r0]);
-      if (rf > 0.05) { ctx.globalAlpha = A0 * rf; blit(ctx, rig.ringF[(r0 + 1) % RING_FRAMES]); ctx.globalAlpha = A0; }
+      if (rf > 0.05 && !lite) { ctx.globalAlpha = A0 * rf; blit(ctx, rig.ringF[(r0 + 1) % RING_FRAMES]); ctx.globalAlpha = A0; }
     } else blit(ctx, rig.ring);
     if (o.sel) {
       s = 1 + 0.05 * Math.sin(t * 7);
@@ -3394,9 +3495,9 @@
     if (rig.rim) {
       var fp = (t * RIM_FRAMES / 1.6 + ph) % RIM_FRAMES, f0 = Math.floor(fp), ff = fp - f0;
       blit(ctx, rig.rim[f0]);
-      if (ff > 0.05) { ctx.globalAlpha = A0 * ff; mset(b0, b1, b2, b3, b4, b5); blit(ctx, rig.rim[(f0 + 1) % RIM_FRAMES]); ctx.globalAlpha = A0; }
+      if (ff > 0.05 && !lite) { ctx.globalAlpha = A0 * ff; mset(b0, b1, b2, b3, b4, b5); blit(ctx, rig.rim[(f0 + 1) % RIM_FRAMES]); ctx.globalAlpha = A0; }
     }
-    if (R === 4) orbitSparkles(ctx, rig, m, fx, fy - bob * su, u, su, t + ph, -1, A0);
+    if (R === 4 && !lite) orbitSparkles(ctx, rig, m, fx, fy - bob * su, u, su, t + ph, -1, A0);
     if (rig.back.length) drawParts(ctx, rig.back, t, a, ph, b0, b1, b2, b3, b4, b5, k);
     mset(b0, b1, b2, b3, b4, b5); blit(ctx, rig.body);
     if (rig.front.length) drawParts(ctx, rig.front, t, a, ph, b0, b1, b2, b3, b4, b5, k);
@@ -3408,7 +3509,8 @@
         blit(ctx, g.img);
       }
     }
-    if (R === 4) orbitSparkles(ctx, rig, m, fx, fy - bob * su, u, su, t + ph, 1, A0);
+    if (lite) { /* no sparkles */ }
+    else if (R === 4) orbitSparkles(ctx, rig, m, fx, fy - bob * su, u, su, t + ph, 1, A0);
     else if (R === 3) {                                // golden twinkles
       for (i = 0; i < 2; i++) {
         s = Math.sin(t * 2.4 + i * 2.6 + ph);
@@ -3503,11 +3605,11 @@
     resolveScale(size, es);
     var rig = getRig(def, 'm:', SC.bucket, buildMonRig);
     var u = rig.bucket === SC.bucket ? SC.u : size / rig.bucket;
-    var t = +o.t || 0, fxm = o.fx | 0, fl = faceOf(o.dir), flash = +o.flash || 0;
+    var t = +o.t || 0, fxm = o.fx | 0, fl = faceOf(o.dir), flash = +o.flash || 0, mono = o.mono > 0 ? (o.mono > 1 ? 1 : +o.mono) : 0;
     var al = (o.alpha == null ? 1 : +o.alpha) * (def.alpha || 1);
     if (!(al > 0)) return;
     var ga = ctx.globalAlpha, A0 = ga * al;
-    var su = size / 100, k = rig.k;
+    var su = size / 100, k = rig.k, lod = rig.live ? 0 : o.lod | 0;
     var frozen = (fxm & 32) !== 0, stun = (fxm & 2) !== 0;
     var seed = (o.id != null ? (o.id * 2.39996) : hash01(def.id.length, size)) % TAU;
     var ph = (x + y) / (size * (def.stride || 0.45)) + seed;
@@ -3517,11 +3619,13 @@
     var lift = G.lift, gsx = G.sx, gsy = G.sy, i, s;
     var gx = x, gy = y + size * 0.5;
     // ground shadow (fixed unless the monster hops)
-    s = def.gait === 'hop' || def.gait === 'roll' || def.gait === 'squish' ? 1 - clamp((lift - (def.lift || 0)) / 60, 0, 0.35) : 1;
-    mset(m.a, m.b, m.c, m.d, m.e, m.f); mtr(gx, gy - 1.5 * su); msc(u * s, u * s);
-    ctx.globalAlpha = A0 * (def.lift ? 0.75 : 1);
-    blit(ctx, rig.shadow);
-    ctx.globalAlpha = A0;
+    if (lod < 2) {
+      s = lod === 0 && (def.gait === 'hop' || def.gait === 'roll' || def.gait === 'squish') ? 1 - clamp((lift - (def.lift || 0)) / 60, 0, 0.35) : 1;
+      mset(m.a, m.b, m.c, m.d, m.e, m.f); mtr(gx, gy - 1.5 * su); msc(u * s, u * s);
+      ctx.globalAlpha = A0 * (def.lift ? 0.75 : 1);
+      blit(ctx, rig.shadow);
+      ctx.globalAlpha = A0;
+    }
     var st = rig.st;
     if (fxm & 128) {                                  // enraged aura (behind)
       var ra = st.rage || (st.rage = auraImg(rig.bucket, '#ff2a2a'));
@@ -3539,9 +3643,10 @@
       var pt = frozen ? seed : t;
       drawComps(ctx, rig, pt, ph, BM, k);
       if (def.live && !frozen) liveCall(ctx, def.live, m, gx, gy - lift * su, su, fl, t, A0, fxm, rot);
-      if (fxm & 1) { ctx.globalAlpha = A0 * 0.42; drawComps(ctx, variant(rig, 'ice'), pt, ph, BM, k); }
+      if (fxm & 1) { ctx.globalAlpha = A0 * 0.2; drawComps(ctx, variant(rig, 'ice'), pt, ph, BM, k); }   // bosses: light frost (the flakes say "slowed")
       if (fxm & 4) { ctx.globalAlpha = A0 * (0.2 + 0.08 * Math.sin(t * 6)); drawComps(ctx, variant(rig, 'poison'), pt, ph, BM, k); }
       if (fxm & 128) { ctx.globalAlpha = A0 * (0.22 + 0.14 * Math.sin(t * 13)); drawComps(ctx, variant(rig, 'rage'), pt, ph, BM, k); }
+      if (mono > 0) { ctx.globalAlpha = A0 * mono; drawComps(ctx, variant(rig, 'grey'), pt, ph, BM, k); }
       if (flash > 0) { ctx.globalAlpha = A0 * (flash > 1 ? 1 : flash) * 0.92; drawComps(ctx, variant(rig, 'flash'), pt, ph, BM, k); }
     } else {
       // normal monsters: baked frames + pre-tilted poses → one axis-aligned blit (+ tints)
@@ -3556,13 +3661,18 @@
       mset(m.a, m.b, m.c, m.d, m.e, m.f); mtr(gx, gy - lift * su); msc(fl * u, u);
       BM[0] = mA; BM[1] = mB; BM[2] = mC; BM[3] = mD; BM[4] = mE; BM[5] = mF;
       blit(ctx, cmp);
-      if (fxm & 1) { ctx.globalAlpha = A0 * 0.42; mset(BM[0], BM[1], BM[2], BM[3], BM[4], BM[5]); blit(ctx, tintOf(cmp, 'ice')); }
+      if (fxm & 1) { ctx.globalAlpha = A0 * 0.34; mset(BM[0], BM[1], BM[2], BM[3], BM[4], BM[5]); blit(ctx, tintOf(cmp, 'ice')); }
       if (fxm & 4) { ctx.globalAlpha = A0 * (0.2 + 0.08 * Math.sin(t * 6)); mset(BM[0], BM[1], BM[2], BM[3], BM[4], BM[5]); blit(ctx, tintOf(cmp, 'poison')); }
       if (fxm & 128) { ctx.globalAlpha = A0 * (0.22 + 0.14 * Math.sin(t * 13)); mset(BM[0], BM[1], BM[2], BM[3], BM[4], BM[5]); blit(ctx, tintOf(cmp, 'rage')); }
+      if (mono > 0) {
+        var gv = cmp.v && cmp.v.grey;
+        if (!gv && greyOk()) gv = tintOf(cmp, 'grey');
+        if (gv) { ctx.globalAlpha = A0 * mono; mset(BM[0], BM[1], BM[2], BM[3], BM[4], BM[5]); blit(ctx, gv); }
+      }
       if (flash > 0) { ctx.globalAlpha = A0 * (flash > 1 ? 1 : flash) * 0.92; mset(BM[0], BM[1], BM[2], BM[3], BM[4], BM[5]); blit(ctx, tintOf(cmp, 'flash')); }
     }
     ctx.globalAlpha = A0;
-    if (rig.fx && !frozen) {
+    if (rig.fx && !frozen && lod < 2) {
       for (i = 0; i < rig.fx.length; i++) {
         var gfx = rig.fx[i];
         s = 0.55 + 0.45 * Math.sin(t * gfx.sp + i * 2.1 + seed);
@@ -3571,7 +3681,7 @@
         blit(ctx, gfx.img);
       }
     }
-    if (fxm & ~128) statusOverlays(ctx, def, rig, m, gx, gy - lift * su, u, su, t, fxm, A0);
+    if (fxm & ~128) (lod ? statusLite : statusOverlays)(ctx, def, rig, m, gx, gy - lift * su, u, su, t, fxm, A0);
     ctx.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
     ctx.globalAlpha = ga;
   }
@@ -3738,7 +3848,7 @@
     var dpr = spec.dpr || Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1), n = 0;
     (spec.units || []).forEach(function (s) {
       var b = bucketOf(s * dpr);
-      UNIT_ORDER.forEach(function (id) { getRig(UDEF[id], 'u:', b, buildUnitRig, true); n++; });
+      UNIT_ORDER.forEach(function (id) { warmRot(getRig(UDEF[id], 'u:', b, buildUnitRig, true)); n++; });
     });
     (spec.monsters || []).forEach(function (s) {
       var b = bucketOf(s * dpr);
@@ -3746,7 +3856,11 @@
     });
     (spec.bosses || []).forEach(function (s) {
       var b = bucketOf(s * dpr);
-      MON_ORDER.forEach(function (id) { if (MDEF[id].boss) { getRig(MDEF[id], 'm:', b, buildMonRig, true); n++; } });
+      MON_ORDER.forEach(function (id) { if (MDEF[id].boss) { warmRot(getRig(MDEF[id], 'm:', b, buildMonRig, true)); n++; } });
+    });
+    (spec.pairs || []).forEach(function (q) {          // [monsterType, cssSize]: only the buckets that will be drawn
+      var d = MDEF[q[0]]; if (!d) return;
+      var r = getRig(d, 'm:', bucketOf(q[1] * dpr), buildMonRig, true); if (d.boss) warmRot(r); n++;
     });
     return n;
   }
@@ -3757,13 +3871,17 @@
     (spec.units || []).forEach(function (s) { var b = bucketOf(s * dpr); UNIT_ORDER.forEach(function (id) { jobs.push([UDEF[id], 'u:', b, buildUnitRig]); }); });
     (spec.monsters || []).forEach(function (s) { var b = bucketOf(s * dpr); MON_ORDER.forEach(function (id) { if (!MDEF[id].boss) jobs.push([MDEF[id], 'm:', b, buildMonRig]); }); });
     (spec.bosses || []).forEach(function (s) { var b = bucketOf(s * dpr); MON_ORDER.forEach(function (id) { if (MDEF[id].boss) jobs.push([MDEF[id], 'm:', b, buildMonRig]); }); });
+    (spec.pairs || []).forEach(function (q) { var d = MDEF[q[0]]; if (d) jobs.push([d, 'm:', bucketOf(q[1] * dpr), buildMonRig]); });
     return new Promise(function (resolve) {
       var i = 0;
       (function slice() {
         var t0 = now();
         while (i < jobs.length && now() - t0 < 8) {
           var j = jobs[i++];
-          try { getRig(j[0], j[1], j[2], j[3], true); } catch (e) { if (UB.reportError) UB.reportError(e, 'Sprites.warmAsync'); }
+          try {
+            var rg = getRig(j[0], j[1], j[2], j[3], true);
+            if (j[1] === 'u:' || j[0].boss) warmRot(rg);
+          } catch (e) { if (UB.reportError) UB.reportError(e, 'Sprites.warmAsync'); }
         }
         if (i < jobs.length) setTimeout(slice, 0); else resolve(jobs.length);
       })();

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#140b2e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="description" content="운빨존망겜 — 랜덤 소환 · 합성 · 신화 조합 타워 디펜스. 2배속, P2P 협동 지원.">
+<title>운빨존망겜</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Jua&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="game" aria-label="게임 화면"></canvas>
+  <div id="ui"></div>
+</div>
+<!-- vendor -->
+<script src="js/vendor/peerjs.min.js"></script>
+<!-- engine (DOM-free, Node-runnable) -->
+<script src="js/boot.js"></script>
+<script src="js/core/util.js"></script>
+<script src="js/core/data.js"></script>
+<script src="js/core/sim.js"></script>
+<script src="js/core/bot.js"></script>
+<!-- client -->
+<script src="js/art/sprites.js"></script>
+<script src="js/art/fx.js"></script>
+<script src="js/render/renderer.js"></script>
+<script src="js/audio/audio.js"></script>
+<script src="js/net/transport.js"></script>
+<script src="js/net/session.js"></script>
+<script src="js/ui/ui.js"></script>
+<script src="js/ui/input.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

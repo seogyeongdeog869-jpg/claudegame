@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>운빨존망겜 — Sprites Gallery</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Jua&display=swap">
+<style>
+  :root { --bg0: #140b2e; --bg1: #2a1458; --ink: #1b1030; --card: rgba(255,255,255,0.06); --line: rgba(255,255,255,0.12); --txt: #f3ecff; --dim: #b9a8e0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg0); color: var(--txt); font-family: 'Jua', system-ui, sans-serif; }
+  body { background: radial-gradient(1200px 700px at 50% -10%, #3a1d78 0%, var(--bg1) 35%, var(--bg0) 80%) fixed; min-height: 100vh; }
+  #stars { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+  main { position: relative; z-index: 1; max-width: 1320px; margin: 0 auto; padding: 18px 16px 60px; }
+  h1 { font-family: 'Black Han Sans', 'Jua', sans-serif; font-weight: 400; font-size: 34px; margin: 6px 0 2px; letter-spacing: 1px;
+       background: linear-gradient(180deg, #fff6c8, #ffb526); -webkit-background-clip: text; background-clip: text; color: transparent;
+       filter: drop-shadow(0 3px 0 #1b1030); }
+  .sub { color: var(--dim); margin: 0 0 14px; }
+  h2 { font-family: 'Black Han Sans', 'Jua', sans-serif; font-weight: 400; font-size: 22px; margin: 28px 0 10px; color: #fff; text-shadow: 0 2px 0 #1b1030; }
+  h2 small { font-family: 'Jua', sans-serif; color: var(--dim); font-size: 14px; margin-left: 8px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0 4px; }
+  button { font-family: 'Jua', sans-serif; font-size: 15px; color: #2a1200; background: linear-gradient(#ffd84a, #ff9a1f); border: 0; border-radius: 14px;
+           padding: 8px 16px; box-shadow: 0 4px 0 #a8560c; cursor: pointer; }
+  button:active { transform: translateY(3px); box-shadow: 0 1px 0 #a8560c; }
+  button.alt { background: linear-gradient(#c7a2ff, #a86bff); color: #fff; box-shadow: 0 4px 0 #5a2aa8; }
+  .grid { display: grid; gap: 12px; }
+  .units { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+  .mons { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+  .bosses { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 8px 10px 10px; box-shadow: 0 6px 18px rgba(0,0,0,0.25); }
+  .card canvas { display: block; width: 100%; border-radius: 10px; }
+  .meta { display: flex; justify-content: space-between; align-items: baseline; margin-top: 6px; }
+  .meta b { font-weight: 400; font-size: 16px; }
+  .meta span { font-size: 13px; padding: 1px 8px; border-radius: 9px; color: #1b1030; }
+  .r0 { background: #c9d1d9; } .r1 { background: #4da3ff; } .r2 { background: #b46bff; } .r3 { background: #ffb526; } .r4 { background: linear-gradient(90deg,#ff4d6d,#ffb526,#5cf08a,#4dd2ff,#8a6bff); }
+  .mid { font-size: 12px; color: var(--dim); }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+  .row img, .row canvas.ic { display: block; }
+  .pcell { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: var(--dim); }
+  .icons .pcell { min-width: 64px; }
+  #bench { width: 100%; max-width: 760px; border-radius: 14px; border: 1px solid var(--line); display: block; }
+  #benchOut { font-family: ui-monospace, monospace; font-size: 13px; color: #e6dcff; white-space: pre-wrap; margin-top: 8px; }
+  table.st { border-collapse: collapse; }
+  table.st td, table.st th { padding: 2px 4px; text-align: center; font-weight: 400; font-size: 12px; color: var(--dim); }
+</style>
+</head>
+<body>
+<canvas id="stars"></canvas>
+<main>
+  <h1>운빨존망겜 · 스프라이트 갤러리</h1>
+  <p class="sub">UB.Sprites — 28 units · 19 monsters · icons · portraits. All procedural canvas art, cached per size bucket.</p>
+  <div class="bar">
+    <button id="btnAnim">애니메이션 정지</button>
+    <button id="btnBench" class="alt">벤치마크 실행</button>
+    <span class="mid" id="statsOut"></span>
+  </div>
+
+  <h2>라인업 <small>all units at 40 px on the field — silhouette / colour / prop distinctness</small></h2>
+  <div class="card"><canvas id="lineup"></canvas></div>
+
+  <h2>클로즈업 <small>180 px — outline, shading, face detail</small></h2>
+  <div class="card"><canvas id="closeup"></canvas></div>
+
+  <h2>애니메이션 프레임 <small>attack (atk 1 → 0) · walk / hop / flap cycles · 64 px</small></h2>
+  <div class="card"><canvas id="anim"></canvas></div>
+
+  <h2>유닛 <small>32 / 44 / 64 / 120 px · idle + attack cycle</small></h2>
+  <div class="grid units" id="units"></div>
+
+  <h2>몬스터 클로즈업 <small>130 px monsters · 190 px bosses</small></h2>
+  <div class="card"><canvas id="mcloseup"></canvas></div>
+
+  <h2>몬스터 <small>walking (dir flip) · 36 / 56 px</small></h2>
+  <div class="grid mons" id="mons"></div>
+
+  <h2>보스 <small>120 px + flash</small></h2>
+  <div class="grid bosses" id="bosses"></div>
+
+  <h2>상태 이상 <small>flash · slow · stun · poison · burn · shred · freeze · shield · enraged</small></h2>
+  <div class="card"><canvas id="status"></canvas></div>
+
+  <h2>초상화 <small>portraitURL(id, 96) · silhouette · monsterPortraitURL</small></h2>
+  <div class="card"><div class="row" id="portraits"></div></div>
+  <div class="card" style="margin-top:10px"><div class="row" id="mportraits"></div></div>
+
+  <h2>아이콘 <small>24 / 48 / 96 px</small></h2>
+  <div class="card icons"><div class="row" id="icons"></div></div>
+
+  <h2>필드 벤치마크 <small>54 units + 250 monsters per frame, 1x DPR canvas</small></h2>
+  <div class="card"><canvas id="bench" width="760" height="460"></canvas><div id="benchOut">대기 중…</div></div>
+</main>
+<script src="../js/boot.js"></script>
+<script src="../js/art/sprites.js"></script>
+<script>
+(function () {
+  'use strict';
+  var S = UB.Sprites;
+  var Q = new URLSearchParams(location.search);
+  var FIXED_T = Q.has('t') ? parseFloat(Q.get('t')) : null;
+  var DPR = Math.min(2, window.devicePixelRatio || 1);
+  var RN = ['일반', '희귀', '영웅', '전설', '신화'];
+  var animate = FIXED_T == null;
+  var t0 = performance.now();
+  function T() { return FIXED_T != null ? FIXED_T : (performance.now() - t0) / 1000; }
+
+  // ── starry background ──
+  var stars = document.getElementById('stars'), sc = stars.getContext('2d'), starList = [];
+  function initStars() {
+    stars.width = innerWidth * DPR; stars.height = innerHeight * DPR; stars.style.width = innerWidth + 'px'; stars.style.height = innerHeight + 'px';
+    starList = [];
+    for (var i = 0; i < 120; i++) starList.push({ x: Math.random() * innerWidth, y: Math.random() * innerHeight, r: Math.random() * 1.4 + 0.3, p: Math.random() * 6 });
+  }
+  function drawStars(t) {
+    sc.setTransform(DPR, 0, 0, DPR, 0, 0); sc.clearRect(0, 0, innerWidth, innerHeight);
+    starList.forEach(function (s) { sc.globalAlpha = 0.35 + 0.35 * Math.sin(t * 1.3 + s.p); sc.fillStyle = '#ffffff'; sc.beginPath(); sc.arc(s.x, s.y, s.r, 0, 6.283); sc.fill(); });
+    sc.globalAlpha = 1;
+  }
+  initStars(); addEventListener('resize', initStars);
+
+  function mkCanvas(parent, w, h, cls) {
+    var c = document.createElement('canvas');
+    c.width = Math.round(w * DPR); c.height = Math.round(h * DPR); c.style.aspectRatio = w + ' / ' + h;
+    if (cls) c.className = cls;
+    parent.appendChild(c);
+    var x = c.getContext('2d');
+    return { c: c, x: x, w: w, h: h };
+  }
+  function begin(cv) { cv.x.setTransform(1, 0, 0, 1, 0, 0); cv.x.clearRect(0, 0, cv.c.width, cv.c.height); cv.x.setTransform(DPR, 0, 0, DPR, 0, 0); }
+  function grass(x, X, Y, W, H, r) {
+    var g = x.createLinearGradient(0, Y, 0, Y + H); g.addColorStop(0, '#46c777'); g.addColorStop(1, '#2e9c58');
+    x.fillStyle = g; roundRect(x, X, Y, W, H, r || 10); x.fill();
+    x.fillStyle = 'rgba(255,255,255,0.06)';
+    for (var i = 0; i < 18; i++) { x.beginPath(); x.ellipse(X + ((i * 53) % W), Y + ((i * 37) % H), 6, 2, 0, 0, 6.283); x.fill(); }
+  }
+  function tile(x, X, Y, W, H) {
+    x.fillStyle = 'rgba(20,60,30,0.28)'; roundRect(x, X, Y + 3, W, H, 10); x.fill();
+    var g = x.createLinearGradient(0, Y, 0, Y + H); g.addColorStop(0, '#6fd98f'); g.addColorStop(1, '#4cb870');
+    x.fillStyle = g; roundRect(x, X, Y, W, H, 10); x.fill();
+    x.strokeStyle = 'rgba(255,255,255,0.25)'; x.lineWidth = 1.2; roundRect(x, X + 1, Y + 1, W - 2, H - 2, 9); x.stroke();
+  }
+  function roundRect(x, X, Y, W, H, r) { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + W, Y, X + W, Y + H, r); x.arcTo(X + W, Y + H, X, Y + H, r); x.arcTo(X, Y + H, X, Y, r); x.arcTo(X, Y, X + W, Y, r); x.closePath(); }
+  function atkCycle(t, ph) { var p = ((t + ph) % 1.5) / 0.32; return p < 1 ? 1 - p : 0; }
+
+  // ── units ──
+  var unitCards = [];
+  var uw = document.getElementById('units');
+  S.UNIT_IDS.forEach(function (id, i) {
+    var meta = S.UNITS[id];
+    var card = document.createElement('div'); card.className = 'card'; card.dataset.id = id;
+    uw.appendChild(card);
+    var cv = mkCanvas(card, 300, 176);
+    var m = document.createElement('div'); m.className = 'meta';
+    m.innerHTML = '<b>' + meta.name + '</b><span class="mid">' + id + '</span><span class="r' + meta.r + '">' + RN[meta.r] + '</span>';
+    card.appendChild(m);
+    unitCards.push({ id: id, cv: cv, ph: i * 0.37 });
+  });
+  function drawUnits(t) {
+    unitCards.forEach(function (u) {
+      var x = u.cv.x; begin(u.cv);
+      grass(x, 0, 0, 300, 176, 10);
+      tile(x, 8, 102, 52, 60); tile(x, 64, 90, 64, 72);
+      tile(x, 132, 72, 82, 90);
+      var a = atkCycle(t, u.ph);
+      S.drawUnit(x, u.id, 34, 138, 32, { t: t, atk: a });
+      S.drawUnit(x, u.id, 96, 132, 44, { t: t, atk: a });
+      S.drawUnit(x, u.id, 173, 122, 64, { t: t + 0.4, atk: atkCycle(t, u.ph + 0.5), flip: Math.floor((t + u.ph) / 3) % 2 === 1 });
+      S.drawUnit(x, u.id, 256, 98, 120, { t: t, atk: atkCycle(t, u.ph + 0.2), sel: Math.floor((t + u.ph) / 4) % 3 === 2 });
+    });
+  }
+
+  // ── lineup + closeup ──
+  function fixedCanvas(id, W, H) {
+    var host = document.getElementById(id);
+    host.width = W * DPR; host.height = H * DPR; host.style.aspectRatio = W + ' / ' + H; host.style.maxWidth = W + 'px';
+    return { c: host, x: host.getContext('2d'), w: W, h: H };
+  }
+  var LU_COLS = 14, lineup = fixedCanvas('lineup', 1280, 160), CU_COLS = 7;
+  var closeup = fixedCanvas('closeup', 1280, 262 * Math.ceil(S.UNIT_IDS.length / CU_COLS) + 10);
+  function drawLineup(t) {
+    var x = lineup.x; begin(lineup); grass(x, 0, 0, lineup.w, lineup.h, 10);
+    S.UNIT_IDS.forEach(function (id, i) {
+      var col = i % LU_COLS, row = Math.floor(i / LU_COLS);
+      S.drawUnit(x, id, 46 + col * 91, 44 + row * 76, 40, { t: t, atk: atkCycle(t, i * 0.4) });
+    });
+  }
+  function drawCloseup(t) {
+    var x = closeup.x; begin(closeup); grass(x, 0, 0, closeup.w, closeup.h, 10);
+    S.UNIT_IDS.forEach(function (id, i) {
+      var col = i % CU_COLS, row = Math.floor(i / CU_COLS);
+      S.drawUnit(x, id, 92 + col * 182, 140 + row * 262, 180, { t: t });
+    });
+  }
+
+  var MCU_NORMAL = S.MONSTER_IDS.filter(function (m) { return !S.MONSTERS[m].boss; });
+  var MCU_BOSS = S.MONSTER_IDS.filter(function (m) { return S.MONSTERS[m].boss; });
+  var mcloseup = fixedCanvas('mcloseup', 1280, 2 * 170 + 2 * 236);
+  function drawMCloseup(t) {
+    var x = mcloseup.x; begin(mcloseup); grass(x, 0, 0, mcloseup.w, mcloseup.h, 10);
+    MCU_NORMAL.forEach(function (id, i) {
+      var col = i % 7, row = Math.floor(i / 7);
+      S.drawMonster(x, id, 92 + col * 182, 90 + row * 170, 130, { t: t, dir: 'r' });
+    });
+    MCU_BOSS.forEach(function (id, i) {
+      var col = i % 3, row = Math.floor(i / 3);
+      S.drawMonster(x, id, 220 + col * 420, 340 + 118 + row * 236, 190, { t: t, dir: 'r' });
+    });
+  }
+
+  var animCv = fixedCanvas('anim', 1280, 6 * 92 + 10);
+  var ANIM_UNITS = ['archer', 'cannon', 'dragon'], ANIM_MONS = ['goblin', 'slime', 'bat'];
+  function drawAnim(t) {
+    var x = animCv.x; begin(animCv); grass(x, 0, 0, animCv.w, animCv.h, 10);
+    ANIM_UNITS.forEach(function (id, r) {
+      for (var f = 0; f < 10; f++) S.drawUnit(x, id, 70 + f * 120, 52 + r * 92, 64, { t: 0.2, atk: Math.max(0, 1 - f / 9) });
+    });
+    ANIM_MONS.forEach(function (id, r) {
+      var stride = 64 * 0.5;
+      for (var f = 0; f < 10; f++) S.drawMonster(x, id, 70 + f * 120, 52 + (r + 3) * 92, 64, { t: f * 0.037, dir: 'r', id: 7 });
+    });
+  }
+
+  // ── monsters ──
+  var monCards = [], bossCards = [];
+  S.MONSTER_IDS.forEach(function (id, i) {
+    var meta = S.MONSTERS[id];
+    var host = document.getElementById(meta.boss ? 'bosses' : 'mons');
+    var card = document.createElement('div'); card.className = 'card';
+    host.appendChild(card);
+    var cv = mkCanvas(card, 300, meta.boss ? 210 : 110);
+    var m = document.createElement('div'); m.className = 'meta';
+    m.innerHTML = '<b>' + meta.name + '</b><span class="mid">' + id + '</span><span class="' + (meta.boss ? 'r4' : (meta.hunt >= 0 ? 'r3' : 'r0')) + '">' + (meta.boss ? 'BOSS' : (meta.hunt >= 0 ? '사냥 ' + meta.hunt : '일반')) + '</span>';
+    card.appendChild(m);
+    (meta.boss ? bossCards : monCards).push({ id: id, cv: cv, ph: i * 0.61 });
+  });
+  function sand(x, X, Y, W, H) {
+    var g = x.createLinearGradient(0, Y, 0, Y + H); g.addColorStop(0, '#f0d29a'); g.addColorStop(1, '#d9b077');
+    x.fillStyle = g; roundRect(x, X, Y, W, H, 12); x.fill();
+    x.strokeStyle = '#b88a4c'; x.lineWidth = 2; roundRect(x, X + 1, Y + 1, W - 2, H - 2, 11); x.stroke();
+  }
+  function drawMonsters(t) {
+    monCards.forEach(function (mc) {
+      var x = mc.cv.x; begin(mc.cv);
+      grass(x, 0, 0, 300, 110, 10);
+      sand(x, 0, 30, 300, 66);
+      S.drawMonster(x, mc.id, 34, 63, 36, { t: t, dir: 'r' });
+      var p = ((t * 0.16 + mc.ph) % 2), dir = p < 1 ? 'r' : 'l', fx = p < 1 ? p : 2 - p;
+      var X = 90 + fx * 170;
+      S.drawMonster(x, mc.id, X, 58, 56, { t: t, dir: dir, flash: (t % 1.3) < 0.12 ? 1 - (t % 1.3) / 0.12 : 0 });
+    });
+    bossCards.forEach(function (bc) {
+      var x = bc.cv.x; begin(bc.cv);
+      grass(x, 0, 0, 300, 210, 10);
+      sand(x, 0, 120, 300, 70);
+      S.drawMonster(x, bc.id, 90, 108, 130, { t: t, dir: 'r', flash: (t % 2.2) < 0.15 ? 1 - (t % 2.2) / 0.15 : 0 });
+      S.drawMonster(x, bc.id, 238, 140, 70, { t: t, dir: 'l', fx: 128 | 64 });
+    });
+  }
+
+  // ── status matrix ──
+  var stMons = ['slime', 'goblin', 'bat', 'turtle', 'ghost', 'golemite', 'skeleton', 'imp'].filter(function (m) { return S.hasMonster(m); });
+  var stCols = [['flash', 0], ['slow', 1], ['stun', 2], ['poison', 4], ['burn', 8], ['shred', 16], ['freeze', 32], ['shield', 64], ['enraged', 128], ['all', 255]];
+  var stCv = (function () {
+    var host = document.getElementById('status'), W = 76 + stCols.length * 62, H = 26 + stMons.length * 62;
+    host.width = W * DPR; host.height = H * DPR; host.style.aspectRatio = W + ' / ' + H; host.style.maxWidth = W + 'px';
+    return { c: host, x: host.getContext('2d'), w: W, h: H };
+  })();
+  function drawStatus(t) {
+    var x = stCv.x; begin(stCv);
+    grass(x, 0, 0, stCv.w, stCv.h, 10);
+    x.font = '13px Jua, sans-serif'; x.fillStyle = '#1b1030'; x.textAlign = 'center';
+    stCols.forEach(function (c, j) { x.fillText(c[0], 76 + j * 62 + 31, 17); });
+    stMons.forEach(function (m, i) {
+      x.textAlign = 'left'; x.fillStyle = '#1b1030'; x.fillText(m, 6, 26 + i * 62 + 36);
+      stCols.forEach(function (c, j) {
+        var fl = c[0] === 'flash' ? (0.5 + 0.5 * Math.sin(t * 8)) : 0;
+        S.drawMonster(x, m, 76 + j * 62 + 31, 26 + i * 62 + 30, 42, { t: t, fx: c[1], flash: fl, dir: 'r' });
+      });
+    });
+  }
+
+  // ── portraits & icons (static DOM images) ──
+  function cell(host, el, label) { var d = document.createElement('div'); d.className = 'pcell'; d.appendChild(el); var s = document.createElement('span'); s.textContent = label; d.appendChild(s); host.appendChild(d); }
+  function img(src, size) { var i = new Image(); i.src = src; i.width = size; i.height = size; return i; }
+  function buildStatic() {
+    var ph = document.getElementById('portraits');
+    S.UNIT_IDS.forEach(function (id) { cell(ph, img(S.portraitURL(id, 96 * DPR), 72), S.UNITS[id].name); });
+    cell(ph, img(S.portraitURL('archer', 96 * DPR, { silhouette: true }), 72), '미발견');
+    cell(ph, img(S.portraitURL('dragon', 96 * DPR, { silhouette: true }), 72), '미발견');
+    var mh = document.getElementById('mportraits');
+    S.MONSTER_IDS.forEach(function (id) { cell(mh, img(S.monsterPortraitURL(id, 96 * DPR), 72), S.MONSTERS[id].name); });
+    var ih = document.getElementById('icons');
+    S.ICONS.forEach(function (n) {
+      var d = document.createElement('div'); d.className = 'row'; d.style.gap = '4px'; d.style.alignItems = 'flex-end';
+      [24, 48, 96].forEach(function (s) { d.appendChild(img(S.iconURL(n, s * DPR), s)); });
+      cell(ih, d, n);
+    });
+  }
+
+  // ── benchmark field ──
+  var bench = document.getElementById('bench'), bx = bench.getContext('2d');
+  var GEOM = { W: 760, H: 460, GX: 80, GY: 80, CELL: 100 };
+  var PATH = [[30, 30], [730, 30], [730, 430], [30, 430]];
+  function pathPos(d) {
+    d = ((d % 2200) + 2200) % 2200;
+    if (d < 700) return { x: 30 + d, y: 30, dir: 'r' };
+    if (d < 1100) return { x: 730, y: 30 + (d - 700), dir: 'd' };
+    if (d < 1800) return { x: 730 - (d - 1100), y: 430, dir: 'l' };
+    return { x: 30, y: 430 - (d - 1800), dir: 'u' };
+  }
+  var benchUnits = [], benchMons = [];
+  (function () {
+    var ids = S.UNIT_IDS;
+    for (var s = 0; s < 18; s++) {
+      var col = s % 6, row = Math.floor(s / 6);
+      var cx = GEOM.GX + GEOM.CELL * (col + 0.5), cy = GEOM.GY + GEOM.CELL * (row + 0.5);
+      var off = [[0, -16], [-22, 16], [22, 16]];
+      for (var k = 0; k < 3; k++) benchUnits.push({ id: ids[(s * 3 + k) % ids.length], x: cx + off[k][0], y: cy + off[k][1], ph: s * 0.3 + k });
+    }
+    var mt = S.MONSTER_IDS.filter(function (m) { return !S.MONSTERS[m].boss; });
+    for (var i = 0; i < 250; i++) benchMons.push({ t: mt[i % mt.length], d: i * 8.8, sp: 60 + (i % 5) * 12, id: i, fx: (i % 7 === 0) ? 1 : ((i % 11 === 0) ? 2 : ((i % 13 === 0) ? 8 : 0)) });
+    benchMons.push({ t: 'kingslime', d: 300, sp: 40, id: 999, boss: true, fx: 0 });
+  })();
+  function drawField(x) {
+    x.fillStyle = '#1d1040'; x.fillRect(0, 0, 760, 460);
+    grass(x, 6, 6, 748, 448, 26);
+    x.strokeStyle = '#b88a4c'; x.lineWidth = 50; x.lineJoin = 'round'; x.strokeRect(30, 30, 700, 400);
+    x.strokeStyle = '#e9c58b'; x.lineWidth = 44; x.strokeRect(30, 30, 700, 400);
+    for (var s = 0; s < 18; s++) { var col = s % 6, row = Math.floor(s / 6); tile(x, GEOM.GX + GEOM.CELL * col + 5, GEOM.GY + GEOM.CELL * row + 5, 90, 90); }
+  }
+  var benchBg = null;
+  // Force the bench canvas to rasterize (reads it through a tiny willReadFrequently canvas → honest raster cost).
+  var probe = document.createElement('canvas'); probe.width = probe.height = 1;
+  var probeX = probe.getContext('2d', { willReadFrequently: true });
+  function flush() { probeX.drawImage(bench, 0, 0, 1, 1, 0, 0, 1, 1); probeX.getImageData(0, 0, 1, 1); }
+  function benchFrame(t, measure) {
+    if (!benchBg) { benchBg = document.createElement('canvas'); benchBg.width = 760; benchBg.height = 460; drawField(benchBg.getContext('2d')); }
+    bx.setTransform(1, 0, 0, 1, 0, 0);
+    bx.drawImage(benchBg, 0, 0);
+    var t1 = performance.now();
+    var i, u, m, p;
+    for (i = 0; i < benchUnits.length; i++) {
+      u = benchUnits[i];
+      S.drawUnit(bx, u.id, u.x, u.y, 40, { t: t, atk: atkCycle(t, u.ph), flip: u.x > 380 });
+    }
+    for (i = 0; i < benchMons.length; i++) {
+      m = benchMons[i]; p = pathPos(m.d + t * m.sp);
+      S.drawMonster(bx, m.t, p.x, p.y, m.boss ? 100 : 34, { t: t, dir: p.dir, fx: m.fx, id: m.id, flash: (m.id % 9 === 0) ? 0.6 : 0 });
+    }
+    var t2 = performance.now();
+    if (measure) flush();
+    return { js: t2 - t1, total: performance.now() - t1 };
+  }
+  function runBench(frames) {
+    frames = frames || 240;
+    var t = 0, js = [], tot = [];
+    S.warm({ units: [40], monsters: [34], bosses: [100], dpr: 1 });
+    for (var w = 0; w < 30; w++) benchFrame(w / 60, true);
+    for (var f = 0; f < frames; f++) { var r = benchFrame(t, true); js.push(r.js); tot.push(r.total); t += 1 / 60; }
+    js.sort(function (a, b) { return a - b; }); tot.sort(function (a, b) { return a - b; });
+    var avg = function (a) { return a.reduce(function (s, v) { return s + v; }, 0) / a.length; };
+    var res = { frames: frames, units: benchUnits.length, monsters: benchMons.length, avgJsMs: +avg(js).toFixed(3), p50JsMs: +js[Math.floor(js.length * 0.5)].toFixed(3), p95JsMs: +js[Math.floor(js.length * 0.95)].toFixed(3),
+      avgTotalMs: +avg(tot).toFixed(3), p95TotalMs: +tot[Math.floor(tot.length * 0.95)].toFixed(3), stats: S.stats() };
+    window.__bench = res;
+    document.getElementById('benchOut').textContent =
+      'units ' + res.units + ' + monsters ' + res.monsters + ' (incl. 1 boss), ' + frames + ' frames\n' +
+      'draw calls (JS):  avg ' + res.avgJsMs + ' ms · p50 ' + res.p50JsMs + ' ms · p95 ' + res.p95JsMs + ' ms\n' +
+      'incl. raster flush: avg ' + res.avgTotalMs + ' ms · p95 ' + res.p95TotalMs + ' ms   (target < 4 ms)\n' +
+      'cache: ' + JSON.stringify(res.stats);
+    return res;
+  }
+  window.__runBench = runBench;
+  document.getElementById('btnBench').onclick = function () { runBench(240); };
+  document.getElementById('btnAnim').onclick = function () { animate = !animate; this.textContent = animate ? '애니메이션 정지' : '애니메이션 재생'; if (animate) loop(); };
+
+  function frame() {
+    var t = T();
+    drawStars(t); drawLineup(t); drawCloseup(t); drawMCloseup(t); drawAnim(t); drawUnits(t); drawMonsters(t); drawStatus(t);
+    if (!window.__benchRunning) benchFrame(t, false);
+    var st = S.stats();
+    document.getElementById('statsOut').textContent = 'rigs ' + st.rigs + ' · builds ' + st.builds + ' (' + st.buildMs + ' ms) · fallbacks ' + st.fallbacks;
+  }
+  function loop() { frame(); if (animate) requestAnimationFrame(loop); }
+  var go = function () {
+    S.setBuildBudget(1e9);
+    buildStatic();
+    frame();
+    S.setBuildBudget(6);
+    window.__galleryReady = true;
+    if (Q.has('bench')) runBench(+Q.get('bench') || 240);
+    if (animate) requestAnimationFrame(loop);
+  };
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(go, go); else go();
+})();
+</script>
+</body>
+</html>

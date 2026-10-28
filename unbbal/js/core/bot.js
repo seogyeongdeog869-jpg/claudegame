@@ -1,7 +1,9 @@
 /* 운빨존망겜 — core/bot.js
  * UB.Bot.think(game, p, mem?) → [cmd, ...]  — a sensible greedy player (AI partner, disconnect fallback,
  * headless balance runs). Deterministic: its own randomness lives in mem.rng (never touches game.rng).
- * mem.skill ∈ [0,1] (default 0.75): lower = slower reactions, worse merges/upgrades, no positioning. */
+ * mem.skill ∈ [0,1] (default 0.75 = the balance reference): lower = slower reactions, under-values summons,
+ * random upgrades/gambles, reckless hunts, no positioning / boss preparation / ingredient keeping.
+ * mem.opts (optional) = ablation switches used by tools/headless.js --botopt (see docs/modules/core.md). */
 (function (UB) {
   'use strict';
 
@@ -212,18 +214,19 @@
     return S().waveHP(g, Math.max(1, g.wave.n)) * D.MONSTERS[H.id].hpMul;
   }
 
+  function unlucky(P) { return P.pity.epic >= 3 || P.pity.legend >= 4 || P.pity.myth >= 5; }
   function maybeEmote(g, p, P, mem, out) {
     if (g.players.length < 2 || P.emoteCd > 0 || g.time < (mem.emoteAt || 0)) return;
     var e = -1, cnt = P.mons.length;
     if (P.stats.myths > (mem.lastMyths || 0)) e = 0;                        // ㅋㅋㅋ
     else if (cnt >= 80 && (mem.lastCnt || 0) < 80) e = 1;                   // 살려줘!
     else if (g.wave.boss && g.wave.bossDown && !mem.bossCheered) e = 2;     // 나이스!
-    else if ((P.pity.myth >= 4 || P.pity.legend >= 4) && !mem.sadDone) e = 3; // 운빨ㅠㅠ
+    else if (unlucky(P) && !mem.sadDone) e = 3;                              // 운빨ㅠㅠ
     mem.lastMyths = P.stats.myths;
     mem.lastCnt = cnt;
     if (g.wave.boss && g.wave.bossDown) mem.bossCheered = true;
     if (!g.wave.boss) mem.bossCheered = false;
-    if (P.pity.myth < 4 && P.pity.legend < 4) mem.sadDone = false;
+    if (!unlucky(P)) mem.sadDone = false;
     if (e < 0 || U.rand(mem) > 0.7) return;
     if (e === 3) mem.sadDone = true;
     mem.emoteAt = g.time + 12;

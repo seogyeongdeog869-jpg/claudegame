@@ -41,6 +41,12 @@ function check(name, ok, info) {
   await page.goto(`http://localhost:${PORT}/dev/sprites-gallery.html?t=0.5`, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__galleryReady === true, null, { timeout: 120000 });
 
+  // cross-check against the real content tables when CORE's data.js is present (DOM-free, safe to inject)
+  const fs = require('fs');
+  if (fs.existsSync(path.join(__dirname, '../js/core/data.js'))) {
+    await page.addScriptTag({ url: '/js/core/util.js' }).catch(() => {});
+    await page.addScriptTag({ url: '/js/core/data.js' }).catch(() => {});
+  }
   const r = await page.evaluate(({ UNITS, MONSTERS, ICONS }) => {
     const S = UB.Sprites, out = {};
     S.setBuildBudget(1e9);
@@ -51,6 +57,7 @@ function check(name, ok, info) {
     out.missingMonsters = MONSTERS.filter((id) => !S.hasMonster(id));
     out.missingIcons = ICONS.filter((n) => !S.hasIcon(n));
     out.dataMatch = (UB.Data && UB.Data.UNIT_LIST) ? UB.Data.UNIT_LIST.map((u) => u.id || u).filter((id) => !S.has(id)) : 'no-data';
+    out.dataMonMatch = (UB.Data && UB.Data.MONSTERS) ? Object.keys(UB.Data.MONSTERS).filter((id) => !S.hasMonster(id)) : 'no-data';
 
     // draw everything, every option
     const cv = mk(300, 300), x = cv.getContext('2d');
@@ -143,7 +150,8 @@ function check(name, ok, info) {
   check('all 28 units have art', r.missingUnits.length === 0, r.missingUnits.join(','));
   check('all 19 monsters have art', r.missingMonsters.length === 0, r.missingMonsters.join(','));
   check('all 16 icons exist', r.missingIcons.length === 0, r.missingIcons.join(','));
-  check('UB.Data.UNIT_LIST fully covered', r.dataMatch === 'no-data' || r.dataMatch.length === 0, String(r.dataMatch));
+  check('UB.Data.UNIT_LIST fully covered', r.dataMatch === 'no-data' || r.dataMatch.length === 0, r.dataMatch === 'no-data' ? 'data.js absent' : 'missing: ' + (r.dataMatch.join(',') || 'none'));
+  check('UB.Data.MONSTERS fully covered', r.dataMonMatch === 'no-data' || r.dataMonMatch.length === 0, r.dataMonMatch === 'no-data' ? 'data.js absent' : 'missing: ' + (r.dataMonMatch.join(',') || 'none'));
   check('every id/size/option/fx bit draws without error', r.drawErrors.length === 0, r.draws + ' draws ' + r.drawErrors.slice(0, 3).join(' | '));
   check('ctx transform/alpha/composite restored', r.stateOk);
   const ub = r.unitBox, mb = r.monBox;

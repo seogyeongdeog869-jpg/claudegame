@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>운빨존망겜 — Render Test</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Jua&display=swap">
+<style>
+  html, body { margin: 0; height: 100%; background: #140b2e; overflow: hidden; color: #fff; font-family: 'Jua', system-ui, sans-serif; }
+  #game { position: fixed; left: 0; top: 0; display: block; touch-action: none; }
+  /* mock HUD: only so the layout/reserved bands can be judged — the real HUD is UI's */
+  .hud { position: fixed; left: 0; right: 0; pointer-events: none; }
+  #hudTop { top: 0; padding: 8px 10px 0; box-sizing: border-box; }
+  #hudBot { bottom: 0; padding: 0 10px 12px; box-sizing: border-box; display: flex; align-items: flex-end; justify-content: center; gap: 8px; }
+  .bar { display: flex; align-items: center; gap: 8px; background: rgba(27,16,48,0.82); border: 2px solid rgba(255,255,255,0.14);
+         border-radius: 16px; padding: 6px 12px; box-shadow: 0 4px 0 rgba(0,0,0,0.35); font-size: 15px; }
+  .bar b { font-family: 'Black Han Sans', 'Jua', sans-serif; font-weight: 400; font-size: 20px; letter-spacing: 0.5px; }
+  .row2 { display: flex; gap: 8px; margin-top: 6px; }
+  .chip { background: rgba(27,16,48,0.82); border: 2px solid rgba(255,255,255,0.12); border-radius: 14px; padding: 4px 10px; font-size: 15px; }
+  .tbar { flex: 1; height: 8px; border-radius: 6px; background: rgba(255,255,255,0.15); overflow: hidden; }
+  .tbar i { display: block; height: 100%; background: linear-gradient(90deg, #ffd84a, #ff9a1f); width: 50%; }
+  .btn { font-family: 'Jua', sans-serif; border-radius: 18px; padding: 10px 0; width: 64px; text-align: center; font-size: 15px;
+         box-shadow: 0 5px 0 rgba(0,0,0,0.35); border: 2px solid rgba(27,16,48,0.7); }
+  .btn.big { width: 112px; padding: 16px 0; font-size: 20px; background: linear-gradient(#ffd84a, #ff9a1f); color: #3a1a00; }
+  .g { background: linear-gradient(#c8a2ff, #a86bff); } .u { background: linear-gradient(#8fe0ff, #3ec5ff); color: #062a40; }
+  .m { background: linear-gradient(#ff8ab8, #ff4d8d); } .h { background: linear-gradient(#9af0a8, #4fd36b); color: #08301a; }
+  #perf { position: fixed; left: 6px; bottom: 4px; font: 11px/1.35 ui-monospace, Menlo, monospace; color: #e8ffe8; background: rgba(0,0,0,0.55);
+          padding: 4px 6px; border-radius: 6px; pointer-events: none; white-space: pre; z-index: 5; }
+  #panel { position: fixed; right: 6px; top: 50%; transform: translateY(-50%); width: 188px; max-height: 92vh; overflow: auto; z-index: 6;
+           background: rgba(20,10,40,0.9); border: 1px solid rgba(255,255,255,0.2); border-radius: 12px; padding: 6px; font-size: 12px; }
+  #panel.min { width: 34px; height: 30px; overflow: hidden; }
+  #panel h4 { margin: 6px 2px 3px; font-size: 12px; color: #ffd84a; font-weight: 400; }
+  #panel button { font-family: 'Jua', sans-serif; font-size: 12px; margin: 2px; padding: 4px 6px; border-radius: 8px; border: 0; cursor: pointer;
+                  background: #3a2a6a; color: #fff; }
+  #panel button:hover { background: #5a3aa8; }
+  #panel button.on { background: #2e9c58; }
+  body.clean #panel, body.clean #perf.hideclean { display: none; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hudTop" class="hud">
+  <div class="bar"><span>⏸</span><b id="hWave">WAVE 1/60</b><div class="tbar"><i id="hTime"></i></div><b id="hSpd">⏩2</b></div>
+  <div class="row2"><span class="chip" id="hMon">👾 0/100</span><span class="chip" id="hCoin">🪙 100</span><span class="chip" id="hStone">💎 0</span></div>
+</div>
+<div id="hudBot" class="hud">
+  <div class="btn g">도박</div><div class="btn u">강화</div><div class="btn big" id="hSum">소환 20</div><div class="btn m">신화</div><div class="btn h">사냥</div>
+</div>
+<div id="perf"></div>
+<div id="panel">
+  <button id="pmin">≡</button>
+  <h4>진행</h4>
+  <button data-a="speed1">1x</button><button data-a="speed2">2x</button><button data-a="speed3">3x</button><button data-a="pause">⏸</button>
+  <button data-a="bots" id="bBots">봇</button><button data-a="restart">재시작</button>
+  <h4>장면</h4>
+  <button data-s="early">초반</button><button data-s="mid">중반</button><button data-s="late">후반</button><button data-s="boss">보스</button>
+  <button data-s="myth">신화 조합</button><button data-s="timestop">시간정지</button><button data-s="blackhole">블랙홀</button>
+  <button data-s="flood">220 홍수</button><button data-s="showcase">쇼케이스</button>
+  <h4>지급 (나)</h4>
+  <button data-a="coins">🪙 +2000</button><button data-a="stones">💎 +20</button><button data-a="summon10">소환×10</button>
+  <button data-a="legend">전설</button><button data-a="mythrand">신화</button><button data-a="gamble">도박</button>
+  <h4>신화 조합</h4>
+  <div id="myths"></div>
+  <h4>이벤트</h4>
+  <button data-a="bossnext">보스 웨이브</button><button data-a="box">행운 상자</button><button data-a="hunt">사냥</button>
+  <button data-a="gift">선물</button><button data-a="emote">이모트</button><button data-a="meteor">메테오</button>
+  <button data-a="merge">합성</button><button data-a="sell">판매</button>
+  <h4>설정</h4>
+  <button data-a="quality" id="bQ">품질: high</button><button data-a="dmg" id="bD">데미지 숫자</button><button data-a="shake" id="bS">흔들림</button>
+  <h4>모드</h4>
+  <button data-a="solo">솔로</button><button data-a="ai">AI 협동</button>
+</div>
+
+<script src="../js/boot.js"></script>
+<script src="../js/core/util.js"></script>
+<script src="../js/core/data.js"></script>
+<script src="../js/core/sim.js"></script>
+<script src="../js/core/bot.js"></script>
+<script src="../js/art/sprites.js"></script>
+<script src="../js/art/fx.js"></script>
+<script src="../js/render/renderer.js"></script>
+<script>
+(function () {
+  'use strict';
+  var Q = new URLSearchParams(location.search);
+  var Sim = UB.Sim, R = UB.Render, D = UB.Data, TICK = Sim.TICK;
+  var mode = Q.get('mode') === 'solo' ? 'solo' : 'ai', diff = Q.get('diff') || 'normal', seed = +(Q.get('seed') || 20261028);
+  var speed = +(Q.get('speed') || 2);
+  if (Q.has('clean')) document.body.classList.add('clean');
+  if (Q.has('min')) document.getElementById('panel').classList.add('min');
+  var cv = document.getElementById('game');
+  var game = null, mems = [], acc = 0, botsOn = Q.get('bot') !== '0', running = !Q.has('hold'), last = 0;
+  var botP = [true, true], evAt = {};
+  var renderMs = [], simMs = [], fps = 0, fpsN = 0, fpsT = 0, perfEl = document.getElementById('perf');
+  var probe = document.createElement('canvas'); probe.width = probe.height = 1;
+  var probeX = probe.getContext('2d', { willReadFrequently: true });
+  var timers = [];
+
+  function reserved() {
+    var portrait = innerWidth < innerHeight * 0.9;
+    return { top: Q.has('top') ? +Q.get('top') : (portrait ? 92 : 70), bottom: Q.has('bottom') ? +Q.get('bottom') : (portrait ? 92 : 84) };
+  }
+  function doResize() {
+    var r = reserved();
+    cv.style.width = innerWidth + 'px'; cv.style.height = innerHeight + 'px';
+    R.resize(innerWidth, innerHeight, window.devicePixelRatio || 1, r);
+  }
+  function drain() {
+    if (!game.events.length) return;
+    var evs = game.events; game.events = [];
+    for (var i = 0; i < evs.length; i++) {
+      evAt[evs[i].t + (evs[i].k || evs[i].st || '')] = performance.now();
+      try { R.onEvent(evs[i]); } catch (e) { UB.reportError(e, 'harness.onEvent'); }
+    }
+  }
+  function discard() { game.events = []; }
+  function cmd(p, c) { var r = Sim.command(game, p, c); drain(); return r; }
+  function newGame(opts) {
+    opts = opts || {};
+    game = Sim.create({ mode: mode, diff: diff, seed: opts.seed || seed, names: ['나', mode === 'ai' ? 'AI 냥이' : '친구'] });
+    mems = [{ skill: 0.85 }, { skill: 0.8 }];
+    acc = 0; timers.length = 0; botP[0] = botP[1] = true; evAt = {};
+    R.setView({ myIdx: 0, mode: mode });
+    cmd(0, { c: 'speed', v: speed });
+    drain();
+  }
+  function bots() {
+    for (var p = 0; p < game.players.length; p++) {
+      if (!botsOn || !botP[p]) continue;
+      var cs = UB.Bot.think(game, p, mems[p]);
+      for (var i = 0; i < cs.length; i++) Sim.command(game, p, cs[i]);
+    }
+  }
+  function stepOnce(render) {
+    Sim.step(game);
+    if (render) drain(); else discard();
+    if (game.tick % 15 === 0) { bots(); if (render) drain(); else discard(); }
+  }
+  function ffTicks(n) { for (var i = 0; i < n && game.phase !== 'won' && game.phase !== 'lost'; i++) stepOnce(false); }
+  function ffToWave(w) { var guard = 0; while (game.wave.n < w && guard++ < 400000 && game.phase !== 'won' && game.phase !== 'lost') stepOnce(false); }
+  function at(sec, fn) { timers.push({ t: game.time + sec, fn: fn }); }
+  function runTimers() {
+    for (var i = 0; i < timers.length; i++) if (game.time >= timers[i].t) { var f = timers[i].fn; timers.splice(i, 1); i--; try { f(); } catch (e) { UB.reportError(e, 'harness.timer'); } }
+  }
+  function give(p, id) { var s = Sim.debug.give(game, p, id); drain(); return s; }
+  function clearBoard(p) { var P = game.players[p]; for (var s = 0; s < 18; s++) { P.slots[s].u = null; P.slots[s].n = 0; } }
+  function fill(p, ids) { for (var i = 0; i < ids.length; i++) give(p, ids[i]); }
+  var STRONG = ['windarcher', 'meteor', 'icequeen', 'stormlord', 'fortune', 'sniper', 'cannon', 'blizzard', 'thunder', 'toad', 'knight', 'pyro'];
+  function strongBoard(p, extra) {
+    clearBoard(p);
+    fill(p, extra || []);
+    STRONG.forEach(function (id) { give(p, id); });
+    ['archer', 'crossbow', 'gambler', 'witch'].forEach(function (id) { give(p, id); give(p, id); });
+    Sim.debug.coins(game, p, 400);
+  }
+  function flood(n) {
+    D.BAL.MONSTER_LIMIT = 100000;           // harness only: keep the run alive so the flood can be measured
+    var types = ['slime', 'bat', 'goblin', 'turtle', 'ghost', 'mushroom', 'imp', 'golemite', 'skeleton'];
+    for (var p = 0; p < game.players.length; p++) {
+      for (var i = 0; i < n; i++) {
+        Sim.debug.spawn(game, p, types[i % types.length], 1);
+        var mons = game.players[p].mons, m = mons[mons.length - 1];
+        m.d = (i * 2200 / n) % 2200; m.mhp = m.hp = m.hp * 5000;
+        var pp = Sim.pathPos(m.d); m.x = m.px = pp.x; m.y = m.py = pp.y; m.dir = pp.dir;
+      }
+    }
+    discard();
+  }
+  function placeBox(p) {
+    var P = game.players[p], pp = Sim.pathPos(700 + p * 300 + Math.random() * 500);
+    P.box = { id: game.nextId++, x: Math.round(pp.x), y: Math.round(pp.y), t: 8 };
+    game.events.push({ t: 'box', p: p, st: 'spawn', x: P.box.x, y: P.box.y, reward: null });
+    drain();
+  }
+  function craftDemo(p, myth) {
+    var rec = D.RECIPES[myth];
+    rec.forEach(function (id) { if (!Sim.owned(game.players[p], id)) give(p, id); });
+    at(0.9, function () { cmd(p, { c: 'myth', id: myth }); });
+  }
+
+  // ── scenes ──
+  var scenes = {
+    early: function () { newGame(); ffToWave(3); ffTicks(30 * 8); },
+    mid: function () { newGame(); ffToWave(15); ffTicks(30 * 6); },
+    late: function () { newGame(); ffToWave(33); ffTicks(30 * 5); },
+    boss: function () {
+      newGame(); ffToWave(19);
+      at(0.15, function () { Sim.debug.wave(game, 20); drain(); });
+    },
+    myth: function () {
+      newGame(); ffToWave(12); ffTicks(30 * 4);
+      clearBoard(0); discard();
+      botP[0] = false;
+      ['archer', 'archer', 'frost', 'hammer', 'luckycat', 'crossbow', 'witch', 'gambler', 'sniper'].forEach(function (id) { give(0, id); });
+      discard();
+      craftDemo(0, 'dragon');
+      at(4, function () { botP[0] = true; });
+    },
+    timestop: function () {
+      newGame(); ffToWave(14);
+      for (var p = 0; p < game.players.length; p++) { strongBoard(p, ['chrono']); }
+      discard();
+      for (p = 0; p < game.players.length; p++) Sim.debug.spawn(game, p, 'goblin', 30);
+      discard();
+    },
+    blackhole: function () {
+      newGame(); ffToWave(14);
+      for (var p = 0; p < game.players.length; p++) strongBoard(p, ['voidmage']);
+      discard();
+      for (p = 0; p < game.players.length; p++) Sim.debug.spawn(game, p, 'slime', 40);
+      discard();
+    },
+    flood: function () {
+      newGame(); ffToWave(8);
+      for (var p = 0; p < game.players.length; p++) strongBoard(p, ['dragon', 'zeus', 'plague', 'paladin', 'casinoking', 'assassin']);
+      discard();
+      flood(220);
+    },
+    showcase: function () {
+      newGame(); ffToWave(22); botP[0] = false; at(6, function () { botP[0] = true; });
+      for (var p = 0; p < game.players.length; p++) strongBoard(p, ['paladin', 'casinoking', 'assassin']);
+      discard();
+      for (p = 0; p < game.players.length; p++) Sim.debug.spawn(game, p, 'imp', 25);
+      discard();
+      at(1.2, function () { placeBox(0); });
+      at(2.0, function () { cmd(0, { c: 'hunt', tier: 1 }); });
+      if (game.players.length > 1) at(2.6, function () { cmd(1, { c: 'emote', e: 0 }); });
+    }
+  };
+  function scene(name) {
+    D.BAL.MONSTER_LIMIT = 100;
+    (scenes[name] || scenes.early)();
+    R.clear();
+    curScene = name;
+  }
+  var curScene = '';
+
+  // ── actions ──
+  var actions = {
+    speed1: function () { speed = 1; cmd(0, { c: 'speed', v: 1 }); },
+    speed2: function () { speed = 2; cmd(0, { c: 'speed', v: 2 }); },
+    speed3: function () { speed = 3; cmd(0, { c: 'speed', v: 3 }); },
+    pause: function () { cmd(0, { c: 'pause', v: !game.paused }); },
+    bots: function () { botsOn = !botsOn; },
+    restart: function () { newGame(); R.clear(); },
+    coins: function () { Sim.debug.coins(game, 0, 2000); },
+    stones: function () { Sim.debug.stones(game, 0, 20); },
+    summon10: function () { Sim.debug.coins(game, 0, 600); for (var i = 0; i < 10; i++) cmd(0, { c: 'summon' }); },
+    legend: function () { give(0, D.BY_RARITY[3][(Math.random() * 5) | 0]); },
+    mythrand: function () { give(0, D.MYTH_LIST[(Math.random() * 8) | 0]); },
+    gamble: function () { Sim.debug.stones(game, 0, 3); cmd(0, { c: 'gamble', tier: 'legend' }); },
+    bossnext: function () { var n = (Math.floor(game.wave.n / 10) + 1) * 10; Sim.debug.wave(game, n); drain(); },
+    box: function () { for (var p = 0; p < game.players.length; p++) placeBox(p); },
+    hunt: function () { game.players[0].hunt.cd = [0, 0, 0]; game.players[0].hunt.active = null; cmd(0, { c: 'hunt', tier: 2 }); },
+    gift: function () {
+      var P = game.players[0];
+      for (var s = 0; s < 18; s++) if (P.slots[s].u) { cmd(0, { c: 'gift', s: s }); break; }
+    },
+    emote: function () { game.players[0].emoteCd = 0; cmd(0, { c: 'emote', e: (Math.random() * 6) | 0 }); if (game.players[1]) { game.players[1].emoteCd = 0; cmd(1, { c: 'emote', e: (Math.random() * 6) | 0 }); } },
+    meteor: function () { give(0, 'meteor'); give(0, 'meteor'); Sim.debug.spawn(game, 0, 'slime', 12); drain(); },
+    merge: function () {
+      var P = game.players[0], ids = D.BY_RARITY[0];
+      var id = ids[(Math.random() * ids.length) | 0];
+      var s = give(0, id); give(0, id); give(0, id);
+      at(0.5, function () { cmd(0, { c: 'merge', s: s }); });
+      void P;
+    },
+    sell: function () { var P = game.players[0]; for (var s = 17; s >= 0; s--) if (P.slots[s].u) { cmd(0, { c: 'sell', s: s }); break; } },
+    quality: function () { R.settings.quality = R.settings.quality === 'low' ? 'high' : 'low'; },
+    dmg: function () { R.settings.dmgNumbers = !R.settings.dmgNumbers; },
+    shake: function () { R.settings.shake = !R.settings.shake; },
+    solo: function () { Q.set('mode', 'solo'); location.search = Q.toString(); },
+    ai: function () { Q.set('mode', 'ai'); location.search = Q.toString(); }
+  };
+  document.getElementById('panel').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'pmin') { this.classList.toggle('min'); return; }
+    if (b.dataset.s) scene(b.dataset.s);
+    else if (b.dataset.a && actions[b.dataset.a]) actions[b.dataset.a]();
+    else if (b.dataset.m) craftDemo(0, b.dataset.m);
+  });
+  var mythBox = document.getElementById('myths');
+  D.MYTH_LIST.forEach(function (m) { var b = document.createElement('button'); b.dataset.m = m; b.textContent = D.UNITS[m].name; mythBox.appendChild(b); });
+
+  // ── input: tap = select, drag = move (exercises setSelection / setDrag / hitTest) ──
+  var down = null, sel = null;
+  cv.addEventListener('pointerdown', function (e) {
+    var h = R.hitTest(e.clientX, e.clientY);
+    down = { x: e.clientX, y: e.clientY, h: h, drag: false };
+    cv.setPointerCapture(e.pointerId);
+  });
+  cv.addEventListener('pointermove', function (e) {
+    if (!down || !down.h || down.h.slot == null || down.h.p !== 0) return;
+    var P = game.players[0];
+    if (!P.slots[down.h.slot].u) return;
+    if (!down.drag && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) down.drag = true;
+    if (down.drag) {
+      var o = R.hitTest(e.clientX, e.clientY);
+      R.setDrag({ p: 0, from: down.h.slot, sx: e.clientX, sy: e.clientY, over: o && o.p === 0 && o.slot != null ? o.slot : null });
+    }
+  });
+  cv.addEventListener('pointerup', function (e) {
+    if (!down) return;
+    var h = down.h;
+    if (down.drag) {
+      var o = R.hitTest(e.clientX, e.clientY);
+      if (o && o.p === 0 && o.slot != null && o.slot !== h.slot) cmd(0, { c: 'move', from: h.slot, to: o.slot });
+      R.setDrag(null);
+    } else if (h && h.box) { cmd(h.p, { c: 'box' }); }
+    else if (h && h.slot != null) {
+      sel = sel && sel.p === h.p && sel.slot === h.slot ? null : { p: h.p, slot: h.slot };
+      if (sel && !game.players[sel.p].slots[sel.slot].u) sel = null;
+      R.setSelection(sel);
+    } else { sel = null; R.setSelection(null); }
+    down = null;
+  });
+
+  // ── loop ──
+  function pct(a, q) { if (!a.length) return 0; var b = a.slice().sort(function (x, y) { return x - y; }); return b[Math.min(b.length - 1, Math.floor(b.length * q))]; }
+  function avg(a) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i]; return a.length ? s / a.length : 0; }
+  function hud() {
+    var P = game.players[0], W = game.wave;
+    document.getElementById('hWave').textContent = 'WAVE ' + W.n + '/' + (W.final || '∞');
+    document.getElementById('hTime').style.width = (W.dur ? Math.max(0, W.t / W.dur * 100) : 0) + '%';
+    document.getElementById('hSpd').textContent = '⏩' + game.speed;
+    document.getElementById('hMon').textContent = '👾 ' + P.mons.length + '/100';
+    document.getElementById('hCoin').textContent = '🪙 ' + UB.Util.fmt(P.coins);
+    document.getElementById('hStone').textContent = '💎 ' + P.stones;
+    document.getElementById('hSum').textContent = '소환 ' + P.summonCost;
+  }
+  function loop(ts) {
+    var dt = last ? Math.min(0.1, (ts - last) / 1000) : 1 / 60;
+    last = ts;
+    if (running && game) {
+      var t0 = performance.now(), steps = 0;
+      if (!game.paused && game.phase !== 'won' && game.phase !== 'lost') {
+        acc += dt * game.speed;
+        while (acc >= TICK && steps < 12) { stepOnce(true); runTimers(); acc -= TICK; steps++; }
+        if (steps >= 12) acc = 0;
+      }
+      simMs.push(performance.now() - t0);
+    }
+    var t1 = performance.now();
+    R.frame(game, game ? Math.min(1, acc / TICK) : 1, dt);
+    renderMs.push(performance.now() - t1);
+    if (renderMs.length > 180) renderMs.shift();
+    if (simMs.length > 180) simMs.shift();
+    fpsN++; fpsT += dt;
+    if (fpsT >= 0.5 && game) {
+      fps = fpsN / fpsT; fpsN = 0; fpsT = 0;
+      var st = R.stats();
+      perfEl.textContent = 'fps ' + fps.toFixed(0) + '  render ' + avg(renderMs).toFixed(2) + ' / p95 ' + pct(renderMs, 0.95).toFixed(2) + ' ms\n' +
+        'sim ' + avg(simMs).toFixed(2) + ' ms  x' + game.speed + (game.paused ? ' ⏸' : '') + '  W' + game.wave.n + '  ' + game.phase + '\n' +
+        'mons ' + game.players.map(function (P) { return P.mons.length; }).join('/') + '  fx ' + st.effects + '  proj ' + st.projectiles +
+        '  part ' + st.particles + '  num ' + st.floaters + '\n' + st.layout + ' dpr' + st.dpr + ' ' + st.quality + (botsOn ? ' bots' : '') + ' ' + curScene;
+      hud();
+    }
+    requestAnimationFrame(loop);
+  }
+
+  // ── test hooks ──
+  window.__rt = {
+    game: function () { return game; },
+    scene: scene,
+    newGame: function (o) { if (o && o.mode) mode = o.mode; newGame(o); R.clear(); },
+    ffTicks: ffTicks, ffToWave: ffToWave, flood: flood, cmd: cmd, give: give, placeBox: placeBox, craftDemo: craftDemo,
+    setRunning: function (v) { running = !!v; }, setBots: function (v) { botsOn = !!v; }, setSpeed: function (v) { speed = v; cmd(0, { c: 'speed', v: v }); },
+    perf: function () { return { fps: fps, renderAvg: avg(renderMs), renderP95: pct(renderMs, 0.95), simAvg: avg(simMs) }; },
+    resetPerf: function () { renderMs.length = 0; simMs.length = 0; },
+    /** synchronous benchmark: n frames at the current speed; render time includes a forced raster flush */
+    bench: function (n) {
+      var ren = [], sim = [], i;
+      for (i = 0; i < n; i++) {
+        var t0 = performance.now();
+        if (game.phase === 'playing' || game.phase === 'ready') {
+          for (var k = 0; k < game.speed; k++) { stepOnce(true); }
+        }
+        var t1 = performance.now();
+        R.frame(game, 0.5, 1 / 60);
+        probeX.drawImage(cv, 0, 0, 1, 1, 0, 0, 1, 1); probeX.getImageData(0, 0, 1, 1);
+        var t2 = performance.now();
+        sim.push(t1 - t0); ren.push(t2 - t1);
+      }
+      return { frames: n, renderAvg: +avg(ren).toFixed(3), renderP50: +pct(ren, 0.5).toFixed(3), renderP95: +pct(ren, 0.95).toFixed(3),
+               renderMax: +pct(ren, 1).toFixed(3), simAvg: +avg(sim).toFixed(3), mons: game.players.map(function (P) { return P.mons.length; }),
+               stats: R.stats() };
+    },
+    errors: function () { return UB.errors.slice(); },
+    evAge: function (key) { return evAt[key] ? (performance.now() - evAt[key]) / 1000 : -1; },
+    setBotP: function (p, v) { botP[p] = !!v; },
+    /** null → renders the backdrop only (what the title / menu screens sit on) */
+    setGame: function (g) { game = g; }
+  };
+
+  R.init(cv);
+  window.addEventListener('resize', doResize);
+  doResize();
+  if (Q.get('scene')) scene(Q.get('scene')); else newGame();
+  if (Q.has('q')) R.settings.quality = Q.get('q');
+  window.__rtReady = true;
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

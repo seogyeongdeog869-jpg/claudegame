@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* Screenshot helper for the sprites gallery (visual review).
- * Usage: node tests/sprites-shot.js [port=8101] [outDir=tests/out] [dpr=2] [t=1.3]
+ * Usage: node tests/sprites-shot.js [port=8101] [outDir=tests/sprites-shots] [dpr=2] [t=1.3]
  * Writes: gallery-full.png, units-*.png (crops), mons.png, bosses.png, status.png, portraits.png, icons.png, bench.png */
 'use strict';
 const { chromium } = require('playwright');
@@ -8,7 +8,7 @@ const path = require('path');
 const fs = require('fs');
 
 const PORT = +(process.argv[2] || 8101);
-const OUT = path.resolve(process.argv[3] || path.join(__dirname, 'out'));
+const OUT = path.resolve(process.argv[3] || path.join(__dirname, 'sprites-shots'));
 const DPR = +(process.argv[4] || 2);
 const T = process.argv[5] || '1.3';
 

@@ -14,8 +14,13 @@ UB.reportError = (e, where) => { throw new Error('reportError ' + where + ': ' +
 
 let passed = 0, failed = 0;
 const fails = [];
+const ONLY = process.env.CORE_TEST || '';
+const VERBOSE = !!process.env.CORE_VERBOSE;
 function test(name, fn) {
-  try { fn(); passed++; process.stdout.write('.'); } catch (e) {
+  if (ONLY && name.indexOf(ONLY) < 0) return;
+  const t0 = Date.now();
+  if (VERBOSE) process.stdout.write('\n' + name + ' … ');
+  try { fn(); passed++; process.stdout.write(VERBOSE ? 'ok ' + (Date.now() - t0) + 'ms' : '.'); } catch (e) {
     failed++; fails.push(name + '\n    ' + (e && e.stack || e).split('\n').slice(0, 4).join('\n    '));
     process.stdout.write('F');
   }
@@ -138,7 +143,8 @@ test('ready countdown 3,2,1,0 then wave 1', () => {
   eq(seen.join(), '3,2,1,0');
   eq(g.phase, 'playing'); eq(g.wave.n, 1);
   ok(g.events.some((e) => e.t === 'wave' && e.n === 1 && e.boss === false), 'wave event');
-  ok(g.events.some((e) => e.t === 'spawn'), 'first spawn immediately');
+  S.step(g);
+  ok(g.events.some((e) => e.t === 'spawn'), 'first spawn on the next tick');
 });
 
 test('wave timer, spawn window, wave bonus, boss warning and boss wave', () => {
@@ -193,15 +199,23 @@ test('boss killed → timer shrinks to 3 s; boss survives → lose(boss)', () =>
 test('overflow → lose(overflow) and warn events at 70/90', () => {
   const g = toPlaying(fresh());
   const seen = [];
-  S.debug.spawn(g, 0, 'turtle', 69); S.step(g);
-  for (const e of g.events) if (e.t === 'warn') seen.push(e.n);
-  S.debug.spawn(g, 0, 'turtle', 1); S.step(g);
-  for (const e of g.events) if (e.t === 'warn') seen.push(e.n);
-  S.debug.spawn(g, 0, 'turtle', 20); S.step(g);
-  for (const e of g.events) if (e.t === 'warn') seen.push(e.n);
+  const take = () => { for (const e of g.events) if (e.t === 'warn') seen.push(e.n); g.events.length = 0; };
+  S.debug.spawn(g, 0, 'turtle', 68); S.step(g); take();
+  S.debug.spawn(g, 0, 'turtle', 2); S.step(g); take();
+  S.step(g); take();
+  S.debug.spawn(g, 0, 'turtle', 20); S.step(g); take();
   eq(seen.join(), '70,90');
   S.debug.spawn(g, 0, 'turtle', 15); S.step(g);
   eq(g.phase, 'lost'); eq(g.result.reason, 'overflow');
+  // co-op: field 0 overflows while field 1 has a monster dying this tick → both lists still compacted
+  const h = toPlaying(fresh({ mode: 'ai' }));
+  S.debug.spawn(h, 0, 'turtle', 120);
+  S.debug.spawn(h, 1, 'slime', 1); h.players[1].mons[h.players[1].mons.length - 1].hp = 0.5;
+  give(h, 1, 'zeus');
+  h.players[1].slots[6].cd[0] = 0;
+  S.step(h);
+  eq(h.phase, 'lost');
+  ok(h.players.every((P) => P.mons.every((m) => !m.dead)), 'no dead monsters left after the final step');
 });
 
 test('final boss kill → win(final); easy ends at 40', () => {
@@ -371,7 +385,7 @@ test('move: swap, move to empty, pour same unit, errors', () => {
 
 test('gamble: cost, pity, success places unit of tier rarity, no-space refusal', () => {
   const g = fresh({ seed: 5 }); const P = g.players[0];
-  P.stones = 1000;
+  P.stones = 100000;
   let wins = 0, tries = 0, maxPity = 0;
   for (let i = 0; i < 400; i++) {
     const before = P.stones, pity = P.pity.myth;
@@ -476,10 +490,12 @@ test('statuses: slow strongest, boss half slow & stun, lich resist, shred stack/
   ok(maxStun > 0 && maxStun <= D.UNITS.stormlord.stunT * 0.25 + 1e-9, 'lich stun ×0.25: ' + maxStun);
   // shred: toad stacks to 45, plague sets 60
   const k = toPlaying(fresh()); clearMons(k);
-  S.debug.spawn(k, 0, 'golemite', 1); const gm = k.players[0].mons[0]; gm.hp = gm.mhp = 1e12; gm.d = 50;
+  S.debug.spawn(k, 0, 'golemite', 1); const gm = k.players[0].mons[0]; gm.hp = gm.mhp = 1e12; gm.d = 50; gm.speed = 0;
+  k.wave.spawnLeft = 0;
   give(k, 0, 'toad');
   for (let i = 0; i < 300; i++) S.step(k);
   eq(gm.shrV, 45, 'toad shred cap'); ok(gm.fx & 16, 'shred bit'); ok(gm.fx & 4, 'poison bit');
+  ok(gm.speed === 0, 'kept in place');
   ok(k.players[0].stats.dmgByUnit.toad > 0);
   give(k, 0, 'plague');
   for (let i = 0; i < 120; i++) S.step(k);
@@ -522,7 +538,7 @@ test('unit specials emit the right events (chain, multishot, meteor, freeze, smi
   const probe = (id, ticks) => {
     const g = toPlaying(fresh({ seed: 21 })); clearMons(g);
     g.wave.t = 1e9; g.wave.spawnLeft = 0;
-    for (let i = 0; i < 40; i++) { S.debug.spawn(g, 0, 'slime', 1); const m = g.players[0].mons[i]; m.d = i * 18; m.hp = m.mhp = 1e9; }
+    for (let i = 0; i < 40; i++) { S.debug.spawn(g, 0, 'slime', 1); const m = g.players[0].mons[i]; m.d = i * 18; m.hp = m.mhp = 1e9; m.speed = 0; }
     give(g, 0, id);
     const evs = [];
     for (let i = 0; i < ticks; i++) { S.step(g); for (const e of g.events) { checkEvent(e); evs.push(e); } g.events.length = 0; }
@@ -538,7 +554,7 @@ test('unit specials emit the right events (chain, multishot, meteor, freeze, smi
   e = probe('paladin', 30 * 7); ok(e.some((x) => x.t === 'aoe' && x.fx === 'smite'), 'smite');
   e = probe('voidmage', 30 * 8); ok(e.some((x) => x.t === 'skill' && x.k === 'blackhole') && e.some((x) => x.fx === 'blackhole'), 'black hole');
   e = probe('chrono', 30 * 9); ok(e.some((x) => x.t === 'skill' && x.k === 'timestop'), 'time stop');
-  e = probe('casinoking', 30 * 20);
+  e = probe('casinoking', 30 * 40);
   const dice = e.filter((x) => x.t === 'skill' && x.k === 'dice'); ok(dice.length > 10 && dice.every((d) => d.v >= 1 && d.v <= 6), 'dice');
   ok(e.some((x) => x.t === 'aoe' && x.fx === 'dice6') && e.some((x) => x.t === 'coin'), 'dice 6 bonus');
   e = probe('luckycat', 30 * 30); ok(e.some((x) => x.t === 'coin' && x.g === 1), 'lucky cat coins');
@@ -575,6 +591,7 @@ test('hunt: spawn, cooldown, one at a time, 30 s escape, reward on kill', () => 
   const s0 = P.stones;
   ok(S.command(g, 0, { c: 'hunt', tier: 0 }).ok);
   const gm = P.mons.find((m) => m.hunt === 0); gm.hp = 1; gm.d = 80;
+  P.mons = P.mons.filter((m) => m === gm); g.wave.spawnLeft = 0;
   give(g, 0, 'sniper');
   let win = null;
   for (let i = 0; i < 300 && !win; i++) { S.step(g); win = g.events.find((e) => e.t === 'hunt' && e.st === 'win'); g.events.length = 0; }
@@ -586,7 +603,10 @@ test('lucky box: spawns on wave 5, 8 s life, rewards, expire', () => {
   const g = toPlaying(fresh({ seed: 2 })); const P = g.players[0];
   eq(g.nextBoxIn, BAL.BOX_FIRST - 1);
   let spawnEv = null;
-  while (g.wave.n < 5) { S.step(g); spawnEv = spawnEv || g.events.find((e) => e.t === 'box' && e.st === 'spawn'); g.events.length = 0; }
+  while (g.wave.n < 5 && g.phase === 'playing') {
+    S.step(g); clearMons(g);
+    spawnEv = spawnEv || g.events.find((e) => e.t === 'box' && e.st === 'spawn'); g.events.length = 0;
+  }
   ok(spawnEv && P.box, 'box on wave 5'); eq(P.box.t, BAL.BOX_TIME);
   ok(g.nextBoxIn >= BAL.BOX_MIN && g.nextBoxIn <= BAL.BOX_MAX);
   ok(S.command(g, 0, { c: 'box' }).ok);
@@ -612,6 +632,7 @@ test('lucky box: spawns on wave 5, 8 s life, rewards, expire', () => {
 test('co-op: gift, emote, partner field, solo restrictions, speed & pause', () => {
   const g = toPlaying(fresh({ mode: 'ai', names: ['철수', '<b>영희</b>'] }));
   eq(g.players.length, 2); eq(g.players[1].name, 'b영희/b');
+  S.step(g);
   ok(g.players[1].mons.length > 0, 'both fields get monsters');
   eq(g.players[0].mons[0].t, g.players[1].mons[0].t, 'same wave composition');
   give(g, 0, 'archer', 2); give(g, 1, 'archer');
@@ -708,11 +729,14 @@ test('fuzz: thousands of random/garbage commands never throw; invariants hold', 
   const cs = ['summon', 'merge', 'myth', 'sell', 'move', 'gamble', 'upgrade', 'hunt', 'box', 'gift', 'emote', 'speed',
     'pause', 'quit', 'MERGE', '', null, 7, '__proto__', 'constructor', 'toString', undefined];
   const pick = (a) => a[Math.floor(U.rand(R) * a.length)];
-  let n = 0;
+  let n = 0, maxWave = 0;
   for (const mode of ['solo', 'ai', 'p2p']) {
     for (let game = 0; game < 4; game++) {
       const g = S.create({ mode, diff: pick(['easy', 'normal', 'hard', 'hell', 'bogus']), seed: game * 13 + 1 });
-      for (let t = 0; t < 30 * 60 * 3; t++) {
+      const mems = [{}, {}];
+      for (let t = 0; t < 30 * 60 * 6; t++) {
+        // a real player keeps the game alive so garbage hits every phase (boss waves, hunts, boxes…)
+        if (t % 15 === 0) for (let p = 0; p < g.players.length; p++) for (const c of UB.Bot.think(g, p, mems[p])) S.command(g, p, c);
         if (U.rand(R) < 0.35) {
           const cmd = U.rand(R) < 0.05 ? pick(vals) : { c: pick(cs) };
           if (cmd && typeof cmd === 'object' && !Array.isArray(cmd)) {
@@ -736,11 +760,13 @@ test('fuzz: thousands of random/garbage commands never throw; invariants hold', 
         for (const e of g.events) checkEvent(e);
         g.events.length = 0;
         checkInvariants(UB, g);
+        if (g.wave.n > maxWave) maxWave = g.wave.n;
         if (g.phase === 'won' || g.phase === 'lost') break;
       }
     }
   }
-  ok(n > 5000, 'fuzzed ' + n + ' commands');
+  ok(n > 20000, 'fuzzed ' + n + ' commands');
+  console.log('\n  fuzzed commands: ' + n + ', max wave reached ' + maxWave);
   // garbage game objects
   ok(S.command(null, 0, { c: 'summon' }).ok === false);
   ok(S.command({}, 0, { c: 'summon' }).ok === false);

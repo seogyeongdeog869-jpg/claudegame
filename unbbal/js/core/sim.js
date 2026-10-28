@@ -211,7 +211,7 @@
     mhp = Math.max(1, Math.round(mhp));
     var m = {
       id: g.nextId++, t: type, w: w, hp: mhp, mhp: mhp, armor: def.armor, speed: def.speed,
-      d: d, x: 0, y: 0, px: 0, py: 0, boss: def.boss, hunt: def.hunt, fx: 0, size: def.size, sh: 0,
+      d: d, x: 0, y: 0, px: 0, py: 0, dir: 'r', boss: def.boss, hunt: def.hunt, fx: 0, size: def.size, sh: 0,
       dead: false,
       slowP: 0, slowT: 0, stunT: 0, frzT: 0, shrV: 0, shrT: 0,
       burnD: 0, burnT: 0, burnU: null, poisD: 0, poisT: 0, poisU: null, dotT: 0,
@@ -219,7 +219,7 @@
       skT: def.minionCd || def.diceCd || 0, sk2T: BAL.REGEN_PULSE, regenAcc: 0,
       cs: 0
     };
-    pathSet(m, d);
+    m.dir = pathSet(m, d);
     m.px = m.x; m.py = m.y;
     return m;
   }
@@ -556,7 +556,7 @@
       if (m.dead) continue;
       var pull = def.bhPull * (m.boss ? 0.5 : 1);
       m.d = m.d > pull ? m.d - pull : 0;
-      pathSet(m, m.d);
+      m.dir = pathSet(m, m.d);
     }
     return true;
   }
@@ -692,7 +692,7 @@
         if (m.hasteT > 0) v *= BAL.HASTE_MUL;
       }
       m.px = m.x; m.py = m.y;
-      if (v > 0) { m.d += v * dt; pathSet(m, m.d); }
+      if (v > 0) { m.d += v * dt; m.dir = pathSet(m, m.d); }
       m.fx = (m.slowT > 0 ? 1 : 0) | (m.stunT > 0 ? 2 : 0) | (m.poisT > 0 ? 4 : 0) | (m.burnT > 0 ? 8 : 0) |
              (m.shrT > 0 ? 16 : 0) | (m.frzT > 0 ? 32 : 0) | (m.sh > 0 ? 64 : 0) |
              ((m.enr || m.hasteT > 0) ? 128 : 0);
@@ -821,7 +821,8 @@
 
   // ── Step ────────────────────────────────────────────────────
   function step(g) {
-    if (!g || g.paused || g.phase === 'won' || g.phase === 'lost') return;
+    if (!g || g.paused || g.phase === 'won' || g.phase === 'lost' || !g.wave || !Array.isArray(g.players)) return;
+    if (!Array.isArray(g.events)) g.events = [];
     var dt = TICK, i, P, W = g.wave, np = g.players.length;
     g.tick++;
     g.time = g.tick * TICK;
@@ -874,12 +875,14 @@
       if (W.t > BAL.BOSS_DEAD_TIME) W.t = BAL.BOSS_DEAD_TIME;
     }
 
+    var over = false;
     for (i = 0; i < np; i++) {
       P = g.players[i];
       var c = compact(P);
-      if (c >= BAL.MONSTER_LIMIT) { end(g, false, 'overflow'); return; }
-      warnCheck(g, P, c);
+      if (c >= BAL.MONSTER_LIMIT) over = true;
+      else warnCheck(g, P, c);
     }
+    if (over) { end(g, false, 'overflow'); return; }
 
     if (W.t <= EPS) {
       if (W.boss && !W.bossDown) { end(g, false, 'boss'); return; }

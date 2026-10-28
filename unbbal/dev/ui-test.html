@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#140b2e">
+<title>운빨존망겜 — UI 하네스</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Jua&display=swap">
+<link rel="stylesheet" href="../css/style.css">
+<style>
+  /* harness-only debug drawer (?dbg=1) */
+  #dbg { position: fixed; right: 6px; top: 50%; transform: translateY(-50%); z-index: 9999; display: none; flex-direction: column; gap: 4px;
+    padding: 6px; border-radius: 10px; background: rgba(0,0,0,.75); font: 12px system-ui; max-height: 90vh; overflow: auto; }
+  #dbg button { font: 12px system-ui; padding: 4px 6px; border-radius: 6px; border: 1px solid #555; background: #222; color: #fff; cursor: pointer; }
+  #dbg.on { display: flex; }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="game" aria-label="게임 화면"></canvas>
+  <div id="ui"></div>
+</div>
+<div id="dbg"></div>
+<script src="../js/vendor/peerjs.min.js"></script>
+<script src="../js/boot.js"></script>
+<script src="../js/core/util.js"></script>
+<script src="../js/core/data.js"></script>
+<script src="../js/core/sim.js"></script>
+<script src="../js/core/bot.js"></script>
+<script src="../js/art/sprites.js"></script>
+<script src="../js/audio/audio.js"></script>
+<script src="../js/net/transport.js"></script>
+<script src="../js/net/session.js"></script>
+<script src="../js/ui/ui.js"></script>
+<script src="../js/ui/input.js"></script>
+<script>
+/* ════════════════════ UI harness glue (stands in for main.js) ════════════════════
+ * ?stub=1   force the stub renderer even if js/render/renderer.js exists
+ * ?dbg=1    show the debug drawer
+ * ?mute=1   start muted (tests)
+ * window.T  test/debug API */
+(function () {
+  'use strict';
+  var Q = new URLSearchParams(location.search);
+  var FORCE_STUB = Q.get('stub') === '1';
+
+  function loadScript(src) {
+    return new Promise(function (res) {
+      var s = document.createElement('script');
+      s.src = src; s.onload = function () { res(true); }; s.onerror = function () { res(false); };
+      document.body.appendChild(s);
+    });
+  }
+
+  // ─────────────────────────── stub renderer ───────────────────────────
+  var Stub = (function () {
+    var cv, ctx, W = 0, Hh = 0, DPR = 1, RES = { top: 0, bottom: 0 }, view = { myIdx: 0, mode: 'solo' };
+    var fields = [], selS = null, dragS = null, t0 = performance.now(), flashes = [];
+    var G = UB.Data.GEOM;
+    function layout(np) {
+      fields = [];
+      var top = RES.top + 6, bot = Hh - RES.bottom - 6, avail = Math.max(60, bot - top), aw = W - 12;
+      var side = np > 1 && W > Hh * 1.25;
+      if (np === 1) {
+        var s = Math.min(aw / G.W, avail / G.H, 1.6);
+        fields[0] = { x: (W - G.W * s) / 2, y: top + (avail - G.H * s) / 2, scale: s };
+      } else if (side) {
+        var s2 = Math.min((aw - 12) / 2 / G.W, avail / G.H, 1.4);
+        var tw = G.W * s2 * 2 + 12, x0 = (W - tw) / 2, y0 = top + (avail - G.H * s2) / 2;
+        fields[view.myIdx] = { x: x0, y: y0, scale: s2 };
+        fields[1 - view.myIdx] = { x: x0 + G.W * s2 + 12, y: y0, scale: s2 };
+      } else {
+        var s3 = Math.min(aw / G.W, (avail - 8) / 2 / G.H, 1.4);
+        var th = G.H * s3 * 2 + 8, y1 = top + (avail - th) / 2, xx = (W - G.W * s3) / 2;
+        fields[1 - view.myIdx] = { x: xx, y: y1, scale: s3 };
+        fields[view.myIdx] = { x: xx, y: y1 + G.H * s3 + 8, scale: s3 };
+      }
+    }
+    function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+    var RC = UB.Data.RARITY.map(function (r) { return r.color; });
+    function drawField(g, p, alpha, t) {
+      var F = fields[p], P = g.players[p];
+      if (!F || !P) return;
+      ctx.save();
+      ctx.translate(F.x, F.y); ctx.scale(F.scale, F.scale);
+      // island
+      ctx.fillStyle = 'rgba(0,0,0,.35)'; rr(ctx, -6, 4, G.W + 12, G.H + 10, 46); ctx.fill();
+      var gg = ctx.createLinearGradient(0, 0, 0, G.H); gg.addColorStop(0, '#4fd07d'); gg.addColorStop(1, '#2e9c58');
+      ctx.fillStyle = gg; rr(ctx, 0, 0, G.W, G.H, 40); ctx.fill();
+      ctx.lineWidth = 6; ctx.strokeStyle = '#1b1030'; ctx.stroke();
+      // path
+      ctx.strokeStyle = '#b88a4c'; ctx.lineWidth = 50; ctx.lineJoin = 'round';
+      ctx.beginPath(); G.PATH.forEach(function (pt, i) { if (i) ctx.lineTo(pt[0], pt[1]); else ctx.moveTo(pt[0], pt[1]); }); ctx.closePath(); ctx.stroke();
+      ctx.strokeStyle = '#e9c58b'; ctx.lineWidth = 42; ctx.stroke();
+      // portal
+      ctx.fillStyle = '#7a3cff'; ctx.beginPath(); ctx.arc(30, 30, 22 + Math.sin(t * 4) * 2, 0, 7); ctx.fill();
+      ctx.fillStyle = '#d6b8ff'; ctx.beginPath(); ctx.arc(30, 30, 10, 0, 7); ctx.fill();
+      // slots
+      for (var s = 0; s < 18; s++) {
+        var col = s % 6, row = (s / 6) | 0, x = G.GX + col * G.CELL, y = G.GY + row * G.CELL, sl = P.slots[s];
+        var isSel = selS && selS.p === p && selS.slot === s, isOver = dragS && dragS.p === p && dragS.over === s;
+        ctx.fillStyle = isOver ? 'rgba(255,255,255,.5)' : 'rgba(20,80,40,.32)';
+        rr(ctx, x + 6, y + 6, G.CELL - 12, G.CELL - 12, 16); ctx.fill();
+        if (sl.u) {
+          var r = UB.Data.UNITS[sl.u].r;
+          ctx.lineWidth = r >= 2 ? 5 : 3; ctx.strokeStyle = RC[r]; ctx.globalAlpha = r >= 2 ? .95 : .6; ctx.stroke(); ctx.globalAlpha = 1;
+          if (sl.n === 3 && r <= 2) { ctx.strokeStyle = 'rgba(255,255,255,' + (0.5 + 0.5 * Math.sin(t * 6)) + ')'; ctx.lineWidth = 3; rr(ctx, x + 3, y + 3, G.CELL - 6, G.CELL - 6, 18); ctx.stroke(); }
+        }
+        if (isSel) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 5; rr(ctx, x + 2, y + 2, G.CELL - 4, G.CELL - 4, 20); ctx.stroke(); }
+      }
+      if (selS && selS.p === p && P.slots[selS.slot].u) {
+        var cc = UB.Sim.slotCenter(selS.slot), rg = UB.Data.UNITS[P.slots[selS.slot].u].range;
+        ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 3; ctx.setLineDash([12, 10]);
+        ctx.beginPath(); ctx.arc(cc.x, cc.y, rg, 0, 7); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+      }
+      // monsters
+      var mons = P.mons;
+      for (var i = 0; i < mons.length; i++) {
+        var m = mons[i]; if (m.dead) continue;
+        var mx = m.px + (m.x - m.px) * alpha, my = m.py + (m.y - m.py) * alpha, sz = m.size * 2;
+        UB.Sprites.drawMonster(ctx, m.t, mx, my - sz * 0.1, sz, { t: t, dir: m.dir, fx: m.fx, id: m.id });
+        if (m.hp < m.mhp) { var w = m.boss ? 90 : 34; ctx.fillStyle = '#1b1030'; ctx.fillRect(mx - w / 2 - 1, my - sz * 0.62 - 1, w + 2, 7); ctx.fillStyle = m.boss ? '#ff4d6d' : '#7dff9a'; ctx.fillRect(mx - w / 2, my - sz * 0.62, w * m.hp / m.mhp, 5); }
+      }
+      // units
+      for (s = 0; s < 18; s++) {
+        var u = P.slots[s];
+        if (!u.u) continue;
+        if (dragS && dragS.p === p && dragS.from === s) ctx.globalAlpha = .35;
+        for (var k = 0; k < u.n; k++) {
+          var up = UB.Sim.unitPos(s, u.n, k);
+          UB.Sprites.drawUnit(ctx, u.u, up.x, up.y - 4, u.n > 1 ? 40 : 52, { t: t + s * .37 + k, atk: 0, sel: selS && selS.p === p && selS.slot === s });
+        }
+        ctx.globalAlpha = 1;
+      }
+      // box
+      if (P.box) {
+        var bi = UB.Sprites.icon('box', Math.round(60 * F.scale * DPR));
+        if (bi) ctx.drawImage(bi, P.box.x - 30, P.box.y - 36 + Math.sin(t * 5) * 4, 60, 60);
+      }
+      ctx.restore();
+    }
+    return {
+      settings: { dmgNumbers: true, shake: true, quality: 'high' },
+      init: function (c) { cv = c; ctx = cv.getContext('2d'); },
+      resize: function (w, h, dpr, res) { W = w; Hh = h; DPR = dpr; RES = res || RES; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); layout(view.mode === 'solo' ? 1 : 2); },
+      setView: function (v) { view = { myIdx: v.myIdx | 0, mode: v.mode || 'solo' }; layout(view.mode === 'solo' ? 1 : 2); },
+      frame: function (g, alpha, dt) {
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+        ctx.clearRect(0, 0, W, Hh);
+        if (!g) return;
+        if (fields.length !== g.players.length) layout(g.players.length);
+        var t = (performance.now() - t0) / 1000;
+        for (var p = 0; p < g.players.length; p++) drawField(g, p, alpha, t);
+        if (dragS) {
+          var P = g.players[dragS.p], u = P && P.slots[dragS.from];
+          if (u && u.u) UB.Sprites.drawUnit(ctx, u.u, dragS.sx, dragS.sy - 10, 56 * Math.max(.7, fields[dragS.p].scale * 1.6), { t: t, alpha: .9 });
+        }
+      },
+      onEvent: function () {},
+      hitTest: function (sx, sy) {
+        for (var p = fields.length - 1; p >= 0; p--) {
+          var F = fields[p]; if (!F) continue;
+          var lx = (sx - F.x) / F.scale, ly = (sy - F.y) / F.scale;
+          if (lx < 0 || ly < 0 || lx > G.W || ly > G.H) continue;
+          var gm = window.T && window.T.game(), P = gm && gm.players[p];
+          if (P && P.box && Math.hypot(lx - P.box.x, ly - P.box.y) < 40) return { p: p, box: true };
+          var col = Math.floor((lx - G.GX) / G.CELL), row = Math.floor((ly - G.GY) / G.CELL);
+          if (col >= 0 && col < 6 && row >= 0 && row < 3) return { p: p, slot: row * 6 + col };
+          return { p: p, field: true };
+        }
+        return null;
+      },
+      slotRect: function (p, s) { var F = fields[p]; if (!F) return null; var col = s % 6, row = (s / 6) | 0;
+        return { x: F.x + (G.GX + col * G.CELL) * F.scale, y: F.y + (G.GY + row * G.CELL) * F.scale, w: G.CELL * F.scale, h: G.CELL * F.scale }; },
+      fieldRect: function (p) { var F = fields[p]; return F ? { x: F.x, y: F.y, w: G.W * F.scale, h: G.H * F.scale, scale: F.scale } : null; },
+      fieldToScreen: function (p, x, y) { var F = fields[p]; return F ? { x: F.x + x * F.scale, y: F.y + y * F.scale } : null; },
+      setSelection: function (s) { selS = s; },
+      setDrag: function (d) { dragS = d; },
+      isStub: true
+    };
+  })();
+
+  // ─────────────────────────── glue ───────────────────────────
+  var canvas = document.getElementById('game');
+  var R = Stub, game = null, myIdx = 0, cur = { mode: 'solo', diff: 'normal' }, acc = 0, last = 0, botMem = null;
+  var frozen = false, quitting = false, endTimer = 0, lobbyTimers = [];
+  var dpr = Math.min(2, window.devicePixelRatio || 1);
+
+  function safe(fn, where) { try { return fn(); } catch (e) { UB.reportError(e, where); } }
+  function resize() {
+    var w = window.innerWidth, h = window.innerHeight;
+    safe(function () { R.resize(w, h, dpr, UB.UI.reserved()); }, 'harness.resize');
+  }
+  function dispatch(ev) {
+    safe(function () { R.onEvent(ev); }, 'render.onEvent');
+    safe(function () { if (UB.Audio) UB.Audio.onEvent(ev, myIdx); }, 'audio.onEvent');
+    safe(function () { UB.UI.onEvent(ev, myIdx); }, 'ui.onEvent');
+    UB.bus.emit('sim', ev);
+    if (ev.t === 'end' && !quitting) {
+      clearTimeout(endTimer);
+      endTimer = setTimeout(function () { if (game) UB.UI.show('result', { game: game, myIdx: myIdx }); }, window.T && T.fastEnd ? 50 : 1300);
+    }
+  }
+  function drain() {
+    if (!game) return;
+    var evs = game.events; game.events = [];
+    for (var i = 0; i < evs.length; i++) dispatch(evs[i]);
+  }
+  function runCmd(c) {
+    if (!game) return { ok: false, err: 'no game' };
+    var r = UB.Sim.command(game, myIdx, c);
+    drain();
+    return r;
+  }
+  function newGame(mode, diff) {
+    quitting = false; clearTimeout(endTimer);
+    cur = { mode: mode, diff: diff };
+    var seed = window.T && T.seed != null ? T.seed : (Date.now() % 1e9);
+    game = UB.Sim.create({ mode: mode, diff: diff, seed: seed, names: [UB.Save.data.name, mode === 'ai' ? 'AI 냥이' : '친구냥'] });
+    botMem = mode !== 'solo' ? { skill: 0.75 } : null;
+    acc = 0;
+    safe(function () { R.setView({ myIdx: myIdx, mode: mode }); }, 'render.setView');
+    UB.UI.show('game', { mode: mode, game: game, myIdx: myIdx });
+    if (mode === 'p2p') UB.UI.setNet({ rtt: 46 });
+    resize();
+    safe(function () { if (UB.Audio) UB.Audio.music('game'); }, 'audio');
+    drain();
+  }
+  function fakeLobby(name, data) {
+    var L = UB.UI.lobby;
+    lobbyTimers.forEach(clearTimeout); lobbyTimers = [];
+    var later = function (ms, f) { lobbyTimers.push(setTimeout(f, ms)); };
+    if (name === 'p2pHost') {
+      later(350, function () {
+        L({ code: data.method === 'manual' ? 'UBZ1.eJyrVkrOT0lVslIqzs9NVdJRSk4sSs0rSgWyc0tKFEqLU4uKU4uKU4uKU4uKU4uKU4uKU4uKU4uKU4uKUotKU4uKU4uKU4uKUotKU4uKU4uKU4uKU4u' : 'K7QXM',
+            status: data.method === 'manual' ? '초대 코드를 친구에게 보내고 답장을 기다려요' : '친구를 기다리는 중…' });
+      });
+      if (data.method !== 'manual') later(T.lobbyAuto ? 900 : 1e9, function () { L({ peer: '친구냥', status: '친구가 들어왔어요!', rtt: 38, ready: { host: false, guest: false } }); });
+    } else if (name === 'p2pJoin') {
+      if (data.method === 'manual') later(400, function () { L({ answer: 'UBZ1.eJyrVkrOT0lVslIqzs9NVdJRSk4sSs0rSgWyc0tKFEqLU4uKU4uKU4uKU4uKU4uKUotKU4uKU4uKU4uKU4uKU4uKU4uKUotKU4uKU4uKU4u', status: '답장 코드를 호스트에게 보내 주세요' }); });
+      else later(600, function () { L({ peer: '방장냥', status: '연결됐어요! 준비를 눌러 주세요', diff: 'hard', rtt: 52, ready: { host: true, guest: false } }); });
+    } else if (name === 'p2pAcceptAnswer') {
+      later(500, function () { L({ peer: '친구냥', status: '연결됐어요!', rtt: 61 }); });
+    } else if (name === 'lobbyReady') {
+      later(200, function () { L({ ready: { host: true, guest: !!data.v } }); });
+    } else if (name === 'lobbyDiff') {
+      later(100, function () { L({ diff: data.diff, ready: { host: false, guest: false } }); });
+    } else if (name === 'lobbyStart') {
+      newGame('p2p', UB.UI.lobby().diff || 'normal');
+    } else if (name === 'lobbyLeave') { /* nothing to tear down */ }
+  }
+  function onAction(name, data) {
+    T.actions.push([name, data]);
+    switch (name) {
+      case 'startSolo': myIdx = 0; newGame('solo', data.diff); break;
+      case 'startAI': myIdx = 0; newGame('ai', data.diff); break;
+      case 'restart':
+        if (cur.mode === 'p2p') { game = null; UB.UI.show('lobby'); UB.UI.lobby({ ready: { host: false, guest: false } }); }
+        else newGame(cur.mode, cur.diff);
+        break;
+      case 'quit':
+        quitting = true;
+        if (game) { UB.Sim.quit(game); drain(); }
+        game = null; UB.UI.show('title');
+        safe(function () { R.frame(null, 0, 0); }, 'render.clear');
+        break;
+      case 'menu': game = null; safe(function () { R.frame(null, 0, 0); }, 'render.clear'); break;
+      case 'pause': runCmd({ c: 'pause', v: !!data.v }); break;
+      case 'settings': break;
+      default: fakeLobby(name, data);
+    }
+  }
+  function loop(ts) {
+    requestAnimationFrame(loop);
+    var dt = last ? Math.min(0.1, (ts - last) / 1000) : 0.016;
+    last = ts;
+    if (!game) return;
+    if (!frozen && !game.paused && game.phase !== 'won' && game.phase !== 'lost') {
+      acc += dt * game.speed;
+      var n = 0;
+      while (acc >= UB.Sim.TICK && n < 12) {
+        UB.Sim.step(game); acc -= UB.Sim.TICK; n++;
+        if (botMem && game.tick % 15 === 0 && game.players[1]) {
+          var cmds = UB.Bot.think(game, 1, botMem);
+          for (var i = 0; i < cmds.length; i++) UB.Sim.command(game, 1, cmds[i]);
+        }
+        drain();
+      }
+      if (n >= 12) acc = 0;
+    }
+    var alpha = frozen ? 1 : Math.min(1, acc / UB.Sim.TICK);
+    safe(function () { R.frame(game, alpha, dt); }, 'render.frame');
+    safe(function () { UB.UI.update(game, myIdx, dt); }, 'ui.update');
+  }
+
+  // ─────────────────────────── test API ───────────────────────────
+  var T = window.T = {
+    actions: [], seed: 12345, fastEnd: false, lobbyAuto: true,
+    game: function () { return game; },
+    renderer: function () { return R; },
+    myIdx: function () { return myIdx; },
+    cmd: function (c) { return runCmd(c); },
+    give: function (id, n) { for (var i = 0; i < (n || 1); i++) UB.Sim.debug.give(game, myIdx, id); drain(); },
+    givePartner: function (id, n) { for (var i = 0; i < (n || 1); i++) UB.Sim.debug.give(game, 1 - myIdx, id); drain(); },
+    coins: function (n) { UB.Sim.debug.coins(game, myIdx, n); },
+    stones: function (n) { UB.Sim.debug.stones(game, myIdx, n); },
+    wave: function (n) { UB.Sim.debug.wave(game, n); drain(); },
+    spawn: function (t, n, p) { UB.Sim.debug.spawn(game, p == null ? myIdx : p, t, n); drain(); },
+    win: function () { UB.Sim.debug.win(game); drain(); },
+    lose: function () { UB.Sim.debug.lose(game); drain(); },
+    step: function (n) { for (var i = 0; i < (n || 1); i++) { UB.Sim.step(game); drain(); } },
+    freeze: function (v) { frozen = v !== false; },
+    emit: function (ev) { dispatch(ev); },
+    lobby: function (s) { return UB.UI.lobby(s); },
+    slotCenter: function (p, s) { var r = R.slotRect(p, s); return r ? { x: r.x + r.w / 2, y: r.y + r.h / 2 } : null; },
+    newGame: newGame,
+    errors: function () { return UB.errors.slice(); }
+  };
+
+  // ─────────────────────────── debug drawer ───────────────────────────
+  function buildDbg() {
+    var d = document.getElementById('dbg');
+    if (Q.get('dbg') !== '1') return;
+    d.classList.add('on');
+    var B = [
+      ['+500🪙', function () { T.coins(500); }], ['+10💎', function () { T.stones(10); }],
+      ['드래곤 재료', function () { ['meteor', 'cannon', 'pyro', 'bomber'].forEach(function (u) { T.give(u); }); }],
+      ['궁수×3', function () { T.give('archer', 3); }], ['전설', function () { T.give('windarcher'); }], ['신화', function () { T.give('zeus'); }],
+      ['W9', function () { T.wave(9); }], ['보스', function () { T.wave(10); }], ['몬스터+80', function () { T.spawn('slime', 80); }],
+      ['상자', function () { game.players[myIdx].box = { id: 999, x: 380, y: 30, t: 8 }; }],
+      ['승리', T.win], ['패배', T.lose], ['정지', function () { T.freeze(!frozen); }]
+    ];
+    B.forEach(function (b) { var e = document.createElement('button'); e.textContent = b[0]; e.onclick = function () { if (game || b[0] === '정지') b[1](); }; d.appendChild(e); });
+  }
+
+  // ─────────────────────────── boot ───────────────────────────
+  (async function boot() {
+    if (!FORCE_STUB) {
+      var okFx = await loadScript('../js/art/fx.js');
+      var okR = await loadScript('../js/render/renderer.js');
+      if (okR && UB.Render && UB.Render.init && UB.Render.hitTest && UB.Render.frame) {
+        try { UB.Render.init(canvas); R = UB.Render; } catch (e) { UB.reportError(e, 'harness.render.init'); R = Stub; }
+      }
+      void okFx;
+    }
+    if (R === Stub) { Stub.init(canvas); UB.Render = Stub; }
+    T.usingStub = R === Stub;
+    UB.Save.load();
+    if (Q.get('mute') === '1') UB.Save.data.settings.muted = true;
+    UB.UI.init(document.getElementById('ui'), { command: runCmd, action: onAction });
+    UB.Input.init(canvas, { getGame: function () { return game; }, myIdx: function () { return myIdx; }, command: runCmd,
+                             select: function (s) { UB.UI.select(s); } });
+    UB.bus.on('ui:layout', resize);
+    window.addEventListener('resize', resize);
+    resize();
+    buildDbg();
+    var join = Q.get('join');
+    if (join) { UB.UI.show('lobby', { join: join, method: Q.get('m') || 'peer' }); }
+    else UB.UI.show(Q.get('screen') || 'title');
+    T.ready = true;
+    requestAnimationFrame(loop);
+  })();
+})();
+</script>
+</body>
+</html>

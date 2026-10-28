@@ -128,6 +128,7 @@
   function killCoin(w) { return BAL.KILL_COIN_BASE + Math.floor(Math.max(0, w) / BAL.KILL_COIN_EVERY); }
   function waveBonus(n) { return BAL.WAVE_BONUS_BASE + BAL.WAVE_BONUS_STEP * n; }
   function bossCoins(n) { return BAL.BOSS_COINS_BASE + BAL.BOSS_COINS_STEP * n; }
+  function huntCoins(tier, w) { var H = HUNTS[tier]; return H.coins + Math.round((H.coinsW || 0) * Math.max(1, w)); }
   function bossStones(n) {
     var i = Math.max(0, n / 10 - 1);
     return BAL.BOSS_STONES[i % BAL.BOSS_STONES.length] + bossCycle(n);
@@ -166,6 +167,7 @@
       idx: idx, name: name,
       coins: diff.startCoins, stones: diff.startStones,
       summons: 0, summonCost: BAL.SUMMON_BASE,
+      pend: null,               // unit id of a summon roll that had nowhere to go (the next summon re-uses it)
       up: { basic: 0, epic: 0, legend: 0, luck: 0 },
       pity: { epic: 0, legend: 0, myth: 0 },
       slots: slots,
@@ -190,7 +192,7 @@
       tick: 0, time: 0, speed: 1, paused: false,
       phase: 'ready', readyT: BAL.READY_TIME, result: null,
       wave: { n: 0, t: 0, dur: 0, boss: false, spawnLeft: 0, spawnT: 0, final: D.DIFFICULTY[diffId].final,
-              tpl: '', name: '', every: 0, hpMul: 1, warned: false, bossDown: false, bossType: null },
+              tpl: '', name: '', every: 0, hpMul: 1, warned: false, bossDown: false, bossType: null, focus: false },
       nextBoxIn: BAL.BOX_FIRST,
       players: [],
       nextId: 1,
@@ -301,10 +303,10 @@
       coins = bossCoins(m.w);
       stones = bossStones(m.w);
     } else if (m.hunt >= 0) {
-      var H = HUNTS[m.hunt];
-      coins = H.coins; stones = H.stones;
+      coins = huntCoins(m.hunt, m.w); stones = HUNTS[m.hunt].stones;
       if (P.hunt.active && P.hunt.active.id === m.id) P.hunt.active = null;
-      push(g, { t: 'hunt', p: P.idx, tier: m.hunt, st: 'win', m: m.id });
+      // g / n (additive): the actual coin & stone reward, for the "사냥 성공!" toast
+      push(g, { t: 'hunt', p: P.idx, tier: m.hunt, st: 'win', m: m.id, g: coins, n: stones });
     } else if (m.t !== 'sporeling') {
       coins = killCoin(m.w);
     }
@@ -465,11 +467,25 @@
     push(g, { t: 'coin', p: P.idx, x: Math.round(x), y: Math.round(y), g: v });
   }
 
+  // 보스 집중: the boss of the current wave on the field being stepped while game.wave.focus is on (else null).
+  // Module scratch recomputed per field per tick (never stored in the state).
+  var FOC = null;
+  function focusBoss(g, P) {
+    var mons = P.mons, n = g.wave.n;
+    for (var i = 0; i < mons.length; i++) {
+      var m = mons[i];
+      if (m.boss && !m.dead && m.w === n) return m;
+    }
+    return null;
+  }
+
   // one attack of copy k in slot s; false if no target
   function attack(g, P, s, k, def) {
     var mons = P.mons, cx = SCX[s], cy = SCY[s];
     var tgt = def.target === 'hp' ? pickHighestHp(mons, cx, cy, def.range) : pickFurthest(mons, cx, cy, def.range);
     if (!tgt) return false;
+    var foc = FOC && !FOC.dead && tgt !== FOC && inRange(FOC, cx, cy, def.range) ? FOC : null;
+    if (foc) tgt = foc;
     var sl = P.slots[s];
     var ac = ++sl.ac[k];
     if (ac > 1000000) sl.ac[k] = ac = ac % 840; // keep small; 840 divisible by every N used
@@ -484,6 +500,11 @@
 
     if (def.multi) {
       var cnt = pickTopN(mons, cx, cy, def.range, def.multi);
+      if (foc) {                       // the boss is always one of the arrows' targets
+        var inTop = false;
+        for (var q = 0; q < cnt; q++) if (TOPN[q] === foc) inTop = true;
+        if (!inTop) { if (cnt < def.multi) TOPN[cnt++] = foc; else TOPN[cnt - 1] = foc; }
+      }
       for (var i = 0; i < cnt; i++) {
         var mt = TOPN[i];
         TOPN[i] = null;
@@ -732,10 +753,12 @@
     W.n = n;
     W.boss = isBossWave(n);
     push(g, { t: 'wave', n: n, boss: W.boss });
-    W.dur = W.boss ? BAL.BOSS_TIME : BAL.WAVE_TIME;
+    var early = !W.boss && n <= BAL.EARLY_WAVES;
+    W.dur = W.boss ? BAL.BOSS_TIME : (early ? BAL.EARLY_WAVE_TIME : BAL.WAVE_TIME);
     W.t = W.dur;
     W.warned = false;
     W.bossDown = false;
+    W.focus = false;
     if (W.boss) {
       var bt = bossFor(n, g.diff);
       W.bossType = bt;
@@ -747,7 +770,7 @@
       W.bossType = null;
       W.tpl = tpl.id; W.name = tpl.name; W.hpMul = tpl.hp;
       W.spawnLeft = Math.max(1, Math.round(BAL.WAVE_COUNT * tpl.count));
-      W.every = BAL.SPAWN_WINDOW / W.spawnLeft;
+      W.every = (early ? BAL.EARLY_SPAWN_WINDOW : BAL.SPAWN_WINDOW) / W.spawnLeft;
       W.spawnT = 0;
     }
     var bonus = waveBonus(n);
@@ -790,7 +813,7 @@
   // ── Player timers ───────────────────────────────────────────
   function playerTimers(g, P, dt) {
     var cd = P.hunt.cd;
-    for (var i = 0; i < 3; i++) if (cd[i] > 0 && (cd[i] -= dt) < 0) cd[i] = 0;
+    for (var i = 0; i < 3; i++) if (cd[i] > 0 && (cd[i] -= dt) < EPS) cd[i] = 0;   // no float residue (1e-14 s)
     if (P.emoteCd > 0 && (P.emoteCd -= dt) < 0) P.emoteCd = 0;
     if (P.emote && (P.emote.t -= dt) <= 0) P.emote = null;
     if (P.tstop > 0 && (P.tstop -= dt) < 0) P.tstop = 0;
@@ -855,6 +878,9 @@
         W.warned = true;
         push(g, { t: 'bossWarn', n: W.n + 1 });
       }
+    } else if (!W.bossDown && !W.focus && W.t <= BAL.BOSS_FOCUS_T + EPS) {
+      W.focus = true;
+      push(g, { t: 'bossFocus', n: W.n, v: BAL.BOSS_FOCUS_T });
     }
 
     for (i = 0; i < np; i++) {
@@ -862,8 +888,10 @@
       playerTimers(g, P, dt);
       var auraSlow = computeAuras(P);
       monstersStep(g, P, dt, auraSlow);
+      FOC = W.focus && !W.bossDown ? focusBoss(g, P) : null;
       unitsStep(g, P, dt);
     }
+    FOC = null;
 
     if (W.boss && !W.bossDown && !bossAlive(g)) {
       W.bossDown = true;
@@ -931,6 +959,49 @@
     var r = U.weighted(g, odds);
     return r < 0 ? 0 : r;
   }
+  function rollUnit(g, P) { return U.pick(g, D.BY_RARITY[rollRarity(g, P)]); }
+  // Could a summon land anywhere? (an empty slot, or a partial stack of a rarity the current odds can roll)
+  function summonable(P) {
+    var odds = BAL.SUMMON_ODDS[luckLevel(P)];
+    for (var s = 0; s < NS; s++) {
+      var sl = P.slots[s];
+      if (!sl.u || (sl.n < 3 && odds[UNITS[sl.u].r] > 0)) return true;
+    }
+    return false;
+  }
+  // {empty, stacks, chance, pending}: chance = probability that the next summon finds a place
+  // (1 with an empty slot; with a full board Σ odds[r] × share of that rarity's units holding a partial stack;
+  // a pending roll is either placeable (1) or not (0)).
+  function summonRoomP(P) {
+    var odds = BAL.SUMMON_ODDS[luckLevel(P)], empty = 0, stacks = 0, part = {}, s, r, i;
+    for (s = 0; s < NS; s++) {
+      var sl = P.slots[s];
+      if (!sl.u) empty++;
+      else if (sl.n < 3 && odds[UNITS[sl.u].r] > 0) { stacks++; part[sl.u] = 1; }
+    }
+    var pend = P.pend && UNITS[P.pend] ? P.pend : null, chance = 0;
+    if (pend) chance = findPlace(P, pend) >= 0 ? 1 : 0;
+    else if (empty > 0) chance = 1;
+    else if (stacks > 0) {
+      for (r = 0; r < odds.length; r++) {
+        if (!odds[r]) continue;
+        var ids = D.BY_RARITY[r], k = 0;
+        for (i = 0; i < ids.length; i++) if (part[ids[i]]) k++;
+        chance += odds[r] * k / ids.length;
+      }
+    }
+    return { empty: empty, stacks: stacks, chance: Math.min(1, chance), pending: pend };
+  }
+  // can at least one unit of rarity r be placed? (gamble / free summon space checks)
+  function rarityRoom(P, r) {
+    var ids = D.BY_RARITY[r];
+    for (var i = 0; i < ids.length; i++) if (findPlace(P, ids[i]) >= 0) return true;
+    return false;
+  }
+  function gambleChance(G, pity) {
+    pity = pity || 0;
+    return G.ceil && pity >= G.ceil ? 1 : Math.min(1, G.chance + pity * BAL.PITY_STEP);
+  }
   function owned(P, id) {
     var c = 0;
     for (var s = 0; s < NS; s++) if (P.slots[s].u === id) c += P.slots[s].n;
@@ -959,25 +1030,38 @@
   var OK = function () { return { ok: true }; };
   function validSlot(s) { return isInt(s) && s >= 0 && s < NS; }
 
-  function doSummon(g, P, dbl) {
-    var r = rollRarity(g, P);
-    var u = U.pick(g, D.BY_RARITY[r]);
-    var s = placeNew(g, P, u);
-    if (s < 0) return -1;
+  function placeSummon(g, P, s, u, dbl) {
+    addUnit(P, s, u);
     P.stats.summons++;
-    push(g, { t: 'summon', p: P.idx, s: s, u: u, r: r, dbl: !!dbl });
+    push(g, { t: 'summon', p: P.idx, s: s, u: u, r: UNITS[u].r, dbl: !!dbl });
     return s;
   }
 
   var CMD = {
+    // Rolls first, then places onto a same-id partial stack or an empty slot. A roll with nowhere to go is
+    // refunded (no charge, count unchanged) and kept in P.pend: the next summon re-uses it, so a full board
+    // can't be spammed for free rerolls until something that stacks comes up.
     summon: function (g, P) {
       if (P.coins < P.summonCost) return fail(g, P.idx, '코인이 부족해요!');
-      if (emptyCount(P) === 0) return fail(g, P.idx, '자리가 없어요!');
+      var u = P.pend && UNITS[P.pend] ? P.pend : null;
+      if (!u) {
+        if (!summonable(P)) return fail(g, P.idx, '자리가 없어요!');
+        u = rollUnit(g, P);
+      }
+      var s = findPlace(P, u);
+      if (s < 0) {
+        P.pend = u;
+        return fail(g, P.idx, '자리가 없어요! (' + UNITS[u].name + ' 놓을 곳이 없어요)');
+      }
+      P.pend = null;
       P.coins -= P.summonCost;
       P.summons++;
       P.summonCost = BAL.SUMMON_BASE + P.summons * BAL.SUMMON_STEP;
-      doSummon(g, P, false);
-      if (rand(g) < BAL.LUCKY_DOUBLE && emptyCount(P) > 0) doSummon(g, P, true);
+      placeSummon(g, P, s, u, false);
+      if (rand(g) < BAL.LUCKY_DOUBLE) {            // 럭키 더블: the bonus unit appears only if it fits
+        var u2 = rollUnit(g, P), s2 = findPlace(P, u2);
+        if (s2 >= 0) placeSummon(g, P, s2, u2, true);
+      }
       return OK();
     },
 
@@ -1051,12 +1135,13 @@
       if (!has(BAL.GAMBLE, c.tier)) return fail(g, P.idx, '잘못된 도박이에요.');
       var G = BAL.GAMBLE[c.tier];
       if (P.stones < G.cost) return fail(g, P.idx, '행운석이 부족해요!');
+      // a win always lands: it picks among the units of that rarity that fit (empty slot or partial stack)
       var cands = [], ids = D.BY_RARITY[G.r], i, s;
       for (i = 0; i < ids.length; i++) if (findPlace(P, ids[i]) >= 0) cands.push(ids[i]);
-      if (!cands.length) return fail(g, P.idx, '자리가 없어요!');
+      if (!cands.length) return fail(g, P.idx, '자리가 없어요! (' + D.RARITY[G.r].name + ' 유닛 놓을 곳이 없어요)');
       P.stones -= G.cost;
       P.stats.gambles++;
-      var chance = Math.min(1, G.chance + P.pity[c.tier] * BAL.PITY_STEP);
+      var chance = gambleChance(G, P.pity[c.tier]);
       if (rand(g) < chance) {
         P.pity[c.tier] = 0;
         var u = U.pick(g, cands);
@@ -1105,8 +1190,12 @@
       if (!B) return fail(g, P.idx, '열 수 있는 상자가 없어요!');
       P.box = null;
       var R = U.weightedPick(g, BAL.BOX_REWARDS, function (r) { return r.w; });
-      if (R.k === 'summon' && emptyCount(P) === 0) {
-        R = U.weightedPick(g, BAL.BOX_REWARDS, function (r) { return r.k === 'coins' ? 1 : 0; });
+      var bu = null, bs = -1;
+      if (R.k === 'summon') {
+        // free summon: rolled now; lands on a partial stack or an empty slot — if it fits nowhere, coins instead
+        bu = summonable(P) ? rollUnit(g, P) : null;
+        bs = bu ? findPlace(P, bu) : -1;
+        if (bs < 0) R = U.weightedPick(g, BAL.BOX_REWARDS, function (r) { return r.k === 'coins' ? 1 : 0; });
       }
       var w = Math.max(1, g.wave.n), reward = { k: R.k, v: 0 }, i;
       if (R.k === 'coins') {
@@ -1121,7 +1210,7 @@
         reward.v = R.v;
       }
       push(g, { t: 'box', p: P.idx, st: 'open', x: B.x, y: B.y, reward: reward });
-      if (reward.k === 'summon') doSummon(g, P, false);
+      if (reward.k === 'summon') placeSummon(g, P, bs, bu, false);
       else if (reward.k === 'trap') {
         var tpl = D.WAVE_BY_ID[g.wave.tpl] || D.WAVE_BY_ID.mixed;
         var hm = g.wave.boss ? 1 : g.wave.hpMul;
@@ -1259,12 +1348,15 @@
     var P = playerOf(g, p);
     return BAL.SUMMON_ODDS[P ? luckLevel(P) : 0].slice();
   }
+  // per tier: {cost, chance, base, pity, r, name, ceil (천장: fails before a sure win), left (fails still needed
+  // before the guarantee — 0 means the next try is a sure win), sure, room (a win would have somewhere to land)}
   function gambleOdds(g, p) {
     var P = playerOf(g, p), out = {};
     BAL.GAMBLE_TIERS.forEach(function (k) {
-      var G = BAL.GAMBLE[k], pity = P ? P.pity[k] || 0 : 0;
-      out[k] = { cost: G.cost, chance: Math.min(1, G.chance + pity * BAL.PITY_STEP), base: G.chance, pity: pity,
-                 r: G.r, name: G.name };
+      var G = BAL.GAMBLE[k], pity = P ? P.pity[k] || 0 : 0, ceil = G.ceil || 0;
+      out[k] = { cost: G.cost, chance: gambleChance(G, pity), base: G.chance, pity: pity,
+                 r: G.r, name: G.name, ceil: ceil, left: ceil ? Math.max(0, ceil - pity) : -1,
+                 sure: !!ceil && pity >= ceil, room: P ? rarityRoom(P, G.r) : false };
     });
     return out;
   }
@@ -1301,15 +1393,22 @@
     for (var i = 0; i < P.mons.length; i++) if (!P.mons[i].dead) c++;
     return c;
   }
+  // enough coins AND the next summon would land somewhere (empty slot or a partial stack it can roll onto;
+  // a pending roll must fit). Does not look at phase/pause — the UI checks those itself.
   function canSummon(g, p) {
     var P = playerOf(g, p);
-    return !!P && P.coins >= P.summonCost && emptyCount(P) > 0;
+    return !!P && P.coins >= P.summonCost && summonRoomP(P).chance > 0;
+  }
+  function summonRoom(g, p) {
+    var P = playerOf(g, p);
+    return P ? summonRoomP(P) : { empty: 0, stacks: 0, chance: 0, pending: null };
   }
   function huntInfo(g, p) {
     var P = playerOf(g, p);
     return HUNTS.map(function (H, i) {
       var w = Math.max(1, g && g.wave ? g.wave.n : 1);
-      return { tier: i, id: H.id, name: H.name, cd: P ? P.hunt.cd[i] : 0, maxCd: H.cd, stones: H.stones, coins: H.coins,
+      return { tier: i, id: H.id, name: H.name, cd: P ? P.hunt.cd[i] : 0, maxCd: H.cd, stones: H.stones,
+               coins: huntCoins(i, w),
                hp: Math.round(g && g.diff ? waveHP(g, w) * MONS[H.id].hpMul : 0),
                ready: !!P && !P.hunt.active && P.hunt.cd[i] <= 0 };
     });
@@ -1321,6 +1420,8 @@
   var TPL_IDS = D.WAVES.map(function (w) { return w.id; });
 
   function ticks(v) { return Math.max(0, Math.round((v || 0) * TPS)); }
+  // cooldowns round up, so a cooldown that is still running never reads as ready on the guest
+  function cdTicks(v) { return Math.max(0, Math.ceil((v || 0) * TPS - 1e-6)); }
 
   function snapshot(g) {
     var W = g.wave, H = [], hk = {};
@@ -1329,7 +1430,7 @@
       ph: PHASES.indexOf(g.phase), rd: ticks(g.readyT),
       r: g.result ? [g.result.win ? 1 : 0, REASONS.indexOf(g.result.reason), g.result.wave, g.result.time] : 0,
       w: [W.n, ticks(W.t), W.dur, W.boss ? 1 : 0, W.spawnLeft, W.final, W.tpl === 'boss' ? -1 : TPL_IDS.indexOf(W.tpl),
-          W.bossDown ? 1 : 0],
+          W.bossDown ? 1 : 0, W.focus ? 1 : 0],
       nb: g.nextBoxIn, ni: g.nextId,
       H: H, P: []
     };
@@ -1357,9 +1458,10 @@
       var A = P.hunt.active;
       s.P.push({
         i: P.idx, n: P.name, c: P.coins, s: P.stones, sm: P.summons, sc: P.summonCost,
+        pd: P.pend && has(D.UNIT_INDEX, P.pend) ? D.UNIT_INDEX[P.pend] + 1 : 0,
         u: [P.up.basic, P.up.epic, P.up.legend, P.up.luck], pt: [P.pity.epic, P.pity.legend, P.pity.myth],
         b: b, m: m, sh: sh,
-        h: [ticks(P.hunt.cd[0]), ticks(P.hunt.cd[1]), ticks(P.hunt.cd[2]),
+        h: [cdTicks(P.hunt.cd[0]), cdTicks(P.hunt.cd[1]), cdTicks(P.hunt.cd[2]),
             A ? A.id : 0, A ? A.tier : -1, A ? ticks(A.t) : 0],
         x: P.box ? [P.box.id, P.box.x, P.box.y, ticks(P.box.t)] : 0,
         e: P.emote ? [P.emote.e, ticks(P.emote.t)] : 0,
@@ -1375,7 +1477,7 @@
     var slots = [];
     for (var i = 0; i < NS; i++) slots.push({ u: null, n: 0, cd: [0, 0, 0], ac: [0, 0, 0], sk: [0, 0, 0] });
     return {
-      idx: idx, name: '', coins: 0, stones: 0, summons: 0, summonCost: BAL.SUMMON_BASE,
+      idx: idx, name: '', coins: 0, stones: 0, summons: 0, summonCost: BAL.SUMMON_BASE, pend: null,
       up: { basic: 0, epic: 0, legend: 0, luck: 0 }, pity: { epic: 0, legend: 0, myth: 0 },
       slots: slots, mons: [], hunt: { cd: [0, 0, 0], active: null }, box: null, emote: null, emoteCd: 0,
       tstop: 0, warn: 0,
@@ -1387,7 +1489,7 @@
       v: 1, seed: 0, rng: 0, mode: 'p2p', diff: 'normal', tick: 0, time: 0, speed: 1, paused: false,
       phase: 'ready', readyT: BAL.READY_TIME, result: null,
       wave: { n: 0, t: 0, dur: 0, boss: false, spawnLeft: 0, spawnT: 0, final: D.DIFFICULTY.normal.final,
-              tpl: '', name: '', every: 0, hpMul: 1, warned: false, bossDown: false, bossType: null },
+              tpl: '', name: '', every: 0, hpMul: 1, warned: false, bossDown: false, bossType: null, focus: false },
       nextBoxIn: BAL.BOX_FIRST, players: [], nextId: 1, cs: 0, quiet: false, events: []
     };
     Object.defineProperty(v, '_byId', { value: [], enumerable: false, writable: true });
@@ -1415,6 +1517,7 @@
     W.spawnLeft = num(w[4], 0); W.final = num(w[5], 0);
     W.tpl = w[6] === -1 ? 'boss' : (TPL_IDS[w[6]] || '');
     W.bossDown = !!w[7];
+    W.focus = !!w[8];
     W.bossType = W.boss ? bossFor(W.n, view.diff) : null;
     W.name = W.boss ? (W.bossType ? MONS[W.bossType].name : '') : (D.WAVE_BY_ID[W.tpl] ? D.WAVE_BY_ID[W.tpl].name : '');
     view.nextBoxIn = num(s.nb, 0);
@@ -1427,6 +1530,8 @@
       P.name = typeof sp.n === 'string' ? sp.n : '';
       P.coins = num(sp.c, 0); P.stones = num(sp.s, 0); P.summons = num(sp.sm, 0);
       P.summonCost = num(sp.sc, BAL.SUMMON_BASE);
+      var pdDef = isInt(sp.pd) && sp.pd > 0 ? D.UNIT_LIST[sp.pd - 1] : null;
+      P.pend = pdDef ? pdDef.id : null;
       var u = Array.isArray(sp.u) ? sp.u : [];
       P.up.basic = num(u[0], 0); P.up.epic = num(u[1], 0); P.up.legend = num(u[2], 0); P.up.luck = num(u[3], 0);
       var pt = Array.isArray(sp.pt) ? sp.pt : [];
@@ -1517,14 +1622,39 @@
 
   function quit(g) { if (g) end(g, false, 'quit'); }
 
+  // ── Event compaction (optional, for the network layer) ──────
+  // Returns a NEW array in which every 'hit' on the same (field, monster) is folded into the first such hit:
+  // d summed, cr = any crit, n = number of hits merged (only on merged ones). Every other event (atk, chain, aoe,
+  // kill, …) is kept unchanged and in order, so the renderer still pairs impacts with their projectile.
+  // Never mutates the input events (the host's own renderer/audio receive the originals).
+  function compactEvents(events) {
+    if (!Array.isArray(events)) return [];
+    var out = [], at = new Map(), own = [];
+    for (var i = 0; i < events.length; i++) {
+      var e = events[i];
+      if (!e || e.t !== 'hit' || !isInt(e.m) || !isInt(e.p) || e.p < 0 || e.p > 7) { out.push(e); continue; }
+      var key = e.m * 8 + e.p, j = at.get(key);
+      if (j === undefined) { at.set(key, out.length); out.push(e); continue; }
+      var h = out[j];
+      if (!own[j]) {
+        h = out[j] = { t: 'hit', p: h.p, m: h.m, x: h.x, y: h.y, d: h.d, cr: !!h.cr, u: h.u, n: 1 };
+        own[j] = true;
+      }
+      h.d += typeof e.d === 'number' && isFinite(e.d) ? e.d : 0;
+      if (e.cr) h.cr = true;
+      h.n++;
+    }
+    return out;
+  }
+
   UB.Sim = {
     TICK: TICK, TPS: TPS,
     create: create, step: step, command: command, quit: quit,
     canCraft: canCraft, craftable: craftable, recipeStatus: recipeStatus,
     unitStats: unitStats, summonOdds: summonOdds, gambleOdds: gambleOdds, upgradeInfo: upgradeInfo,
-    sellValue: sellValue, monsterCount: monsterCount, canSummon: canSummon, huntInfo: huntInfo,
+    sellValue: sellValue, monsterCount: monsterCount, canSummon: canSummon, summonRoom: summonRoom, huntInfo: huntInfo,
     emptyCount: emptyCount, findPlace: findPlace, owned: owned, luckLevel: luckLevel,
-    snapshot: snapshot, createView: createView, applySnapshot: applySnapshot,
+    snapshot: snapshot, createView: createView, applySnapshot: applySnapshot, compactEvents: compactEvents,
     pathPos: pathPos, slotCenter: slotCenter, unitPos: unitPos, neighbours: function (s) { return (NB[s] || []).slice(); },
     waveHP: waveHP, bossFor: bossFor, killCoin: killCoin, waveBonus: waveBonus,
     debug: debug

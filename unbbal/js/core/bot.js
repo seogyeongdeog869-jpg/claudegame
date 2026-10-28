@@ -143,15 +143,20 @@
 
   // Ingredients worth protecting from 합성: unitId → copies to keep. Only recipes one step from completion
   // count, and commons are never protected (they are 80% of summons — merging them is always better).
+  // A recipe still waiting on its 전설 does not reserve its 영웅: three of a kind merge into a random 전설, which is
+  // how most legends arrive (and every 전설 feeds some recipe).
   function reservations(P, skill) {
     var res = {};
     if (skill < 0.3) return res;
     D.MYTH_LIST.forEach(function (m) {
-      var rec = D.RECIPES[m], missing = 0, i;
-      for (i = 0; i < rec.length; i++) if (owned(P, rec[i]) === 0) missing++;
+      var rec = D.RECIPES[m], missing = 0, legMissing = false, i;
+      for (i = 0; i < rec.length; i++) {
+        if (owned(P, rec[i]) === 0) { missing++; if (UNITS[rec[i]].r === 3) legMissing = true; }
+      }
       if (missing > (skill >= 0.7 ? 1 : 0)) return;
       for (i = 0; i < rec.length; i++) {
-        if (UNITS[rec[i]].r >= 1) res[rec[i]] = Math.max(res[rec[i]] || 0, 1);
+        var r = UNITS[rec[i]].r;
+        if (r >= 1 && !(legMissing && r === 2)) res[rec[i]] = Math.max(res[rec[i]] || 0, 1);
       }
     });
     return res;
@@ -215,6 +220,17 @@
   }
 
   function unlucky(P) { return P.pity.epic >= 3 || P.pity.legend >= 4 || P.pity.myth >= 5; }
+  // a recipe whose only missing ingredient is a 전설 (every recipe needs one) → 전설 도박 is the way to a myth
+  function needsLegend(P) {
+    for (var mi = 0; mi < D.MYTH_LIST.length; mi++) {
+      var rec = D.RECIPES[D.MYTH_LIST[mi]], miss = 0, legMiss = 0;
+      for (var i = 0; i < rec.length; i++) {
+        if (owned(P, rec[i]) === 0) { miss++; if (UNITS[rec[i]].r === 3) legMiss++; }
+      }
+      if (miss === 1 && legMiss === 1) return true;
+    }
+    return false;
+  }
   function maybeEmote(g, p, P, mem, out) {
     if (g.players.length < 2 || P.emoteCd > 0 || g.time < (mem.emoteAt || 0)) return;
     var e = -1, cnt = P.mons.length;
@@ -236,11 +252,11 @@
   function maybeGift(g, p, P, mem, out, res) {
     if (g.players.length < 2 || g.time < (mem.giftAt || 0)) return false;
     var Q = g.players[1 - p];
-    if (!Q || empties(Q) === 0) return false;
+    if (!Q) return false;
     for (var mi = 0; mi < D.MYTH_LIST.length; mi++) {
       var rec = D.RECIPES[D.MYTH_LIST[mi]], missing = null, nMiss = 0;
       for (var i = 0; i < rec.length; i++) if (owned(Q, rec[i]) === 0) { missing = rec[i]; nMiss++; }
-      if (nMiss !== 1) continue;
+      if (nMiss !== 1 || S().findPlace(Q, missing) < 0) continue;
       var have = owned(P, missing);
       if (have === 0 || (res[missing] && have <= 1)) continue;
       for (var s = 0; s < NS; s++) {
@@ -320,7 +336,11 @@
       }
 
       // 5. coins: summon vs upgrades (value per coin)
-      var coins = P.coins, cost = P.summonCost, summons = P.summons;
+      // A summon lands on an empty slot or a partial stack of the rolled unit; a roll that fits nowhere is refunded
+      // but sticks (P.pend). With a full board the bot takes one try per think (its outcome changes the board).
+      var room = Sim.summonRoom(g, p);
+      var sumLeft = room.chance <= 0 ? 0 : (room.empty > 0 ? room.empty : 1);
+      var coins = P.coins, cost = P.summonCost, summons = P.summons, summoned = false;
       var odds = Sim.summonOdds(g, p);
       var ePow = 0, eST = 0;
       for (i = 0; i < 5; i++) {
@@ -337,10 +357,10 @@
       var guard = 0;
       while (guard++ < 10) {
         var bestK = null, bestV = 0, bestCost = 0;
-        if (emp > 0) {
+        if (sumLeft > 0) {
           var mergeF = typeof O.mergeF === 'number' ? O.mergeF : 2.5 + 2.5 * skill;
-          var room = Math.min(1, 0.35 + emp / 8);
-          bestV = eVal * mergeF * room / cost;
+          var roomF = emp > 0 ? Math.min(1, 0.35 + emp / 8) : 0.35 * room.chance;
+          bestV = eVal * mergeF * roomF / cost;
           bestK = 'summon'; bestCost = cost;
         }
         for (var tk in trackBase) {
@@ -354,7 +374,8 @@
         coins -= bestCost;
         if (bestK === 'summon') {
           out.push({ c: 'summon' });
-          summons++; emp--;
+          summoned = true;
+          summons++; sumLeft--; if (emp > 0) emp--;
           cost = BAL.SUMMON_BASE + summons * BAL.SUMMON_STEP;
         } else {
           out.push({ c: 'upgrade', k: bestK });
@@ -378,8 +399,8 @@
       if (!urgent && li && li.lvl < li.max && li.lvl < luckTarget && stones >= li.cost && wave >= 2) {
         out.push({ c: 'upgrade', k: 'luck' });
         stones -= li.cost;
-      } else if (empties(P) > 0) {
-        var tier = null;
+      } else {
+        var tier = null, gOdds = Sim.gambleOdds(g, p);
         if (O.gamble === 'myth') tier = stones >= 3 ? 'myth' : null;
         else if (O.gamble === 'legend') tier = stones >= 2 ? 'legend' : null;
         else if (O.gamble === 'epic') tier = stones >= 1 ? 'epic' : null;
@@ -387,7 +408,10 @@
         // 영웅 도박 is the best value per stone (epics feed 3-merges and every recipe); a stocked-up bot
         // occasionally takes the 신화 dream shot, more readily once pity has built up.
         else if (stones >= 3 && wave >= 25 && (P.pity.myth >= 3 || (stones >= 6 && U.rand(mem) < 0.35))) tier = 'myth';
+        // a recipe waits only on its 전설: chase it (and keep going once the 천장 gets close)
+        else if (stones >= 2 && skill >= 0.5 && (needsLegend(P) || P.pity.legend >= BAL.GAMBLE.legend.ceil - 3)) tier = 'legend';
         else if (stones >= 1) tier = 'epic';
+        if (tier && !gOdds[tier].room) tier = null;     // a win would have nowhere to land
         if (tier) { out.push({ c: 'gamble', tier: tier }); stones -= BAL.GAMBLE[tier].cost; }
       }
 
@@ -403,8 +427,11 @@
         }
       }
 
-      // 8. full board and nothing to merge → sell the weakest loose unit to keep summons flowing
-      if (skill >= 0.4 && !O.noSell && !bossFight && empties(P) === 0 && P.coins >= P.summonCost + 8) {
+      // 8. full board and no summon this think (its pending roll fits nowhere, no partial stack it could roll
+      //    onto, or a long shot not worth it) → sell the weakest loose unit to keep summons flowing
+      //    (weak bots only sometimes think of it)
+      if ((skill >= 0.4 || U.rand(mem) < 0.15) && !O.noSell && !bossFight && room.empty === 0 && !summoned &&
+          P.coins >= P.summonCost + 8) {
         var worst = -1, worstV = Infinity;
         for (s = 0; s < NS; s++) {
           var q = P.slots[s];

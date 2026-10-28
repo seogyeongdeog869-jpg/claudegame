@@ -177,14 +177,17 @@
   });
 
   // ── Myth recipes (1 copy of each ingredient is consumed) ─────
+  // Every recipe needs a 전설 (first myth lands ≈ W20–30, DESIGN §4). 역병 박사: the wind (바람의 궁수) carries the
+  // toad's poison cloud; 성기사: the goddess (행운의 여신) blesses a knight. Each 전설 now feeds two recipes except
+  // 빙결여왕 (chrono only) and each 영웅 feeds one or two — sharing makes "which myth?" a real choice.
   var RECIPES = {
     dragon:     ['meteor', 'cannon', 'pyro', 'bomber'],
     chrono:     ['icequeen', 'blizzard', 'witch', 'frost'],
     zeus:       ['stormlord', 'thunder', 'knight', 'hammer'],
     assassin:   ['windarcher', 'sniper', 'crossbow', 'archer'],
     casinoking: ['fortune', 'toad', 'gambler', 'luckycat'],
-    plague:     ['toad', 'cannon', 'pyro', 'frost'],
-    paladin:    ['thunder', 'sniper', 'knight', 'luckycat'],
+    plague:     ['windarcher', 'toad', 'pyro', 'frost'],
+    paladin:    ['fortune', 'thunder', 'knight', 'luckycat'],
     voidmage:   ['meteor', 'stormlord', 'blizzard']
   };
   var MYTH_LIST = ['dragon', 'chrono', 'zeus', 'assassin', 'casinoking', 'plague', 'paladin', 'voidmage'];
@@ -220,22 +223,22 @@
 
     // hunts (hunt tier 0..2)
     { id: 'goldgoblin', name: '황금 고블린', hpMul: 16, speed: 120, armor: 0, size: 24, hunt: 0,
-      desc: '보물 자루를 멘 고블린! 30초 안에 잡으면 행운석을 줘요.', look: 'gold-skinned goblin with loot sack' },
-    { id: 'mimic', name: '미믹', hpMul: 34, speed: 80, armor: 20, size: 28, hunt: 1,
+      desc: '보물 자루를 멘 고블린! 30초 안에 잡으면 행운석과 코인을 줘요.', look: 'gold-skinned goblin with loot sack' },
+    { id: 'mimic', name: '미믹', hpMul: 30, speed: 80, armor: 20, size: 28, hunt: 1,
       desc: '보물상자인 척하는 괴물. 잡으면 행운석과 코인이 와르르!', look: 'treasure chest with teeth + tongue' },
-    { id: 'luckydragon', name: '행운룡', hpMul: 72, speed: 90, armor: 30, size: 32, hunt: 2,
+    { id: 'luckydragon', name: '행운룡', hpMul: 60, speed: 90, armor: 30, size: 32, hunt: 2,
       desc: '행운을 부르는 전설의 용. 잡으면 행운석 대박!', look: 'golden-green eastern dragon w/ coin' },
 
     // bosses
     { id: 'kingslime', name: '킹슬라임', hpMul: 3.5, speed: 70, armor: 10, size: 44, boss: true,
       splitAt: 0.5, splitType: 'slime', splitN: 6,
       desc: '체력이 절반이 되면 슬라임 6마리를 쏟아내요.', look: 'giant slime with golden crown' },
-    { id: 'stonegolem', name: '스톤 골렘', hpMul: 2.1, speed: 55, armor: 120, size: 52, boss: true,
+    { id: 'stonegolem', name: '스톤 골렘', hpMul: 2.6, speed: 55, armor: 120, size: 52, boss: true,
       desc: '엄청난 방어력! 방어력 감소나 고정 피해로 뚫어야 해요.', look: 'big rock golem with glowing runes' },
     { id: 'vampire', name: '뱀파이어 백작', hpMul: 2.0, speed: 85, armor: 30, size: 46, boss: true,
       regen: 0.01, minion: 'bat', minionCd: 7, minionN: 2,
       desc: '초당 체력 1%를 회복하며 7초마다 박쥐를 불러내요.', look: 'count with cape, fangs' },
-    { id: 'lich', name: '리치', hpMul: 3.0, speed: 65, armor: 40, size: 48, boss: true, stunRes: 0.25,
+    { id: 'lich', name: '리치', hpMul: 3.4, speed: 65, armor: 40, size: 48, boss: true, stunRes: 0.25,
       minion: 'skeleton', minionCd: 8, minionN: 3,
       desc: '8초마다 해골병사 3마리를 소환하고 기절에 아주 강해요.', look: 'robed skeleton mage with green flame' },
     { id: 'demonlord', name: '마왕', hpMul: 3.8, speed: 80, armor: 60, size: 52, boss: true,
@@ -256,25 +259,26 @@
   var BOSS_ORDER = ['kingslime', 'stonegolem', 'vampire', 'lich', 'demonlord', 'dicegod'];
 
   // ── Hunts ───────────────────────────────────────────────────
+  // coin reward = coins + coinsW × current wave (Sim.huntInfo reports the live value)
   var HUNTS = [
-    { tier: 0, id: 'goldgoblin',  name: '황금 고블린', cd: 40, stones: 1, coins: 0,  color: '#ffd84a',
-      desc: '쉬운 사냥감. 처치 시 💎1' },
-    { tier: 1, id: 'mimic',       name: '미믹',       cd: 60, stones: 2, coins: 60, color: '#c98b4a',
-      desc: '단단한 보물상자. 처치 시 💎2 + 🪙60' },
-    { tier: 2, id: 'luckydragon', name: '행운룡',     cd: 90, stones: 4, coins: 0,  color: '#5fe0a0',
-      desc: '최강의 사냥감. 처치 시 💎4' }
+    { tier: 0, id: 'goldgoblin',  name: '황금 고블린', cd: 40, stones: 1, coins: 20, coinsW: 2, color: '#ffd84a',
+      desc: '쉬운 사냥감. 처치 시 💎1 + 코인 (웨이브마다 증가)' },
+    { tier: 1, id: 'mimic',       name: '미믹',       cd: 60, stones: 2, coins: 60, coinsW: 3, color: '#c98b4a',
+      desc: '단단한 보물상자. 처치 시 💎2 + 코인 듬뿍 (웨이브마다 증가)' },
+    { tier: 2, id: 'luckydragon', name: '행운룡',     cd: 90, stones: 5, coins: 0,  coinsW: 0, color: '#5fe0a0',
+      desc: '최강의 사냥감. 처치 시 💎5' }
   ];
 
   // ── Difficulties ────────────────────────────────────────────
   // final: last wave (its boss is the final boss); 0 = endless. hpRamp: waves over which hpMul eases in from ×1.
   var DIFFICULTY = {
-    easy:   { id: 'easy',   name: '쉬움',   final: 40, endless: false, hpMul: 0.6, startCoins: 120, startStones: 1,
+    easy:   { id: 'easy',   name: '쉬움',   final: 40, endless: false, hpMul: 0.9, startCoins: 140, startStones: 2,
               color: '#5be37d', desc: '처음이라면 여기서! 몬스터가 약해요. 40웨이브 생존.' },
-    normal: { id: 'normal', name: '보통',   final: 60, endless: false, hpMul: 1.0, startCoins: 100, startStones: 0,
+    normal: { id: 'normal', name: '보통',   final: 60, endless: false, hpMul: 1.0, startCoins: 120, startStones: 0,
               color: '#4da3ff', desc: '운빨과 실력의 균형. 60웨이브의 주사위신을 쓰러뜨려라!' },
-    hard:   { id: 'hard',   name: '어려움', final: 80, endless: false, hpMul: 1.6, hpRamp: 40, startCoins: 100, startStones: 0,
+    hard:   { id: 'hard',   name: '어려움', final: 80, endless: false, hpMul: 1.6, hpRamp: 40, startCoins: 120, startStones: 0,
               color: '#ff9a1f', desc: '고수 전용. 단단한 몬스터 80웨이브를 버틸 수 있을까?' },
-    hell:   { id: 'hell',   name: '지옥',   final: 0,  endless: true,  hpMul: 2.2, hpRamp: 25, startCoins: 100, startStones: 0,
+    hell:   { id: 'hell',   name: '지옥',   final: 0,  endless: true,  hpMul: 2.2, hpRamp: 25, startCoins: 120, startStones: 0,
               color: '#ff4d6d', desc: '끝없는 지옥. 갈수록 강해지는 몬스터… 어디까지 버틸 수 있나요?' }
   };
   var DIFF_LIST = ['easy', 'normal', 'hard', 'hell'];
@@ -325,22 +329,27 @@
     BOSS_TIME: 60,
     BOSS_DEAD_TIME: 3,          // remaining boss-wave timer once every boss is dead
     BOSS_WARN: 3,
+    BOSS_FOCUS_T: 15,           // last N s of a boss wave: every unit with the boss in range shoots the boss ('보스 집중')
     SPAWN_WINDOW: 13,
     WAVE_COUNT: 30,
+    // opening waves are shorter (same monsters & income per wave, less waiting while the board is tiny)
+    EARLY_WAVES: 3, EARLY_WAVE_TIME: 16, EARLY_SPAWN_WINDOW: 12,
 
     // normal-monster HP at wave w (see Sim.waveHP): HP_BASE × Π growth(i<w); growth per wave interpolated
     // between knots [wave, growth]; after the last knot ×LATE_GROWTH per wave (hell: HELL_LATE_GROWTH).
+    // Shape: brisk early ramp, a breather W18–30 (boards without a myth yet can hold — every recipe needs a 전설
+    // now), then a steeper climb W30–45 where myths are the answer, flattening towards the W60 finale.
     HP_BASE: 55,
-    HP_KNOTS: [[1, 1.24], [12, 1.2], [22, 1.12], [40, 1.09], [60, 1.075]],
+    HP_KNOTS: [[1, 1.24], [10, 1.19], [18, 1.125], [24, 1.10], [34, 1.12], [45, 1.115], [60, 1.075]],
     LATE_GROWTH: 1.075,
     HELL_LATE_GROWTH: 1.085,
-    COOP_HP_MUL: 0.85,          // monster HP in 2-field modes (either field failing loses the run)
+    COOP_HP_MUL: 0.88,          // monster HP in 2-field modes (either field failing loses the run)
     LATE_BOSS_CYCLE_MUL: 1.25,  // bosses beyond the first cycle get this extra multiplier per cycle
     MINION_HP: 0.5,             // boss minions (split slimes, bats, skeletons, imps) vs. a normal monster
 
     KILL_COIN_BASE: 1,
     KILL_COIN_EVERY: 10,        // +1 coin per kill every N waves
-    WAVE_BONUS_BASE: 15,
+    WAVE_BONUS_BASE: 8,
     WAVE_BONUS_STEP: 2,
     BOSS_COINS_BASE: 60,
     BOSS_COINS_STEP: 6,         // × wave
@@ -363,10 +372,11 @@
     SELL: [{ coins: 8, stones: 0 }, { coins: 20, stones: 0 }, { coins: 0, stones: 1 }, { coins: 0, stones: 2 },
            { coins: 0, stones: 4 }],
 
+    // ceil (천장): after this many consecutive failures on a tier the next try is a guaranteed success
     GAMBLE: {
-      epic:   { r: 2, cost: 1, chance: 0.50, name: '영웅 도박' },
-      legend: { r: 3, cost: 2, chance: 0.20, name: '전설 도박' },
-      myth:   { r: 4, cost: 3, chance: 0.07, name: '신화 도박' }
+      epic:   { r: 2, cost: 1, chance: 0.50, name: '영웅 도박', ceil: 4 },
+      legend: { r: 3, cost: 2, chance: 0.20, name: '전설 도박', ceil: 8 },
+      myth:   { r: 4, cost: 3, chance: 0.07, name: '신화 도박', ceil: 12 }
     },
     GAMBLE_TIERS: ['epic', 'legend', 'myth'],
     PITY_STEP: 0.02,
@@ -382,7 +392,7 @@
 
     HUNT_TIME: 30,
 
-    BOX_MIN: 4, BOX_MAX: 6, BOX_TIME: 8, BOX_FIRST: 5,
+    BOX_MIN: 3, BOX_MAX: 5, BOX_TIME: 8, BOX_FIRST: 3,   // first box on wave 3, then every 3–5 normal waves
     BOX_REWARDS: [
       { k: 'coins', w: 50, min: 30, max: 100 },
       { k: 'stones', w: 25, v: 1 },

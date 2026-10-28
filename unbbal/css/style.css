@@ -434,6 +434,9 @@ img { -webkit-user-drag: none; user-select: none; }
 @keyframes dockIn { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
 .gl.covered .hud, .gl.covered .dock, .gl.covered .sheet { visibility: hidden; }
 .gl.ended .dock, .gl.ended .hud { opacity: .0; transition: opacity .4s; pointer-events: none; }
+/* INTEGRATION: the dock's dockIn entry animation (fill-mode both) pinned opacity:1, so the dock stayed visible under
+   the result card — drop the animation once the game has ended so the fade-out above applies */
+.gl.ended .dock { animation: none; }
 
 /* HUD */
 .hud { position: absolute; left: 0; right: 0; top: 0; margin: 0 auto; max-width: 760px; z-index: 20; display: flex; flex-direction: column; gap: 6px;
@@ -507,7 +510,9 @@ img { -webkit-user-drag: none; user-select: none; }
 .pops i.spend { color: #ff9db0; font-size: 14px; text-shadow: 0 2px 0 var(--ink); }
 .hud-res.stone .pops i.gain { color: #9ff0ff; text-shadow: 0 2px 0 var(--ink), 0 0 6px rgba(120, 230, 255, .8); }
 .hud-r3 { display: none; height: 30px; }
-.gl.coop .hud-r3 { display: flex; }
+/* INTEGRATION: the partner's name, monster gauge and ping live on the renderer's name plate above the partner
+   field (spatially attached, no duplicate chip) — the row stays hidden so co-op fields get the space. */
+.gl.coop .hud-r3 { display: none; }
 .hud-partner { flex: 1; height: 30px; padding: 0 10px 0 3px; gap: 7px; --mc: rgb(91, 227, 125); }
 .hp-av { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: var(--ink); background: linear-gradient(180deg, #fff, #b7e9ff); border: 2px solid var(--ink); }
 .hp-av svg { width: 15px; height: 15px; }
@@ -600,6 +605,8 @@ img { -webkit-user-drag: none; user-select: none; }
 .dk-summon.off .ds-shine { display: none; }
 .dk-summon.poor .ds-cost { color: #ff9db0; }
 .dk-summon.full .ds-label { font-size: 20px; }
+/* INTEGRATION: "자리 없음" + the summon icon overflowed the button on 360–430 px phones (label clipped) */
+.dk-summon.full .ds-ico { display: none; }
 .dk-summon.kpress { animation: kpress .16s ease; }
 
 .shake { animation: shakeX .42s cubic-bezier(.36, .07, .19, .97) !important; }

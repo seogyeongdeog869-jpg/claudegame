@@ -85,6 +85,8 @@ function checkInvariants(UB, g) {
     if (!fin(P.coins) || P.coins < 0 || Math.floor(P.coins) !== P.coins) bad('coins ' + P.coins);
     if (!fin(P.stones) || P.stones < 0 || Math.floor(P.stones) !== P.stones) bad('stones ' + P.stones);
     if (P.summonCost !== BAL.SUMMON_BASE + P.summons * BAL.SUMMON_STEP) bad('summonCost');
+    if (P.pend !== null && !D.UNITS[P.pend]) bad('pending summon ' + P.pend);
+    for (const k of BAL.GAMBLE_TIERS) if (!(P.pity[k] >= 0 && P.pity[k] <= BAL.GAMBLE[k].ceil)) bad('pity ' + k + ' ' + P.pity[k]);
     for (const k of BAL.UPGRADE_KEYS) if (!(P.up[k] >= 0 && P.up[k] <= BAL.UPGRADES[k].max)) bad('up ' + k);
     if (P.slots.length !== 18) bad('slot count');
     for (const sl of P.slots) {

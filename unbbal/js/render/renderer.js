@@ -94,7 +94,11 @@
   var lastFrameMs = 0;
   var S = {};                                   // FX sprite ids
   var SKYIMG = { tw: null, sp: null }, PIL_W = [44, 54, 66, 92, 104], PIL_H = [150, 190, 250, 560, 640], PIL_DUR = [0.6, 0.65, 0.8, 1.25, 1.55];
-  var sky = null, island = null, islandOX = 0, islandOY = 0, islandK = 0;
+  var sky = null, island = null, islandOX = 0, islandOY = 0, islandK = 0, islandCache = [];
+  // INTEGRATION (main.js): partner connection badge on the co-op name plate (UB.Render.setNet)
+  var netInfo = { rtt: null, unstable: false, ai: false, takeover: false };
+  // INTEGRATION (main.js): solo field re-fit into the area a UI sheet leaves free (UB.Render.setFocus)
+  var FOC = { rect: null, anim: null };
   var tileGlow = [], tileMyth = [], vigRed = null, vigDark = null, spot = null, clouds = [], holyBed = null, chev = null;
 
   function PState() {
@@ -586,6 +590,16 @@
     islandOX = x0; islandOY = y0; islandK = k;
     return cv;
   }
+  /** island for scale k (device px per field unit); a tiny cache so a sheet opening/closing never rebuilds twice */
+  function useIsland(k) {
+    for (var i = 0; i < islandCache.length; i++) {
+      var c = islandCache[i];
+      if (Math.abs(c.k - k) < 1e-6) { island = c.cv; islandOX = c.ox; islandOY = c.oy; islandK = c.k; return; }
+    }
+    island = buildIsland(k);
+    islandCache.push({ k: k, cv: island, ox: islandOX, oy: islandOY });
+    if (islandCache.length > 2) islandCache.shift();
+  }
   function onPath(x, y, half) {
     var P0 = GEOM.PATH[0], P2 = GEOM.PATH[2];
     var inOuter = x > P0[0] - half && x < P2[0] + half && y > P0[1] - half && y < P2[1] + half;
@@ -628,7 +642,8 @@
       }
     }
     for (i = 0; i < boxes.length; i++) {
-      var b = boxes[i], L = { p: b.p, mine: b.p === mine, s: b.s, k: b.s * dpr, x: 0, y: 0, ox: 0, oy: 0, dx: 0, dy: 0, plate: null };
+      var b = boxes[i], L = { p: b.p, mine: b.p === mine, s: b.s, k: b.s * dpr, x: 0, y: 0, ox: 0, oy: 0, dx: 0, dy: 0, plate: null,
+        base: { s: b.s, bx: b.bx, by: b.by } };
       L.ox = Math.round((b.bx - VX0 * b.s) * dpr); L.oy = Math.round((b.by - VY0 * b.s) * dpr);
       L.x = L.ox / dpr; L.y = L.oy / dpr;
       if (b.plate) L.plate = { x: L.x + VX0 * b.s + 8, y: L.y + VY0 * b.s - plate, w: VW * b.s - 16, h: plate - 3 };
@@ -645,11 +660,52 @@
         A.clip = [0, 0, mid, DH]; Bf.clip = [mid, 0, DW - mid, DH];
       }
     }
+    if (FOC.rect && layoutMode === 'solo' && FIELDS[0]) { var T = focusTarget(FIELDS[0]); geom(FIELDS[0], T.s, T.bx, T.by); FOC.anim = null; }
     if (FIELDS.length && spritesReady) {
       var k = FIELDS[0].k;
-      if (!island || Math.abs(islandK - k) > 1e-6) island = buildIsland(k);
+      if (!island || Math.abs(islandK - k) > 1e-6) useIsland(k);
       warm();
     }
+  }
+  // ── focus: animated pan/zoom of the solo field (CSS px boxes of the island's visual extent) ──
+  function geom(L, s, bx, by) {
+    L.s = s; L.k = s * dpr;
+    L.ox = Math.round((bx - VX0 * s) * dpr); L.oy = Math.round((by - VY0 * s) * dpr);
+    L.x = L.ox / dpr; L.y = L.oy / dpr;
+  }
+  function focusTarget(L) {
+    var B = L.base, R = FOC.rect;
+    if (!R) return B;
+    var M = cssW < 500 ? 4 : 10, w0 = VW * B.s, h0 = VH * B.s;
+    var f = Math.min(1, (R.w - 2 * M) / w0, (R.h - 2 * M) / h0);
+    f = clamp(f, 0.62, 1);                       // past ~60 % it is better to let the sheet cover the far edge
+    var s = B.s * f, w = VW * s, h = VH * s;
+    var bx = R.x + (R.w - w) / 2, by = R.y + (R.h - h) / 2;
+    if (h > R.h - 2 * M) by = R.edge === 'top' ? R.y + R.h - h - M : R.y + M;
+    if (w > R.w - 2 * M) bx = R.edge === 'left' ? R.x + R.w - w - M : R.x + M;
+    if (f === 1 && Math.abs(bx - B.bx) < 1 && Math.abs(by - B.by) < 1) return B;
+    return { s: s, bx: bx, by: by };
+  }
+  function focusNow() { return typeof performance !== 'undefined' ? performance.now() / 1000 : 0; }
+  function setFocus(r, snap) {
+    FOC.rect = r && r.w > 40 && r.h > 40 ? { x: +r.x || 0, y: +r.y || 0, w: +r.w, h: +r.h, edge: r.edge || 'bottom' } : null;
+    var L = layoutMode === 'solo' ? FIELDS[0] : null;
+    if (!L || !L.base) { FOC.anim = null; return; }
+    var T = focusTarget(L), from = { s: L.s, bx: L.x + VX0 * L.s, by: L.y + VY0 * L.s };
+    if (Math.abs(T.s - from.s) < 1e-6 && Math.abs(T.bx - from.bx) < 0.5 && Math.abs(T.by - from.by) < 0.5) { FOC.anim = null; return; }
+    if (snap || reduced) { geom(L, T.s, T.bx, T.by); FOC.anim = null; focusSettle(L); return; }
+    FOC.anim = { from: from, to: T, t0: focusNow(), dur: FOC.rect ? 0.42 : 0.34 };
+  }
+  function focusStep() {
+    var A = FOC.anim, L = FIELDS[0];
+    if (!A || !L || layoutMode !== 'solo') { FOC.anim = null; return; }
+    var u = clamp((focusNow() - A.t0) / A.dur, 0, 1), e = 1 - Math.pow(1 - u, 3);
+    geom(L, lerp(A.from.s, A.to.s, e), lerp(A.from.bx, A.to.bx, e), lerp(A.from.by, A.to.by, e));
+    if (u >= 1) { FOC.anim = null; focusSettle(L); }
+  }
+  function focusSettle(L) {                     // crisp static layers at the final scale (cached per scale)
+    if (spritesReady && Math.abs(islandK - L.k) > 1e-6) useIsland(L.k);
+    warm();
   }
   var warmKey = '';
   function warm() {
@@ -1571,7 +1627,10 @@
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     var clipped = !!L.clip;
     if (clipped) { ctx.save(); ctx.beginPath(); ctx.rect(L.clip[0], L.clip[1], L.clip[2], L.clip[3]); ctx.clip(); }
-    if (island) ctx.drawImage(island, L.dx + islandOX, L.dy + islandOY);
+    if (island) {
+      if (Math.abs(L.k - islandK) < 1e-6) ctx.drawImage(island, L.dx + islandOX, L.dy + islandOY);
+      else { var iq = L.k / islandK; ctx.drawImage(island, L.dx + islandOX * iq, L.dy + islandOY * iq, island.width * iq, island.height * iq); }
+    }
     pmark('island');
     setT(L);
     drawPathFlow(L, st);
@@ -1643,10 +1702,11 @@
       F.rrect(ctx, fx + 3, fy + 3, CELL - 6, CELL - 6, 18); ctx.fill();
     }
     ctx.globalAlpha = 1;
-    if (st.glowDirty || !st.glowCv || st.glowK !== L.k) buildGlowLayer(L, Pl, st);
+    if (st.glowDirty || !st.glowCv || (st.glowK !== L.k && !FOC.anim)) buildGlowLayer(L, Pl, st);
     if (st.glowCv) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.drawImage(st.glowCv, L.dx + st.glowOX, L.dy + st.glowOY);
+      if (st.glowK === L.k) ctx.drawImage(st.glowCv, L.dx + st.glowOX, L.dy + st.glowOY);
+      else { var gq = L.k / st.glowK; ctx.drawImage(st.glowCv, L.dx + st.glowOX * gq, L.dy + st.glowOY * gq, st.glowCv.width * gq, st.glowCv.height * gq); }
       setT(L);
     }
     for (s = 0; s < NS; s++) {
@@ -2402,25 +2462,65 @@
   function drawPlate(L, Pl) {
     var F = X(), pl = L.plate, x = pl.x * dpr, y = pl.y * dpr, w = pl.w * dpr, h = pl.h * dpr, r = h / 2;
     var st = PS[L.p], count = Pl.mons ? Pl.mons.length : 0, danger = count >= 90 ? 2 : (count >= 70 ? 1 : 0);
+    var nm = Pl.name || (L.mine ? '나' : '친구');
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    st.countShown = count;
+    if (L.mine) {
+      // my field: a compact name tag only — the HUD's big monster gauge already shows my count
+      var tm = F.textSprite('★ ' + nm, { font: 'jua', px: Math.round(h * 0.62), fill: '#ffe9a8' });
+      var mw = Math.min(w, (tm ? tm.width : 60 * dpr) + r * 1.7);
+      ctx.globalAlpha = 0.78; ctx.fillStyle = INK; F.rrect(ctx, x, y, mw, h, r); ctx.fill();
+      ctx.globalAlpha = 1; ctx.lineWidth = Math.max(1, 1.5 * dpr); ctx.strokeStyle = 'rgba(255,207,74,0.9)';
+      F.rrect(ctx, x, y, mw, h, r); ctx.stroke();
+      if (tm) ctx.drawImage(tm, Math.round(x + (mw - tm.width) / 2), Math.round(y + h / 2 - tm.height / 2));
+      return;
+    }
     ctx.globalAlpha = 0.78; ctx.fillStyle = INK; F.rrect(ctx, x, y, w, h, r); ctx.fill();
     ctx.globalAlpha = 1;
-    ctx.lineWidth = Math.max(1, 1.5 * dpr); ctx.strokeStyle = L.mine ? 'rgba(255,207,74,0.9)' : 'rgba(120,190,255,0.85)';
+    ctx.lineWidth = Math.max(1, 1.5 * dpr); ctx.strokeStyle = danger === 2 ? 'rgba(255,70,90,0.95)' : 'rgba(120,190,255,0.85)';
     F.rrect(ctx, x, y, w, h, r); ctx.stroke();
-    // name
-    var nm = (L.mine ? '★ ' : '') + (Pl.name || (L.mine ? '나' : '친구'));
-    var tc = F.textSprite(nm, { font: 'jua', px: Math.round(h * 0.62), fill: L.mine ? '#ffe9a8' : '#cfe6ff' });
-    if (tc) ctx.drawImage(tc, Math.round(x + r * 0.8), Math.round(y + h / 2 - tc.height / 2));
     // monster gauge on the right
-    var gw = Math.min(w * 0.42, 150 * dpr), gx = x + w - gw - r * 0.6, gy = y + h * 0.28, gh = h * 0.44;
+    var gw = Math.min(w * 0.36, 130 * dpr), gx = x + w - gw - r * 0.6, gy = y + h * 0.28, gh = h * 0.44;
     var fill = clamp(count / LIMIT, 0, 1);
     ctx.fillStyle = 'rgba(255,255,255,0.12)'; F.rrect(ctx, gx, gy, gw, gh, gh / 2); ctx.fill();
     ctx.fillStyle = danger === 2 ? (Math.sin(rt * 12) > 0 ? '#ff2a3a' : '#ff7a3a') : (danger === 1 ? '#ff9a1f' : '#ffd84a');
     if (fill > 0.01) { F.rrect(ctx, gx, gy, Math.max(gh, gw * fill), gh, gh / 2); ctx.fill(); }
     var Sp = SPR(), ic = Sp && Sp.icon ? Sp.icon('monster', Math.round(h * 0.86)) : null;
     var tw = F.drawGlyphs(ctx, String(count), gx - 5 * dpr, y + h / 2, danger ? 'r' : 'w', h * 0.66, 1, 1);
-    if (ic) ctx.drawImage(ic, Math.round(gx - 7 * dpr - tw - ic.width), Math.round(y + h / 2 - ic.height / 2));
-    st.countShown = count;
+    var left = gx - 7 * dpr - tw - (ic ? ic.width : 0);
+    if (ic) ctx.drawImage(ic, Math.round(left), Math.round(y + h / 2 - ic.height / 2));
+    // connection badge (AI partner / ping / unstable), then the name in what is left
+    var bx0 = x + r * 0.8, badge = null, bcol = null, btxt = '#ffffff', bars = 0, lvl = 0;
+    if (netInfo.ai) { if (netInfo.takeover) { badge = 'AI 대신'; bcol = 'rgba(62,197,255,0.32)'; btxt = '#bff2ff'; } }   // AI mode: the name says it
+    else if (netInfo.unstable) { badge = '불안정'; bcol = Math.sin(rt * 8) > 0 ? 'rgba(255,77,109,0.55)' : 'rgba(255,77,109,0.25)'; btxt = '#ffd0d8'; }
+    else if (netInfo.rtt != null) { badge = Math.round(netInfo.rtt) + 'ms'; bars = 1; lvl = netInfo.rtt < 90 ? 3 : (netInfo.rtt < 200 ? 2 : 1); btxt = '#cfe6ff'; }
+    var bw = 0, bt = null;
+    if (badge) {
+      bt = F.textSprite(badge, { font: 'jua', px: Math.round(h * 0.5), fill: btxt });
+      bw = (bt ? bt.width : 0) + (bars ? h * 0.78 : 0) + (bcol ? h * 0.5 : 0);
+    }
+    var tc = F.textSprite(nm, { font: 'jua', px: Math.round(h * 0.62), fill: '#cfe6ff' });
+    var room = left - 6 * dpr - bx0 - (bw ? bw + 6 * dpr : 0);
+    if (tc && room > 8) {
+      var cw = Math.min(tc.width, room);
+      ctx.drawImage(tc, 0, 0, cw, tc.height, Math.round(bx0), Math.round(y + h / 2 - tc.height / 2), cw, tc.height);
+      bx0 += cw + 6 * dpr;
+    }
+    if (badge && bx0 + bw < left) {
+      var by0 = y + h * 0.16, bh = h * 0.68;
+      if (bcol) { ctx.fillStyle = bcol; F.rrect(ctx, bx0, by0, bw, bh, bh / 2); ctx.fill(); }
+      var tx0 = bx0 + (bcol ? h * 0.25 : 0);
+      if (bars) {
+        var cols = ['#ff5a6e', '#ffd84a', '#7dff9a'], bwid = h * 0.13;
+        for (var bi = 0; bi < 3; bi++) {
+          var bhh = h * (0.22 + 0.14 * bi);
+          ctx.fillStyle = bi < lvl ? cols[lvl - 1] : 'rgba(255,255,255,0.22)';
+          ctx.fillRect(Math.round(tx0 + bi * bwid * 1.6), Math.round(y + h * 0.78 - bhh), Math.max(1, Math.round(bwid)), Math.round(bhh));
+        }
+        tx0 += h * 0.78;
+      }
+      if (bt) ctx.drawImage(bt, Math.round(tx0), Math.round(y + h / 2 - bt.height / 2));
+    }
   }
   function drawEmote(L, Pl) {
     var F = X(), st = PS[L.p], E = Pl.emote, txt = (D.EMOTES && D.EMOTES[E.e]) || '';
@@ -2524,6 +2624,7 @@
     if (vdt > 0) { runQueues(); updateEffects(vdt); F.updateParticles(vdt); F.updateFloaters(vdt); }
     F.updateShake(dt, settings.shake !== false, reduced ? 0.3 : 1);
     F.updateFlash(dt);
+    if (FOC.anim) focusStep();
     var sx = Math.round(F.SH.x * dpr), sy = Math.round(F.SH.y * dpr);
     for (var f = 0; f < FIELDS.length; f++) { FIELDS[f].dx = FIELDS[f].ox + sx; FIELDS[f].dy = FIELDS[f].oy + sy; }
     pmark('update');
@@ -2582,7 +2683,7 @@
     if (canvas.width !== DW) canvas.width = DW;
     if (canvas.height !== DH) canvas.height = DH;
     if (canvas.style) { canvas.style.width = cssW + 'px'; canvas.style.height = cssH + 'px'; }
-    if (spritesReady) { buildSky(); island = null; }
+    if (spritesReady) { buildSky(); island = null; islandCache.length = 0; }
     needLayout = true;
     layout(nFieldsLaid > 0 ? nFieldsLaid : fieldCount(lastGame));
   }
@@ -2650,6 +2751,14 @@
     init: init, resize: resize, setView: setView, frame: frame, onEvent: onEvent,
     hitTest: hitTest, slotRect: slotRect, fieldRect: fieldRect, fieldToScreen: fieldToScreen, screenToField: screenToField,
     setSelection: setSelection, setDrag: setDrag,
+    setFocus: setFocus,
+    setNet: function (o) {
+      if (!o || typeof o !== 'object') { netInfo = { rtt: null, unstable: false, ai: false, takeover: false }; return; }
+      if ('rtt' in o) netInfo.rtt = typeof o.rtt === 'number' && isFinite(o.rtt) && o.rtt > 0 ? o.rtt : null;
+      if ('unstable' in o) netInfo.unstable = !!o.unstable;
+      if ('ai' in o) netInfo.ai = !!o.ai;
+      if ('takeover' in o) netInfo.takeover = !!o.takeover;
+    },
     settings: settings,
     clear: resetAll, stats: stats, layout: layoutInfo, _dbg: DBG,
     _fx: function () { return EFX.map(function (e) { return { type: e.type, p: e.p, t: +(now - e.t0).toFixed(3), dur: e.dur, mine: e.mine, v: e.v }; }); },

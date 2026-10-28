@@ -2151,7 +2151,11 @@
     el.innerHTML = (iconHtml ? '<span class="t-ico">' + iconHtml + '</span>' : '') + '<span class="t-msg">' + esc(msg) + '</span><b class="t-n"></b>';
     el._msg = msg;
     host.appendChild(el);
-    while (host.children.length > 3) dropToast(host.firstElementChild, true);
+    // INTEGRATION fix: count only live toasts — a toast already fading out stays in the DOM for 120 ms, so the old
+    // `while (children > 3) drop(first)` spun forever when > 3 toasts arrived within that window (page freeze).
+    var live = [];
+    for (var ci = 0; ci < host.children.length; ci++) if (!host.children[ci]._gone) live.push(host.children[ci]);
+    while (live.length > 3) dropToast(live.shift(), true);
     el._timer = setTimeout(function () { dropToast(el); }, opts.dur || (kind === 'err' ? 1800 : 2300));
   }
   function dropToast(el, fast) {
@@ -2439,7 +2443,7 @@
   }
 
   // ═════════════════════════════════ modal ═════════════════════════════════
-  var modalCb = null;
+  var modalCb = null, modalAlert = false;
   function buildModal() {
     var el = tpl('<div class="modal hide" data-ref="m"><div class="md-card glass" data-ref="card"><h3 data-ref="title"></h3><p data-ref="text"></p>' +
       '<div class="md-btns"><button class="btn btn-glass" data-act="md-cancel" data-ref="cancel">취소</button><button class="btn btn-red" data-act="md-ok" data-ref="ok">확인</button></div></div></div>');
@@ -2449,16 +2453,24 @@
   function confirmBox(title, text, okLabel, cb) {
     var r = S.modal.r;
     setText(r.title, title); setText(r.text, text); setText(r.ok, okLabel || '확인');
-    modalCb = cb;
+    modalCb = cb; modalAlert = false;
+    show_(r.cancel, true); setCls(r.ok, 'btn-red', true); setCls(r.ok, 'btn-gold', false);
     show_(S.modal.el, true);
     r.card.classList.remove('pop'); void r.card.offsetWidth; r.card.classList.add('pop');
     sfx('open');
   }
+  /** INTEGRATION: one-button notice (e.g. host disconnected); the callback runs however it is dismissed. */
+  function alertBox(title, text, okLabel, cb) {
+    confirmBox(title, text, okLabel || '확인', cb);
+    var r = S.modal.r;
+    modalAlert = true;
+    show_(r.cancel, false); setCls(r.ok, 'btn-red', false); setCls(r.ok, 'btn-gold', true);
+  }
   function closeModal(ok) {
     if (!S.modal || S.modal.el.classList.contains('hide')) return false;
     show_(S.modal.el, false);
-    var cb = modalCb; modalCb = null;
-    if (ok && cb) cb();
+    var cb = modalCb, al = modalAlert; modalCb = null; modalAlert = false;
+    if ((ok || al) && cb) cb();
     return true;
   }
 
@@ -2546,6 +2558,7 @@
     netInfo = { rtt: null, unstable: false, ai: false };
     var co = data.mode ? data.mode !== 'solo' : (data.game ? data.game.players.length > 1 : coopShown);
     if (co !== coopShown && co != null) { coopShown = !!co; setCls(S.game.el, 'coop', coopShown); }
+    setCls(H.dkEmote, 'hide', !coopShown);   // INTEGRATION: before measure() — a 6th dock button wraps the solo tray
     P_.myth.order = ''; P_.unit.key = ''; P_.upgrade.oddsKey = '';
     lastResultKey = null;
     warmImages();
@@ -2703,14 +2716,17 @@
     try {
       var vh = window.innerHeight || document.documentElement.clientHeight;
       var hb = H.hud.getBoundingClientRect(), db = H.dock.getBoundingClientRect(), sb = H.summon.getBoundingClientRect();
-      var top = Math.ceil(hb.bottom), bottom = Math.ceil(vh - Math.min(db.top, sb.top || db.top));
+      // INTEGRATION: use the dock's layout position (bottom-anchored), not its animated rect — measuring during the
+      // 0.5 s dockIn entry (translateY 40px) used to under-reserve the bottom band by up to 40 px.
+      var dTop = H.dock.offsetHeight ? vh - H.dock.offsetHeight : db.top;
+      var top = Math.ceil(hb.bottom), bottom = Math.ceil(vh - (dTop + Math.min(0, (sb.top || db.top) - db.top)));
       if (!(top > 0)) top = 0;
       if (!(bottom > 0)) bottom = 0;
       var changed = top !== reservedCache.top || bottom !== reservedCache.bottom;
       reservedCache = { top: top, bottom: bottom };
       root.style.setProperty('--res-top', top + 'px');
       root.style.setProperty('--res-bot', bottom + 'px');
-      root.style.setProperty('--dock-h', Math.ceil(vh - db.top) + 'px');
+      root.style.setProperty('--dock-h', Math.ceil(vh - dTop) + 'px');
       if (changed && UB.bus) UB.bus.emit('ui:layout', { top: top, bottom: bottom });
     } catch (e) { rep(e, 'ui.measure'); }
     return reservedCache;
@@ -2744,6 +2760,7 @@
     panelOpen: function () { return panelName; },
     back: back,
     setNet: setNet,
+    alert: function (title, text, okLabel, cb) { if (inited) alertBox(title, text, okLabel, cb); },
     banner: function (kind, data) { showBanner(kind, data); },
     pulse: pulse,
     summon: function () { summonPress(); },

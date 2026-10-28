@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UB.Audio 테스트</title>
+<style>
+  :root {
+    --bg: #140b2e; --bg2: #2a1458; --panel: rgba(33, 18, 74, 0.86); --line: #3f2c7c; --text: #f3eaff; --mut: #b9a8e6;
+    --gold: #ffd84a; --orange: #ff9a1f; --pink: #ff4d8d; --cyan: #3ec5ff; --green: #4fd36b; --purple: #a86bff; --red: #ff5a6a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: linear-gradient(180deg, var(--bg), var(--bg2)) fixed; color: var(--text);
+    font: 14px/1.45 'Jua', system-ui, -apple-system, 'Segoe UI', sans-serif; padding: 12px 16px 40px;
+  }
+  header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+  h1 { font: 900 22px/1 'Black Han Sans', system-ui, sans-serif; margin: 0 8px 0 0; letter-spacing: 0.5px; }
+  h2 { font-size: 15px; margin: 0 0 8px; color: var(--gold); }
+  h3 { font-size: 12px; margin: 10px 0 6px; color: var(--mut); text-transform: uppercase; letter-spacing: 1px; }
+  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; min-width: 0; }
+  .wide { grid-column: 1 / -1; }
+  button {
+    font: inherit; color: #2b1500; background: linear-gradient(#ffe27a, var(--orange)); border: 0; border-radius: 12px;
+    padding: 6px 11px; margin: 2px; cursor: pointer; box-shadow: 0 4px 0 #a85a00; position: relative; top: 0;
+    transition: top 0.05s, box-shadow 0.05s;
+  }
+  button:active { top: 3px; box-shadow: 0 1px 0 #a85a00; }
+  button.alt { color: #fff; background: linear-gradient(#c08dff, var(--purple)); box-shadow: 0 4px 0 #5b2ea8; }
+  button.cy { color: #00243a; background: linear-gradient(#8fe0ff, var(--cyan)); box-shadow: 0 4px 0 #1a6f99; }
+  button.gr { color: #00310d; background: linear-gradient(#8ff0a2, var(--green)); box-shadow: 0 4px 0 #1f8a37; }
+  button.pk { color: #fff; background: linear-gradient(#ff8db5, var(--pink)); box-shadow: 0 4px 0 #a8144a; }
+  button.on { outline: 3px solid #fff; }
+  .row { display: flex; align-items: center; gap: 8px; margin: 4px 0; flex-wrap: wrap; }
+  .row label { min-width: 64px; color: var(--mut); }
+  input[type=range] { flex: 1; min-width: 120px; accent-color: var(--gold); }
+  .val { width: 40px; text-align: right; font-variant-numeric: tabular-nums; }
+  #state { padding: 4px 10px; border-radius: 999px; background: #000a; color: var(--mut); }
+  #state.running { background: #1f8a37; color: #fff; }
+  pre { margin: 0; white-space: pre-wrap; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; color: #dcd0ff; }
+  canvas { width: 100%; height: 90px; background: #0b0620; border-radius: 10px; display: block; margin-top: 8px; }
+  .grid { display: flex; flex-wrap: wrap; }
+  .grid button { font-size: 12px; padding: 5px 8px; }
+  table { width: 100%; border-collapse: collapse; font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; }
+  th, td { padding: 3px 6px; border-bottom: 1px solid #ffffff14; text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  td.bad { color: var(--red); font-weight: bold; }
+  .tablewrap { max-height: 420px; overflow: auto; }
+  .note { color: var(--mut); font-size: 12px; }
+  .check { display: inline-flex; align-items: center; gap: 6px; color: var(--mut); }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎵 UB.Audio 테스트</h1>
+  <button id="unlock" class="gr">🔊 오디오 켜기</button>
+  <span id="state">none</span>
+  <span class="note">모든 소리는 WebAudio로 실시간 합성됩니다 (오디오 파일 없음).</span>
+</header>
+<main>
+  <section class="card">
+    <h2>믹서</h2>
+    <div class="row"><label>마스터</label><input id="vMaster" type="range" min="0" max="1" step="0.01" value="0.9"><span class="val" id="vMasterV">0.90</span></div>
+    <div class="row"><label>음악</label><input id="vMusic" type="range" min="0" max="1" step="0.01" value="0.7"><span class="val" id="vMusicV">0.70</span></div>
+    <div class="row"><label>효과음</label><input id="vSfx" type="range" min="0" max="1" step="0.01" value="0.9"><span class="val" id="vSfxV">0.90</span></div>
+    <div class="row"><label class="check"><input id="mute" type="checkbox"> 음소거</label>
+      <label class="check"><input id="partner" type="checkbox"> 친구 필드(p=1)로 이벤트 보내기</label></div>
+    <canvas id="scope" width="640" height="120"></canvas>
+  </section>
+  <section class="card">
+    <h2>음악</h2>
+    <div class="grid" id="musicBtns"></div>
+    <div class="row"><label>긴장도</label><input id="inten" type="range" min="0" max="1" step="0.01" value="0"><span class="val" id="intenV">0.00</span></div>
+    <pre id="now">-</pre>
+  </section>
+  <section class="card">
+    <h2>상태</h2>
+    <pre id="stats">-</pre>
+  </section>
+  <section class="card">
+    <h2>스트레스 테스트</h2>
+    <div class="grid">
+      <button class="pk" id="stress">💥 atk/hit 300개/초 × 5초</button>
+      <button class="cy" id="game3x">⏩ 3배속 실전 믹스 × 10초</button>
+    </div>
+    <pre id="stressOut" class="note">스로틀링(패밀리별 보이스 제한·최소 간격·우선순위)을 확인합니다.</pre>
+  </section>
+  <section class="card wide">
+    <h2>시뮬 이벤트 (onEvent)</h2>
+    <div class="grid" id="evBtns"></div>
+  </section>
+  <section class="card wide">
+    <h2>효과음 (play)</h2>
+    <div id="sfxBtns"></div>
+  </section>
+  <section class="card wide">
+    <h2>오프라인 렌더 검사</h2>
+    <div class="grid"><button class="alt" id="renderAll">🧪 전체 렌더 + 분석</button></div>
+    <div class="tablewrap"><table id="renderTable"></table></div>
+  </section>
+</main>
+
+<script src="../js/boot.js"></script>
+<script src="../js/audio/audio.js"></script>
+<script>
+(function () {
+  'use strict';
+  var A = UB.Audio, $ = function (id) { return document.getElementById(id); };
+
+  // ── sample sim events (one or more for every DESIGN §5.6 type) ──
+  var FX = ['arrow', 'bomb', 'ice', 'hammer', 'coin', 'bolt', 'fire', 'frostorb', 'mace', 'card', 'snipe', 'cannon', 'frostnova',
+    'lightning', 'poison', 'windarrow', 'fireball', 'meteor', 'icebeam', 'storm', 'star', 'dragonfire', 'clock', 'zeus', 'slash',
+    'dice', 'plague', 'holy', 'void'];
+  var AOE = ['explode', 'frostnova', 'freeze', 'meteor', 'poison', 'holy', 'blackhole', 'dice6', 'dragonfire', 'smite'];
+  var SAMPLES = [];
+  FX.forEach(function (fx) { SAMPLES.push(['atk ' + fx, { t: 'atk', s: 7, k: 0, u: 'archer', fx: fx, x: 380, y: 230, tx: 200, ty: 30, m: 1 }]); });
+  SAMPLES.push(['chain', { t: 'chain', s: 3, u: 'thunder', pts: [[380, 230], [300, 30], [200, 30]] }]);
+  SAMPLES.push(['chain zeus', { t: 'chain', s: 3, u: 'zeus', pts: [[380, 230], [300, 30]] }]);
+  SAMPLES.push(['hit', { t: 'hit', m: 1, x: 300, y: 30, d: 42, cr: false, u: 'archer' }]);
+  SAMPLES.push(['hit magic', { t: 'hit', m: 1, x: 300, y: 30, d: 42, cr: false, u: 'pyro' }]);
+  SAMPLES.push(['hit true', { t: 'hit', m: 1, x: 300, y: 30, d: 420, cr: false, u: 'assassin' }]);
+  SAMPLES.push(['hit crit', { t: 'hit', m: 1, x: 300, y: 30, d: 126, cr: true, u: 'gambler' }]);
+  AOE.forEach(function (fx) { SAMPLES.push(['aoe ' + fx, { t: 'aoe', x: 300, y: 30, r: 100, fx: fx, u: 'cannon' }]); });
+  ['slime', 'bat', 'golemite', 'ghost', 'skeleton', 'mushroom', 'goldgoblin'].forEach(function (mt) {
+    SAMPLES.push(['kill ' + mt, { t: 'kill', m: 1, mt: mt, x: 300, y: 30, g: 1, boss: false, hunt: -1 }]);
+  });
+  SAMPLES.push(['kill boss', { t: 'kill', m: 9, mt: 'kingslime', x: 300, y: 30, g: 50, boss: true, hunt: -1 }]);
+  SAMPLES.push(['spawn', { t: 'spawn', m: 2, mt: 'slime', boss: false, hunt: -1 }]);
+  SAMPLES.push(['spawn boss', { t: 'spawn', m: 9, mt: 'kingslime', boss: true, hunt: -1 }]);
+  for (var r = 0; r <= 4; r++) SAMPLES.push(['summon r' + r, { t: 'summon', s: 7, u: 'archer', r: r, dbl: false }]);
+  SAMPLES.push(['summon 럭키더블', { t: 'summon', s: 7, u: 'archer', r: 0, dbl: true }]);
+  SAMPLES.push(['merge', { t: 'merge', s: 7, from: 7, u: 'crossbow', r: 1 }]);
+  SAMPLES.push(['myth', { t: 'myth', s: 7, u: 'dragon' }]);
+  SAMPLES.push(['sell', { t: 'sell', s: 7, u: 'archer', coins: 8, stones: 0 }]);
+  SAMPLES.push(['sell 영웅', { t: 'sell', s: 7, u: 'sniper', coins: 0, stones: 1 }]);
+  SAMPLES.push(['move', { t: 'move', from: 1, to: 2 }]);
+  SAMPLES.push(['gift', { t: 'gift', to: 1, u: 'archer', s: 3 }]);
+  SAMPLES.push(['gamble epic ✓', { t: 'gamble', tier: 'epic', ok: true, u: 'sniper', s: 4 }]);
+  SAMPLES.push(['gamble legend ✓', { t: 'gamble', tier: 'legend', ok: true, u: 'meteor', s: 4 }]);
+  SAMPLES.push(['gamble myth ✓', { t: 'gamble', tier: 'myth', ok: true, u: 'zeus', s: 4 }]);
+  SAMPLES.push(['gamble 꽝', { t: 'gamble', tier: 'legend', ok: false }]);
+  SAMPLES.push(['upgrade', { t: 'upgrade', k: 'basic', lvl: 3 }]);
+  SAMPLES.push(['upgrade luck', { t: 'upgrade', k: 'luck', lvl: 2 }]);
+  SAMPLES.push(['wave', { t: 'wave', n: 12, boss: false }]);
+  SAMPLES.push(['wave boss', { t: 'wave', n: 10, boss: true }]);
+  SAMPLES.push(['bossWarn', { t: 'bossWarn', n: 10 }]);
+  SAMPLES.push(['ready 3', { t: 'ready', n: 3 }]);
+  SAMPLES.push(['ready 1', { t: 'ready', n: 1 }]);
+  SAMPLES.push(['ready GO', { t: 'ready', n: 0 }]);
+  SAMPLES.push(['skill timestop', { t: 'skill', u: 'chrono', k: 'timestop', x: 380, y: 230, v: 0 }]);
+  SAMPLES.push(['skill blackhole', { t: 'skill', u: 'voidmage', k: 'blackhole', x: 300, y: 30, v: 0 }]);
+  SAMPLES.push(['skill dice 6', { t: 'skill', u: 'casinoking', k: 'dice', x: 300, y: 30, v: 6 }]);
+  SAMPLES.push(['skill dice 1', { t: 'skill', u: 'casinoking', k: 'dice', x: 300, y: 30, v: 1 }]);
+  ['split', 'regen', 'summon', 'enrage', 'dice', 'shield'].forEach(function (k) { SAMPLES.push(['bossSkill ' + k, { t: 'bossSkill', m: 9, k: k, v: 3 }]); });
+  SAMPLES.push(['coin', { t: 'coin', x: 300, y: 30, g: 1 }]);
+  SAMPLES.push(['stone', { t: 'stone', x: 300, y: 30, n: 1 }]);
+  ['spawn', 'win', 'fail'].forEach(function (st) { SAMPLES.push(['hunt ' + st, { t: 'hunt', tier: 1, st: st, m: 5 }]); });
+  SAMPLES.push(['box spawn', { t: 'box', st: 'spawn', x: 300, y: 200 }]);
+  SAMPLES.push(['box open coins', { t: 'box', st: 'open', x: 300, y: 200, reward: { k: 'coins', v: 60 } }]);
+  SAMPLES.push(['box open stones', { t: 'box', st: 'open', x: 300, y: 200, reward: { k: 'stones', v: 1 } }]);
+  SAMPLES.push(['box open summon', { t: 'box', st: 'open', x: 300, y: 200, reward: { k: 'summon', v: 1 } }]);
+  SAMPLES.push(['box trap', { t: 'box', st: 'open', x: 300, y: 200, reward: { k: 'trap', v: 5 } }]);
+  SAMPLES.push(['box expire', { t: 'box', st: 'expire', x: 300, y: 200 }]);
+  for (var e = 0; e < 6; e++) SAMPLES.push(['emote ' + e, { t: 'emote', e: e }]);
+  [1, 2, 3].forEach(function (v) { SAMPLES.push(['speed ' + v + 'x', { t: 'speed', v: v }]); });
+  SAMPLES.push(['pause on', { t: 'pause', v: true }]);
+  SAMPLES.push(['pause off', { t: 'pause', v: false }]);
+  SAMPLES.push(['warn 70', { t: 'warn', n: 70 }]);
+  SAMPLES.push(['warn 90', { t: 'warn', n: 90 }]);
+  SAMPLES.push(['end win', { t: 'end', win: true, reason: 'final', wave: 60 }]);
+  SAMPLES.push(['end lose', { t: 'end', win: false, reason: 'overflow', wave: 33 }]);
+  SAMPLES.push(['err', { t: 'err', msg: '자리가 없어요!' }]);
+  var GLOBAL_T = { wave: 1, bossWarn: 1, ready: 1, speed: 1, pause: 1, end: 1 };
+  window.AUDIO_SAMPLES = SAMPLES;
+  window.makeEvent = function (ev, partner) {
+    var o = {}, k;
+    for (k in ev) o[k] = ev[k];
+    if (!GLOBAL_T[o.t]) o.p = partner ? 1 : 0;
+    return o;
+  };
+
+  function unlock() { A.unlock(); }
+  $('unlock').addEventListener('click', unlock);
+
+  // ── mixer ──
+  function bindSlider(id, fn) {
+    var el = $(id), out = $(id + 'V');
+    el.addEventListener('input', function () { out.textContent = (+el.value).toFixed(2); fn(+el.value); });
+  }
+  bindSlider('vMaster', function (v) { A.setVolumes({ master: v }); });
+  bindSlider('vMusic', function (v) { A.setVolumes({ music: v }); });
+  bindSlider('vSfx', function (v) { A.setVolumes({ sfx: v }); });
+  bindSlider('inten', function (v) { A.setIntensity(v); });
+  $('mute').addEventListener('change', function () { A.setMuted($('mute').checked); });
+
+  // ── music ──
+  var MB = $('musicBtns');
+  ['menu', 'game', 'boss', 'victory', 'defeat', null].forEach(function (m) {
+    var b = document.createElement('button');
+    b.className = m ? 'cy' : 'alt';
+    b.textContent = m ? '▶ ' + m : '■ 정지';
+    b.dataset.music = m || '';
+    b.addEventListener('click', function () { unlock(); A.music(m); });
+    MB.appendChild(b);
+  });
+
+  // ── event buttons ──
+  var EB = $('evBtns');
+  SAMPLES.forEach(function (s) {
+    var b = document.createElement('button');
+    b.className = 'alt';
+    b.textContent = s[0];
+    b.addEventListener('click', function () { unlock(); A.onEvent(window.makeEvent(s[1], $('partner').checked), 0); });
+    EB.appendChild(b);
+  });
+
+  // ── sfx buttons by category ──
+  var SB = $('sfxBtns'), cats = {};
+  A._test.cases().forEach(function (c) {
+    if (!cats[c.cat]) {
+      var h = document.createElement('h3'); h.textContent = c.cat; SB.appendChild(h);
+      cats[c.cat] = document.createElement('div'); cats[c.cat].className = 'grid'; SB.appendChild(cats[c.cat]);
+    }
+    var b = document.createElement('button');
+    b.textContent = c.label.replace(/[{}"]/g, '');
+    b.dataset.sfx = c.name;
+    b.addEventListener('click', function () { unlock(); A.play(c.name, c.opts); });
+    cats[c.cat].appendChild(b);
+  });
+
+  // ── stress tests ──
+  var busy = false;
+  function runLoad(seconds, perSecond, gen, label) {
+    if (busy) return Promise.resolve(null);
+    busy = true; unlock();
+    var st = A.stats(), start = performance.now(), last = start, acc = 0, fired = 0, maxV = 0, maxN = 0, maxLive = 0;
+    var d0 = st.dropped, p0 = st.played, s0 = st.stolen;
+    return new Promise(function (res) {
+      var iv = setInterval(function () {
+        var t = performance.now(), dt = (t - last) / 1000;
+        last = t; acc += dt * perSecond;
+        while (acc >= 1) { A.onEvent(gen(fired), 0); acc--; fired++; }
+        var s = A.stats();
+        if (s.voices > maxV) maxV = s.voices;
+        if (s.nodes > maxN) maxN = s.nodes;
+        if (s.liveVoices > maxLive) maxLive = s.liveVoices;
+        $('stressOut').textContent = label + ' … ' + ((t - start) / 1000).toFixed(1) + 's  events ' + fired + '  voices ' + s.voices + '  nodes ' + s.nodes;
+        if (t - start >= seconds * 1000) {
+          clearInterval(iv); busy = false;
+          var e = A.stats(), out = { label: label, fired: fired, played: e.played - p0, dropped: e.dropped - d0, stolen: e.stolen - s0, maxVoices: maxV, maxLiveVoices: maxLive, maxNodes: maxN, errors: UB.errors.length };
+          $('stressOut').textContent = JSON.stringify(out, null, 1);
+          res(out);
+        }
+      }, 10);
+    });
+  }
+  function rnd(a) { return a[Math.floor(Math.random() * a.length)]; }
+  var UNITS = ['archer', 'bomber', 'frost', 'hammer', 'luckycat', 'crossbow', 'pyro', 'witch', 'knight', 'gambler', 'sniper', 'cannon', 'blizzard', 'thunder', 'toad', 'windarcher', 'meteor', 'icequeen', 'stormlord', 'fortune', 'dragon', 'chrono', 'zeus', 'assassin', 'casinoking', 'plague', 'paladin', 'voidmage'];
+  window.stressAtkHit = function (sec) {
+    return runLoad(sec || 5, 300, function (i) {
+      var p = Math.random() < 0.5 ? 0 : 1, x = Math.random() * 760;
+      return i & 1 ? { t: 'hit', p: p, m: i, x: x, y: 30, d: 50, cr: Math.random() < 0.15, u: rnd(UNITS) }
+        : { t: 'atk', p: p, s: i % 18, k: 0, u: rnd(UNITS), fx: rnd(FX), x: x, y: 230, tx: x, ty: 30, m: i };
+    }, 'atk/hit 300/s');
+  };
+  window.stressGame3x = function (sec) {
+    var MT = ['slime', 'bat', 'goblin', 'turtle', 'ghost', 'mushroom', 'imp', 'golemite', 'skeleton'];
+    return runLoad(sec || 10, 420, function (i) {
+      var p = Math.random() < 0.5 ? 0 : 1, x = Math.random() * 760, r = Math.random();
+      if (r < 0.38) return { t: 'atk', p: p, u: rnd(UNITS), fx: rnd(FX), x: x, y: 230, tx: x, ty: 30, m: i };
+      if (r < 0.76) return { t: 'hit', p: p, m: i, x: x, y: 30, d: 80, cr: Math.random() < 0.12, u: rnd(UNITS) };
+      if (r < 0.84) return { t: 'kill', p: p, m: i, mt: rnd(MT), x: x, y: 30, g: 1, boss: false, hunt: -1 };
+      if (r < 0.89) return { t: 'aoe', p: p, x: x, y: 30, r: 90, fx: rnd(AOE), u: 'cannon' };
+      if (r < 0.92) return { t: 'coin', p: p, x: x, y: 30, g: 1 };
+      if (r < 0.94) return { t: 'spawn', p: p, m: i, mt: rnd(MT), boss: false, hunt: -1 };
+      if (r < 0.955) return { t: 'chain', p: p, u: rnd(['thunder', 'stormlord', 'zeus']), pts: [] };
+      if (r < 0.965) return { t: 'skill', p: p, u: 'casinoking', k: 'dice', x: x, y: 30, v: 1 + (Math.random() * 6 | 0) };
+      // player actions (two frantic players at 3×): ≈1.7 summons/s, 0.8 merges/s, 0.4 gambles/s, 0.8 stones/s
+      if (r < 0.969) return { t: 'summon', p: p, s: 3, u: 'archer', r: Math.random() < 0.9 ? 0 : 2, dbl: false };
+      if (r < 0.971) return { t: 'merge', p: p, s: 3, u: 'crossbow', r: 1 };
+      if (r < 0.972) return { t: 'gamble', p: p, tier: 'epic', ok: Math.random() < 0.5 };
+      if (r < 0.974) return { t: 'stone', p: p, x: x, y: 30, n: 1 };
+      return { t: 'hit', p: p, m: i, x: x, y: 30, d: 80, cr: false, u: 'archer' };
+    }, '3x game mix');
+  };
+  $('stress').addEventListener('click', function () { window.stressAtkHit(5); });
+  $('game3x').addEventListener('click', function () { A.music('game'); A.setIntensity(1); window.stressGame3x(10); });
+
+  // ── offline render all ──
+  window.renderAll = function () {
+    var T = A._test, cases = T.cases(), rows = [], i = 0, tbl = $('renderTable');
+    tbl.innerHTML = '<tr><th>sound</th><th>len s</th><th>peak</th><th>rms</th><th>loud</th><th>start</th><th>tail</th><th>nodes</th></tr>';
+    return new Promise(function (res) {
+      (function next() {
+        if (i >= cases.length) return res(rows);
+        var c = cases[i++];
+        T.renderSfx(c.name, c.opts).then(function (r) {
+          var a = T.analyze(r), row = { label: c.label, cat: c.cat, len: a.len, peak: a.peak, rms: a.rms, loud: a.loud, nan: a.nan, startAbs: a.startAbs, tail: a.tail, nodes: r.nodes, end: r.end };
+          rows.push(row);
+          var tr = document.createElement('tr');
+          tr.innerHTML = '<td>' + c.label + '</td><td>' + a.len.toFixed(2) + '</td><td class="' + (a.peak > 0.98 ? 'bad' : '') + '">' + a.peak.toFixed(3) +
+            '</td><td>' + a.rms.toFixed(4) + '</td><td>' + a.loud.toFixed(3) + '</td><td>' + a.startAbs.toFixed(3) + '</td><td>' + a.tail.toFixed(4) + '</td><td>' + r.nodes + '</td>';
+          tbl.appendChild(tr);
+          next();
+        }, function (err) { rows.push({ label: c.label, error: String(err) }); next(); });
+      })();
+    });
+  };
+  $('renderAll').addEventListener('click', function () { window.renderAll(); });
+
+  // ── live status + scope ──
+  var cv = $('scope'), g2 = cv.getContext('2d'), buf = null;
+  function draw() {
+    requestAnimationFrame(draw);
+    var tap = A._test.tap(), w = cv.width, h = cv.height;
+    g2.fillStyle = '#0b0620'; g2.fillRect(0, 0, w, h);
+    g2.strokeStyle = '#3f2c7c'; g2.beginPath(); g2.moveTo(0, h / 2); g2.lineTo(w, h / 2); g2.stroke();
+    if (!tap) return;
+    if (!buf || buf.length !== tap.fftSize) buf = new Float32Array(tap.fftSize);
+    tap.getFloatTimeDomainData(buf);
+    var i, pk = 0;
+    g2.strokeStyle = '#ffd84a'; g2.lineWidth = 1.5; g2.beginPath();
+    for (i = 0; i < buf.length; i++) {
+      var x = i / (buf.length - 1) * w, y = h / 2 - buf[i] * h * 0.48;
+      if (i) g2.lineTo(x, y); else g2.moveTo(x, y);
+      if (Math.abs(buf[i]) > pk) pk = Math.abs(buf[i]);
+    }
+    g2.stroke();
+    g2.fillStyle = pk > 0.9 ? '#ff5a6a' : '#4fd36b';
+    g2.fillRect(w - 10, h - pk * h, 10, pk * h);
+  }
+  requestAnimationFrame(draw);
+  setInterval(function () {
+    var s = A.stats(), el = $('state');
+    el.textContent = s.state;
+    el.className = s.state === 'running' ? 'running' : '';
+    $('stats').textContent =
+      'voices ' + s.voices + ' (peak ' + s.peakVoices + ')   nodes ' + s.nodes + ' (peak ' + s.peakNodes + ')\n' +
+      'sfx nodes ' + s.sfxNodes + '   music nodes ' + s.musicNodes + '   tracks ' + s.tracks + '\n' +
+      'played ' + s.played + '   dropped ' + s.dropped + '   stolen ' + s.stolen + '   delayed ' + s.delayed + '   deduped ' + s.deduped + '\n' +
+      'music ' + s.music + '   intensity ' + s.intensity.toFixed(2) + '   muted ' + s.muted + '   errors ' + UB.errors.length;
+    var tr = A._test.tracks();
+    $('now').textContent = tr.length ? tr.map(function (t) { return t.name + (t.stopping ? ' (fading)' : '') + '  sec ' + t.sec + '  bar ' + t.bar + '  cycle ' + t.cyc + '  key ' + (t.key >= 0 ? '+' : '') + t.key; }).join('\n') : '(silence)';
+    var btns = MB.querySelectorAll('button');
+    for (var i = 0; i < btns.length; i++) btns[i].classList.toggle('on', (btns[i].dataset.music || null) === (s.music || null));
+  }, 100);
+})();
+</script>
+</body>
+</html>

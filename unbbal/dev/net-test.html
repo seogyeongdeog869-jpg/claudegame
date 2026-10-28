@@ -1,0 +1,719 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#140b2e">
+<title>NET 테스트 · 운빨존망겜</title>
+<style>
+  :root {
+    --bg0: #140b2e; --bg1: #2a1458; --card: #1e1145; --card2: #281759; --line: #45308a; --text: #f3eeff; --dim: #b4a5e0;
+    --gold: #ffd84a; --orange: #ff9a1f; --ok: #4fd36b; --err: #ff5d7a; --blue: #3ec5ff; --purple: #a86bff; --pink: #ff4d8d;
+    --field: #3fbf6f; --field2: #2e9c58; --sand: #e9c58b; --sand2: #b88a4c;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  html { background: #140b2e; }
+  body {
+    min-height: 100vh; color: var(--text); font: 14px/1.45 'Jua', system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+    background: radial-gradient(1200px 600px at 20% -10%, #3a1d7a 0%, transparent 60%), linear-gradient(160deg, var(--bg0), var(--bg1));
+    background-attachment: fixed; padding: 16px;
+  }
+  h1 { font: 22px/1.2 'Black Han Sans', system-ui, sans-serif; margin: 0; letter-spacing: .5px; }
+  h1 small { font: 13px 'Jua', system-ui, sans-serif; color: var(--dim); margin-left: 8px; letter-spacing: 0; }
+  .top { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin-bottom: 14px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 99px; background: var(--card2);
+    border: 1px solid var(--line); font-size: 12px; color: var(--dim); white-space: nowrap; }
+  .chip.ok { color: #c9ffd6; border-color: #2f8a49; background: #163d24; }
+  .chip.no { color: #ffc2cc; border-color: #8a2f43; background: #3d1620; }
+  .chip.st-waiting, .chip.st-connecting { color: #fff1b8; border-color: #8a7a2f; background: #3a3214; }
+  .chip.st-lobby { color: #c8ecff; border-color: #2f6a8a; background: #142e3d; }
+  .chip.st-game, .chip.st-connected { color: #c9ffd6; border-color: #2f8a49; background: #163d24; }
+  .chip.st-closed, .chip.st-error, .chip.st-ended { color: #ffc2cc; border-color: #8a2f43; background: #3d1620; }
+  .quick { display: flex; gap: 6px; align-items: center; margin-left: auto; flex-wrap: wrap; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  @media (max-width: 980px) { .grid { grid-template-columns: minmax(0, 1fr); } .quick { margin-left: 0; } }
+  .panel { background: linear-gradient(180deg, var(--card2), var(--card)); border: 1px solid var(--line); border-radius: 18px;
+    padding: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.06); min-width: 0; }
+  .panel > header { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .panel h2 { font: 18px 'Black Han Sans', system-ui, sans-serif; margin: 0; }
+  .rtt { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--dim); }
+  .rtt b { color: var(--text); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+  .seg { display: inline-flex; background: #150b33; border: 1px solid var(--line); border-radius: 12px; padding: 3px; gap: 3px; flex-wrap: wrap; }
+  .seg button { border: 0; background: transparent; color: var(--dim); padding: 6px 10px; border-radius: 9px; font: inherit; cursor: pointer; }
+  .seg button.on { background: var(--purple); color: #fff; box-shadow: 0 2px 0 #6c3fc0; }
+  .seg button:disabled { opacity: .4; cursor: not-allowed; }
+  button.b { font: inherit; border: 0; border-radius: 12px; padding: 7px 14px; cursor: pointer; color: #fff; background: #4b3a8f;
+    box-shadow: 0 4px 0 #2d2160; transition: transform .06s, box-shadow .06s, filter .1s; white-space: nowrap; }
+  button.b:active { transform: translateY(3px); box-shadow: 0 1px 0 #2d2160; }
+  button.b:disabled { filter: grayscale(.8) brightness(.7); cursor: not-allowed; transform: none; }
+  button.b.gold { background: linear-gradient(180deg, var(--gold), var(--orange)); color: #4a2600; box-shadow: 0 4px 0 #b0600f; }
+  button.b.blue { background: var(--blue); color: #08283a; box-shadow: 0 4px 0 #1f7aa3; }
+  button.b.green { background: var(--ok); color: #0b3317; box-shadow: 0 4px 0 #2a8a40; }
+  button.b.red { background: var(--err); box-shadow: 0 4px 0 #a3324a; }
+  button.b.ghost { background: transparent; border: 1px solid var(--line); box-shadow: none; color: var(--dim); }
+  input, textarea, select { font: inherit; color: var(--text); background: #120930; border: 1px solid var(--line); border-radius: 10px; padding: 6px 9px; }
+  input:focus, textarea:focus, select:focus { outline: 2px solid var(--purple); outline-offset: 0; }
+  textarea { width: 100%; resize: vertical; min-height: 54px; font: 12px/1.35 ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace; word-break: break-all; }
+  label.f { display: flex; gap: 6px; align-items: center; color: var(--dim); }
+  .status { min-height: 22px; padding: 6px 10px; border-radius: 10px; background: #150b33; border: 1px solid var(--line); color: var(--dim); }
+  .status.error { color: #ffd0d8; border-color: #8a2f43; background: #2d1020; }
+  .status.ok { color: #d2ffdc; border-color: #2f8a49; }
+  .box { border: 1px dashed var(--line); border-radius: 12px; padding: 10px; margin: 8px 0; }
+  .box h3 { margin: 0 0 6px; font-size: 13px; color: var(--dim); font-weight: normal; }
+  .codebig { font: 34px/1 'Black Han Sans', ui-monospace, monospace; letter-spacing: 6px; color: var(--gold); text-shadow: 0 2px 0 #6b3d00; }
+  .hidden { display: none !important; }
+  .lobby .flags { display: flex; gap: 6px; }
+  .flag { padding: 2px 9px; border-radius: 99px; background: #150b33; border: 1px solid var(--line); color: var(--dim); font-size: 12px; }
+  .flag.on { color: #0b3317; background: var(--ok); border-color: var(--ok); }
+  canvas { width: 100%; height: auto; display: block; border-radius: 14px; background: #0f0826; border: 1px solid var(--line); touch-action: manipulation; }
+  .metrics { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; margin: 8px 0; }
+  .m { background: #150b33; border: 1px solid var(--line); border-radius: 10px; padding: 5px 8px; min-width: 0; }
+  .m span { display: block; font-size: 11px; color: var(--dim); }
+  .m b { font-variant-numeric: tabular-nums; font-weight: normal; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  .log { list-style: none; margin: 8px 0 0; padding: 6px 8px; height: 150px; overflow: auto; background: #0e0724; border-radius: 10px;
+    border: 1px solid var(--line); font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; color: #cfc4f2; }
+  .log li { white-space: pre-wrap; word-break: break-word; }
+  .log li.err { color: #ff9fb0; } .log li.ok { color: #9ff0b4; } .log li.in { color: #9fd8ff; }
+  .log time { color: #7f70b8; margin-right: 6px; }
+  .hint { color: var(--dim); font-size: 12px; }
+  a { color: var(--blue); }
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>NET 테스트 하네스 <small id="ver"></small></h1>
+  <div class="chips" id="avail"></div>
+  <div class="quick">
+    <span class="hint">이 탭에서 A↔B 바로 연결:</span>
+    <div class="seg" id="quickMethod"><button data-m="local" class="on">같은 기기</button><button data-m="manual">수동</button><button data-m="peer">자동</button></div>
+    <button class="b gold" id="quickGo">⚡ 연결 + 게임</button>
+  </div>
+</div>
+<p class="hint" style="margin:-4px 0 14px">패널 하나가 한 명의 플레이어예요. 한 탭에서 A↔B로 써도 되고, 두 탭(또는 두 기기)에서 각각 패널 A를 써도 돼요.
+  호스트는 가짜 몬스터 200마리를 20 Hz 스냅샷(~10 KB)으로 보내고, 게스트는 보간해서 그려요. 게스트 캔버스를 누르면 명령(cmd)이 호스트로 가요.</p>
+<div class="grid" id="grid"></div>
+
+<template id="tpl">
+  <section class="panel">
+    <header><h2></h2><span class="chip st">대기</span><span class="rtt">RTT <b class="rttv">—</b></span></header>
+    <div class="row">
+      <div class="seg role"><button data-role="host" class="on">방 만들기</button><button data-role="guest">참가하기</button></div>
+      <div class="seg method"><button data-m="local" class="on">같은 기기</button><button data-m="manual">수동</button><button data-m="peer">자동 (PeerJS)</button></div>
+    </div>
+    <div class="row">
+      <label class="f">닉네임 <input class="name" maxlength="12" size="10"></label>
+      <label class="f">버전 <input class="ver" size="6" title="버전 불일치 테스트용"></label>
+    </div>
+    <div class="row joinrow hidden"><textarea class="codein" rows="2" placeholder="방 코드 5자리 (수동 연결이면 긴 초대 코드)"></textarea></div>
+    <div class="row">
+      <button class="b gold go">방 만들기</button>
+      <button class="b red leave" disabled>나가기</button>
+    </div>
+    <div class="status">연결 방식을 고르고 시작해 보세요</div>
+    <div class="box codebox hidden">
+      <h3 class="codetitle">방 코드</h3>
+      <div class="codebig"></div>
+      <textarea class="blob hidden" readonly rows="3"></textarea>
+      <div class="row"><button class="b blue copy">복사</button><a class="joinlink hidden" target="_blank" rel="noopener">다른 탭에서 참가 ↗</a></div>
+    </div>
+    <div class="box answerbox hidden">
+      <h3>친구가 보낸 답변 코드</h3>
+      <textarea class="answerin" rows="3" placeholder="여기에 답변 코드를 붙여 넣으세요"></textarea>
+      <div class="row"><button class="b green accept">답변 적용</button></div>
+    </div>
+    <div class="box lobby hidden">
+      <div class="row">
+        <span>상대: <b class="peer">—</b></span>
+        <label class="f">난이도 <select class="diff"><option value="easy">쉬움</option><option value="normal" selected>보통</option><option value="hard">어려움</option><option value="hell">지옥</option></select></label>
+        <span class="flags"><span class="flag fh">호스트 준비</span><span class="flag fg">게스트 준비</span></span>
+      </div>
+      <div class="row">
+        <button class="b green ready">준비</button>
+        <button class="b gold start" disabled>게임 시작</button>
+        <button class="b ghost tolobby hidden">로비로</button>
+      </div>
+    </div>
+    <div class="row tests">
+      <button class="b tmsg" disabled>테스트 메시지</button>
+      <button class="b tblast" disabled>200 KB 보내기</button>
+      <button class="b temote" disabled>이모트 ㅋㅋㅋ</button>
+      <button class="b ghost tmute" disabled title="모든 프레임을 버려서 하트비트 타임아웃을 흉내내요">링크 끊김 흉내</button>
+    </div>
+    <canvas width="760" height="460"></canvas>
+    <div class="metrics"></div>
+    <ol class="log"></ol>
+  </section>
+</template>
+
+<script src="../js/vendor/peerjs.min.js"></script>
+<script src="../js/boot.js"></script>
+<script src="../js/net/transport.js"></script>
+<script src="../js/net/session.js"></script>
+<script>
+(function () {
+  'use strict';
+  var Net = UB.Net;
+  var unhandled = [];
+  window.addEventListener('unhandledrejection', function (e) { unhandled.push(String(e.reason && e.reason.message || e.reason)); });
+
+  // ── fake game (independent of js/core): 200 monsters looping the §5.1 path ───────────────
+  var PATH_LEN = 2200;
+  function pathPos(d) {
+    d = ((d % PATH_LEN) + PATH_LEN) % PATH_LEN;
+    if (d < 700) return { x: 30 + d, y: 30 };
+    d -= 700; if (d < 400) return { x: 730, y: 30 + d };
+    d -= 400; if (d < 700) return { x: 730 - d, y: 430 };
+    d -= 700; return { x: 30, y: 430 - d };
+  }
+  var TYPES = ['slime', 'bat', 'goblin', 'turtle', 'ghost', 'mushroom', 'imp', 'golemite', 'skeleton'];
+  var TCOL = { slime: '#5fe08a', bat: '#b083ff', goblin: '#9ad65a', turtle: '#5fc0b0', ghost: '#f0f0ff', mushroom: '#ff6262',
+    imp: '#ff8a4d', golemite: '#a9aeb6', skeleton: '#f3e7c4' };
+  function r1(v) { return Math.round(v * 10) / 10; }
+
+  function FakeGame(seed, count) {
+    this.rng = (seed >>> 0) || 1; this.time = 0; this.tick = 0; this.nextId = 1; this.evI = 0;
+    this.kills = 0; this.mons = []; this.events = []; this.pokes = [];
+    for (var i = 0; i < (count || 200); i++) this.spawn(i * (PATH_LEN / (count || 200)));
+  }
+  FakeGame.prototype.rand = function () {
+    var x = this.rng; x ^= x << 13; x ^= x >>> 17; x ^= x << 5; this.rng = x >>> 0; return this.rng / 4294967296;
+  };
+  FakeGame.prototype.spawn = function (d) {
+    var t = TYPES[Math.floor(this.rand() * TYPES.length)], mhp = 50 + Math.floor(this.rand() * 950);
+    var m = { id: this.nextId++, t: t, d: d, speed: 55 + this.rand() * 95, hp: mhp, mhp: mhp, fx: 0, x: 0, y: 0 };
+    var p = pathPos(d); m.x = p.x; m.y = p.y;
+    this.mons.push(m);
+  };
+  FakeGame.prototype.step = function (dt) {
+    this.time += dt; this.tick++;
+    this.events.push({ t: 'tick', i: this.evI++, n: this.tick });
+    for (var i = this.mons.length - 1; i >= 0; i--) {
+      var m = this.mons[i];
+      m.d += m.speed * dt;
+      var p = pathPos(m.d); m.x = p.x; m.y = p.y;
+      if (this.rand() < 0.05) { m.hp = Math.max(1, m.hp - Math.floor(this.rand() * 60)); m.fx = this.rand() < 0.3 ? 1 : 0; }
+      if (this.rand() < 0.002) {
+        this.events.push({ t: 'kill', i: this.evI++, m: m.id, x: r1(m.x), y: r1(m.y) });
+        this.kills++;
+        this.mons.splice(i, 1);
+        this.spawn(0);
+      }
+    }
+    for (var k = this.pokes.length - 1; k >= 0; k--) { this.pokes[k].a -= dt; if (this.pokes[k].a <= 0) this.pokes.splice(k, 1); }
+  };
+  FakeGame.prototype.poke = function (x, y, p) {
+    this.events.push({ t: 'poke', i: this.evI++, x: r1(x), y: r1(y), p: p });
+    this.pokes.push({ x: x, y: y, p: p, a: 1.2 });
+  };
+  FakeGame.prototype.drain = function () { var e = this.events; this.events = []; return e; };
+  FakeGame.prototype.snapshot = function () {
+    var ms = new Array(this.mons.length), i, m;
+    for (i = 0; i < this.mons.length; i++) {
+      m = this.mons[i];
+      ms[i] = { id: m.id, t: m.t, x: r1(m.x), y: r1(m.y), hp: m.hp, mhp: m.mhp, fx: m.fx };
+    }
+    return { time: Math.round(this.time * 1000) / 1000, tick: this.tick, kills: this.kills, mons: ms,
+      pokes: this.pokes.map(function (p) { return { x: r1(p.x), y: r1(p.y), p: p.p, a: r1(p.a) }; }) };
+  };
+
+  // ── helpers ──
+  function fnv(s) { var h = 0x811c9dc5; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function blastData(bytes) {
+    var parts = ['운빨존망겜', '🎲🐉', 'abcdefghij', '"quoted"', '\\back\\slash', '\n', '\t', '\u0002', '{"json":[1,2,3]}', '신화강림!', '€£¥'];
+    var s = '', i = 0;
+    while (s.length < bytes) s += parts[(i++ * 2654435761 >>> 7) % parts.length];
+    return s.slice(0, bytes);
+  }
+  function clock() { var d = new Date(); return ('0' + d.getMinutes()).slice(-2) + ':' + ('0' + d.getSeconds()).slice(-2) + '.' + ('00' + d.getMilliseconds()).slice(-3); }
+  function $(root, sel) { return root.querySelector(sel); }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+
+  // ── a panel = one player endpoint ────────────────────────────────────────────────────────
+  function Panel(id) {
+    var el = document.importNode($(document, '#tpl').content, true).firstElementChild;
+    document.getElementById('grid').appendChild(el);
+    this.id = id; this.el = el;
+    this.role = 'host'; this.method = 'local';
+    this.hostObj = null; this.joinObj = null; this.conn = null; this.session = null;
+    this.fake = null; this.simTimer = null; this.autoTimer = null;
+    this.view = { mons: new Map(), pokes: [], tick: 0 };
+    this.rec = this.freshRec();
+    this.blastWait = {};
+    var p = this;
+    $(el, 'h2').textContent = '패널 ' + id;
+    $(el, '.name').value = id === 'A' ? '용사' + id : '친구' + id;
+    $(el, '.ver').value = UB.VERSION;
+    this.canvas = $(el, 'canvas'); this.ctx = this.canvas.getContext('2d');
+    this.logEl = $(el, '.log');
+    el.querySelectorAll('.role button').forEach(function (b) { b.onclick = function () { p.setRole(b.dataset.role); }; });
+    el.querySelectorAll('.method button').forEach(function (b) {
+      if (!Net.available(b.dataset.m)) b.title = '이 브라우저에서 사용할 수 없어요';
+      b.onclick = function () { p.setMethod(b.dataset.m); };
+    });
+    $(el, '.go').onclick = function () { p.go(); };
+    $(el, '.leave').onclick = function () { p.leave(); };
+    $(el, '.copy').onclick = function () { p.copyCode(); };
+    $(el, '.accept').onclick = function () { p.acceptAnswer($(el, '.answerin').value).catch(function () {}); };
+    $(el, '.ready').onclick = function () { if (p.session) p.session.setReady(!p.myReady()); };
+    $(el, '.start').onclick = function () { p.startGame(); };
+    $(el, '.tolobby').onclick = function () { p.toLobby(); };
+    $(el, '.diff').onchange = function () { if (p.session) p.session.setDiff(this.value); };
+    $(el, '.tmsg').onclick = function () { p.sendTest('안녕! 패널 ' + id + '에서 보낸 테스트 메시지 ✨'); };
+    $(el, '.tblast').onclick = function () { p.blast(200).catch(function () {}); };
+    $(el, '.temote').onclick = function () { if (p.session) { p.session.emote(0); p.log('이모트 보냄: ㅋㅋㅋ'); } };
+    $(el, '.tmute').onclick = function () { if (p.conn) { p.conn._mute(true); p.log('링크 끊김 흉내 중 — 8초 안에 양쪽이 타임아웃을 감지해야 해요', 'err'); } };
+    this.canvas.addEventListener('pointerdown', function (e) {
+      var r = p.canvas.getBoundingClientRect();
+      var x = (e.clientX - r.left) / r.width * 760, y = (e.clientY - r.top) / r.height * 460;
+      if (p.session && p.session.state === 'game') {
+        if (p.role === 'host') p.fake.poke(x, y, 0);
+        else p.session.sendCmd({ c: 'poke', k: ++p.rec.cmdK, x: r1(x), y: r1(y) });
+      }
+    });
+    this.renderControls();
+  }
+  Panel.prototype.freshRec = function () {
+    return { statuses: [], errors: [], peer: null, lobby: null, start: null, close: null, sessErr: null, emotes: 0, msgs: [],
+      blasts: [], snaps: 0, snapGaps: 0, lastSnapN: 0, evExpect: 0, evCount: 0, evOrderOk: true, snapBytes: 0,
+      cmdK: 0, cmdsRecv: 0, cmdExpect: 1, cmdOrderOk: true, alphaMin: 1, alphaMax: 0, alphaSum: 0, alphaN: 0,
+      snapTimes: [], connectedAt: 0, startedAt: 0, ended: null };
+  };
+  Panel.prototype.log = function (msg, kind) {
+    var li = document.createElement('li');
+    if (kind) li.className = kind;
+    var t = document.createElement('time'); t.textContent = clock();
+    li.appendChild(t); li.appendChild(document.createTextNode(msg));
+    this.logEl.appendChild(li);
+    while (this.logEl.childNodes.length > 120) this.logEl.removeChild(this.logEl.firstChild);
+    this.logEl.scrollTop = this.logEl.scrollHeight;
+  };
+  Panel.prototype.setStatus = function (msg, state) {
+    var s = $(this.el, '.status');
+    s.textContent = msg;
+    s.className = 'status' + (state === 'error' ? ' error' : state === 'connected' ? ' ok' : '');
+    this.rec.statuses.push({ msg: msg, state: state, at: Date.now() });
+    this.log('[상태] ' + msg, state === 'error' ? 'err' : '');
+  };
+  Panel.prototype.setRole = function (r) { if (this.busy()) return; this.role = r; this.renderControls(); };
+  Panel.prototype.setMethod = function (m) { if (this.busy()) return; this.method = m; this.renderControls(); };
+  Panel.prototype.busy = function () { return !!(this.hostObj || this.joinObj || this.conn); };
+  Panel.prototype.myReady = function () { var L = this.session && this.session.lobby; return !!(L && L.ready[this.role]); };
+  Panel.prototype.renderControls = function () {
+    var el = this.el, p = this, busy = this.busy(), s = this.session, st = s ? s.state : (busy ? 'connecting' : 'idle');
+    el.querySelectorAll('.role button').forEach(function (b) { b.classList.toggle('on', b.dataset.role === p.role); b.disabled = busy; });
+    el.querySelectorAll('.method button').forEach(function (b) { b.classList.toggle('on', b.dataset.m === p.method); b.disabled = busy || !Net.available(b.dataset.m); });
+    $(el, '.joinrow').classList.toggle('hidden', this.role !== 'guest' || busy);
+    $(el, '.go').textContent = this.role === 'host' ? '방 만들기' : '참가하기';
+    $(el, '.go').disabled = busy;
+    $(el, '.leave').disabled = !busy;
+    var chip = $(el, '.st');
+    var LABEL = { idle: '대기', connecting: '연결 중', handshake: '확인 중', lobby: '로비', game: '게임 중', ended: '게임 끝', closed: '끊김' };
+    chip.textContent = LABEL[st] || st;
+    chip.className = 'chip st st-' + st;
+    var inLobby = s && (s.state === 'lobby' || s.state === 'game' || s.state === 'ended');
+    $(el, '.lobby').classList.toggle('hidden', !inLobby);
+    if (s) {
+      var L = s.lobby;
+      $(el, '.peer').textContent = s.peerName || '—';
+      $(el, '.diff').value = L.diff;
+      $(el, '.diff').disabled = this.role !== 'host' || s.state !== 'lobby';
+      $(el, '.fh').classList.toggle('on', L.ready.host);
+      $(el, '.fg').classList.toggle('on', L.ready.guest);
+      $(el, '.ready').textContent = this.myReady() ? '준비 취소' : '준비';
+      $(el, '.ready').disabled = s.state !== 'lobby';
+      $(el, '.start').classList.toggle('hidden', this.role !== 'host');
+      $(el, '.start').disabled = !s.canStart();
+      $(el, '.tolobby').classList.toggle('hidden', this.role !== 'host' || (s.state !== 'game' && s.state !== 'ended'));
+    }
+    var live = !!(this.conn && this.conn.open);
+    ['.tmsg', '.tblast', '.temote', '.tmute'].forEach(function (q) { $(el, q).disabled = !live; });
+  };
+
+  // ── connect ──
+  Panel.prototype.status = function () { var p = this; return { onStatus: function (m, s) { p.setStatus(m, s); } }; };
+  Panel.prototype.fail = function (e, where) {
+    var info = { code: e && e.code, msg: e && e.message || String(e), where: where, at: Date.now() };
+    this.rec.errors.push(info);
+    var last = this.rec.statuses[this.rec.statuses.length - 1];
+    if (!last || last.msg !== info.msg) this.setStatus(info.msg, 'error'); // transport usually reported it already
+    return e;
+  };
+  Panel.prototype.go = function () {
+    var code = $(this.el, '.codein').value;
+    var pr = this.role === 'host' ? this.host(this.method) : this.join(this.method, code);
+    pr.catch(function () {});
+  };
+  Panel.prototype.host = function (method) {
+    var p = this;
+    this.role = 'host'; this.method = method || this.method;
+    this.reset();
+    this.hostObj = { pending: true };
+    this.renderControls();
+    return Net.host(this.method, this.status()).then(function (h) {
+      p.hostObj = h;
+      h.onConnection(function (conn) { p.attach(conn); });
+      p.showCode(h.code);
+      p.renderControls();
+      return h.code;
+    }, function (e) {
+      p.hostObj = null;
+      p.renderControls();
+      throw p.fail(e, 'host');
+    });
+  };
+  Panel.prototype.join = function (method, code) {
+    var p = this;
+    this.role = 'guest'; this.method = method || this.method;
+    this.reset();
+    this.joinObj = { pending: true };
+    this.renderControls();
+    return Net.join(this.method, code, this.status()).then(function (j) {
+      p.joinObj = j;
+      if (j.answer) p.showCode(j.answer, true);
+      j.conn.then(function (conn) { p.attach(conn); }, function (e) { p.joinObj = null; p.fail(e, 'conn'); p.renderControls(); });
+      p.renderControls();
+      return { answer: j.answer || null };
+    }, function (e) {
+      p.joinObj = null;
+      p.renderControls();
+      throw p.fail(e, 'join');
+    });
+  };
+  Panel.prototype.acceptAnswer = function (blob) {
+    var p = this;
+    if (!this.hostObj || !this.hostObj.acceptAnswer) return Promise.reject(new Error('수동 호스트가 아니에요'));
+    return this.hostObj.acceptAnswer(blob).then(function () { $(p.el, '.answerbox').classList.add('hidden'); return true; },
+      function (e) { throw p.fail(e, 'accept'); });
+  };
+  Panel.prototype.showCode = function (code, isAnswer) {
+    var el = this.el, manual = this.method === 'manual';
+    $(el, '.codebox').classList.remove('hidden');
+    $(el, '.codetitle').textContent = isAnswer ? '답변 코드 — 호스트에게 보내 주세요' : manual ? '초대 코드 — 친구에게 보내 주세요' : '방 코드';
+    $(el, '.codebig').classList.toggle('hidden', manual);
+    $(el, '.blob').classList.toggle('hidden', !manual);
+    $(el, '.codebig').textContent = manual ? '' : code;
+    $(el, '.blob').value = manual ? code : '';
+    var link = $(el, '.joinlink');
+    link.classList.toggle('hidden', manual || isAnswer);
+    if (!manual) link.href = location.pathname + '?join=' + encodeURIComponent(code) + '&m=' + this.method;
+    $(el, '.answerbox').classList.toggle('hidden', !(manual && !isAnswer));
+    this.currentCode = code;
+    this.log((isAnswer ? '답변 코드' : manual ? '초대 코드' : '방 코드') + ' 준비 (' + code.length + '자)', 'ok');
+  };
+  Panel.prototype.copyCode = function () {
+    var p = this, text = this.currentCode || '';
+    function done() { p.log('클립보드에 복사했어요', 'ok'); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+    function fallback() {
+      var ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); done(); } catch (e) { p.log('복사 실패 — 직접 선택해서 복사해 주세요', 'err'); }
+      ta.remove();
+    }
+  };
+
+  // ── session wiring ──
+  Panel.prototype.attach = function (conn) {
+    var p = this, el = this.el;
+    if (this.session && this.session.state !== 'closed') { conn.close('local'); return; }
+    this.conn = conn;
+    this.rec.connectedAt = Date.now();
+    this.log('연결됨 (' + conn.method + ', ' + conn.role + ')', 'ok');
+    $(el, '.codebox').classList.toggle('hidden', !(this.role === 'host' && this.method !== 'manual'));
+    $(el, '.answerbox').classList.add('hidden');
+    var ver = $(el, '.ver').value.trim() || UB.VERSION;
+    var s = this.session = Net.Session(conn, {
+      role: this.role, name: $(el, '.name').value, diff: $(el, '.diff').value, version: ver,
+      snapshot: function (g) { return g.snapshot(); }
+    });
+    conn.onMessage(function (m) { p.onApp(m); });
+    s.on('state', function (st) { p.renderControls(); if (st === 'lobby') p.stopGame(); });
+    s.on('peer', function (info) { p.rec.peer = info; p.log('상대 확인: ' + info.name, 'ok'); p.renderControls(); });
+    s.on('lobby', function (L) { p.rec.lobby = L; p.renderControls(); });
+    s.on('start', function (info) { p.rec.start = info; p.rec.startedAt = Date.now(); p.log('게임 시작! seed ' + info.seed + ' · ' + info.diff, 'ok'); p.beginGame(info); });
+    s.on('cmd', function (c, meta) { p.onCmd(c, meta); });
+    s.on('snap', function (snap, ev, meta) { p.onSnap(snap, ev, meta); });
+    s.on('end', function (r) { p.rec.ended = r; p.log('게임 종료: ' + JSON.stringify(r), 'ok'); p.stopGame(); });
+    s.on('emote', function (e) { p.rec.emotes++; p.log('이모트 받음 #' + e.e, 'in'); });
+    s.on('error', function (e) { p.rec.sessErr = { code: e.code, msg: e.msg, at: Date.now() }; p.setStatus(e.msg, 'error'); });
+    s.on('close', function (e) {
+      p.rec.close = { reason: e.reason, msg: e.msg, remote: e.remote, inGame: e.inGame, at: Date.now() };
+      p.log('연결 종료: ' + e.reason + ' — ' + e.msg, e.reason === 'local' ? '' : 'err');
+      if (e.reason !== 'local') p.setStatus(e.msg, 'error');
+      p.stopGame();
+      p.conn = null; p.joinObj = null;
+      if (p.role === 'guest' || p.method === 'manual') { if (p.hostObj && p.hostObj.close) p.hostObj.close(); p.hostObj = null; }
+      p.renderControls();
+    });
+    this.renderControls();
+  };
+  Panel.prototype.onApp = function (m) {
+    if (!m || typeof m.t !== 'string' || m.t.indexOf('nt-') !== 0) return;
+    if (m.t === 'nt-msg') { this.rec.msgs.push(m.text); this.log('메시지 받음: ' + m.text + ' (' + (Date.now() - m.at) + ' ms)', 'in'); }
+    else if (m.t === 'nt-blast') {
+      var ok = typeof m.data === 'string' && m.data.length === m.len && fnv(m.data) === m.sum;
+      this.rec.blasts.push({ dir: 'in', ok: ok, len: m.data && m.data.length, ms: Date.now() - m.at });
+      this.log('200 KB 받음: ' + (ok ? '무결성 OK' : '손상됨!') + ' · ' + (Date.now() - m.at) + ' ms', ok ? 'ok' : 'err');
+      this.conn && this.conn.send({ t: 'nt-blast-ack', id: m.id, ok: ok, len: m.data && m.data.length });
+    } else if (m.t === 'nt-blast-ack' && this.blastWait[m.id]) { this.blastWait[m.id](m); delete this.blastWait[m.id]; }
+  };
+  Panel.prototype.sendTest = function (text) {
+    if (!this.conn) return false;
+    this.log('메시지 보냄: ' + text);
+    return this.conn.send({ t: 'nt-msg', text: text, at: Date.now() });
+  };
+  Panel.prototype.blast = function (kb) {
+    var p = this;
+    if (!this.conn || !this.conn.open) return Promise.reject(new Error('연결이 없어요'));
+    var data = blastData(kb * 1024), id = Math.random().toString(36).slice(2), t0 = performance.now();
+    this.log(kb + ' KB 보내는 중…');
+    return new Promise(function (res, rej) {
+      var to = setTimeout(function () { delete p.blastWait[id]; rej(new Error('blast timeout')); }, 20000);
+      p.blastWait[id] = function (ack) {
+        clearTimeout(to);
+        var r = { dir: 'out', ok: ack.ok && ack.len === data.length, len: data.length, ms: Math.round(performance.now() - t0) };
+        p.rec.blasts.push(r);
+        p.log(kb + ' KB 왕복 ' + r.ms + ' ms · ' + (r.ok ? '상대가 무결성 확인' : '손상!'), r.ok ? 'ok' : 'err');
+        res(r);
+      };
+      p.conn.send({ t: 'nt-blast', id: id, data: data, len: data.length, sum: fnv(data), at: Date.now() });
+    });
+  };
+  Panel.prototype.startGame = function (seed) {
+    if (!this.session) return null;
+    var info = this.session.start(seed != null ? { seed: seed } : undefined);
+    if (!info) { this.log('아직 시작할 수 없어요 (게스트 준비 필요)', 'err'); return null; }
+    this.rec.start = info; this.rec.startedAt = Date.now();
+    this.log('게임 시작! seed ' + info.seed + ' · ' + info.diff, 'ok');
+    this.beginGame(info);
+    return info;
+  };
+  Panel.prototype.toLobby = function () { if (this.session) this.session.toLobby(); };
+  Panel.prototype.beginGame = function (info) {
+    var p = this;
+    this.stopGame();
+    this.rec.evExpect = 0; this.rec.lastSnapN = 0; this.rec.cmdExpect = 1;
+    this.view.mons.clear(); this.view.pokes = [];
+    if (this.role !== 'host') return;
+    this.fake = new FakeGame(info.seed, 200);
+    var last = performance.now();
+    this.simTimer = setInterval(function () {
+      var t = performance.now(), dt = Math.min(0.1, (t - last) / 1000);
+      last = t;
+      p.fake.step(dt);
+      if (p.session.hostFrame(p.fake, p.fake.drain(), t) && p.session.stats.snapsSent % 20 === 1) p.rec.snapBytes = JSON.stringify(p.fake.snapshot()).length;
+    }, 16);
+  };
+  Panel.prototype.stopGame = function () {
+    clearInterval(this.simTimer); this.simTimer = null;
+    clearInterval(this.autoTimer); this.autoTimer = null;
+  };
+  /** Guest: send a cmd every `ms` (test driver). */
+  Panel.prototype.autoCmd = function (ms) {
+    var p = this;
+    clearInterval(this.autoTimer);
+    this.autoTimer = setInterval(function () {
+      if (!p.session || p.session.state !== 'game') return;
+      p.session.sendCmd({ c: 'poke', k: ++p.rec.cmdK, x: r1(80 + Math.random() * 600), y: r1(80 + Math.random() * 300) });
+    }, ms || 100);
+  };
+  Panel.prototype.onCmd = function (c, meta) {
+    this.rec.cmdsRecv++;
+    if (c.k !== this.rec.cmdExpect) this.rec.cmdOrderOk = false;
+    this.rec.cmdExpect = (typeof c.k === 'number' ? c.k : this.rec.cmdExpect) + 1;
+    if (c.c === 'poke' && this.fake && typeof c.x === 'number' && typeof c.y === 'number') this.fake.poke(c.x, c.y, 1);
+  };
+  Panel.prototype.onSnap = function (snap, ev, meta) {
+    var R = this.rec;
+    R.snaps++;
+    if (R.lastSnapN && meta.n !== R.lastSnapN + 1) R.snapGaps++;
+    R.lastSnapN = meta.n;
+    for (var i = 0; i < ev.length; i++) {
+      if (ev[i].i !== R.evExpect) R.evOrderOk = false;
+      R.evExpect = ev[i].i + 1; R.evCount++;
+    }
+    R.snapTimes.push(meta.at);
+    if (R.snapTimes.length > 60) R.snapTimes.shift();
+    if (R.snaps % 10 === 1) R.snapBytes = JSON.stringify(snap).length;
+    // apply like UB.Sim.applySnapshot: keep identity by id, prev pos = old pos
+    var mons = this.view.mons, seen = new Set(), list = Array.isArray(snap.mons) ? snap.mons : [];
+    for (i = 0; i < list.length; i++) {
+      var m = list[i], v = mons.get(m.id);
+      if (v) { v.px = v.x; v.py = v.y; v.x = m.x; v.y = m.y; v.hp = m.hp; v.mhp = m.mhp; v.fx = m.fx; }
+      else mons.set(m.id, { id: m.id, t: m.t, px: m.x, py: m.y, x: m.x, y: m.y, hp: m.hp, mhp: m.mhp, fx: m.fx });
+      seen.add(m.id);
+    }
+    mons.forEach(function (v, id) { if (!seen.has(id)) mons.delete(id); });
+    this.view.pokes = Array.isArray(snap.pokes) ? snap.pokes : [];
+    this.view.tick = snap.tick;
+  };
+  Panel.prototype.leave = function () {
+    this.stopGame();
+    if (this.session) this.session.leave();
+    if (this.joinObj && this.joinObj.close) this.joinObj.close();
+    if (this.hostObj && this.hostObj.close) this.hostObj.close();
+    this.hostObj = null; this.joinObj = null; this.conn = null;
+    $(this.el, '.codebox').classList.add('hidden');
+    $(this.el, '.answerbox').classList.add('hidden');
+    this.setStatus('연결을 끊었어요', 'closed');
+    this.renderControls();
+  };
+  Panel.prototype.reset = function () {
+    this.stopGame();
+    if (this.session && this.session.state !== 'closed') this.session.leave();
+    this.session = null; this.conn = null; this.fake = null;
+    this.view.mons.clear();
+    this.rec = this.freshRec();
+    $(this.el, '.codebox').classList.add('hidden');
+    $(this.el, '.answerbox').classList.add('hidden');
+  };
+  Panel.prototype.summary = function () {
+    var s = this.session, c = this.conn || (s && s.conn), R = this.rec, st = R.snapTimes, hz = 0;
+    if (st.length > 5) hz = (st.length - 1) / ((st[st.length - 1] - st[0]) / 1000);
+    return {
+      role: this.role, method: this.method, state: s ? s.state : null, peerName: s && s.peerName,
+      lobby: s && s.lobby, rtt: c ? c.rtt : 0, open: !!(c && c.open), connStats: c && c.stats, sessStats: s && s.stats,
+      code: this.currentCode || null, rec: Object.assign({}, R, { snapTimes: undefined, snapHz: Math.round(hz * 10) / 10,
+        alphaAvg: R.alphaN ? R.alphaSum / R.alphaN : null }),
+      unhandled: unhandled.slice(), ubErrors: UB.errors.slice()
+    };
+  };
+
+  // ── drawing ──
+  Panel.prototype.draw = function () {
+    var ctx = this.ctx, s = this.session, i;
+    ctx.clearRect(0, 0, 760, 460);
+    // island + path
+    ctx.fillStyle = '#2e9c58'; roundRect(ctx, 4, 4, 752, 452, 26); ctx.fill();
+    ctx.fillStyle = '#3fbf6f'; roundRect(ctx, 8, 8, 744, 440, 24); ctx.fill();
+    ctx.strokeStyle = '#b88a4c'; ctx.lineWidth = 44; ctx.lineJoin = 'round';
+    ctx.strokeRect(30, 30, 700, 400);
+    ctx.strokeStyle = '#e9c58b'; ctx.lineWidth = 36; ctx.strokeRect(30, 30, 700, 400);
+    ctx.fillStyle = 'rgba(20,11,46,.55)';
+    for (i = 0; i < 18; i++) { var cx = 80 + (i % 6) * 100, cy = 80 + Math.floor(i / 6) * 100; roundRect(ctx, cx + 6, cy + 6, 88, 88, 14); ctx.fill(); }
+    var label = '';
+    if (s && s.state === 'game') {
+      if (this.role === 'host' && this.fake) {
+        drawMons(ctx, this.fake.mons, 1, false);
+        drawPokes(ctx, this.fake.pokes);
+        label = '호스트 시뮬 · 몬스터 ' + this.fake.mons.length + ' · tick ' + this.fake.tick;
+      } else {
+        var a = s.alpha();
+        var R = this.rec;
+        if (R.snaps > 2) { R.alphaMin = Math.min(R.alphaMin, a); R.alphaMax = Math.max(R.alphaMax, a); R.alphaSum += a; R.alphaN++; }
+        drawMons(ctx, this.view.mons, a, true);
+        drawPokes(ctx, this.view.pokes);
+        label = '게스트 보간 · α ' + a.toFixed(2) + ' · 스냅 #' + R.lastSnapN + ' · ' + Math.round(s.snapAge()) + ' ms 전';
+      }
+    } else label = s ? (s.state === 'lobby' ? '로비 — 준비하고 시작해요' : s.state === 'ended' ? '게임 끝' : '…') : '연결 전';
+    ctx.fillStyle = 'rgba(20,11,46,.75)'; roundRect(ctx, 50, 210, 660, 40, 12); ctx.fill();
+    ctx.fillStyle = '#f3eeff'; ctx.font = '18px Jua, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(label, 380, 230);
+    this.renderMetrics();
+  };
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+  function drawMons(ctx, mons, a, interp) {
+    var it = mons.values ? mons.values() : null, arr = it ? Array.from(it) : mons;
+    for (var i = 0; i < arr.length; i++) {
+      var m = arr[i], x = interp ? lerp(m.px, m.x, a) : m.x, y = interp ? lerp(m.py, m.y, a) : m.y;
+      ctx.fillStyle = TCOL[m.t] || '#fff';
+      ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fill();
+      if (m.fx & 1) { ctx.strokeStyle = '#8fd0ff'; ctx.lineWidth = 2; ctx.stroke(); }
+      if (m.hp < m.mhp) { ctx.fillStyle = '#1a0f33'; ctx.fillRect(x - 8, y - 13, 16, 3); ctx.fillStyle = '#ff5d7a'; ctx.fillRect(x - 8, y - 13, 16 * m.hp / m.mhp, 3); }
+    }
+  }
+  function drawPokes(ctx, pokes) {
+    for (var i = 0; i < pokes.length; i++) {
+      var k = pokes[i], t = 1 - k.a / 1.2;
+      ctx.strokeStyle = k.p ? 'rgba(62,197,255,' + (1 - t) + ')' : 'rgba(255,216,74,' + (1 - t) + ')';
+      ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(k.x, k.y, 10 + t * 50, 0, Math.PI * 2); ctx.stroke();
+    }
+  }
+  Panel.prototype.renderMetrics = function () {
+    var c = this.conn, s = this.session, R = this.rec, st = R.snapTimes, hz = 0;
+    if (st.length > 5) hz = (st.length - 1) / ((st[st.length - 1] - st[0]) / 1000);
+    $(this.el, '.rttv').textContent = c && c.rtt ? c.rtt + ' ms' : '—';
+    var cs = c ? c.stats : null, ss = s ? s.stats : null;
+    var items = [
+      ['메시지 in/out', cs ? cs.msgsIn + ' / ' + cs.msgsOut : '—'],
+      ['KB in/out', cs ? (cs.bytesIn / 1024).toFixed(0) + ' / ' + (cs.bytesOut / 1024).toFixed(0) : '—'],
+      ['청크 메시지', cs ? cs.chunkedIn + ' / ' + cs.chunkedOut : '—'],
+      ['버퍼', c ? (c.buffered / 1024).toFixed(1) + ' KB' : '—'],
+      [this.role === 'host' ? '스냅 보냄' : '스냅 받음', ss ? (this.role === 'host' ? ss.snapsSent : ss.snapsRecv) : '—'],
+      ['스냅 Hz', this.role === 'guest' && hz ? hz.toFixed(1) : (ss && this.role === 'host' ? '20 목표' : '—')],
+      ['스냅 크기', R.snapBytes ? (R.snapBytes / 1024).toFixed(1) + ' KB' : '—'],
+      ['이벤트', ss ? (this.role === 'host' ? ss.evSent : ss.evRecv) + (R.evOrderOk ? '' : ' ⚠') : '—'],
+      ['명령', ss ? (this.role === 'host' ? ss.cmdsRecv + (R.cmdOrderOk ? '' : ' ⚠') : ss.cmdsSent) : '—'],
+      ['스냅 누락', this.role === 'guest' ? R.snapGaps : '—']
+    ];
+    var html = '';
+    for (var i = 0; i < items.length; i++) html += '<div class="m"><span>' + items[i][0] + '</span><b>' + items[i][1] + '</b></div>';
+    var box = $(this.el, '.metrics');
+    if (box._last !== html) { box.innerHTML = html; box._last = html; }
+  };
+
+  // ── boot ──
+  document.getElementById('ver').textContent = 'v' + UB.VERSION + ' · proto ' + UB.PROTOCOL;
+  var avail = document.getElementById('avail');
+  [['peer', '자동 (PeerJS)'], ['manual', '수동 (WebRTC)'], ['local', '같은 기기 (BroadcastChannel)']].forEach(function (m) {
+    var c = document.createElement('span');
+    var ok = Net.available(m[0]);
+    c.className = 'chip ' + (ok ? 'ok' : 'no');
+    c.textContent = (ok ? '✓ ' : '✕ ') + m[1];
+    avail.appendChild(c);
+  });
+  var panels = [new Panel('A'), new Panel('B')];
+  (function loop() {
+    for (var i = 0; i < panels.length; i++) { try { panels[i].draw(); } catch (e) { UB.reportError(e, 'harness:draw'); } }
+    requestAnimationFrame(loop);
+  })();
+
+  var quickMethod = 'local';
+  document.querySelectorAll('#quickMethod button').forEach(function (b) {
+    b.disabled = !Net.available(b.dataset.m);
+    b.onclick = function () {
+      quickMethod = b.dataset.m;
+      document.querySelectorAll('#quickMethod button').forEach(function (x) { x.classList.toggle('on', x === b); });
+    };
+  });
+  function waitUntil(fn, ms) {
+    return new Promise(function (res, rej) {
+      var t0 = Date.now();
+      (function poll() { if (fn()) res(); else if (Date.now() - t0 > ms) rej(new Error('시간 초과')); else setTimeout(poll, 30); })();
+    });
+  }
+  /** One-tab loopback: A hosts, B joins (manual: blobs are exchanged automatically), ready → start. */
+  function quick(method) {
+    var A = panels[0], B = panels[1];
+    return A.host(method).then(function (code) { return B.join(method, code); }).then(function (r) {
+      if (r.answer) return A.acceptAnswer(r.answer);
+    }).then(function () {
+      return waitUntil(function () { return B.session && B.session.state === 'lobby' && A.session && A.session.state === 'lobby'; }, 15000);
+    }).then(function () {
+      B.session.setReady(true);
+      return waitUntil(function () { return A.session.canStart(); }, 3000);
+    }).then(function () { A.startGame(); });
+  }
+  document.getElementById('quickGo').onclick = function () {
+    quick(quickMethod).catch(function (e) { panels[0].log('빠른 연결 실패: ' + e.message, 'err'); });
+  };
+
+  // ?join=CODE&m=local → panel A joins automatically (link from another tab's code box)
+  var q = new URLSearchParams(location.search);
+  if (q.get('join')) {
+    var m = q.get('m') || 'local';
+    panels[0].setRole('guest'); panels[0].setMethod(Net.available(m) ? m : 'local');
+    $(panels[0].el, '.codein').value = q.get('join');
+    panels[0].go();
+  }
+
+  window.NetHarness = { panels: panels, FakeGame: FakeGame, quick: quick, unhandled: unhandled, fnv: fnv };
+})();
+</script>
+</body>
+</html>

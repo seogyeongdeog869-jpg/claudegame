@@ -1,0 +1,1816 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}body{margin:0;font:14px system-ui}[hidden]{display:none!important}</style></head><body><title>때찌때찌 얄밉이</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Do+Hyeon&display=swap">
+<style>
+/* Layout: 게임 화면이 주인공. 세로 화면에서는 아래, 가로 화면에서는 오른쪽에 도구판 */
+:root {
+  --ink: #100e14;
+  --panel: #1b1822;
+  --panel-hi: #262230;
+  --line: #34303f;
+  --text: #f3eee8;
+  --muted: #a39bab;
+  --tie: #e0303f;
+  --gold: #f2c14e;
+  --display: "Black Han Sans", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+  --ui: "Do Hyeon", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body {
+  background: var(--ink);
+  color: var(--text);
+  font-family: var(--ui);
+  overflow: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#app {
+  height: 100%;
+  box-sizing: border-box;
+  max-width: 1180px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-block: 8px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+#main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+#side { display: flex; flex-direction: column; gap: 8px; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+h1 {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 22px;
+  line-height: 1;
+  margin: 0;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+h1 span { color: var(--tie); }
+.chips { display: flex; gap: 6px; }
+.chip {
+  font-family: var(--ui);
+  font-size: 15px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+.chip[aria-pressed="true"] { background: var(--tie); border-color: var(--tie); }
+.chip:focus-visible, .tool:focus-visible, .act:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+#stageWrap { flex: 1 1 0; min-height: 120px; position: relative; }
+#stage { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); line-height: 0; border-radius: 4px; box-shadow: 0 0 0 2px var(--line), 0 12px 40px rgba(224, 48, 63, 0.16); }
+#game { display: block; image-rendering: pixelated; image-rendering: crisp-edges; touch-action: none; cursor: crosshair; }
+#ui { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#tip { font-size: 15px; color: var(--muted); text-align: center; min-height: 18px; }
+#tools { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
+.tool {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 62px;
+  padding: 6px 2px 4px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  font-family: var(--ui);
+  font-size: 15px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.tool img { width: 36px; height: 36px; image-rendering: pixelated; pointer-events: none; }
+.tool .key { position: absolute; top: 3px; left: 6px; font-size: 11px; color: var(--muted); }
+.tool[aria-pressed="true"] { background: var(--tie); border-color: var(--gold); }
+.tool[aria-pressed="true"] .key { color: var(--text); }
+#actions { display: flex; gap: 6px; }
+.act {
+  flex: 1;
+  min-height: 46px;
+  font-family: var(--display);
+  font-size: 17px;
+  letter-spacing: 0.02em;
+  color: var(--text);
+  background: var(--panel-hi);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.act.primary { background: var(--gold); color: var(--ink); border-color: var(--gold); }
+@media (max-width: 640px) {
+  #tools { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  h1 { font-size: 20px; }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  #app { flex-direction: row; max-width: none; }
+  #side { width: 214px; flex: 0 0 auto; justify-content: center; }
+  #tools { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+  .tool { min-height: 48px; flex-direction: row; gap: 6px; font-size: 15px; }
+  .tool img { width: 28px; height: 28px; }
+  .tool .key { display: none; }
+  .act { min-height: 40px; font-size: 15px; }
+}
+@media (prefers-reduced-motion: reduce) { #stage { box-shadow: 0 0 0 2px var(--line); } }
+</style>
+
+<div id="app">
+  <div id="main">
+    <header>
+      <h1>때찌때찌 <span>얄밉이</span></h1>
+      <div class="chips">
+        <button class="chip" id="mildBtn" type="button" aria-pressed="false">매운맛</button>
+        <button class="chip" id="soundBtn" type="button" aria-pressed="true">소리 켬</button>
+      </div>
+    </header>
+    <div id="stageWrap">
+      <div id="stage">
+        <canvas id="game" width="320" height="180" aria-label="게임 화면"></canvas>
+        <canvas id="ui" aria-hidden="true"></canvas>
+      </div>
+    </div>
+    <div id="tip"></div>
+  </div>
+  <div id="side">
+    <div id="tools" role="toolbar" aria-label="도구"></div>
+    <div id="actions">
+      <button class="act primary" id="spawnBtn" type="button">새 얄밉이</button>
+      <button class="act" id="cleanBtn" type="button">청소</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+// ===================== 기본 상수 & 유틸 =====================
+const W = 320, H = 180, M = 16, CW = W + M * 2, CH = H + M * 2;
+const FLOOR = 160, WL = 3, WR = 317, CEIL = 1, G = 520, STEP = 1 / 120;
+const rnd = (a, b) => a + Math.random() * (b - a);
+const rint = (a, b) => Math.floor(rnd(a, b));
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const C = (r, g, b, a = 255) => ((((a & 255) << 24) | ((b & 255) << 16) | ((g & 255) << 8) | (r & 255)) >>> 0);
+const cR = c => c & 255, cG = c => (c >>> 8) & 255, cB = c => (c >>> 16) & 255, cA = c => c >>> 24;
+const lerpC = (a, b, t) => C(cR(a) + (cR(b) - cR(a)) * t, cG(a) + (cG(b) - cG(a)) * t, cB(a) + (cB(b) - cB(a)) * t, cA(a) + (cA(b) - cA(a)) * t);
+function hash(x, y, s) {
+  let h = (Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(s, 83492791)) | 0;
+  h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15;
+  return h & 0x7fffffff;
+}
+function inUnit() { const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()); return [Math.cos(a) * r, Math.sin(a) * r]; }
+function norm(x, y) { const d = Math.hypot(x, y) || 1; return [x / d, y / d]; }
+let store = null;
+try { store = window.localStorage; } catch (e) { store = null; }
+function sget(k, d) { try { const v = store && store.getItem(k); return v === null || v === undefined ? d : v; } catch (e) { return d; } }
+function sset(k, v) { try { store && store.setItem(k, v); } catch (e) { /* 저장 불가 환경 */ } }
+
+// ===================== 픽셀 아트 =====================
+const PAL = {
+  s: C(242, 198, 160), S: C(212, 158, 126), h: C(58, 40, 30), H: C(104, 74, 52),
+  w: C(232, 234, 242), W: C(182, 188, 206), t: C(204, 32, 44), T: C(140, 20, 30),
+  p: C(44, 54, 96), P: C(30, 36, 66), k: C(22, 22, 26), K: C(84, 84, 98),
+  b: C(32, 26, 24), g: C(222, 182, 62), m: C(168, 174, 186), M: C(236, 240, 246),
+  n: C(132, 82, 42), N: C(90, 56, 30), y: C(255, 222, 70), r: C(222, 52, 30), O: C(255, 146, 34)
+};
+const OUTLINE = C(26, 20, 30), DARK = C(30, 18, 24), EYEW = C(250, 250, 248), MOUTH = C(110, 20, 32), TONGUE = C(235, 95, 115), TEAR = C(120, 190, 255);
+const BONE = C(236, 228, 206), TOOTH = C(252, 252, 244);
+
+const HEAD_MAP = ["................", ".....hhhhhh.....", "...hhhhhhHHhh...", "..hhhhhhhhHHhh..", "..hhhsssssssSh..", "..hhssssssssSh..", "..hsssssssssSS..", ".ssssssssssssSS.", ".ssssssssssssSS.", ".ssssssssssssSS.", "..sssssssssssS..", "..sssssssssssS..", "...sssssssssS...", "....sssssssS....", ".....ssssss.....", "................"];
+const TORSO_MAP = [".....ssss.....", ".....sssS.....", "..wwwWttWwww..", "..wwwwttwwwW..", "..wwwwttwwwW..", "..wwwwttwwwW..", "..wwwwttwwwW..", "..wwwttTtwwW..", "..wwwttTtwwW..", "..wwwttTtwwW..", "..wwwtTTtwwW..", "..wwwwTTwwwW..", "..wwwwwwwwwW..", "..wwwwwwwwwW..", "..wwwwwwwwwW..", "..wwwwwwwwwW..", "..bbbbggbbbb..", "..pppppppppP..", "..pppppppppP..", ".............."];
+const ARM_MAP = ["......", ".wwwW.", ".wwwW.", ".wwwW.", ".wwwW.", ".wwwW.", ".wwwW.", ".wwwW.", ".wwwW.", ".wwwW.", ".wwwW.", ".wwwW.", ".WWWW.", ".ssss.", ".ssss.", ".sssS.", "..sS..", "......"];
+const LEG_MAP = [".......", ".ppppP.", ".ppppP.", ".ppppP.", ".ppppP.", ".ppppP.", ".ppppP.", ".ppppP.", ".ppppP.", ".ppppP.", ".ppppP.", ".ppppP.", ".ppppP.", ".ppppP.", ".ppppP.", ".ppppP.", ".kkkkk.", ".kKkkk.", ".kkkkk.", "......."];
+const ICON_MAPS = [
+  ["............", "............", "...ss.ss....", "..sssssss...", "..sssssssss.", "..sSsSsSsss.", "..sssssssss.", "..ssssssss..", "...ssssss...", "....wwww....", "....wwww....", "............"],
+  ["............", ".mmmmmmmM...", ".mmmmmmmmM..", ".mmmmmmmM...", "....nn......", "....nn......", "....nn......", "....nn......", "....nn......", "....nn......", "....NN......", "............"],
+  ["............", "..........M.", ".........mM.", "........mm..", ".......mm...", "......mm....", "..g..mm.....", "...gmm......", "...kg.......", "..kk........", ".kk.........", "............"],
+  ["............", "............", ".mmmmmmmmmm.", ".mmmmmmmmMm.", ".kkkkkkk....", ".kkkkkk.....", ".kk..k......", ".kk.........", ".kkk........", ".kkk........", "............", "............"],
+  ["........y...", ".......yny..", "......n.y...", ".....n......", "...kkkk.....", "..kkkkkk....", ".kKkkkkkk...", ".kKkkkkkk...", ".kkkkkkkk...", "..kkkkkk....", "...kkkk.....", "............"],
+  ["............", ".....r......", "....rr......", "....rOr..r..", "...rOOr.rr..", "...rOyOrrr..", "..rOyyOOr...", "..rOyyyOOr..", "..rOyyyyOr..", "..rOOyyOOr..", "...rOOOOr...", "............"],
+  ["............", "......yy....", ".....yy.....", "....yy......", "...yyyyyy...", "......yy....", ".....yy.....", "....yy......", "...yy.......", "...y........", "............", "............"],
+  ["............", "...s.s.s....", "...s.s.s.s..", "...s.s.s.s..", "...sssssss..", ".s.sssssss..", ".ssssssss...", "..sssssss...", "...sssss....", "....wwww....", "....wwww....", "............"]
+];
+const CROSS_MAP = ["....r....", "....r....", ".........", ".........", "rr..y..rr", ".........", ".........", "....r....", "....r...."];
+const BOMB_MAP = [".......y.", "......n..", "...kkn...", "..kkkkk..", ".kKkkkkk.", ".kKkkkkk.", ".kkkkkkk.", "..kkkkk..", "...kkk..."];
+
+function fromMap(rows) {
+  const h = rows.length, w = rows[0].length, px = new Uint32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const ch = rows[y][x];
+    px[y * w + x] = ch && ch !== '.' && PAL[ch] !== undefined ? PAL[ch] : 0;
+  }
+  return { w, h, px };
+}
+function outline(s, col) {
+  const { w, h, px } = s, src = px.slice();
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x;
+    if (cA(src[i])) continue;
+    if ((x > 0 && cA(src[i - 1])) || (x < w - 1 && cA(src[i + 1])) || (y > 0 && cA(src[i - w])) || (y < h - 1 && cA(src[i + w]))) px[i] = col;
+  }
+  return s;
+}
+function mirror(s) {
+  const { w, h, px } = s;
+  for (let y = 0; y < h; y++) for (let x = 0; x < (w >> 1); x++) {
+    const a = y * w + x, b = y * w + (w - 1 - x), t = px[a]; px[a] = px[b]; px[b] = t;
+  }
+  return s;
+}
+// 얼굴 좌표는 아래가 0인 기준(yu)으로 그림
+function setU(s, x, yu, c) { const y = s.h - 1 - yu; if (x >= 0 && x < s.w && y >= 0 && y < s.h) s.px[y * s.w + x] = c; }
+
+const EXPR = { SMUG: 0, HURT: 1, SCARED: 2, DAZED: 3, DEAD: 4, CRY: 5 };
+function headSprite(e, afro) {
+  const s = fromMap(HEAD_MAP);
+  if (afro) {
+    const a1 = C(24, 18, 14), a2 = C(52, 40, 32);
+    for (let yu = 8; yu < s.h; yu++) for (let x = 0; x < s.w; x++) {
+      const dx = (x + 0.5 - 8) / 7, dy = (yu + 0.5 - 9.5) / 5.6, d = dx * dx + dy * dy;
+      if (d > 1) continue;
+      if ((hash(x, yu, 3) & 7) === 0 && d > 0.8) continue;
+      const i = (s.h - 1 - yu) * s.w + x, c = s.px[i];
+      if (cA(c) && cR(c) > 180 && yu < 12) continue;
+      s.px[i] = (hash(x, yu, 7) & 3) === 0 ? a2 : a1;
+    }
+  }
+  const D = DARK, S = PAL.S;
+  setU(s, 7, 5, S);
+  switch (e) {
+    case EXPR.SMUG:
+      for (let x = 4; x <= 6; x++) { setU(s, x, 8, D); setU(s, x, 9, D); }
+      for (let x = 9; x <= 11; x++) { setU(s, x, 8, D); setU(s, x, 10, D); }
+      setU(s, 4, 7, EYEW); setU(s, 5, 7, EYEW); setU(s, 6, 7, D);
+      setU(s, 9, 7, EYEW); setU(s, 10, 7, EYEW); setU(s, 11, 7, D);
+      setU(s, 6, 3, D); setU(s, 7, 3, D); setU(s, 8, 3, D); setU(s, 9, 4, D);
+      break;
+    case EXPR.HURT:
+      setU(s, 4, 8, D); setU(s, 5, 7, D); setU(s, 6, 7, D); setU(s, 4, 6, D);
+      setU(s, 11, 8, D); setU(s, 10, 7, D); setU(s, 9, 7, D); setU(s, 11, 6, D);
+      for (let x = 6; x <= 9; x++) { setU(s, x, 4, D); setU(s, x, 2, D); }
+      setU(s, 6, 3, D); setU(s, 9, 3, D); setU(s, 7, 3, MOUTH); setU(s, 8, 3, MOUTH);
+      setU(s, 7, 4, EYEW); setU(s, 8, 4, EYEW);
+      break;
+    case EXPR.SCARED: case EXPR.CRY:
+      for (let yu = 6; yu <= 8; yu++) for (let x = 4; x <= 6; x++) { setU(s, x, yu, EYEW); setU(s, x + 5, yu, EYEW); }
+      setU(s, 5, 7, D); setU(s, 10, 7, D);
+      setU(s, 4, 10, D); setU(s, 5, 10, D); setU(s, 6, 9, D);
+      setU(s, 11, 10, D); setU(s, 10, 10, D); setU(s, 9, 9, D);
+      setU(s, 6, 3, D); setU(s, 7, 4, D); setU(s, 8, 3, D); setU(s, 9, 4, D);
+      if (e === EXPR.CRY) {
+        setU(s, 4, 5, TEAR); setU(s, 4, 4, TEAR); setU(s, 3, 3, TEAR);
+        setU(s, 11, 5, TEAR); setU(s, 11, 4, TEAR); setU(s, 12, 3, TEAR);
+      }
+      break;
+    case EXPR.DAZED:
+      for (let x = 4; x <= 6; x++) { setU(s, x, 6, D); setU(s, x, 8, D); setU(s, x + 5, 6, D); setU(s, x + 5, 8, D); }
+      setU(s, 4, 7, D); setU(s, 6, 7, D); setU(s, 9, 7, D); setU(s, 11, 7, D);
+      setU(s, 5, 7, EYEW); setU(s, 10, 7, EYEW);
+      setU(s, 6, 3, D); setU(s, 9, 3, D); setU(s, 7, 2, D); setU(s, 8, 2, D);
+      setU(s, 7, 4, D); setU(s, 8, 4, D); setU(s, 7, 3, MOUTH); setU(s, 8, 3, MOUTH);
+      break;
+    case EXPR.DEAD:
+      for (const ox of [4, 9]) { setU(s, ox, 6, D); setU(s, ox + 2, 6, D); setU(s, ox + 1, 7, D); setU(s, ox, 8, D); setU(s, ox + 2, 8, D); }
+      for (let x = 6; x <= 9; x++) setU(s, x, 3, D);
+      setU(s, 8, 2, TONGUE); setU(s, 9, 2, TONGUE); setU(s, 8, 1, TONGUE);
+      break;
+  }
+  return outline(s, OUTLINE);
+}
+const torsoSprite = () => outline(fromMap(TORSO_MAP), OUTLINE);
+const armSprite = m => { const s = fromMap(ARM_MAP); if (m) mirror(s); return outline(s, OUTLINE); };
+const legSprite = m => { const s = fromMap(LEG_MAP); if (m) mirror(s); return outline(s, OUTLINE); };
+
+const KIND = { HEAD: 0, TORSO: 1, ARML: 2, ARMR: 3, LEGL: 4, LEGR: 5 };
+function xraySprite(kind, s) {
+  const bg = C(40, 72, 150), bone = C(222, 236, 255), hole = C(16, 26, 70);
+  const out = new Uint32Array(s.w * s.h);
+  for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
+    const i = y * s.w + x;
+    if (!cA(s.px[i])) continue;
+    const yu = s.h - 1 - y;
+    let c = bg;
+    if (kind === KIND.HEAD) {
+      const dx = (x + 0.5 - 8) / 5.2, dy = (yu + 0.5 - 8) / 6.2;
+      if (dx * dx + dy * dy <= 1) c = bone;
+      if (yu >= 6 && yu <= 8 && ((x >= 4 && x <= 6) || (x >= 9 && x <= 11))) c = hole;
+      if ((x === 7 || x === 8) && (yu === 4 || yu === 5)) c = hole;
+      if (yu === 2 && x >= 5 && x <= 10 && (x & 1)) c = hole;
+    } else if (kind === KIND.TORSO) {
+      if (x === 6 || x === 7) { if (yu >= 2 && yu <= 18) c = bone; }
+      else if (x >= 3 && x <= 10 && (yu === 8 || yu === 10 || yu === 12 || yu === 14)) c = bone;
+      if (yu === 16 && x >= 2 && x <= 11) c = bone;
+      if (yu >= 1 && yu <= 3 && x >= 3 && x <= 10 && (yu === 3 || x === 3 || x === 10)) c = bone;
+    } else if (kind === KIND.ARML || kind === KIND.ARMR) {
+      if ((x === 2 || x === 3) && yu >= 5 && yu <= 16) c = bone;
+      if (yu >= 1 && yu <= 4 && ((x + yu) & 1) === 0) c = bone;
+    } else {
+      if ((x === 2 || x === 3) && yu >= 4 && yu <= 18) c = bone;
+      if (yu >= 1 && yu <= 2 && x >= 1 && x <= 5 && (x & 1)) c = bone;
+    }
+    out[i] = c;
+  }
+  return { w: s.w, h: s.h, px: out };
+}
+function toCanvas(s) {
+  const cv = document.createElement('canvas'); cv.width = s.w; cv.height = s.h;
+  const cx = cv.getContext('2d'), img = cx.createImageData(s.w, s.h);
+  new Uint32Array(img.data.buffer).set(s.px);
+  cx.putImageData(img, 0, 0);
+  return cv;
+}
+
+// ===================== 사운드 (실시간 합성) =====================
+let actx = null, soundOn = sget('ttajji-sound', '1') === '1';
+const SFX = {};
+let fireSrc = null, zapSrc = null;
+function synth(dur, f) {
+  const sr = actx.sampleRate, n = Math.max(1, (dur * sr) | 0), buf = actx.createBuffer(1, n, sr), d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = clamp(f(i / sr, sr), -1, 1);
+  return buf;
+}
+const N1 = () => Math.random() * 2 - 1;
+function initAudio() {
+  if (actx) { if (actx.state === 'suspended') actx.resume(); return; }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  try { actx = new AC(); } catch (e) { actx = null; return; }
+  const TAU = Math.PI * 2;
+  let ph = 0, lp = 0;
+  SFX.punch = synth(0.22, (t, sr) => { const f = 45 + 110 * Math.exp(-t * 30); ph += TAU * f / sr; lp += (N1() - lp) * 0.3; return Math.sin(ph) * Math.exp(-t * 18) * 0.95 + lp * Math.exp(-t * 50) * 0.9; });
+  ph = 0; lp = 0;
+  SFX.heavy = synth(0.4, (t, sr) => { const f = 35 + 90 * Math.exp(-t * 20); ph += TAU * f / sr; lp += (N1() - lp) * 0.2; return Math.sin(ph) * Math.exp(-t * 9) + N1() * Math.exp(-t * 90) * 0.8 + lp * Math.exp(-t * 14) * 0.6; });
+  lp = 0;
+  SFX.squish = synth(0.32, t => { lp += (N1() - lp) * 0.12; const env = t < 0.015 ? t / 0.015 : Math.exp(-(t - 0.015) * 9); return lp * env * (0.6 + 0.4 * Math.sin(TAU * 23 * t)) * 3.2; });
+  let prev = 0;
+  SFX.slash = synth(0.16, t => { const n = N1(), hp = n - prev; prev = n; const e = Math.sin(Math.PI * t / 0.16); return hp * e * e * 0.45; });
+  ph = 0; lp = 0;
+  SFX.gun = synth(0.45, (t, sr) => { ph += TAU * 55 / sr; lp += (N1() - lp) * 0.1; return N1() * Math.exp(-t * 35) + Math.sin(ph) * Math.exp(-t * 12) * 0.8 + lp * Math.exp(-t * 8) * 1.2; });
+  ph = 0; lp = 0;
+  SFX.boom = synth(1.6, (t, sr) => { lp += (N1() - lp) * 0.04; ph += TAU * (30 + 30 * Math.exp(-t * 5)) / sr; return lp * Math.exp(-t * 2.5) * 5 + Math.sin(ph) * Math.exp(-t * 3) * 0.8 + N1() * Math.exp(-t * 40) * 0.8; });
+  SFX.crack = synth(0.1, t => N1() * Math.exp(-t * 150) + (t > 0.03 ? N1() * Math.exp(-(t - 0.03) * 150) * 0.7 : 0));
+  lp = 0; let pop = 0;
+  SFX.fire = synth(1.5, () => { lp += (N1() - lp) * 0.2; if (Math.random() < 0.0008) pop = 1; pop *= 0.995; return lp * 0.7 + N1() * pop * 0.6; });
+  SFX.zap = synth(0.6, t => Math.sign(Math.sin(TAU * 90 * t)) * 0.22 + N1() * 0.35 * (0.5 + 0.5 * Math.sign(Math.sin(TAU * 13 * t))));
+  SFX.tick = synth(0.06, t => Math.sin(TAU * 1500 * t) * Math.exp(-t * 60) * 0.5);
+  ph = 0;
+  SFX.spawn = synth(0.35, (t, sr) => { ph += TAU * (200 + 1600 * t) * (1 + 0.1 * Math.sin(TAU * 20 * t)) / sr; return Math.sin(ph) * Math.exp(-t * 5) * 0.5; });
+  lp = 0;
+  SFX.whoosh = synth(0.2, t => { lp += (N1() - lp) * 0.1; return lp * Math.sin(Math.PI * t / 0.2) * 2; });
+  lp = 0;
+  SFX.splat = synth(0.12, t => { lp += (N1() - lp) * 0.25; return lp * Math.exp(-t * 25) * 1.6; });
+}
+let lastPlay = {};
+function play(name, vol = 1, pv = 0.1) {
+  if (!actx || !soundOn || !SFX[name]) return;
+  const now = actx.currentTime;
+  if (lastPlay[name] && now - lastPlay[name] < 0.025) return;
+  lastPlay[name] = now;
+  const s = actx.createBufferSource(); s.buffer = SFX[name]; s.playbackRate.value = 1 + rnd(-pv, pv);
+  const g = actx.createGain(); g.gain.value = vol * 0.55;
+  s.connect(g).connect(actx.destination); s.start();
+}
+function loop(which, on) {
+  if (!actx) return;
+  on = on && soundOn;
+  const cur = which === 'fire' ? fireSrc : zapSrc;
+  if (on && !cur) {
+    const s = actx.createBufferSource(); s.buffer = SFX[which]; s.loop = true;
+    const g = actx.createGain(); g.gain.value = which === 'fire' ? 0.3 : 0.2;
+    s.connect(g).connect(actx.destination); s.start();
+    if (which === 'fire') fireSrc = s; else zapSrc = s;
+  } else if (!on && cur) {
+    try { cur.stop(); } catch (e) { /* 이미 정지 */ }
+    if (which === 'fire') fireSrc = null; else zapSrc = null;
+  }
+}
+function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* 진동 미지원 */ } }
+
+// ===================== 이펙트 (파티클 · 혈흔 캔버스) =====================
+let Mild = sget('ttajji-mild', '0') === '1';
+const BLOOD = [C(196, 16, 22), C(160, 10, 16), C(222, 32, 32), C(132, 6, 12)];
+const CONF = [C(255, 96, 128), C(255, 214, 64), C(96, 204, 255), C(140, 240, 120), C(246, 242, 236), C(204, 128, 255)];
+const bloodCol = () => (Mild ? pick(CONF) : pick(BLOOD));
+const isBlood = c => cR(c) > 90 && cG(c) < 50 && cB(c) < 50;
+
+function wound(l, b, n) {
+  if (Mild) {
+    switch (l) {
+      case 1: return lerpC(b, C(150, 140, 220), 0.3);
+      case 2: return lerpC(b, C(120, 110, 200), 0.5);
+      case 3: return n === 0 ? C(255, 214, 90) : n === 1 ? C(255, 150, 190) : b;
+      case 4: return n < 2 ? C(246, 242, 232) : C(226, 220, 210);
+      case 5: return C(210, 200, 190);
+      default: return C(120, 110, 120);
+    }
+  }
+  switch (l) {
+    case 1: return lerpC(b, C(140, 70, 120), 0.45);
+    case 2: return lerpC(b, C(95, 40, 90), 0.7);
+    case 3: return [C(215, 25, 30), C(185, 15, 22), C(160, 10, 18), C(200, 20, 26)][n];
+    case 4: return n < 2 ? C(115, 6, 14) : n === 2 ? C(165, 40, 50) : C(95, 0, 8);
+    case 5: return [BONE, C(225, 215, 190), C(140, 10, 20), C(175, 50, 60)][n];
+    default: return C(35, 0, 4);
+  }
+}
+
+// 방 배경 (혈흔이 쌓이는 캔버스)
+const roomBase = new Uint32Array(CW * CH);
+(function buildRoom() {
+  for (let ry = 0; ry < CH; ry++) for (let rx = 0; rx < CW; rx++) {
+    const x = rx - M, y = ry - M, n = (hash(rx, ry, 11) % 9) - 4;
+    let r, g, b;
+    if (y >= FLOOR) {
+      const band = y - FLOOR, plank = (band / 6) | 0;
+      const seam = band % 6 === 5 || (((x + plank * 23) % 44) + 44) % 44 === 0;
+      r = seam ? 40 : 64; g = seam ? 30 : 48; b = seam ? 26 : 40;
+      const f = 0.55 + 0.45 * (1 - band / (CH - M - FLOOR));
+      r *= f; g *= f; b *= f;
+    } else if (y >= FLOOR - 3) {
+      const edge = y === FLOOR - 3;
+      r = edge ? 70 : 34; g = edge ? 64 : 30; b = edge ? 74 : 38;
+    } else {
+      const wy = FLOOR - 4 - y, row = (wy / 7) | 0, off = (row % 2) * 9;
+      const mortar = wy % 7 === 6 || (((x + off) % 18) + 18) % 18 === 17;
+      r = mortar ? 38 : 62; g = mortar ? 40 : 66; b = mortar ? 50 : 82;
+      const dx = (x - 160) / 90, dy = (y + M) / 160;
+      const light = 0.75 + 0.45 * Math.exp(-dx * dx) * clamp(1.1 - dy, 0, 1);
+      r *= light; g *= light; b *= light;
+    }
+    const vx = (x - 160) / 176, vig = 1 - 0.35 * vx * vx;
+    roomBase[ry * CW + rx] = C(clamp(r * vig + n, 0, 255), clamp(g * vig + n, 0, 255), clamp(b * vig + n, 0, 255));
+  }
+  const set = (x, y, c) => { x += M; y += M; if (x >= 0 && y >= 0 && x < CW && y < CH) roomBase[y * CW + x] = c; };
+  for (let y = -M; y <= 8; y++) set(160, y, C(20, 20, 24));
+  for (let x = 155; x <= 165; x++) { set(x, 9, C(30, 30, 36)); if (x > 155 && x < 165) set(x, 10, C(46, 46, 54)); }
+  for (let x = 158; x <= 162; x++) set(x, 11, C(255, 240, 180));
+  const tx = 262, ty = FLOOR - 62;
+  for (let y = -13; y <= 13; y++) for (let x = -11; x <= 11; x++) {
+    const frame = Math.abs(x) === 11 || Math.abs(y) === 13, d = Math.hypot(x, y);
+    let c = frame ? C(30, 26, 22) : C(214, 204, 180);
+    if (!frame && d < 9.5) c = ((d / 2) | 0) % 2 === 0 ? C(196, 40, 40) : C(236, 228, 210);
+    set(tx + x, ty + y, c);
+  }
+  const ox = 54, oy = FLOOR - 74;
+  for (let y = -7; y <= 7; y++) for (let x = -7; x <= 7; x++) {
+    const d = Math.hypot(x, y);
+    if (d > 7.2) continue;
+    set(ox + x, oy + y, d > 6.1 ? C(28, 24, 26) : C(226, 222, 210));
+  }
+  for (let i = 0; i <= 4; i++) set(ox, oy - i, DARK);
+  for (let i = 0; i <= 3; i++) set(ox + i, oy + (i >> 1), DARK);
+})();
+const room = roomBase.slice();
+const roomCv = document.createElement('canvas'); roomCv.width = CW; roomCv.height = CH;
+const roomCx = roomCv.getContext('2d'), roomImg = roomCx.createImageData(CW, CH), roomView = new Uint32Array(roomImg.data.buffer);
+let roomDirty = true;
+const fxCv = document.createElement('canvas'); fxCv.width = CW; fxCv.height = CH;
+const fxCx = fxCv.getContext('2d'), fxImg = fxCx.createImageData(CW, CH), fx = new Uint32Array(fxImg.data.buffer);
+
+function plot(x, y, c, blood) {
+  x = Math.floor(x) + M; y = Math.floor(y) + M;
+  if (x < 0 || y < 0 || x >= CW || y >= CH) return;
+  const i = y * CW + x, cur = room[i];
+  room[i] = blood && !Mild && isBlood(cur) ? C(Math.max(70, cR(cur) - 18), cG(cur) * 0.8, cB(cur) * 0.8) : c;
+  roomDirty = true;
+}
+function put(x, y, c) {
+  x = Math.floor(x) + M; y = Math.floor(y) + M;
+  if (x < 0 || y < 0 || x >= CW || y >= CH) return;
+  fx[y * CW + x] = c;
+}
+
+// 파티클
+const T = { BLOOD: 0, MIST: 1, BIT: 2, FIRE: 3, SMOKE: 4, SPARK: 5, ASH: 6, DRIP: 7, CASING: 8, EMBER: 9 };
+const ps = [];
+const MAXP = 5000;
+function addP(x, y, vx, vy, life, type, c, size, stain) {
+  if (ps.length >= MAXP) return;
+  ps.push({ x, y, vx, vy, life, max: life, type, c, size, stain, lx: -999, ly: -999 });
+}
+const FX = {
+  blood(x, y, bvx, bvy, spread, n) {
+    for (let i = 0; i < n; i++) {
+      const [ux, uy] = inUnit(), st = Math.random() < 0.35;
+      addP(x, y, bvx + ux * spread, bvy + uy * spread - rnd(0, spread * 0.6), st ? rnd(0.15, 0.7) : 3, T.BLOOD, bloodCol(), Math.random() < 0.25 ? 2 : 1, st);
+    }
+  },
+  stream(x, y, vx, vy, spreadDeg, n) {
+    for (let i = 0; i < n; i++) {
+      const a = rnd(-spreadDeg, spreadDeg) * Math.PI / 180, k = rnd(0.8, 1.15), co = Math.cos(a), si = Math.sin(a);
+      addP(x + rnd(-0.5, 0.5), y + rnd(-0.5, 0.5), (vx * co - vy * si) * k, (vx * si + vy * co) * k, 3, T.BLOOD, bloodCol(), Math.random() < 0.3 ? 2 : 1, false);
+    }
+  },
+  backSpray(x, y, n) {
+    for (let i = 0; i < n; i++) {
+      const [ux, uy] = inUnit(), sp = rnd(24, 112);
+      addP(x, y, ux * sp, uy * sp, rnd(0.04, 0.35), T.BLOOD, bloodCol(), Math.random() < 0.3 ? 2 : 1, true);
+    }
+  },
+  mist(x, y, n) {
+    for (let i = 0; i < n; i++) {
+      let c = bloodCol();
+      if (!Mild) c = C(Math.min(255, cR(c) + 30), cG(c), cB(c), 150);
+      const [ux, uy] = inUnit(), sp = rnd(16, 64);
+      addP(x, y, ux * sp, uy * sp, rnd(0.2, 0.6), T.MIST, c, 2, false);
+    }
+  },
+  drop(x, y) { addP(x, y, rnd(-5, 5), 8, 3, T.BLOOD, bloodCol(), 1, false); },
+  bits(x, y, n, c, sp) {
+    if (Mild) c = C(246, 242, 232);
+    for (let i = 0; i < n; i++) { const [ux, uy] = inUnit(); addP(x, y, ux * sp * 16, uy * sp * 16 - sp * 10, rnd(2.5, 4), T.BIT, c, Math.random() < 0.4 ? 2 : 1, true); }
+  },
+  fire(x, y, n, spread) {
+    for (let i = 0; i < n; i++) { const [ux, uy] = inUnit(); addP(x + rnd(-1.5, 1.5), y + rnd(-1.5, 1.5), ux * spread * 16, uy * spread * 16 - rnd(16, 48), rnd(0.3, 0.7), T.FIRE, 0, Math.random() < 0.5 ? 2 : 1, false); }
+  },
+  smoke(x, y, n) { for (let i = 0; i < n; i++) addP(x + rnd(-3, 3), y + rnd(-3, 3), rnd(-6, 6), -rnd(6, 19), rnd(1, 2.2), T.SMOKE, C(70, 70, 76, 170), 2, false); },
+  sparks(x, y, n, c) { for (let i = 0; i < n; i++) { const [ux, uy] = inUnit(), sp = rnd(32, 128); addP(x, y, ux * sp, uy * sp, rnd(0.12, 0.4), T.SPARK, c, 1, false); } },
+  embers(x, y, n) { for (let i = 0; i < n; i++) { const [ux, uy] = inUnit(); addP(x + rnd(-5, 5), y + rnd(-5, 5), ux * 48, uy * 48 - 24, rnd(0.5, 1.3), T.EMBER, C(255, 140, 40), 1, false); } },
+  ash(x, y, n) { for (let i = 0; i < n; i++) { const g = rint(30, 90), [ux, uy] = inUnit(); addP(x, y, ux * 19, uy * 19 - 5, rnd(1.5, 3.5), T.ASH, C(g, g, g), 1, true); } },
+  casing(x, y) { addP(x, y, rnd(24, 48), -rnd(48, 80), 2.5, T.CASING, C(230, 180, 60), 1, true); },
+  drip(x, y) { addP(x, y, 0, rnd(4, 11), rnd(0.8, 3.2), T.DRIP, pick(BLOOD), 1, false); }
+};
+const booms = [], stars = [], trails = [];
+let bolts = [];
+FX.explosion = (x, y, r) => {
+  booms.push({ x, y, r, t: 0 });
+  FX.fire(x, y, 80, 5); FX.smoke(x, y, 30); FX.embers(x, y, 40); FX.sparks(x, y, 30, C(255, 240, 160));
+  FX.star(x, y, 26, C(255, 255, 220), 0.15);
+};
+FX.star = (x, y, size, col, life) => stars.push({ x, y, size, col, life, t: 0 });
+FX.bolt = (ax, ay, bx, by) => bolts.push([ax, ay, bx, by]);
+FX.trail = (ax, ay, bx, by) => trails.push({ ax, ay, bx, by, t: 0 });
+
+function stampBlood(x, y, r, drips) {
+  const floor = y >= FLOOR, R = Math.ceil(r);
+  for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+    const ey = floor ? dy * 2.2 : dy;
+    if (Math.hypot(dx, ey) > r * (0.75 + Math.random() * 0.35)) continue;
+    plot(x + dx, y + dy, bloodCol(), true);
+  }
+  const sat = (r * 1.5) | 0;
+  for (let i = 0; i < sat; i++) {
+    const a = Math.random() * Math.PI * 2, d = r * rnd(1, 2.2);
+    plot(x + Math.cos(a) * d, y + Math.sin(a) * d * (floor ? 0.45 : 1), bloodCol(), true);
+  }
+  if (drips && !floor && !Mild && r >= 1.5) {
+    const nd = rint(1, 3 + ((r * 0.5) | 0));
+    for (let i = 0; i < nd; i++) FX.drip(x + rint(-R, R + 1), y + rint(0, R));
+  }
+}
+function stampSmall(x, y, c, size, blood) { plot(x, y, c, blood); if (size > 1) { plot(x + 1, y, c, blood); plot(x, y - 1, c, blood); } }
+function stampWall(x, y, c, size) {
+  if (y >= FLOOR) { stampFloor(x, c, size); return; }
+  stampSmall(x, y, c, size, true);
+  if (size > 1 && !Mild && Math.random() < 0.08) FX.drip(x, y);
+}
+function stampFloor(x, c, size) {
+  const y = FLOOR + rnd(0.3, 14);
+  plot(x, y, c, true); plot(x + 1, y, c, true);
+  if (size > 1) { plot(x - 1, y, c, true); plot(x + 2, y, c, true); plot(x, y + 1, c, true); }
+}
+function scorch(x, y, r) {
+  const R = Math.ceil(r);
+  for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+    const xx = Math.floor(x) + dx + M, yy = Math.floor(y) + dy + M;
+    if (xx < 0 || yy < 0 || xx >= CW || yy >= CH) continue;
+    const d = Math.hypot(dx, dy) / r + (Math.random() - 0.5) * 0.3;
+    if (d > 1) continue;
+    const f = 0.25 + 0.75 * d, i = yy * CW + xx, c = room[i];
+    room[i] = C(cR(c) * f, cG(c) * f, cB(c) * f);
+  }
+  roomDirty = true;
+}
+function bulletHole(x, y) {
+  plot(x, y, C(18, 16, 20), false);
+  if (Math.random() < 0.5) plot(x + 1, y, C(18, 16, 20), false);
+  plot(x - 1, y - 1, C(110, 110, 120), false); plot(x + 1, y + 1, C(110, 110, 120), false);
+  FX.smoke(x, y, 2);
+}
+
+function updateParticles(dt) {
+  let i = 0;
+  while (i < ps.length) {
+    const p = ps[i];
+    let kill = false;
+    p.life -= dt;
+    switch (p.type) {
+      case T.BLOOD:
+        p.vy += 450 * dt; const k = 1 - 0.6 * dt; p.vx *= k; p.vy *= k;
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        if (p.y >= FLOOR) { stampFloor(p.x, p.c, p.size); kill = true; }
+        else if (p.x < WL || p.x > WR) { stampSmall(p.x, p.y, p.c, p.size, true); kill = true; }
+        else if (p.life <= 0) { if (p.stain) stampWall(p.x, p.y, p.c, p.size); kill = true; }
+        break;
+      case T.MIST:
+        p.vy += 64 * dt; p.vx *= 1 - 2.5 * dt; p.vy *= 1 - 2.5 * dt; p.x += p.vx * dt; p.y += p.vy * dt; kill = p.life <= 0; break;
+      case T.BIT: case T.CASING:
+        p.vy += 480 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+        if (p.y >= FLOOR + 1) { p.y = FLOOR + 1; p.vy = -p.vy * 0.4; p.vx *= 0.7; }
+        if (p.x < WL || p.x > WR) p.vx = -p.vx * 0.5;
+        if (p.life <= 0) { if (p.stain) stampSmall(p.x, Math.max(p.y, FLOOR + rnd(0.3, 8)), p.c, 1, false); kill = true; }
+        break;
+      case T.FIRE:
+        p.vy -= 96 * dt; p.vx *= 1 - 2 * dt; p.vy *= 1 - 2 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+        if (p.life <= 0) { if (Math.random() < 0.2) FX.smoke(p.x, p.y, 1); kill = true; }
+        break;
+      case T.SMOKE: p.vy -= 13 * dt; p.vx += rnd(-16, 16) * dt; p.x += p.vx * dt; p.y += p.vy * dt; kill = p.life <= 0; break;
+      case T.SPARK: p.vy += 320 * dt; p.x += p.vx * dt; p.y += p.vy * dt; kill = p.life <= 0 || p.y > FLOOR; break;
+      case T.EMBER: p.vy -= 16 * dt; p.vx *= 1 - 1.5 * dt; p.vy *= 1 - 1.5 * dt; p.x += p.vx * dt; p.y += p.vy * dt; kill = p.life <= 0; break;
+      case T.ASH:
+        p.vy += 48 * dt; p.vx += rnd(-32, 32) * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+        if (p.y >= FLOOR) { stampSmall(p.x, FLOOR + rnd(0.3, 10), p.c, 1, false); kill = true; } else kill = p.life <= 0;
+        break;
+      case T.DRIP: {
+        p.y += p.vy * dt;
+        const x = Math.floor(p.x), y = Math.floor(p.y);
+        if (x !== p.lx || y !== p.ly) { plot(x, y, C(cR(p.c) * 0.85, cG(p.c), cB(p.c)), false); p.lx = x; p.ly = y; }
+        if (p.y >= FLOOR) kill = true; else if (p.life <= 0) { stampSmall(p.x, p.y, p.c, 2, true); kill = true; }
+        break;
+      }
+      default: kill = true;
+    }
+    if (kill) { ps[i] = ps[ps.length - 1]; ps.pop(); continue; }
+    i++;
+  }
+}
+
+function line(x0, y0, x1, y1, c) {
+  x0 = Math.floor(x0); y0 = Math.floor(y0); x1 = Math.floor(x1); y1 = Math.floor(y1);
+  const dx = Math.abs(x1 - x0), sx = x0 < x1 ? 1 : -1, dy = -Math.abs(y1 - y0), sy = y0 < y1 ? 1 : -1;
+  let err = dx + dy, g = 0;
+  while (g++ < 2000) {
+    put(x0, y0, c);
+    if (x0 === x1 && y0 === y1) break;
+    const e2 = 2 * err;
+    if (e2 >= dy) { err += dy; x0 += sx; }
+    if (e2 <= dx) { err += dx; y0 += sy; }
+  }
+}
+function drawFx(dt, udt) {
+  fx.fill(0);
+  for (let i = booms.length - 1; i >= 0; i--) {
+    const b = booms[i]; b.t += dt;
+    if (b.t > 0.6) { booms.splice(i, 1); continue; }
+    const k = b.t / 0.6, fr = b.r * (0.35 + 0.4 * Math.sqrt(k)) * (1 - k * 0.4), ir = Math.ceil(fr);
+    for (let dy = -ir; dy <= ir; dy++) for (let dx = -ir; dx <= ir; dx++) {
+      const nd = Math.hypot(dx, dy) / fr + (Math.random() - 0.5) * 0.35;
+      if (nd > 1) continue;
+      let c;
+      if (k < 0.12) c = C(255, 255, 232);
+      else if (nd < 0.4 - k * 0.4) c = C(255, 232, 120);
+      else if (nd < 0.72 - k * 0.3) c = C(255, 140, 30);
+      else if (k > 0.45) c = C(64, 56, 56, 210);
+      else c = C(204, 52, 20);
+      put(b.x + dx, b.y + dy, c);
+    }
+    if (k < 0.5) {
+      const rr = b.r * (0.3 + k * 1.6), steps = (rr * 6 + 8) | 0, rc = C(255, 255, 255, 255 * (1 - k * 2));
+      for (let s = 0; s < steps; s++) { const a = s / steps * Math.PI * 2; put(b.x + Math.round(Math.cos(a) * rr), b.y + Math.round(Math.sin(a) * rr), rc); }
+    }
+  }
+  for (const p of ps) {
+    if (p.type === T.DRIP) continue;
+    let c = p.c;
+    const k = p.max > 0 ? p.life / p.max : 0;
+    if (p.type === T.FIRE) c = k > 0.7 ? C(255, 244, 190) : k > 0.45 ? C(255, 186, 40) : k > 0.22 ? C(240, 92, 20) : C(130, 30, 10, 220);
+    else if (p.type === T.SMOKE) c = C(70, 70, 76, 170 * clamp(k * 1.5, 0, 1));
+    else if (p.type === T.SPARK && Math.random() < 0.33) c = C(255, 255, 255);
+    else if (p.type === T.EMBER) c = C(255, 140, 40, 255 * clamp(k * 2, 0, 1));
+    put(p.x, p.y, c);
+    if (p.size > 1) { put(p.x + 1, p.y, c); put(p.x, p.y + 1, c); put(p.x + 1, p.y + 1, c); }
+  }
+  for (let i = trails.length - 1; i >= 0; i--) {
+    const t = trails[i]; t.t += udt;
+    if (t.t > 0.12) { trails.splice(i, 1); continue; }
+    line(t.ax, t.ay, t.bx, t.by, C(255, 255, 255, 255 * (1 - t.t / 0.12)));
+  }
+  const core = C(255, 255, 255), glow = C(120, 200, 255, 200);
+  for (const [ax, ay, bx, by] of bolts) {
+    const len = Math.hypot(bx - ax, by - ay), segs = Math.max(3, (len / 5) | 0);
+    const [nx, ny] = norm(-(by - ay), bx - ax);
+    let px = ax, py = ay;
+    for (let s = 1; s <= segs; s++) {
+      const t = s / segs;
+      let qx = ax + (bx - ax) * t, qy = ay + (by - ay) * t;
+      if (s < segs) { const o = rnd(-3, 3) * Math.sin(t * Math.PI); qx += nx * o; qy += ny * o; }
+      line(px + 1, py, qx + 1, qy, glow); line(px - 1, py, qx - 1, qy, glow); line(px, py, qx, qy, core);
+      px = qx; py = qy;
+    }
+  }
+  bolts = [];
+  for (let i = stars.length - 1; i >= 0; i--) {
+    const s = stars[i]; s.t += Math.max(dt, udt * 0.3);
+    if (s.t >= s.life) { stars.splice(i, 1); continue; }
+    const k = 1 - s.t / s.life, L = Math.max(1, Math.round(s.size * k)), Ld = Math.max(1, (L * 0.6) | 0);
+    for (let r = 1; r <= L; r++) {
+      put(s.x + r, s.y, s.col); put(s.x - r, s.y, s.col); put(s.x, s.y + r, s.col); put(s.x, s.y - r, s.col);
+      if (r <= Ld) { put(s.x + r, s.y + r, s.col); put(s.x - r, s.y + r, s.col); put(s.x + r, s.y - r, s.col); put(s.x - r, s.y - r, s.col); }
+    }
+    put(s.x, s.y, C(255, 255, 255));
+  }
+  if (cursor.on && cursor.spr) {
+    const sp = cursor.spr, ox = Math.floor(cursor.x) - (sp.w >> 1), oy = Math.floor(cursor.y) - (sp.h >> 1) + cursor.dy;
+    for (let y = 0; y < sp.h; y++) for (let x = 0; x < sp.w; x++) { const c = sp.px[y * sp.w + x]; if (cA(c)) put(ox + x, oy + y, c); }
+  }
+  fxCx.putImageData(fxImg, 0, 0);
+  if (roomDirty) { roomView.set(room); roomCx.putImageData(roomImg, 0, 0); roomDirty = false; }
+}
+
+// ===================== 살점 조각 =====================
+const gibs = [];
+function spawnGibs(part, dirx, diry, power) {
+  part.compose();
+  const { w, h } = part, px = part.buf, bs = 3;
+  const [vx0, vy0] = part.vel();
+  for (let by = 0; by < h; by += bs) for (let bx = 0; bx < w; bx += bs) {
+    const arr = new Uint32Array(bs * bs);
+    let cnt = 0;
+    for (let y = 0; y < bs; y++) for (let x = 0; x < bs; x++) {
+      const sx = bx + x, sy = by + y;
+      if (sx >= w || sy >= h) continue;
+      let c = px[sy * w + sx];
+      if (!cA(c)) continue;
+      cnt++;
+      if (Math.random() < 0.35) c = Mild ? C(246, 242, 232) : Math.random() < 0.5 ? C(150, 20, 30) : C(200, 90, 100);
+      arr[y * bs + x] = c;
+    }
+    if (cnt < 3) continue;
+    const [wx, wy] = part.toWorld(bx + bs / 2, by + bs / 2), [ux, uy] = inUnit();
+    gibs.push({
+      x: wx, y: wy, vx: vx0 + dirx * power * 16 * rnd(0.3, 1) + ux * power * 16, vy: vy0 + diry * power * 16 * rnd(0.3, 1) + uy * power * 16 - power * 8,
+      a: part.ang, va: rnd(-12, 12), cv: toCanvas({ w: bs, h: bs, px: arr }), bleed: Mild ? 0 : rnd(1, 3), acc: 0, rest: false, splat: 0
+    });
+  }
+  while (gibs.length > 260) gibs.shift();
+}
+function updateGibs(dt) {
+  for (const g of gibs) {
+    if (g.held) continue;
+    g.vy += G * dt; g.x += g.vx * dt; g.y += g.vy * dt; g.a += g.va * dt;
+    g.splat -= dt;
+    if (g.y > FLOOR - 1) {
+      if (g.vy > 60 && g.splat <= 0 && !Mild) { stampBlood(g.x, FLOOR + rnd(0.5, 3), 1.2, false); play('splat', 0.3, 0.3); g.splat = 0.2; }
+      g.y = FLOOR - 1; g.vy = -g.vy * 0.25; g.vx *= 0.75; g.va *= 0.6;
+      if (Math.abs(g.vy) < 10) g.vy = 0;
+    }
+    if (g.x < WL + 1 || g.x > WR - 1) {
+      if (Math.abs(g.vx) > 60 && g.splat <= 0 && !Mild) { stampBlood(g.x < WL + 1 ? WL : WR, g.y, 1.4, true); g.splat = 0.2; }
+      g.x = clamp(g.x, WL + 1, WR - 1); g.vx = -g.vx * 0.4;
+    }
+    if (g.y < CEIL + 1) { g.y = CEIL + 1; g.vy = Math.abs(g.vy) * 0.4; }
+    if (g.bleed > 0 && !Mild) { g.bleed -= dt; g.acc += dt * 6; while (g.acc >= 1) { g.acc -= 1; FX.drop(g.x, g.y); } }
+  }
+}
+
+// ===================== 신체 부위 =====================
+class Part {
+  constructor(doll, kind, spr, a, b, hp, z) {
+    this.doll = doll; this.kind = kind; this.w = spr.w; this.h = spr.h; this.base = spr.px;
+    this.a = a; this.b = b; this.restAng = Math.atan2(b.y - a.y, b.x - a.x);
+    this.points = [a, b];
+    this.hp = this.maxHp = hp; this.z = z;
+    this.detached = false; this.destroyed = false; this.burning = 0;
+    this.lvl = new Uint8Array(this.w * this.h); this.burnA = new Float32Array(this.w * this.h);
+    this.seed = kind * 977 + rint(0, 99999);
+    this.cv = document.createElement('canvas'); this.cv.width = this.w; this.cv.height = this.h;
+    this.cx2 = this.cv.getContext('2d');
+    this.img = this.cx2.createImageData(this.w, this.h); this.buf = new Uint32Array(this.img.data.buffer);
+    this.xr = toCanvas(xraySprite(kind, spr));
+    this.dirty = true; this.spurts = []; this.dripAcc = 0; this.fireAcc = 0; this.burnTick = 0; this.flick = 0; this.impactCd = 0;
+    this.pins = []; this.socket = null; this.jointLocal = null;
+    this.xf();
+  }
+  get isLimb() { return this.kind >= 2; }
+  get isLeg() { return this.kind >= 4; }
+  get hpFrac() { return clamp(this.hp / this.maxHp, 0, 1); }
+  get attached() { return !this.destroyed && !this.detached; }
+  xf() {
+    const a = this.a, b = this.b;
+    this.ang = Math.atan2(b.y - a.y, b.x - a.x) - this.restAng;
+    this.cx = (a.x + b.x) / 2; this.cy = (a.y + b.y) / 2;
+    this.cos = Math.cos(this.ang); this.sin = Math.sin(this.ang);
+  }
+  toLocal(x, y) { const dx = x - this.cx, dy = y - this.cy; return [dx * this.cos + dy * this.sin + this.w / 2, -dx * this.sin + dy * this.cos + this.h / 2]; }
+  toWorld(lx, ly) { const x = lx - this.w / 2, y = ly - this.h / 2; return [this.cx + x * this.cos - y * this.sin, this.cy + x * this.sin + y * this.cos]; }
+  dirWorld(lx, ly) { return [lx * this.cos - ly * this.sin, lx * this.sin + ly * this.cos]; }
+  vel() { let vx = 0, vy = 0; for (const p of this.points) { vx += (p.x - p.px) / STEP; vy += (p.y - p.py) / STEP; } return [vx / this.points.length, vy / this.points.length]; }
+  solid(x, y) { return x >= 0 && y >= 0 && x < this.w && y < this.h && cA(this.base[y * this.w + x]) !== 0; }
+  setBase(px) { this.base = px; this.dirty = true; }
+  // 반경 r 안의 가장 가까운 불투명 픽셀까지 거리 (없으면 Infinity)
+  distTo(x, y, r) {
+    const [lx, ly] = this.toLocal(x, y);
+    if (lx < -r - 1 || ly < -r - 1 || lx > this.w + r + 1 || ly > this.h + r + 1) return Infinity;
+    const cx = Math.floor(lx), cy = Math.floor(ly), R = Math.ceil(r);
+    if (this.solid(cx, cy)) return 0;
+    let best = Infinity;
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+      if (!this.solid(cx + dx, cy + dy)) continue;
+      const d = Math.hypot(dx, dy);
+      if (d < best) best = d;
+    }
+    return best <= r ? best : Infinity;
+  }
+  raise(x, y, to) { if (!this.solid(x, y)) return; const i = y * this.w + x; if (this.lvl[i] < to) { this.lvl[i] = to; this.dirty = true; } }
+  addLvl(x, y, add, cap) { if (!this.solid(x, y)) return; const i = y * this.w + x, v = Math.min(cap, this.lvl[i] + add); if (v > this.lvl[i]) { this.lvl[i] = v; this.dirty = true; } }
+  trickle(x, y, len) { for (let i = 0; i < len; i++) { this.raise(x, y + i, 3); if (Math.random() < 0.25) x += Math.random() < 0.5 ? -1 : 1; } }
+  paintBlunt(wx, wy, r, add, cap) {
+    const [lx, ly] = this.toLocal(wx, wy), cx = Math.floor(lx), cy = Math.floor(ly), R = Math.ceil(r);
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+      const d = Math.hypot(dx, dy);
+      if (d > r) continue;
+      if (d > r * 0.7 && hash(cx + dx, cy + dy, this.seed) % 3 === 0) continue;
+      this.addLvl(cx + dx, cy + dy, d < r * 0.45 ? add + 1 : add, cap);
+    }
+  }
+  paintSplash(wx, wy, r, ch) {
+    const [lx, ly] = this.toLocal(wx, wy), cx = Math.floor(lx), cy = Math.floor(ly), R = Math.ceil(r);
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) if (dx * dx + dy * dy <= r * r && Math.random() < ch) this.raise(cx + dx, cy + dy, 3);
+  }
+  paintCut(ax, ay, bx, by) {
+    let [x0, y0] = this.toLocal(ax, ay), [x1, y1] = this.toLocal(bx, by);
+    x0 = Math.floor(x0); y0 = Math.floor(y0); x1 = Math.floor(x1); y1 = Math.floor(y1);
+    const dx = Math.abs(x1 - x0), sx = x0 < x1 ? 1 : -1, dy = -Math.abs(y1 - y0), sy = y0 < y1 ? 1 : -1;
+    let err = dx + dy, g = 0;
+    while (g++ < 400) {
+      this.raise(x0, y0, 4);
+      if (Math.random() < 0.5) this.raise(x0, y0 + 1, 3);
+      if (Math.random() < 0.12) this.trickle(x0, y0 + 1, rint(2, 6));
+      if (x0 === x1 && y0 === y1) break;
+      const e2 = 2 * err;
+      if (e2 >= dy) { err += dy; x0 += sx; }
+      if (e2 <= dx) { err += dx; y0 += sy; }
+    }
+  }
+  paintHole(wx, wy) {
+    const [lx, ly] = this.toLocal(wx, wy), cx = Math.floor(lx), cy = Math.floor(ly);
+    this.raise(cx, cy, 6);
+    this.raise(cx + 1, cy, 4); this.raise(cx - 1, cy, 4); this.raise(cx, cy + 1, 4); this.raise(cx, cy - 1, 4);
+    if (Math.random() < 0.6) this.raise(cx + 1, cy - 1, 3);
+    if (Math.random() < 0.6) this.raise(cx - 1, cy + 1, 3);
+    this.trickle(cx, cy + 2, rint(2, 7));
+  }
+  paintStump(lx, ly, r) {
+    const cx = Math.floor(lx), cy = Math.floor(ly), R = Math.ceil(r);
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+      const d = Math.hypot(dx, dy);
+      if (d <= r) this.raise(cx + dx, cy + dy, d < r * 0.45 ? 5 : 4);
+    }
+    for (let i = 0; i < 3; i++) this.trickle(cx + rint(-2, 3), cy + 1, rint(2, 6));
+  }
+  addBurn(wx, wy, r, amt) {
+    const [lx, ly] = this.toLocal(wx, wy), cx = Math.floor(lx), cy = Math.floor(ly), R = Math.ceil(r);
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+      const x = cx + dx, y = cy + dy;
+      if (!this.solid(x, y)) continue;
+      const d = Math.hypot(dx, dy);
+      if (d > r) continue;
+      const i = y * this.w + x;
+      this.burnA[i] = Math.min(1, this.burnA[i] + amt * (1 - d / (r + 0.01)) * (0.6 + 0.4 * Math.random()));
+      this.dirty = true;
+    }
+  }
+  burnRandom(amt) {
+    for (let n = 0; n < 10; n++) {
+      const x = rint(0, this.w), y = rint(0, this.h);
+      if (!this.solid(x, y)) continue;
+      const i = y * this.w + x;
+      this.burnA[i] = Math.min(1, this.burnA[i] + amt * 3);
+      if (this.solid(x + 1, y)) this.burnA[i + 1] = Math.min(1, this.burnA[i + 1] + amt);
+      if (this.solid(x, y + 1)) this.burnA[i + this.w] = Math.min(1, this.burnA[i + this.w] + amt);
+      this.dirty = true;
+    }
+  }
+  burnAvg() { let s = 0, n = 0; for (let i = 0; i < this.burnA.length; i++) if (cA(this.base[i])) { s += this.burnA[i]; n++; } return n ? s / n : 0; }
+  woundPoint() { for (let t = 0; t < 8; t++) { const x = rint(0, this.w), y = rint(0, this.h); if (this.lvl[y * this.w + x] >= 3) return this.toWorld(x + 0.5, y + 0.5); } return null; }
+  solidPoint() { for (let t = 0; t < 12; t++) { const x = rint(0, this.w), y = rint(0, this.h); if (this.solid(x, y)) return this.toWorld(x + 0.5, y + 0.5); } return [this.cx, this.cy]; }
+  addSpurt(lx, ly, dx, dy, dur, power) { const [nx, ny] = norm(dx, dy); this.spurts.push({ lx, ly, dx: nx, dy: ny, t: 0, dur, power, acc: 0 }); }
+  kick(vx, vy) { for (const p of this.points) { if (p.dead) continue; p.px -= vx * STEP; p.py -= vy * STEP; } }
+  update(dt) {
+    if (this.destroyed) return;
+    for (let i = this.spurts.length - 1; i >= 0; i--) {
+      const s = this.spurts[i]; s.t += dt;
+      if (s.t >= s.dur) { this.spurts.splice(i, 1); continue; }
+      const k = 1 - s.t / s.dur, phase = (s.t % 0.55) / 0.55, beat = phase < 0.3;
+      s.acc += (beat ? 260 : 30) * k * s.power * dt;
+      const n = s.acc | 0; s.acc -= n;
+      if (n > 0) {
+        const [wx, wy] = this.toWorld(s.lx, s.ly), [dx, dy] = this.dirWorld(s.dx, s.dy);
+        const sp = (beat ? 104 : 40) * (0.5 + 0.5 * k) * s.power;
+        FX.stream(wx, wy, dx * sp, dy * sp, 14, n);
+      }
+    }
+    if (this.hp < this.maxHp * 0.75) {
+      this.dripAcc += dt * (0.5 + (1 - this.hpFrac) * 5);
+      while (this.dripAcc >= 1) { this.dripAcc -= 1; const p = this.woundPoint(); if (p) FX.drop(p[0], p[1]); }
+    }
+    if (this.impactCd > 0) this.impactCd -= dt;
+    if (this.burning > 0) {
+      this.burning -= dt;
+      this.fireAcc += dt * 45;
+      while (this.fireAcc >= 1) { this.fireAcc -= 1; const [x, y] = this.solidPoint(); FX.fire(x, y, 1, 0.6); if (Math.random() < 0.15) FX.smoke(x, y, 1); }
+      this.flick += dt; if (this.flick > 0.09) { this.flick = 0; this.dirty = true; }
+      this.burnTick += dt;
+      if (this.burnTick >= 0.25) {
+        this.burnTick -= 0.25;
+        this.burnRandom(0.07);
+        this.doll.hit(this, 2.6, 'burn', this.cx, this.cy, 0, -1, false);
+        if (!this.destroyed && Math.random() < 0.12) this.doll.spreadFire(this);
+      }
+      if (this.burning <= 0) this.dirty = true;
+    }
+  }
+  compose() {
+    if (!this.dirty) return;
+    const flick = ((performance.now() / 80) | 0) % 2 === 0, charC = C(28, 20, 18), ember = C(255, 96, 24);
+    for (let i = 0; i < this.buf.length; i++) {
+      const b = this.base[i];
+      if (!cA(b)) { this.buf[i] = 0; continue; }
+      const x = i % this.w, y = (i / this.w) | 0, n = hash(x, y, this.seed) & 3;
+      let c = this.lvl[i] ? wound(this.lvl[i], b, n) : b;
+      const bu = this.burnA[i];
+      if (bu > 0.01) {
+        c = lerpC(c, charC, bu * 0.92);
+        if (this.burning > 0 && bu > 0.55 && n < 2 && ((n === 0) !== flick)) c = ember;
+      }
+      this.buf[i] = c;
+    }
+    this.cx2.putImageData(this.img, 0, 0);
+    this.dirty = false;
+  }
+  draw(ctx) {
+    this.compose();
+    const xr = this.doll.shockT > 0 && this.attached && (((performance.now() / 55) | 0) + this.kind) % 2 === 0;
+    ctx.save();
+    ctx.translate(this.cx, this.cy);
+    ctx.rotate(this.ang);
+    ctx.drawImage(xr ? this.xr : this.cv, -this.w / 2, -this.h / 2);
+    ctx.restore();
+  }
+}
+
+// ===================== 얄밉이 (래그돌) =====================
+const LINES = {
+  taunt: ["그게 다야?", "간지러운데~?", "약하다 약해~", "하품 나온다~", "메롱~", "오늘도 야근? ㅋㅋ", "한 대도 안 아프다~", "에이~ 살살 해~"],
+  light: ["아얏!", "윽!", "웁!", "켁!", "아야!"],
+  heavy: ["끄아악!", "으억!!", "커헉!", "꾸엑!!"],
+  cry: ["잘못했어요…", "그만… 제발…", "살려줘…", "엄마아…"],
+  burn: ["뜨거!! 뜨거!!", "불이야!!", "앗뜨뜨뜨!!"],
+  shock: ["으브브브브브", "찌릿찌릿!!", "끼에에엑!"],
+  arm: ["내 팔!!!", "팔이… 내 팔이!!"],
+  leg: ["다리가!!!", "서… 서질 못하겠어!"],
+  grab: ["놔! 놔라!", "어어어?!", "내려줘!!"],
+  spawn: ["짜잔~ 또 왔지롱", "나 없으니 심심했지?", "부활! 약오르지?", "다시 시작해볼까~?"]
+};
+
+class Doll {
+  constructor(x0, y0) {
+    this.x0 = x0; this.y0 = y0;
+    this.pts = []; this.cons = []; this.parts = [];
+    this.dead = false; this.grabbed = false; this.afro = false;
+    this.stun = 0; this.shockT = 0; this.shockTotal = 0; this.standK = 0;
+    this.spawnT = performance.now(); this.expr = EXPR.SMUG; this.exprHold = 0;
+    this.speech = ''; this.speechT = 0; this.lastSay = -9; this.idleT = 0;
+    const pt = (ox, oy, inv, r) => { const p = { x: x0 + ox, y: y0 + oy, px: x0 + ox, py: y0 + oy, inv, r, ox, oy, dead: false, part: null }; this.pts.push(p); return p; };
+    const N = pt(0, -9, 0.5, 3), P = pt(0, 9, 0.5, 3), SL = pt(-6.5, -7, 0.5, 2), SR = pt(6.5, -7, 0.5, 2), HL = pt(-2.5, 8.5, 0.5, 2), HR = pt(2.5, 8.5, 0.5, 2);
+    const tp = [N, P, SL, SR, HL, HR];
+    for (let i = 0; i < tp.length; i++) for (let j = i + 1; j < tp.length; j++) this.dist(tp[i], tp[j]);
+    this.N = N; this.P = P;
+    const torso = this.torso = new Part(this, KIND.TORSO, torsoSprite(), P, N, 150, 10);
+    torso.points = tp;
+    const hn = pt(0, -9, 1, 3), ht = pt(0, -23, 1, 6);
+    const head = this.head = new Part(this, KIND.HEAD, headSprite(EXPR.SMUG, false), hn, ht, 60, 12);
+    this.dist(hn, ht);
+    head.pins = [this.dist(hn, N), this.range(ht, P, 27, 32.5)];
+    head.socket = [7, 1]; head.jointLocal = [8, 15];
+    const mkArm = (kind, x, sock, mir) => {
+      const a0 = pt(x, -7, 2, 2), a1 = pt(x, 8, 2, 1.5);
+      const p = new Part(this, kind, armSprite(mir), a0, a1, 40, 11);
+      this.dist(a0, a1); p.pins = [this.dist(a0, sock)];
+      p.socket = [7 + x, 3]; p.jointLocal = [3, 1.5];
+      return p;
+    };
+    const mkLeg = (kind, x, sock, mir) => {
+      const l0 = pt(x, 8.5, 1, 2), l1 = pt(x, 25.5, 1, 1.5);
+      const p = new Part(this, kind, legSprite(mir), l0, l1, 50, 9);
+      this.dist(l0, l1); p.pins = [this.dist(l0, sock), this.range(l1, N, 24, 35)];
+      p.socket = [7 + x, 18.5]; p.jointLocal = [3.5, 1.5];
+      return p;
+    };
+    this.armL = mkArm(KIND.ARML, -6.5, SL, true);
+    this.armR = mkArm(KIND.ARMR, 6.5, SR, false);
+    this.legL = mkLeg(KIND.LEGL, -2.5, HL, true);
+    this.legR = mkLeg(KIND.LEGR, 2.5, HR, false);
+    this.parts = [torso, head, this.armL, this.armR, this.legL, this.legR];
+    for (const part of this.parts) for (const p of part.points) p.part = part;
+    for (const c of this.cons) c.len = c.t === 0 ? Math.hypot(c.b.x - c.a.x, c.b.y - c.a.y) : 0;
+    for (const part of this.parts) for (const c of part.pins) if (c.t === 0) c.len = 0;
+    this.say(pick(LINES.spawn), 2.2, true);
+  }
+  dist(a, b) { const c = { a, b, t: 0, len: 0, min: 0, max: 0, dead: false }; this.cons.push(c); return c; }
+  range(a, b, min, max) { const c = { a, b, t: 1, len: 0, min, max, dead: false }; this.cons.push(c); return c; }
+  alive(p) { return p && !p.destroyed; }
+  hasLeg() { return (this.alive(this.legL) && !this.legL.detached) || (this.alive(this.legR) && !this.legR.detached); }
+  totalFrac() {
+    let hp = 0, mx = 0;
+    if (this.alive(this.head)) { hp += Math.max(0, this.head.hp); mx += this.head.maxHp; }
+    if (this.alive(this.torso)) { hp += Math.max(0, this.torso.hp); mx += this.torso.maxHp; }
+    return mx ? hp / mx : 0;
+  }
+  say(s, dur = 1.8, force = false) {
+    if (this.dead || !this.alive(this.head) || this.head.detached) return;
+    const now = performance.now() / 1000;
+    if (!force && now - this.lastSay < 0.7) return;
+    this.speech = s; this.speechT = dur; this.lastSay = now;
+  }
+  setExpr(e, hold) { this.exprHold = hold; this.applyExpr(e); }
+  applyExpr(e) { if (e === this.expr || !this.alive(this.head)) return; this.expr = e; this.head.setBase(headSprite(e, this.afro).px); }
+  setAfro() { if (this.afro || !this.alive(this.head)) return; this.afro = true; this.head.setBase(headSprite(this.expr, true).px); FX.smoke(this.head.cx, this.head.cy, 12); }
+
+  physics(dt) {
+    if (this.stun > 0) this.stun -= dt;
+    const pts = this.pts;
+    if (this.shockT > 0) for (const part of this.parts) if (part.attached) for (const p of part.points) { p.px -= rnd(-1, 1) * 0.6; p.py -= rnd(-1, 1) * 0.6; }
+    const can = !this.dead && this.alive(this.torso) && this.stun <= 0 && !this.grabbed && this.shockT <= 0 && this.hasLeg();
+    this.standK = can ? Math.min(1, this.standK + dt * 1.5) : 0;
+    if (this.standK > 0) {
+      const cx = (this.N.x + this.P.x) / 2, tx = Math.abs(cx - 160) > 40 ? cx - Math.sign(cx - 160) * 0.25 : cx;
+      const ty = FLOOR - 26.5, k = this.standK;
+      const pull = (p, s) => { p.x += (tx + p.ox - p.x) * s * k; p.y += (ty + p.oy - p.y) * s * k; p.px += (p.x - p.px) * 0.08 * k; p.py += (p.y - p.py) * 0.08 * k; };
+      for (const p of this.torso.points) pull(p, 0.06);
+      if (this.head.attached) for (const p of this.head.points) pull(p, 0.05);
+      for (const l of [this.legL, this.legR]) if (l.attached) for (const p of l.points) pull(p, 0.05);
+    }
+    for (const p of pts) {
+      if (p.dead) continue;
+      let vx = (p.x - p.px) * 0.999, vy = (p.y - p.py) * 0.999;
+      const v = Math.hypot(vx, vy);
+      if (v > 12) { vx *= 12 / v; vy *= 12 / v; }
+      p.px = p.x; p.py = p.y;
+      p.x += vx; p.y += vy + G * dt * dt;
+    }
+    for (let it = 0; it < 6; it++) {
+      for (const c of this.cons) {
+        if (c.dead) continue;
+        const a = c.a, b = c.b, dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1e-6;
+        let target;
+        if (c.t === 1) { if (d < c.min) target = c.min; else if (d > c.max) target = c.max; else continue; }
+        else target = c.len;
+        const ws = a.inv + b.inv; if (!ws) continue;
+        const diff = (d - target) / d / ws;
+        a.x += dx * diff * a.inv; a.y += dy * diff * a.inv;
+        b.x -= dx * diff * b.inv; b.y -= dy * diff * b.inv;
+      }
+      for (const p of pts) if (!p.dead) this.collide(p, it === 0, dt);
+    }
+    if (grab.pt && grab.doll === this) {
+      const p = grab.pt;
+      p.x += (cursor.x - p.x) * 0.45; p.y += (cursor.y - p.y) * 0.45;
+    }
+  }
+  collide(p, first, dt) {
+    const r = p.r;
+    let hit = 0, nx = 0, ny = 0;
+    if (p.y > FLOOR - r) { const vy = (p.y - p.py) / dt; if (first) { hit = vy; nx = 0; ny = -1; } p.y = FLOOR - r; p.py = p.y + vy * dt * 0.1; p.px = p.x - (p.x - p.px) * 0.82; }
+    if (p.y < CEIL + r) { const vy = (p.y - p.py) / dt; if (first) { hit = Math.max(hit, -vy); nx = 0; ny = 1; } p.y = CEIL + r; p.py = p.y + vy * dt * 0.2; }
+    if (p.x < WL + r) { const vx = (p.x - p.px) / dt; if (first) { hit = Math.max(hit, -vx); nx = 1; ny = 0; } p.x = WL + r; p.px = p.x + vx * dt * 0.2; }
+    if (p.x > WR - r) { const vx = (p.x - p.px) / dt; if (first) { hit = Math.max(hit, vx); nx = -1; ny = 0; } p.x = WR - r; p.px = p.x + vx * dt * 0.2; }
+    if (first && hit > 300 && p.part && !p.part.destroyed && p.part.impactCd <= 0 && performance.now() - this.spawnT > 1500) {
+      const part = p.part;
+      part.impactCd = 0.15;
+      const dmg = Math.min(60, (hit - 300) * 0.08) * (part.kind === KIND.HEAD ? 1.4 : 1);
+      if (dmg >= 1) {
+        const hx = p.x - nx * r, hy = p.y - ny * r;
+        this.hit(part, dmg, 'impact', p.x, p.y, nx, ny, dmg >= 3, hx, hy);
+        Game.onImpact(dmg);
+      }
+    }
+  }
+  update(dt) {
+    if (this.speechT > 0) this.speechT -= realDt;
+    if (this.shockT > 0) this.shockT -= dt;
+    if (this.exprHold > 0) this.exprHold -= dt;
+    if (this.exprHold <= 0) {
+      let e;
+      if (this.dead) e = EXPR.DEAD;
+      else if (this.shockT > 0) e = EXPR.HURT;
+      else if (this.stun > 0.6) e = EXPR.DAZED;
+      else if (this.totalFrac() < 0.4) e = EXPR.CRY;
+      else e = EXPR.SMUG;
+      this.applyExpr(e);
+    }
+    if (!this.dead) {
+      this.idleT += dt;
+      if (this.idleT > 3.5 && this.speechT <= 0) { this.idleT = 0; this.say(this.totalFrac() < 0.4 ? pick(LINES.cry) : pick(LINES.taunt)); }
+    }
+    for (const p of this.parts.slice()) { p.xf(); p.update(dt); }
+  }
+
+  hit(p, dmg, type, x, y, dx, dy, popup = true, sx, sy) {
+    if (!this.alive(p)) return;
+    p.hp -= dmg; this.idleT = 0;
+    Game.onDamage(dmg, x, y, popup);
+    const low = 1 - p.hpFrac;
+    switch (type) {
+      case 'blunt':
+        p.paintBlunt(x, y, 1.6 + dmg * 0.05, 1, p.hpFrac < 0.35 ? 5 : 3);
+        if (p.hpFrac < 0.8) FX.blood(x, y, dx * 48, dy * 48, 40, 3 + ((low * 10) | 0));
+        if (p.kind === KIND.HEAD && p.hpFrac < 0.85 && Math.random() < 0.3) FX.bits(x, y, 1, TOOTH, 5);
+        break;
+      case 'heavy':
+        p.paintBlunt(x, y, 2.5 + dmg * 0.06, 2, p.hpFrac < 0.5 ? 5 : 4);
+        FX.blood(x, y, dx * 64, dy * 64, 64, 8 + ((low * 25) | 0));
+        FX.backSpray(x, y, 6 + ((low * 14) | 0));
+        if (p.hpFrac < 0.6) { FX.bits(x, y, rint(1, 4), BONE, 6); play('crack', 0.8, 0.15); }
+        if (p.kind === KIND.HEAD && Math.random() < 0.5) FX.bits(x, y, rint(1, 3), TOOTH, 6);
+        break;
+      case 'cut':
+        FX.blood(x, y, dx * 80, dy * 80, 48, 4 + ((dmg * 0.8) | 0)); FX.backSpray(x, y, 3);
+        break;
+      case 'bullet':
+        p.paintHole(x, y);
+        { const [ux, uy] = inUnit(); FX.blood(x, y, ux * 32, uy * 32, 48, 6); }
+        FX.backSpray(x, y, 26);
+        if (Math.random() < 0.4) FX.bits(x, y, 1, BONE, 4);
+        break;
+      case 'blast':
+        p.paintBlunt(x, y, 4, 2, 5); p.paintSplash(x, y, 6, 0.5);
+        FX.blood(x, y, dx * 96, dy * 96, 80, 20);
+        break;
+      case 'impact':
+        p.paintBlunt(x, y, 2 + dmg * 0.06, 1, 4);
+        if (dmg > 6) stampBlood(sx !== undefined ? sx : x, sy !== undefined ? sy : y, 1.5 + dmg * 0.08, true);
+        FX.blood(x, y, dx * 48, dy * 48, 48, (dmg * 0.8) | 0);
+        break;
+    }
+    if (!this.dead && !p.detached) {
+      this.stun = Math.max(this.stun, stunFor(type, dmg));
+      this.react(type, dmg);
+    }
+    this.checkBreak(p, type, dx, dy);
+  }
+  react(type, dmg) {
+    if (type === 'burn') { this.setExpr(EXPR.SCARED, 0.6); this.say(pick(LINES.burn), 1.2); return; }
+    if (type === 'shock') { this.setExpr(EXPR.HURT, 0.3); this.say(pick(LINES.shock), 1.0); return; }
+    const big = dmg >= 15;
+    this.setExpr(big ? EXPR.DAZED : EXPR.HURT, big ? 1 : 0.45);
+    if (Math.random() < (big ? 0.6 : 0.3)) this.say(this.totalFrac() < 0.4 ? pick(LINES.cry) : big ? pick(LINES.heavy) : pick(LINES.light));
+  }
+  checkBreak(p, type, dx, dy) {
+    if (!this.alive(p)) return;
+    if (type === 'burn') {
+      if (p.hp <= 0 && p.burnAvg() > 0.45) this.crumble(p);
+      else if (p.hp <= 0 && (p === this.head || p === this.torso)) this.die();
+      return;
+    }
+    if (p === this.head) {
+      if (p.hp > 0) return;
+      if (type === 'cut') this.sever(p, dx, dy);
+      else if (type !== 'shock') this.gib(p, dx, dy, 6);
+      this.die();
+    } else if (p === this.torso) {
+      if (p.hp <= 0) this.die();
+      if ((type === 'blast' && p.hp <= -p.maxHp * 0.4) || (type === 'heavy' && p.hp <= -p.maxHp * 0.8)) this.gibAll(dx, dy);
+    } else {
+      if (p.detached) {
+        if (p.hp <= -p.maxHp && (type === 'blast' || type === 'heavy' || type === 'bullet')) this.gib(p, dx, dy, 4);
+        return;
+      }
+      const sharp = type === 'cut' || type === 'bullet' || type === 'blast';
+      if ((sharp && p.hp <= 0) || p.hp <= -p.maxHp * 0.5) this.sever(p, dx, dy);
+    }
+  }
+  detach(p) {
+    for (const c of p.pins) c.dead = true;
+    p.detached = true;
+  }
+  sever(p, dx, dy) {
+    if (!this.alive(p) || p.detached || p === this.torso) return;
+    const t = this.torso;
+    const [sx, sy] = this.alive(t) ? t.toWorld(p.socket[0], p.socket[1]) : [p.cx, p.cy];
+    this.detach(p);
+    p.paintStump(p.jointLocal[0], p.jointLocal[1], 2.6);
+    p.addSpurt(p.jointLocal[0], p.jointLocal[1], p.jointLocal[0] - p.w / 2, p.jointLocal[1] - p.h / 2, 3.5, 0.7);
+    if (this.alive(t)) {
+      t.paintStump(p.socket[0], p.socket[1], 2.4);
+      t.addSpurt(p.socket[0], p.socket[1], p.socket[0] - 7, p.socket[1] - 10, p === this.head ? 8 : 7, p === this.head ? 1.3 : 1);
+    }
+    if (dx * dx + dy * dy < 0.01) [dx, dy] = norm(rnd(-1, 1), rnd(-1, 1));
+    p.kick(dx * 80, dy * 80 - 48);
+    for (const q of p.points) { q.px += rnd(-1, 1); }
+    FX.blood(sx, sy, dx * 64, dy * 64, 80, 40); FX.backSpray(sx, sy, 20); FX.bits(sx, sy, 2, BONE, 6);
+    Game.onSever(p);
+    if (p === this.head) this.die();
+    else if (!this.dead) { this.stun = Math.max(this.stun, 1.6); this.setExpr(EXPR.SCARED, 2); this.say(p.isLeg ? pick(LINES.leg) : pick(LINES.arm), 2, true); }
+  }
+  removePart(p) {
+    p.destroyed = true; p.detached = true;
+    for (const c of p.pins) c.dead = true;
+    for (const q of p.points) {
+      q.dead = true;
+      if (grab.pt === q) endGrab();
+    }
+    for (const c of this.cons) if (c.a.dead || c.b.dead) c.dead = true;
+    const i = this.parts.indexOf(p); if (i >= 0) this.parts.splice(i, 1);
+  }
+  gib(p, dx, dy, power) {
+    if (!this.alive(p)) return;
+    const t = this.torso, cx = p.cx, cy = p.cy;
+    if (p === t) {
+      for (const o of this.parts) {
+        if (o === t || !o.attached) continue;
+        this.detach(o);
+        o.paintStump(o.jointLocal[0], o.jointLocal[1], 2.6);
+        o.addSpurt(o.jointLocal[0], o.jointLocal[1], o.jointLocal[0] - o.w / 2, o.jointLocal[1] - o.h / 2, 3, 0.8);
+      }
+    } else if (!p.detached && this.alive(t)) {
+      const hd = p === this.head;
+      t.paintStump(p.socket[0], p.socket[1], 2.6);
+      t.addSpurt(p.socket[0], p.socket[1], p.socket[0] - 7, p.socket[1] - 10, hd ? 8 : 6, hd ? 1.4 : 1);
+    }
+    spawnGibs(p, dx, dy, power);
+    FX.blood(cx, cy, dx * 48, dy * 48, 112, 70); FX.backSpray(cx, cy, 40); FX.mist(cx, cy, 30); FX.bits(cx, cy, 6, BONE, 8);
+    if (p === this.head) FX.bits(cx, cy, 4, TOOTH, 8);
+    this.removePart(p);
+    Game.onGib(p);
+    if (p === this.head || p === t) this.die();
+  }
+  gibAll(dx, dy) { for (const p of this.parts.slice()) if (p !== this.torso) this.gib(p, dx, dy, 7); this.gib(this.torso, dx, dy, 7); }
+  crumble(p) {
+    if (!this.alive(p)) return;
+    const t = this.torso;
+    if (p === t) { for (const o of this.parts) if (o !== t && o.attached) this.detach(o); }
+    else if (!p.detached && this.alive(t)) { const [x, y] = t.toWorld(p.socket[0], p.socket[1]); t.addBurn(x, y, 3, 1); }
+    for (let i = 0; i < 60; i++) { const [x, y] = p.solidPoint(); FX.ash(x, y, 1); }
+    FX.smoke(p.cx, p.cy, 10); FX.embers(p.cx, p.cy, 12);
+    this.removePart(p);
+    Game.onCrumble();
+    if (p === this.head || p === t) this.die();
+  }
+  spreadFire(from) {
+    if (from.detached) return;
+    const c = this.parts.filter(p => p !== from && p.attached && p.burning <= 0 && (from === this.torso || p === this.torso));
+    if (c.length) pick(c).burning = 3;
+  }
+  die() {
+    if (this.dead) return;
+    this.dead = true; this.stun = 999; this.speech = ''; this.exprHold = 0;
+    this.applyExpr(EXPR.DEAD);
+    Game.onKill();
+  }
+  draw(ctx) { const list = this.parts.slice().sort((a, b) => a.z - b.z); for (const p of list) p.draw(ctx); }
+}
+function stunFor(t, dmg) {
+  switch (t) {
+    case 'blunt': return 0.35 + dmg * 0.01;
+    case 'heavy': return 1.3;
+    case 'cut': return 0.25;
+    case 'bullet': return 0.5;
+    case 'blast': return 3;
+    case 'impact': return Math.min(2, dmg * 0.08);
+    default: return 0;
+  }
+}
+
+// ===================== 폭탄 =====================
+const bombs = [];
+const bombSpr = fromMap(BOMB_MAP), bombCv = toCanvas(bombSpr);
+const bombRedCv = toCanvas({ w: bombSpr.w, h: bombSpr.h, px: bombSpr.px.map(c => (cA(c) ? lerpC(c, C(255, 80, 80), 0.6) : 0)) });
+function dropBomb(x, y) {
+  if (bombs.length >= 6) { Game.banner("폭탄은 6개까지!", '#ffffff', 0.6); return; }
+  bombs.push({ x, y, px: x, py: y, fuse: 1.6, tick: 0, r: 4 });
+  play('tick', 0.6, 0);
+}
+function updateBombs(dt, sdt) {
+  for (let i = bombs.length - 1; i >= 0; i--) {
+    const b = bombs[i];
+    b.fuse -= sdt; b.tick -= sdt;
+    const rate = 0.07 + 0.28 * clamp(b.fuse / 1.6, 0, 1);
+    if (b.tick <= 0) { b.tick = rate; play('tick', 0.5, 0); }
+    b.blink = (((b.fuse / rate) * 2) | 0) % 2 === 0;
+    if (Math.random() < 0.6) FX.sparks(b.x + 3, b.y - 4, 1, C(255, 220, 90));
+    if (b.fuse <= 0) { bombs.splice(i, 1); Game.explode(b.x, b.y); }
+  }
+}
+function bombPhysics(dt) {
+  for (const b of bombs) {
+    if (grab.bomb === b) { b.px = b.x; b.py = b.y; b.x += (cursor.x - b.x) * 0.45; b.y += (cursor.y - b.y) * 0.45; continue; }
+    let vx = (b.x - b.px) * 0.995, vy = (b.y - b.py) * 0.995;
+    b.px = b.x; b.py = b.y; b.x += vx; b.y += vy + G * dt * dt;
+    if (b.y > FLOOR - b.r) { b.y = FLOOR - b.r; b.py = b.y + vy * 0.3; b.px = b.x - vx * 0.85; }
+    if (b.x < WL + b.r) { b.x = WL + b.r; b.px = b.x + vx * 0.4; }
+    if (b.x > WR - b.r) { b.x = WR - b.r; b.px = b.x + vx * 0.4; }
+    if (b.y < CEIL + b.r) { b.y = CEIL + b.r; b.py = b.y + vy * 0.3; }
+  }
+}
+
+// ===================== 게임 =====================
+const TOOLS = [
+  { name: "주먹", tip: "탭: 퍽퍽! 연타하면 멍 → 피 → 이빨" },
+  { name: "망치", tip: "탭: 묵직한 한 방. 뼈가 부서져요" },
+  { name: "칼", tip: "드래그: 베기. 관절을 빠르게 그으면 절단" },
+  { name: "권총", tip: "탭·누르기: 연사. 머리는 헤드샷" },
+  { name: "폭탄", tip: "탭: 폭탄 투하. 가까이서 두 번 터지면 산산조각" },
+  { name: "화염", tip: "누르기: 불붙이기. 다 타면 재가 돼요" },
+  { name: "전기", tip: "누르기: 감전. 뼈가 비치고 머리가 뽀글" },
+  { name: "잡기", tip: "드래그: 잡아서 벽에 던지기" }
+];
+const ICONS = ICON_MAPS.map(m => outline(fromMap(m), OUTLINE));
+const CROSS = fromMap(CROSS_MAP);
+const cursor = { x: 160, y: 90, on: false, spr: null, dy: 0 };
+const grab = { pt: null, doll: null, gib: null, bomb: null };
+let doll = null, tool = 0, holding = false, realDt = 0.016;
+let VW = W, camX = 0; // 화면에 보이는 폭(세로 화면에서는 좁게 잘라 확대)과 카메라 위치
+let hitstop = 0, slowmo = 0, shake = 0, flash = 0, swingT = 0;
+let stress = 100, stressDone = false, combo = 0, comboT = 0, kills = 0, severs = 0;
+let gunCd = 0, knifeLast = null, knifeSnd = 0, squishSnd = 0, fireAcc = 0, fireTick = 0, zapTick = 0;
+const pops = [], banners = [];
+let bannerT = 0;
+
+const Game = {
+  banner(text, col, dur) { if (banners.length >= 3) banners.pop(); banners.push({ text, col, dur }); if (banners.length === 1) bannerT = 0; },
+  onDamage(dmg, x, y, popup) {
+    stress = Math.max(0, stress - dmg * 0.06);
+    if (stress <= 0 && !stressDone) { stressDone = true; Game.banner("스트레스 0%!! 개운하다~", '#7dffa0', 2.5); }
+    if (!popup) return;
+    combo++; comboT = 1.2;
+    pops.push({ text: '-' + Math.max(1, Math.round(dmg)), x: x + rnd(-3, 3), y: y + rnd(-3, 3), t: 0, big: dmg >= 20 });
+    if (pops.length > 30) pops.shift();
+  },
+  onSever(p) {
+    severs++;
+    Game.banner(p.kind === KIND.HEAD ? "목이 날아갔다!!" : "절단!!", '#ff4a4a', 0.9);
+    play('squish', 1, 0.15); play('crack', 0.8, 0.1);
+    hitstop = Math.max(hitstop, 0.08); slowmo = Math.max(slowmo, 0.5); shake = Math.max(shake, 6); buzz(60);
+  },
+  onGib(p) {
+    Game.banner(p.kind === KIND.HEAD ? "머리 펑!!" : p.kind === KIND.TORSO ? "산산조각!!!" : "박살!!", '#ff8a1a', 1);
+    play('squish', 1, 0.1); play('heavy', 0.7, 0.1); play('crack', 0.9, 0.1);
+    hitstop = Math.max(hitstop, 0.1); slowmo = Math.max(slowmo, 0.6); shake = Math.max(shake, 9); buzz(90);
+  },
+  onCrumble() { Game.banner("바사삭… 재가 됐다", '#cccccc', 1); play('whoosh', 0.8, 0.1); },
+  onKill() { kills++; Game.banner("K.O.!!", '#ffe233', 1.4); },
+  onImpact(dmg) {
+    play(dmg > 10 ? 'heavy' : 'punch', clamp(0.4 + dmg * 0.03, 0, 1), 0.15);
+    if (dmg > 8) play('squish', 0.6, 0.2);
+    shake = Math.max(shake, Math.min(8, 2 + dmg * 0.2));
+    if (dmg > 12) hitstop = Math.max(hitstop, 0.05);
+    buzz(dmg > 10 ? 40 : 15);
+  },
+  explode(x, y) {
+    const R = 48;
+    FX.explosion(x, y, R); scorch(x, y, 18);
+    play('boom', 1, 0.1); shake = Math.max(shake, 14); hitstop = Math.max(hitstop, 0.07); slowmo = Math.max(slowmo, 0.25); flash = 0.6; buzz(120);
+    for (const b of bombs) if (Math.hypot(b.x - x, b.y - y) < R) b.fuse = Math.min(b.fuse, 0.12);
+    for (const g of gibs) {
+      const d = Math.hypot(g.x - x, g.y - y);
+      if (d < R) { const f = 1 - d / R, [nx, ny] = norm(g.x - x, g.y - y); g.vx += nx * 160 * f; g.vy += ny * 160 * f - 32; }
+    }
+    if (!doll) return;
+    for (const p of doll.parts.slice()) {
+      if (p.destroyed) continue;
+      const dc = Math.hypot(p.cx - x, p.cy - y), d = Math.max(0, dc - Math.min(p.w, p.h) * 0.4);
+      if (d > R) continue;
+      const f = 1 - d / R, [nx, ny] = dc > 0.01 ? norm(p.cx - x, p.cy - y) : [0, -1];
+      const hx = x + nx * Math.min(dc, d + 2), hy = y + ny * Math.min(dc, d + 2);
+      p.addBurn(p.cx, p.cy, 5, f * 0.8);
+      if (f > 0.35) p.burning = Math.max(p.burning, 2.5);
+      doll.hit(p, 20 + 150 * f * f, 'blast', hx, hy, nx, ny, true);
+      if (!p.destroyed) p.kick(nx * (96 + 288 * f), ny * (96 + 288 * f) - 60 * f);
+    }
+  }
+};
+
+function spawn() {
+  endGrab();
+  doll = new Doll(rnd(130, 190), 70);
+  play('spawn', 0.6, 0.05);
+}
+function clean() {
+  room.set(roomBase); roomDirty = true;
+  gibs.length = 0; ps.length = 0;
+  Game.banner("싹- 청소 완료", '#9fe6ff', 0.8);
+}
+
+function pickPart(x, y, r) {
+  if (!doll) return null;
+  let best = null, bd = Infinity;
+  for (const p of doll.parts) {
+    if (p.destroyed) continue;
+    const d = p.distTo(x, y, r) - p.z * 0.001;
+    if (d < bd) { bd = d; best = p; }
+  }
+  return bd < Infinity ? best : null;
+}
+
+function doPunch() {
+  swingT = 0.08;
+  const p = pickPart(cursor.x, cursor.y, 6.5);
+  if (!p) { play('whoosh', 0.4, 0.2); FX.star(cursor.x, cursor.y, 3, C(255, 255, 255, 200), 0.08); return; }
+  let [dx, dy] = norm(p.cx - cursor.x + rnd(-5, 5), p.cy - cursor.y + rnd(-5, 5));
+  const dmg = rnd(7, 10) * (p.kind === KIND.HEAD ? 1.3 : 1);
+  doll.hit(p, dmg, 'blunt', cursor.x, cursor.y, dx, dy);
+  if (!p.destroyed) p.kick(dx * 140, dy * 140);
+  FX.star(cursor.x, cursor.y, 6, C(255, 255, 220), 0.12);
+  play('punch', 0.9, 0.15); shake = Math.max(shake, 2.5); hitstop = Math.max(hitstop, 0.04); buzz(15);
+}
+function doHammer() {
+  swingT = 0.12;
+  const p = pickPart(cursor.x, cursor.y, 9);
+  if (!p) {
+    if (cursor.y > FLOOR - 5) { scorch(cursor.x, FLOOR + 3, 3); FX.smoke(cursor.x, cursor.y, 4); play('heavy', 0.6, 0.1); shake = Math.max(shake, 3); buzz(20); }
+    else play('whoosh', 0.5, 0.1);
+    return;
+  }
+  let [dx, dy] = norm(p.cx - cursor.x, p.cy - cursor.y);
+  [dx, dy] = norm(dx * 0.6, dy * 0.6 + 0.4);
+  const dmg = rnd(24, 30) * (p.kind === KIND.HEAD ? 1.35 : 1);
+  doll.hit(p, dmg, 'heavy', cursor.x, cursor.y, dx, dy);
+  if (!p.destroyed) p.kick(dx * 320, dy * 320);
+  FX.star(cursor.x, cursor.y, 11, C(255, 240, 200), 0.16);
+  play('heavy', 1, 0.1); shake = Math.max(shake, 7); hitstop = Math.max(hitstop, 0.09); buzz(40);
+}
+function distToSeg(px, py, ax, ay, bx, by) {
+  const abx = bx - ax, aby = by - ay, t = clamp(((px - ax) * abx + (py - ay) * aby) / Math.max(1e-4, abx * abx + aby * aby), 0, 1);
+  return Math.hypot(px - (ax + abx * t), py - (ay + aby * t));
+}
+function doKnife() {
+  if (!knifeLast) { knifeLast = [cursor.x, cursor.y]; return; }
+  const [ax, ay] = knifeLast, bx = cursor.x, by = cursor.y, len = Math.hypot(bx - ax, by - ay);
+  if (len < 0.8) return;
+  knifeLast = [bx, by];
+  FX.trail(ax, ay, bx, by);
+  const now = performance.now() / 1000;
+  if (len > 5 && now - knifeSnd > 0.09) { knifeSnd = now; play('slash', 0.5, 0.2); }
+  if (!doll) return;
+  const steps = Math.ceil(len), hits = new Map();
+  for (let i = 0; i <= steps; i++) {
+    const x = ax + (bx - ax) * i / steps, y = ay + (by - ay) * i / steps;
+    for (const p of doll.parts) {
+      if (p.destroyed || hits.has(p)) continue;
+      if (p.distTo(x, y, 0.5) === 0) hits.set(p, [x, y]);
+    }
+  }
+  const [px, py] = norm(-(by - ay), bx - ax);
+  for (const [p, [hx, hy]] of hits) {
+    if (p.destroyed) continue;
+    p.paintCut(ax, ay, bx, by);
+    let dmg = clamp(len * 1.5, 1, 20) * (p.kind === KIND.HEAD ? 1.2 : 1);
+    if (!p.detached && p !== doll.torso && len > 4 && p.hpFrac < 0.65 && distToSeg(p.a.x, p.a.y, ax, ay, bx, by) < 4.5) dmg = Math.max(dmg, p.hp + 1);
+    const s = Math.random() < 0.5 ? 1 : -1;
+    doll.hit(p, dmg, 'cut', hx, hy, px * s, py * s, dmg > 4);
+    if (!p.destroyed) { const [nx, ny] = norm(bx - ax, by - ay); p.kick(nx * 13, ny * 13); }
+    if (dmg > 3 && now - squishSnd > 0.07) { squishSnd = now; play('squish', 0.45, 0.25); buzz(8); }
+    if (dmg > 10) hitstop = Math.max(hitstop, 0.025);
+    if (len > 5) shake = Math.max(shake, 1.5);
+  }
+}
+function doGun() {
+  play('gun', 0.7, 0.08); shake = Math.max(shake, 3); buzz(10);
+  FX.star(cursor.x, cursor.y, 5, C(255, 230, 150), 0.05);
+  FX.casing(cursor.x + 5, cursor.y - 3);
+  const p = pickPart(cursor.x, cursor.y, 2.5);
+  if (!p) { bulletHole(cursor.x, cursor.y); FX.sparks(cursor.x, cursor.y, 5, C(255, 220, 120)); return; }
+  const head = p.kind === KIND.HEAD, dmg = head ? rnd(40, 50) : rnd(18, 25);
+  const [dx, dy] = norm(rnd(-1, 1), rnd(-1, 1));
+  doll.hit(p, dmg, 'bullet', cursor.x, cursor.y, dx, dy);
+  if (!p.destroyed) p.kick(dx * 40, dy * 40);
+  if (head) Game.banner("헤드샷!", '#ff6666', 0.6);
+  play('squish', 0.5, 0.2); hitstop = Math.max(hitstop, 0.03);
+}
+function doFire(dt) {
+  fireAcc += dt * 160;
+  const n = fireAcc | 0; fireAcc -= n;
+  FX.fire(cursor.x, cursor.y, n, 1.2);
+  fireTick += dt;
+  if (fireTick < 0.1 || !doll) return;
+  fireTick = 0;
+  for (const p of doll.parts.slice()) {
+    if (p.destroyed || p.distTo(cursor.x, cursor.y, 11) === Infinity) continue;
+    p.burning = Math.max(p.burning, 4);
+    p.addBurn(cursor.x, cursor.y, 6, 0.25);
+    doll.hit(p, 2.5, 'burn', cursor.x, cursor.y, 0, -1, false);
+  }
+}
+function doZap(dt) {
+  flash = Math.max(flash, Math.random() < 0.3 ? 0.12 : 0);
+  let target = null, best = 26;
+  if (doll) for (const p of doll.parts) {
+    if (p.destroyed) continue;
+    const d = p.distTo(cursor.x, cursor.y, 26);
+    if (d < best) { best = d; target = p; }
+  }
+  if (!target) {
+    for (let i = 0; i < 2; i++) { const a = Math.random() * Math.PI * 2, r = rnd(8, 19); FX.bolt(cursor.x, cursor.y, cursor.x + Math.cos(a) * r, cursor.y + Math.sin(a) * r); }
+    return;
+  }
+  const [lx, ly] = target.toLocal(cursor.x, cursor.y);
+  const [tx, ty] = target.toWorld(clamp(lx, 1, target.w - 1), clamp(ly, 1, target.h - 1));
+  FX.bolt(cursor.x, cursor.y, tx, ty);
+  let extra = 0;
+  for (const o of doll.parts) {
+    if (o === target || !o.attached || !target.attached || Math.random() < 0.5) continue;
+    const [ox, oy] = o.solidPoint(); FX.bolt(tx, ty, ox, oy);
+    if (++extra >= 2) break;
+  }
+  FX.sparks(tx, ty, 2, C(160, 220, 255));
+  doll.shockT = 0.25; doll.shockTotal += dt;
+  if (doll.shockTotal > 1.2) doll.setAfro();
+  zapTick += dt;
+  if (zapTick >= 0.1) {
+    zapTick = 0;
+    doll.hit(target, 2.4, 'shock', tx, ty, 0, -1, false);
+    if (!target.destroyed) { target.addBurn(tx, ty, 3, 0.1); target.burnRandom(0.02); if (Math.random() < 0.4) FX.smoke(target.cx, target.cy, 1); }
+    buzz(20);
+  }
+}
+function startGrab() {
+  let best = 13, bp = null;
+  if (doll) for (const p of doll.pts) {
+    if (p.dead) continue;
+    const d = Math.hypot(p.x - cursor.x, p.y - cursor.y) - p.r;
+    if (d < best) { best = d; bp = p; }
+  }
+  if (bp) {
+    grab.pt = bp; grab.doll = doll; doll.grabbed = true;
+    doll.say(pick(LINES.grab), 1.4);
+    play('whoosh', 0.4, 0.1);
+    return;
+  }
+  for (const b of bombs) if (Math.hypot(b.x - cursor.x, b.y - cursor.y) < 9) { grab.bomb = b; return; }
+  let gb = null, gd = 8;
+  for (const g of gibs) { const d = Math.hypot(g.x - cursor.x, g.y - cursor.y); if (d < gd) { gd = d; gb = g; } }
+  if (gb) { grab.gib = gb; gb.held = true; gb.lx = gb.x; gb.ly = gb.y; }
+}
+function endGrab() {
+  if (grab.doll) { grab.doll.grabbed = false; grab.doll.stun = Math.max(grab.doll.stun, 1.2); }
+  if (grab.gib) { grab.gib.held = false; }
+  grab.pt = null; grab.doll = null; grab.gib = null; grab.bomb = null;
+}
+
+// ===================== 입력 =====================
+const game = document.getElementById('game'), uiCv = document.getElementById('ui');
+const ctx = game.getContext('2d'); ctx.imageSmoothingEnabled = false;
+const uctx = uiCv.getContext('2d');
+let pointerId = null, lastMove = 0;
+function toWorld(e) { const r = game.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * VW + Math.round(camX), (e.clientY - r.top) / r.height * H]; }
+game.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  initAudio();
+  if (pointerId !== null && pointerId !== e.pointerId) return;
+  pointerId = e.pointerId;
+  try { game.setPointerCapture(e.pointerId); } catch (err) { /* 캡처 불가 */ }
+  [cursor.x, cursor.y] = toWorld(e);
+  cursor.on = true; holding = true;
+  onPress();
+});
+game.addEventListener('pointermove', e => {
+  if (e.pointerType === 'mouse') { [cursor.x, cursor.y] = toWorld(e); cursor.on = true; lastMove = performance.now(); return; }
+  if (e.pointerId !== pointerId) return;
+  [cursor.x, cursor.y] = toWorld(e);
+  if (grab.gib) { const g = grab.gib; g.vx = (cursor.x - g.x) * 30; g.vy = (cursor.y - g.y) * 30; }
+});
+function release(e) {
+  if (e.pointerId !== pointerId) return;
+  pointerId = null; holding = false; knifeLast = null;
+  if (grab.gib) { const g = grab.gib; g.vx = clamp(g.vx, -600, 600); g.vy = clamp(g.vy, -600, 600); }
+  endGrab();
+  if (e.pointerType !== 'mouse') cursor.on = false;
+}
+game.addEventListener('pointerup', release);
+game.addEventListener('pointercancel', release);
+game.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && pointerId === null) cursor.on = false; });
+game.addEventListener('contextmenu', e => e.preventDefault());
+
+function onPress() {
+  switch (tool) {
+    case 0: doPunch(); break;
+    case 1: doHammer(); break;
+    case 2: knifeLast = [cursor.x, cursor.y]; break;
+    case 3: gunCd = 0; break;
+    case 4: dropBomb(cursor.x, cursor.y); break;
+    case 7: startGrab(); break;
+  }
+}
+
+// 도구 버튼
+const toolsEl = document.getElementById('tools'), tipEl = document.getElementById('tip');
+const toolBtns = TOOLS.map((t, i) => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'tool'; b.id = 'tool-' + i;
+  const img = document.createElement('img'); img.alt = ''; img.src = toCanvas(ICONS[i]).toDataURL();
+  const label = document.createElement('span'); label.textContent = t.name;
+  const key = document.createElement('span'); key.className = 'key'; key.textContent = i + 1;
+  b.append(key, img, label);
+  b.addEventListener('click', () => { initAudio(); selectTool(i); });
+  toolsEl.appendChild(b);
+  return b;
+});
+function selectTool(i) {
+  if (i !== tool) { endGrab(); holding = false; knifeLast = null; play('tick', 0.4, 0); }
+  tool = i;
+  toolBtns.forEach((b, j) => b.setAttribute('aria-pressed', j === i ? 'true' : 'false'));
+  tipEl.textContent = TOOLS[i].tip;
+}
+const mildBtn = document.getElementById('mildBtn'), soundBtn = document.getElementById('soundBtn');
+function syncChips() {
+  mildBtn.textContent = Mild ? '순한맛' : '매운맛';
+  mildBtn.setAttribute('aria-pressed', Mild ? 'false' : 'true');
+  soundBtn.textContent = soundOn ? '소리 켬' : '소리 끔';
+  soundBtn.setAttribute('aria-pressed', soundOn ? 'true' : 'false');
+}
+function toggleMild() {
+  Mild = !Mild; sset('ttajji-mild', Mild ? '1' : '0');
+  if (doll) for (const p of doll.parts) p.dirty = true;
+  Game.banner(Mild ? "순한맛 (솜 & 색종이)" : "매운맛", Mild ? '#ffd0f0' : '#ff4a4a', 1.2);
+  syncChips();
+}
+mildBtn.addEventListener('click', () => { initAudio(); toggleMild(); });
+soundBtn.addEventListener('click', () => {
+  initAudio(); soundOn = !soundOn; sset('ttajji-sound', soundOn ? '1' : '0');
+  if (!soundOn) { loop('fire', false); loop('zap', false); }
+  syncChips();
+});
+document.getElementById('spawnBtn').addEventListener('click', () => { initAudio(); spawn(); });
+document.getElementById('cleanBtn').addEventListener('click', () => { initAudio(); clean(); });
+window.addEventListener('keydown', e => {
+  if (e.key >= '1' && e.key <= '8') selectTool(+e.key - 1);
+  else if (e.key === 'r' || e.key === 'R') spawn();
+  else if (e.key === 'c' || e.key === 'C') clean();
+  else if (e.key === 'v' || e.key === 'V') toggleMild();
+});
+
+// 화면 크기 맞추기
+const stageWrap = document.getElementById('stageWrap');
+let uiScale = 1, dpr = 1;
+function layout() {
+  const r = stageWrap.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  const vw = clamp(Math.round(H * r.width / r.height / 2) * 2, 180, W);
+  if (vw !== VW) { VW = vw; game.width = VW; camX = clamp(camX, 0, W - VW); }
+  let s = Math.min(r.width / VW, r.height / H);
+  if (s >= 2) s = Math.floor(s * 2) / 2;
+  s = Math.max(0.5, s);
+  const cw = Math.floor(VW * s), ch = Math.floor(H * s);
+  game.style.width = cw + 'px'; game.style.height = ch + 'px';
+  dpr = Math.min(3, window.devicePixelRatio || 1);
+  uiCv.width = Math.round(cw * dpr); uiCv.height = Math.round(ch * dpr);
+  uiScale = (cw / VW) * dpr;
+}
+window.addEventListener('resize', layout);
+if (window.ResizeObserver) new ResizeObserver(layout).observe(stageWrap);
+
+// ===================== UI 그리기 (말풍선 · 데미지 · 배너 · HUD) =====================
+const FONT_UI = '"Do Hyeon","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif';
+const FONT_DISP = '"Black Han Sans","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif';
+function txt(s, x, y, size, col, font = FONT_UI, align = 'center', stroke = true) {
+  uctx.font = `${size}px ${font}`; uctx.textAlign = align; uctx.textBaseline = 'middle';
+  if (stroke) { uctx.lineJoin = 'round'; uctx.lineWidth = Math.max(2, size * 0.18); uctx.strokeStyle = 'rgba(10,8,14,0.9)'; uctx.strokeText(s, x, y); }
+  uctx.fillStyle = col; uctx.fillText(s, x, y);
+}
+function drawUI(udt) {
+  const S = uiScale;
+  uctx.setTransform(1, 0, 0, 1, 0, 0);
+  uctx.clearRect(0, 0, uiCv.width, uiCv.height);
+  if (flash > 0) { uctx.fillStyle = `rgba(255,255,255,${flash})`; uctx.fillRect(0, 0, uiCv.width, uiCv.height); }
+  // HUD
+  const fs = Math.max(11, 7 * S);
+  uctx.fillStyle = 'rgba(16,14,20,0.78)';
+  uctx.fillRect(4 * S, 4 * S, 92 * S, 26 * S);
+  txt(`스트레스 ${Math.ceil(stress)}%`, 8 * S, 10 * S, fs, '#f3eee8', FONT_UI, 'left');
+  uctx.fillStyle = '#2a2632'; uctx.fillRect(8 * S, 16 * S, 84 * S, 4 * S);
+  const t = stress / 100;
+  uctx.fillStyle = `rgb(${Math.round(80 + 175 * t)},${Math.round(255 - 205 * t)},${Math.round(115 - 50 * t)})`;
+  uctx.fillRect(8 * S, 16 * S, 84 * S * t, 4 * S);
+  txt(`처치 ${kills} · 절단 ${severs}`, 8 * S, 25 * S, fs * 0.85, '#c9c2d0', FONT_UI, 'left');
+  if (combo >= 3) txt(`${combo} COMBO!`, 8 * S, 38 * S, fs * (1.35 + 0.12 * Math.sin(performance.now() / 50)), '#f2c14e', FONT_DISP, 'left');
+  // 말풍선
+  if (doll && doll.speechT > 0 && doll.speech && doll.alive(doll.head)) {
+    const h = doll.head, bx = (h.cx - Math.round(camX)) * S, by = (h.cy - 15) * S;
+    uctx.font = `${fs}px ${FONT_UI}`;
+    const tw = uctx.measureText(doll.speech).width, pw = tw + fs * 1.1, ph = fs * 1.7;
+    let x0 = clamp(bx - pw / 2, 2, uiCv.width - pw - 2), y0 = Math.max(2, by - ph);
+    uctx.fillStyle = '#fbf8f4'; uctx.strokeStyle = '#1a1520'; uctx.lineWidth = Math.max(1.5, S * 0.5);
+    uctx.beginPath(); uctx.roundRect ? uctx.roundRect(x0, y0, pw, ph, ph * 0.3) : uctx.rect(x0, y0, pw, ph); uctx.fill(); uctx.stroke();
+    uctx.beginPath(); uctx.moveTo(clamp(bx, x0 + 8, x0 + pw - 8) - 4 * dpr, y0 + ph - 1); uctx.lineTo(clamp(bx, x0 + 8, x0 + pw - 8) + 4 * dpr, y0 + ph - 1); uctx.lineTo(clamp(bx, x0 + 8, x0 + pw - 8), y0 + ph + 6 * dpr); uctx.closePath(); uctx.fill();
+    txt(doll.speech, x0 + pw / 2, y0 + ph / 2 + 1, fs, '#1a1520', FONT_UI, 'center', false);
+  }
+  // 데미지 숫자
+  for (let i = pops.length - 1; i >= 0; i--) {
+    const p = pops[i]; p.t += udt;
+    if (p.t > 0.9) { pops.splice(i, 1); continue; }
+    const a = 1 - clamp((p.t - 0.5) / 0.4, 0, 1);
+    txt(p.text, (p.x - Math.round(camX)) * S, (p.y - p.t * 18) * S, (p.big ? 1.5 : 1) * fs, p.big ? `rgba(255,90,50,${a})` : `rgba(255,234,102,${a})`, FONT_DISP);
+  }
+  // 배너
+  if (banners.length) {
+    bannerT += udt;
+    const b = banners[0];
+    if (bannerT >= b.dur) { banners.shift(); bannerT = 0; }
+    else {
+      const k = bannerT < 0.12 ? 1.8 - 0.8 * (bannerT / 0.12) : 1;
+      uctx.globalAlpha = 1 - clamp((bannerT - (b.dur - 0.25)) / 0.25, 0, 1);
+      let bs = 15 * S * k;
+      uctx.font = `${bs}px ${FONT_DISP}`;
+      const bw = uctx.measureText(b.text).width;
+      if (bw > uiCv.width * 0.92) bs *= uiCv.width * 0.92 / bw;
+      txt(b.text, uiCv.width / 2, 62 * S, bs, b.col, FONT_DISP);
+      uctx.globalAlpha = 1;
+    }
+  }
+  if (doll && doll.dead && (performance.now() / 1000) % 1 < 0.7) txt('「새 얄밉이」를 눌러 다시 소환!', uiCv.width / 2, 132 * S, fs * 1.1, '#f2c14e', FONT_UI);
+}
+
+// ===================== 메인 루프 =====================
+let last = performance.now(), acc = 0;
+function frame(now) {
+  const rdt = Math.min(0.05, (now - last) / 1000); last = now; realDt = rdt;
+  let ts = 1;
+  if (hitstop > 0) { hitstop -= rdt; ts = 0.03; } else if (slowmo > 0) { slowmo -= rdt; ts = 0.35; }
+  const sdt = rdt * ts;
+  shake *= Math.exp(-rdt * 9); flash = Math.max(0, flash - rdt * 3); swingT = Math.max(0, swingT - rdt);
+  comboT -= rdt; if (comboT <= 0) combo = 0;
+
+  // 도구 (누르고 있는 동안)
+  if (holding) {
+    if (tool === 2) doKnife();
+    else if (tool === 3) { gunCd -= rdt; if (gunCd <= 0) { doGun(); gunCd = 0.13; } }
+    else if (tool === 5) doFire(sdt);
+    else if (tool === 6) doZap(sdt);
+  }
+  loop('fire', holding && tool === 5);
+  loop('zap', holding && tool === 6);
+  if (grab.gib && holding) { const g = grab.gib; g.x += (cursor.x - g.x) * 0.5; g.y += (cursor.y - g.y) * 0.5; }
+
+  // 물리
+  acc += sdt;
+  let n = 0;
+  while (acc >= STEP && n < 8) { if (doll) doll.physics(STEP); bombPhysics(STEP); acc -= STEP; n++; }
+  if (n >= 8) acc = 0;
+  if (doll) doll.update(sdt);
+  if (VW < W) {
+    let fx0 = camX + VW / 2;
+    if (doll && doll.alive(doll.torso)) fx0 = doll.torso.cx;
+    if (grab.pt || grab.gib || grab.bomb) fx0 = cursor.x;
+    const want = clamp(fx0 - VW / 2, 0, W - VW);
+    camX += (want - camX) * Math.min(1, rdt * 4);
+  } else camX = 0;
+  updateBombs(rdt, sdt);
+  updateGibs(sdt);
+  updateParticles(sdt);
+
+  // 커서
+  const showCur = cursor.on && (holding || performance.now() - lastMove < 1500 || pointerId !== null);
+  cursor.spr = tool === 3 ? CROSS : (tool === 7 && (grab.pt || grab.gib || grab.bomb)) ? ICONS[0] : ICONS[tool];
+  cursor.dy = swingT > 0 ? 3 : 0;
+  const prevOn = cursor.on; cursor.on = showCur;
+
+  // 그리기
+  const sx = shake > 0.4 ? Math.round(rnd(-shake, shake)) : 0, sy = shake > 0.4 ? Math.round(rnd(-shake, shake)) : 0;
+  drawFx(sdt, rdt);
+  cursor.on = prevOn;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, VW, H);
+  ctx.translate(sx - Math.round(camX), sy);
+  ctx.drawImage(roomCv, -M, -M);
+  for (const g of gibs) { ctx.save(); ctx.translate(g.x, g.y); ctx.rotate(g.a); ctx.drawImage(g.cv, -1.5, -1.5); ctx.restore(); }
+  if (doll) doll.draw(ctx);
+  for (const b of bombs) ctx.drawImage(b.blink ? bombCv : bombRedCv, Math.round(b.x - 4.5), Math.round(b.y - 5));
+  ctx.drawImage(fxCv, -M, -M);
+  drawUI(rdt);
+  requestAnimationFrame(frame);
+}
+
+function start(data) {
+  data = data || {};
+  if (typeof data.kills === 'number') kills = data.kills;
+  if (typeof data.severs === 'number') severs = data.severs;
+  if (typeof data.stress === 'number') stress = data.stress;
+  if (typeof data.tool === 'number') tool = data.tool;
+  syncChips();
+  selectTool(tool);
+  layout();
+  spawn();
+  if (document.fonts && document.fonts.load) { document.fonts.load('16px "Do Hyeon"').catch(() => {}); document.fonts.load('16px "Black Han Sans"').catch(() => {}); }
+  requestAnimationFrame(t => { last = t; frame(t); });
+}
+const hot = window.claude && window.claude.hot;
+if (hot && typeof hot.snapshot === 'function') { try { hot.snapshot(() => ({ kills, severs, stress, tool })); } catch (e) { /* 미지원 */ } }
+if (hot && typeof hot.ready === 'function') hot.ready(start); else start((hot && hot.data) || {});
+})();
+</script>
+</body></html>

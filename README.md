@@ -33,4 +33,4 @@ python3 -m http.server 8000
 2. 메뉴 **The Rounds → 1. Setup Scene** → **The Rounds → 2. Build WebGL**
 3. `UnityProject/Builds/WebGL/` 폴더를 웹 서버나 itch.io / GitHub Pages에 올리면 HTML에서 플레이
 
-GitHub Actions(`.github/workflows/unity-webgl.yml`)로 클라우드 빌드도 가능합니다. Unity 라이선스 시크릿을 등록한 뒤 **Actions → Unity WebGL Build → Run workflow** 로 수동 실행하세요.
+GitHub Actions(`.github/workflows/unity-webgl.yml`)로 클라우드 빌드도 가능합니다. Unity 라이선스 시크릿을 등록한 뒤 **Actions → Unity WebGL build → Run workflow** 로 수동 실행하세요.

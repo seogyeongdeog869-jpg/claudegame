@@ -200,7 +200,7 @@ namespace TheRounds
                     for (int x = 0; x < pw; x++)
                     {
                         if (Noise.Hash(px + x, py + y, seed + 70) < 0.25f) continue;
-                        c.Blend(ox + px + x, py + y, C(176, 182, 164), 0.85f);
+                        c.Blend(ox + px + x, py + y, C(170, 178, 160), 0.55f);
                     }
                 for (int x = 0; x < pw; x++) c.Shade(ox + px + x, py - 1, 0.55f);
                 for (int y = 0; y < ph; y++) c.Shade(ox + px + pw, py + y, 0.6f);
@@ -353,9 +353,9 @@ namespace TheRounds
             var rng = new System.Random(666);
 
             c.Clip = new RectInt(0, 384, 128, 128);
-            DrawHandprint(c, 64, 440, 26f, -6f, Blood, rng, 0f, 1);
+            DrawHandprint(c, 64, 428, 34f, -6f, Blood, rng, 0f, 1);
             c.Clip = new RectInt(128, 384, 128, 128);
-            DrawHandprint(c, 192, 462, 22f, 14f, BloodDark, rng, 46f, 2);
+            DrawHandprint(c, 192, 448, 30f, 14f, BloodDark, rng, 44f, 2);
             c.Clip = new RectInt(256, 384, 128, 128);
             DrawSplatter(c, 320, 452, 22f, Blood, rng, 3, true);
             c.Clip = new RectInt(384, 384, 128, 128);
@@ -734,7 +734,7 @@ namespace TheRounds
                     float u = (x + 0.5f) / S * 2f - 1f, v = (y + 0.5f) / S * 2f - 1f;
                     float r = Mathf.Sqrt(u * u + v * v);
                     float a = Mathf.Pow(Mathf.Clamp01((r - 0.5f) / 0.9f), 1.6f);
-                    c.Px[y * S + x] = new Color(0f, 0f, 0f, a);
+                    c.Px[y * S + x] = new Color(1f, 1f, 1f, a); // white: tinted by GUI.color
                 }
             return c.ToTexture("Rounds_Vignette", FilterMode.Bilinear, TextureWrapMode.Clamp, false);
         }
@@ -805,7 +805,7 @@ namespace TheRounds
                     float u = (x + 0.5f) / S * 2f - 1f, v = (y + 0.5f) / S * 2f - 1f;
                     float r = Mathf.Sqrt(u * u + v * v);
                     float core = Mathf.Clamp01(1f - r / 0.95f);
-                    float i = Mathf.Pow(core, 0.8f) * 0.75f + Mathf.Exp(-r * r * 18f) * 0.45f;
+                    float i = Mathf.Pow(core, 0.55f) * 0.85f + Mathf.Exp(-r * r * 18f) * 0.3f;
                     i += Mathf.Exp(-(r - 0.6f) * (r - 0.6f) * 160f) * 0.12f;
                     i *= 0.88f + 0.18f * Noise.Fbm(x / (float)S, y / (float)S, 4, 3, 81);
                     if (r > 0.94f) i = 0f;

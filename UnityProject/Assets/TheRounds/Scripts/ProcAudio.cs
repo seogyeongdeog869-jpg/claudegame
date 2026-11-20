@@ -85,8 +85,10 @@ namespace TheRounds
 
         static float SoftClip(float x) { return (float)System.Math.Tanh(x); }
 
-        static AudioClip Make(string name, float[] data)
+        /// <summary>Wraps samples in a clip. One-shots get a 30 ms fade-out so they never end with a click.</summary>
+        static AudioClip Make(string name, float[] data, bool loop = false)
         {
+            if (!loop) FadeEdges(data, 0f, 0.03f);
             var c = AudioClip.Create(name, data.Length, 1, SR, false);
             c.SetData(data, 0);
             return c;
@@ -140,7 +142,7 @@ namespace TheRounds
                 d[i] = s + nz * 3.5f;
             }
             Normalize(d, 0.8f);
-            return Make("Rounds_Drone", d);
+            return Make("Rounds_Drone", d, true);
         }
 
         /// <summary>1 s fluorescent tube buzz loop.</summary>
@@ -156,7 +158,7 @@ namespace TheRounds
                 return hp.Process(s);
             });
             Normalize(d, 0.6f);
-            return Make("Rounds_Hum", d);
+            return Make("Rounds_Hum", d, true);
         }
 
         /// <summary>Chase music layer: 4 s loop, pulsing bass ostinato and tremolo strings.</summary>
@@ -177,7 +179,7 @@ namespace TheRounds
                 return bass * 0.55f + strings + tick;
             });
             Normalize(d, 0.75f);
-            return Make("Rounds_ChaseLoop", d);
+            return Make("Rounds_ChaseLoop", d, true);
         }
 
         // ------------------------------------------------------------------ footsteps
@@ -298,7 +300,7 @@ namespace TheRounds
                 d[i] = s;
             }
             Normalize(d, 0.9f);
-            return Make("Rounds_Breath", d);
+            return Make("Rounds_Breath", d, true);
         }
 
         public static AudioClip Pant()

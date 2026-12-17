@@ -406,24 +406,26 @@ async function hostScreen(){
   $('tRtc').onclick = () => { hostTab = 'rtc'; hostScreen(); };
   const body = $('hostBody');
   if (hostTab === 'room'){
-    if (NET.mode === 'rtc'){ body.innerHTML = '<div class="sub">이미 P2P 방식으로 호스팅 중입니다. 같은 방식으로 더 초대하세요.</div>'; return; }
-    if (NET.mode !== 'room'){
+    if (NET.mode === 'rtc' && NET.kind !== 'peer'){ body.innerHTML = '<div class="sub">이미 P2P 코드 방식으로 호스팅 중입니다. 같은 방식으로 더 초대하세요.</div>'; return; }
+    if (NET.mode !== 'room' && NET.kind !== 'peer'){
       body.innerHTML = '<div class="sub">방을 여는 중…</div>';
       const room = await NET.getRoom();
-      if (!room){ body.innerHTML = `<div class="sub">링크 초대는 <b>Claude 아티팩트 페이지</b>(${esc(ARTIFACT_URL)})에서 열었을 때만 쓸 수 있습니다.<br>지금 환경에선 <b>직접 P2P 코드</b> 탭을 쓰세요.</div>`; return; }
-      try { await NET.hostRoom(); G.mode = 'play'; log('방을 열었다: ' + NET.code, '#8f8'); }
-      catch (e){ body.innerHTML = `<div class="sub">방을 열지 못했습니다: ${esc(e.message || e)}</div>`; return; }
+      try {
+        if (room){ await NET.hostRoom(); }
+        else { if (NET.mode === 'rtc') throw new Error('이미 코드 방식으로 호스팅 중입니다'); await NET.hostPeer(); }
+        G.mode = 'play'; log('방을 열었다: ' + NET.code, '#8f8');
+      } catch (e){ body.innerHTML = `<div class="sub">방을 열지 못했습니다: ${esc(e.message || e.type || e)}<br>인터넷 연결을 확인하거나 <b>직접 P2P 코드</b> 탭을 쓰세요.</div>`; return; }
     }
     const link = inviteLink();
     body.innerHTML = `<div class="sub">친구가 이 링크를 열거나 QR을 찍으면 <b>자동으로 이 세계에 들어옵니다.</b></div>
       <div class="code">${esc(NET.code)}</div><canvas class="qr" id="qrC"></canvas>
       <input type="text" id="linkIn" readonly value="${esc(link)}" style="width:100%;font-size:12px"><br>
       <button class="btn" id="copyBtn">링크 복사</button>
-      <div class="sub" style="font-size:11px">※ 친구는 Claude에 로그인하고, 이 아티팩트에 <b>참여자(Contributor) 이상</b>으로 초대되어 있어야 합니다. (아티팩트 화면의 공유 메뉴에서 초대)</div>`;
+      <div class="sub" style="font-size:11px">${NET.mode === 'room' ? '※ 친구는 Claude에 로그인하고, 이 아티팩트에 <b>참여자(Contributor) 이상</b>으로 초대되어 있어야 합니다.' : '※ 이 창(호스트)을 켜 둔 동안만 접속할 수 있습니다. 로그인·설치 필요 없음.'}</div>`;
     drawQR($('qrC'), link);
     $('copyBtn').onclick = () => copyText(link, $('copyBtn'));
   } else {
-    if (NET.mode === 'room'){ body.innerHTML = '<div class="sub">이미 링크 방식으로 호스팅 중입니다.</div>'; return; }
+    if (NET.mode === 'room' || NET.kind === 'peer'){ body.innerHTML = '<div class="sub">이미 링크 방식으로 호스팅 중입니다.</div>'; return; }
     body.innerHTML = `<div class="sub">① 초대 코드를 만들어 친구에게 보내고 ② 친구가 보내준 응답 코드를 붙여넣으면 연결됩니다. 친구 한 명마다 반복하세요.<br><span style="font-size:11px">서버 없이 브라우저끼리 직접 연결합니다. 이 게임 파일을 직접 열었을 때 동작하며, 일부 회사·학교망에선 막힐 수 있습니다.</span></div>
       <button class="btn" id="mkInv">① 초대 코드 만들기</button><div id="invOut"></div>
       <textarea id="ansIn" placeholder="② 친구의 응답 코드를 여기에 붙여넣기"></textarea><button class="btn alt" id="ansBtn">연결</button><div id="rtcMsg" class="sub"></div>`;
@@ -480,12 +482,12 @@ function saveCharSetup(){
   const c = loadChar();
   try { if (c){ c.name = setup.name; c.jacket = setup.jacket; localStorage.setItem(CHAR_KEY, JSON.stringify(c)); } else localStorage.setItem(CHAR_KEY, JSON.stringify(serPlayer(newPlayer('x', setup.name, setup.job, setup.jacket)))); } catch (e){}
 }
-async function joinRoomFlow(code){
+async function joinRoomFlow(code, viaPeer){
   overlay(`<h1 style="font-size:28px">접속 중…</h1><div class="sub">방 <b>${esc(code)}</b> 에 연결하고 있습니다.</div><button class="btn alt" id="cancel">취소</button>`);
   $('cancel').onclick = () => { NET.leave(); G.role = 'solo'; titleScreen(); };
   G.me = makeGuestPlayer(); G.players = new Map([[G.me.id, G.me]]); G.zombies = []; G.items = []; G.bullets = []; G.parts = []; G.flames = [];
-  try { await NET.guestRoom(code); }
-  catch (e){ showMessage('참가 실패', esc(e.message || e) + '<br>링크 참가는 Claude 아티팩트 페이지에서 열었을 때만 동작합니다.'); return; }
+  try { if (viaPeer || !(await NET.getRoom())) await NET.guestPeer(code); else await NET.guestRoom(code); }
+  catch (e){ NET.leave(); G.role = 'solo'; showMessage('참가 실패', esc(e.message || e.type || e) + '<br>호스트가 게임을 켜 두었는지, 링크가 맞는지 확인하세요.'); return; }
   G.mode = 'joining';
   setTimeout(() => { if (G.mode === 'joining'){ NET.leave(); G.role = 'solo'; showMessage('참가 실패', '방 <b>' + esc(code) + '</b> 의 호스트가 응답하지 않습니다.<br>호스트가 게임을 켜 두었는지, 방 코드가 맞는지 확인하세요.'); } }, 20000);
 }
@@ -521,6 +523,13 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) saveG
 buildSprites();
 (function boot(){
   const h = location.hash || '';
+  const mp = h.match(/^#p-([a-z0-9]{4,8})$/i);
+  if (mp){
+    const code = mp[1].toLowerCase();
+    if (loadChar()) joinRoomFlow(code, true);
+    else setupScreen('친구의 세계(방 ' + esc(code) + ')에 참가합니다. 직업을 고르세요!', () => { saveCharSetup(); joinRoomFlow(code, true); }, '바로 참가');
+    return;
+  }
   const mj = h.match(/^#join-([a-z0-9]{4,8})$/i), mr = h.match(/^#rtc-(LD[zp][A-Za-z0-9_-]+)$/);
   if (mj){
     // 초대 링크로 들어옴 → 저장된 캐릭터가 있으면 바로 참가, 없으면 직업만 고르고 참가

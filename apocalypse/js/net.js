@@ -121,6 +121,55 @@ const NET = {
     this.mode = 'rtc'; G.role = 'guest'; this.hostId = 'host'; this.joined = false;
     return encodeSdp(pc.localDescription);
   },
+  // ---------- peer 모드: 공개 PeerJS 서버로 자동 연결 (링크/QR만으로 참가) ----------
+  peerOk(){ return typeof Peer !== 'undefined' && typeof RTCPeerConnection !== 'undefined'; },
+  peerOpts(){ return Object.assign({debug: 0}, window.PEER_OPTS || {}); },
+  mkPeer(id){
+    return new Promise((res, rej) => {
+      const pr = id ? new Peer(id, this.peerOpts()) : new Peer(this.peerOpts());
+      const t = setTimeout(() => { try { pr.destroy(); } catch (e){} rej(new Error('연결 서버 응답 없음 (인터넷 연결 확인)')); }, 15000);
+      pr.on('open', () => { clearTimeout(t); res(pr); });
+      pr.on('error', e => { clearTimeout(t); rej(e); });
+    });
+  },
+  dcAdapter(conn){ return {get readyState(){ return conn.open ? 'open' : 'closed'; }, send: s => conn.send(s), close: () => conn.close()}; },
+  async hostPeer(){
+    if (!this.peerOk()) throw new Error('이 환경에서는 자동 연결을 쓸 수 없습니다');
+    let pr = null, code = '';
+    for (let k = 0; k < 3 && !pr; k++){
+      code = Math.random().toString(36).slice(2, 8).replace(/[^a-z0-9]/g, 'x');
+      try { pr = await this.mkPeer('lastdays-' + code); } catch (e){ if (!(e && e.type === 'unavailable-id') || k === 2) throw e; }
+    }
+    this.peerObj = pr; this.mode = 'rtc'; this.kind = 'peer'; this.code = code;
+    G.role = 'host'; this.joined = true; this.hostId = 'host'; this.myId = 'host';
+    G.players.delete(G.me.id); G.me.id = 'host'; G.players.set('host', G.me);
+    pr.on('connection', conn => {
+      const id = 'r' + (++this.rtcSeq);
+      conn.on('open', () => { this.rtcPeers.set(id, {pc: conn.peerConnection, dc: this.dcAdapter(conn), id, conn}); log('친구 연결됨 — 들어오는 중…', '#8f8'); });
+      conn.on('data', d => { let pk; try { pk = JSON.parse(d); } catch (_){ return; } this.onPacket(pk, id); });
+      conn.on('close', () => { this.rtcPeers.delete(id); dropPlayer(id); });
+    });
+    pr.on('disconnected', () => { try { pr.reconnect(); } catch (e){} });   // 신호 서버만 끊긴 경우 (기존 연결은 유지)
+    pr.on('error', e => console.warn('peer', e && e.type));
+    return code;
+  },
+  async guestPeer(code){
+    if (!this.peerOk()) throw new Error('이 환경에서는 자동 연결을 쓸 수 없습니다');
+    const pr = await this.mkPeer(null); this.peerObj = pr;
+    await new Promise((res, rej) => {
+      const conn = pr.connect('lastdays-' + code, {serialization: 'raw', reliable: true});
+      const t = setTimeout(() => rej(new Error('호스트에 연결하지 못했습니다')), 20000);
+      pr.on('error', e => { clearTimeout(t); rej(new Error(e && e.type === 'peer-unavailable' ? '방이 없거나 호스트가 나갔습니다' : (e.message || e.type))); });
+      conn.on('open', () => {
+        clearTimeout(t);
+        this.rtcPeers.set('host', {pc: conn.peerConnection, dc: this.dcAdapter(conn), id: 'host', conn});
+        this.mode = 'rtc'; this.kind = 'peer'; this.code = code; G.role = 'guest'; this.hostId = 'host'; this.joined = false; this.helloT = 0;
+        res();
+      });
+      conn.on('data', d => { let pk; try { pk = JSON.parse(d); } catch (_){ return; } this.onPacket(pk, 'host'); });
+      conn.on('close', () => { if (G.role === 'guest' && G.mode !== 'menu') disconnected('호스트와 연결이 끊어졌습니다'); });
+    });
+  },
   wireDc(dc, id){
     dc.onmessage = e => { let pk; try { pk = JSON.parse(e.data); } catch (_){ return; } this.onPacket(pk, id); };
     dc.onopen = () => { if (G.role === 'guest'){ this.helloT = 0; } else if (G.role === 'host') log('P2P 연결됨 — 상대가 들어오는 중…', '#8f8'); };
@@ -131,6 +180,8 @@ const NET = {
     try { if (G.role === 'host') { this.qb.push({t:'bye'}); this.flush(); } } catch (e){}
     try { this.nr && this.nr.leave(); } catch (e){}
     for (const p of this.rtcPeers.values()) try { p.pc.close(); } catch (e){}
+    try { this.peerObj && this.peerObj.destroy(); } catch (e){}
+    this.peerObj = null; this.kind = null;
     this.rtcPeers.clear(); this.nr = null; this.mode = null; this.qb = []; this.qt.clear(); this.joined = false; this.hostId = null; this.code = null;
   },
 };
@@ -314,6 +365,7 @@ function disconnected(reason){
 // ---------- 초대 링크 / QR ----------
 function inviteLink(){
   if (NET.mode === 'room') return ARTIFACT_URL + '#join-' + NET.code;
+  if (NET.kind === 'peer') return location.href.split('#')[0] + '#p-' + NET.code;
   return null;
 }
 function drawQR(canvas, text){

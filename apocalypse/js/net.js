@@ -365,7 +365,7 @@ function disconnected(reason){
 // ---------- 초대 링크 / QR ----------
 function inviteLink(){
   if (NET.mode === 'room') return ARTIFACT_URL + '#join-' + NET.code;
-  if (NET.kind === 'peer') return location.href.split('#')[0] + '#p-' + NET.code;
+  if (NET.kind === 'peer') return (/^https?:$/.test(location.protocol) ? location.href.split('#')[0] : GAME_URL) + '#p-' + NET.code;
   return null;
 }
 function drawQR(canvas, text){

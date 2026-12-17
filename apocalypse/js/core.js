@@ -4,6 +4,8 @@
    ========================================================= */
 const TS = 16, CH = 32, BS = 24;          // 타일 크기, 청크 크기(타일), 블록(도시 구획) 크기
 const ARTIFACT_URL = 'https://claude.ai/artifact/UCLbyhQyQWqM5BhqMZLAbP';
+// 공개 웹 주소 (GitHub Pages). 파일을 직접 열어 호스트해도 QR/링크는 이 주소로 만들어져 휴대폰에서 바로 열림
+const GAME_URL = 'https://seogyeongdeog869-jpg.github.io/lastdays/';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const randi = (a, b) => Math.floor(rand(a, b + 1));

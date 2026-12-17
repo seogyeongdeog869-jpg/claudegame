@@ -54,10 +54,11 @@ const ST = {
   rain:    {n:'빗물 수집기', tile:S_OBJ, hp:150, cost:{wood:4, scrap:3}, lv:2, d:'물 생산'},
   spike:   {n:'가시 함정', tile:S_FLAT, hp:150, cost:{wood:3, scrap:2}, lv:3, d:'밟은 좀비에게 피해'},
   lamp:    {n:'조명등', tile:S_OBJ, hp:120, cost:{scrap:4, parts:2}, lv:3, d:'밤에 넓게 밝힘'},
+  ammo:    {n:'탄약 제조기', tile:S_OBJ, hp:280, cost:{scrap:10, parts:3}, lv:6, d:'고철을 넣으면 탄약 자동 생산 [E]'},
   turret:  {n:'기관총 포탑', tile:S_OBJ, hp:350, cost:{scrap:12, parts:4}, lv:5, d:'권총탄 장전 [E]', tur:1},
   fturret: {n:'화염 포탑', tile:S_OBJ, hp:400, cost:{scrap:16, parts:6}, lv:8, d:'연료 장전 [E]', tur:1},
 };
-const BUILD_ORDER = ['wood', 'door', 'stone', 'metal', 'bench', 'chest', 'bed', 'fire', 'farm', 'rain', 'spike', 'lamp', 'turret', 'fturret'];
+const BUILD_ORDER = ['wood', 'door', 'stone', 'metal', 'bench', 'chest', 'bed', 'fire', 'farm', 'rain', 'spike', 'lamp', 'ammo', 'turret', 'fturret'];
 const RECIPES = [
   {n:'붕대', cost:{cloth:2}, give:{bandage:1}},
   {n:'권총탄 ×10', cost:{scrap:3}, give:{bullet:10}},
@@ -239,11 +240,17 @@ function killZombie(z, by){
   netEv({t:'zd', x: z.x | 0, y: z.y | 0, a: +z.ang.toFixed(2), k: z.type});
   if (by) awardKill(by, Math.round(ZDEF[z.type].xp * (1 + 0.3 * (z.lvl - 1))));
   if (z.type === 'bloater') explode(z.x, z.y, 45, 50, by);
-  const drops = z.type === 'tank' ? 2 : z.type === 'soldier' ? 1 + (Math.random() < 0.5) : (Math.random() < 0.22 ? 1 : 0);
+  // 잡은 사람이 들고 있는 총의 탄약이 잘 나옴
+  const killer = by && G.players.get(by), kw = killer && W[killer.weapon], kam = kw && kw.ammo ? kw.ammo : null;
+  dropHint = killer ? {x: killer.x, y: killer.y} : null;
+  const drops = z.type === 'tank' ? 3 : z.type === 'soldier' ? 2 + (Math.random() < 0.5) : (Math.random() < 0.35 ? 1 : 0);
   for (let k = 0; k < drops; k++){
-    const pool = z.type === 'soldier' ? [['rifle', 3], ['bullet', 3], ['parts', 2], ['food', 1]] : [['food', 3], ['water', 3], ['bullet', 3], ['cloth', 2], ['scrap', 2], ['shell', 1], ['bandage', 1], ['seed', 1]];
+    const pool = z.type === 'soldier' ? [['rifle', 4], ['bullet', 4], ['shell', 2], ['parts', 2], ['food', 1]] : [['food', 3], ['water', 3], ['bullet', 4], ['cloth', 2], ['scrap', 3], ['shell', 2], ['rifle', 1], ['bandage', 1], ['seed', 1]];
+    if (kam) pool.push([kam, kam === 'fuel' ? 2 : 6]);
     const t = weighted(pool); dropItem(z.x + rand(-6, 6), z.y + rand(-6, 6), t, lootAmount(t, z.lvl));
   }
+  if (kam && kam !== 'fuel' && Math.random() < 0.25) dropItem(z.x + rand(-6, 6), z.y + rand(-6, 6), kam, Math.ceil(lootAmount(kam, z.lvl) * 0.5));
+  dropHint = null;
 }
 function explode(x, y, r, dmg, by){
   sfxAt('boom', x, y); shakeAt(x, y, 6); boomFx(x, y); netEv({t:'bm', x: x | 0, y: y | 0});
@@ -497,20 +504,20 @@ function updateParts(dt){
 function weighted(pool){ let tot = 0; for (const e of pool) tot += e[1]; let r = Math.random() * tot; for (const e of pool){ r -= e[1]; if (r <= 0) return e[0]; } return pool[0][0]; }
 function lootAmount(t, tier){
   tier = tier || 1; const m = 1 + (tier - 1) * 0.25;
-  if (t === 'bullet') return Math.round(randi(6, 14) * m); if (t === 'shell') return Math.round(randi(3, 6) * m);
-  if (t === 'rifle') return Math.round(randi(8, 16) * m); if (t === 'fuel') return Math.round(randi(10, 25) * m);
+  if (t === 'bullet') return Math.round(randi(10, 20) * m); if (t === 'shell') return Math.round(randi(4, 8) * m);
+  if (t === 'rifle') return Math.round(randi(10, 20) * m); if (t === 'fuel') return Math.round(randi(10, 25) * m);
   if (['cloth', 'wood', 'scrap', 'stone'].includes(t)) return Math.round(randi(1, 3) * m);
   if (t === 'parts') return randi(1, 2);
   return 1;
 }
 function lootPool(kind, tier){
-  const P = {food:10, water:10, bullet:7, cloth:9, wood:6, scrap:9, bandage:4, seed:3, parts: tier >= 2 ? 3 : 1};
+  const P = {food:10, water:10, bullet:13, shell:5, cloth:9, wood:6, scrap:10, bandage:4, seed:3, parts: tier >= 2 ? 3 : 1, rifle: tier >= 2 ? 4 : 1};
   const add = o => { for (const k in o) P[k] = (P[k] || 0) + o[k]; };
   if (kind === 'shop') add({food:20, water:20});
   if (kind === 'med') add({medkit:6 + tier, bandage:14, cloth:8});
-  if (kind === 'police') add({bullet:18, shell:10, w3:2, w4: tier >= 2 ? 1.5 : 0, armor2:1.5});
-  if (kind === 'mil') add({rifle:14, bullet:10, parts:8, fuel:4, w5:1.8, w4:2.5, w6: tier >= 4 ? 0.5 : 0, armor3:1.5, medkit:3});
-  if (kind === 'car') add({scrap:20, parts:10, fuel:5, bullet:3});
+  if (kind === 'police') add({bullet:26, shell:16, rifle:6, w3:2, w4: tier >= 2 ? 1.5 : 0, armor2:1.5});
+  if (kind === 'mil') add({rifle:22, bullet:16, shell:8, parts:8, fuel:4, w5:1.8, w4:2.5, w6: tier >= 4 ? 0.5 : 0, armor3:1.5, medkit:3});
+  if (kind === 'car') add({scrap:20, parts:10, fuel:6, bullet:7, shell:3});
   if (kind === 'farm') add({seed:12, food:10});
   if (kind === 'camp') add({food:6, water:6, cloth:6, w1:1});
   if (kind === 'house') add({w1:1, w3: tier >= 2 ? 0.8 : 0.2, armor1:0.8});
@@ -519,9 +526,30 @@ function lootPool(kind, tier){
   if (tier >= 5) add({w6:0.4, armor3:0.6});
   return Object.entries(P).filter(e => e[1] > 0);
 }
+// 걸을 수 있는 칸인지 (벽·차·나무·물·설치물 위 X)
+const walkableT = (tx, ty) => !solidAt(tx, ty, false);
+let dropHint = null;   // 아이템을 옮길 때 이 위치(줍는 사람)에 가까운 칸을 우선
+function freeSpot(x, y, hint){
+  const tx0 = Math.floor(x / TS), ty0 = Math.floor(y / TS);
+  if (walkableT(tx0, ty0)){
+    // 칸 가장자리에 붙어 벽 속으로 파묻히지 않게 안쪽으로
+    return [clamp(x, tx0 * TS + 3, tx0 * TS + 13), clamp(y, ty0 * TS + 3, ty0 * TS + 13)];
+  }
+  for (let r = 1; r <= 6; r++){
+    let best = null, bd = 1e9;
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++){
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+      const tx = tx0 + dx, ty = ty0 + dy; if (!walkableT(tx, ty)) continue;
+      const cx = tx * TS + 8, cy = ty * TS + 8, d = hint ? dist(cx, cy, hint.x, hint.y) : dist(cx, cy, x, y);
+      if (d < bd){ bd = d; best = [cx + rand(-3, 3), cy + rand(-3, 3)]; }
+    }
+    if (best) return best;
+  }
+  return [x, y];
+}
 function dropItem(x, y, type, n, inv){
   if (!auth()) return;
-  if (SOLID[tileAtPx(x, y)]){ x = Math.floor(x / TS) * TS + 8; y = Math.floor(y / TS) * TS + 8; }
+  [x, y] = freeSpot(x, y, dropHint);
   const it = {id: newId(), x: Math.round(x), y: Math.round(y), type, n: n || 1, bob: Math.random() * 6};
   if (inv) it.inv = inv;
   G.items.push(it); netEv({t:'iadd', it: {id: it.id, x: it.x, y: it.y, type, n: it.n, inv: it.inv}});
@@ -564,13 +592,18 @@ function applyOpen(pid, id, bonus){
   if (id.startsWith('car:')){ const [tx, ty] = id.slice(4).split(',').map(Number); kind = 'car'; x = tx * TS + 8; y = ty * TS + 8; tier = clamp(1 + Math.floor(Math.hypot(tx, ty) / 160), 1, 6); }
   else { const c = findCrate(id); if (!c) return; kind = c.kind; tier = c.tier; x = c.x; y = c.y; }
   G.opened.add(id); netEv({t:'op', id}); sfxAt('open', x, y);
+  const opener = G.players.get(pid); dropHint = opener ? {x: opener.x, y: opener.y} : null;
   const list = [];
-  if (kind === 'supply'){ list.push(['medkit', 1], ['bullet', 30], ['food', 2], ['water', 2], ['parts', 3]); list.push([pick(['w3', 'w4', 'w5', 'armor2', 'fuel']), 1]); }
+  if (kind === 'supply'){
+    list.push(['medkit', 1], ['bullet', 60], ['shell', 18], ['rifle', 40], ['fuel', 1], ['food', 2], ['water', 2], ['parts', 4], ['scrap', 8]);
+    list.push([pick(['w3', 'w4', 'w5', 'armor2']), 1]);
+  }
   let n = kind === 'car' ? randi(1, 2) : kind === 'supply' ? 0 : randi(2, 3);
   if (Math.random() < bonus) n++;
   const pool = lootPool(kind, tier);
   for (let k = 0; k < n; k++){ const t = weighted(pool); list.push([t, lootAmount(t, tier)]); }
-  for (const [t, a] of list){ const ang = Math.random() * Math.PI * 2; dropItem(x + Math.cos(ang) * rand(6, 13), y + Math.sin(ang) * rand(6, 13), t, t === 'fuel' && kind === 'supply' ? 30 : a); }
+  for (const [t, a] of list){ const ang = Math.random() * Math.PI * 2; dropItem(x + Math.cos(ang) * rand(6, 13), y + Math.sin(ang) * rand(6, 13), t, t === 'fuel' && kind === 'supply' ? 40 : a); }
+  dropHint = null;
   if (pid !== 't') xpTo(pid, kind === 'supply' ? 30 : 5);
 }
 function xpTo(pid, n){ if (G.me && pid === G.me.id) gainXp(n); else NET.sendTo(pid, {t:'xp', n}); }
@@ -650,6 +683,8 @@ function applySAct(pid, key, op, a){
   const d = s.data;
   if (op === 'harvest' && s.k === 'farm'){ if ((d.g || 0) >= 1){ d.g = 0; give(pid, 'food', 2); if (Math.random() < 0.35) give(pid, 'seed', 1); xpTo(pid, 4); } }
   else if (op === 'collect' && s.k === 'rain'){ const n = Math.floor(d.w || 0); if (n > 0){ d.w -= n; give(pid, 'water', n); } }
+  else if (op === 'load' && s.k === 'ammo'){ d.s = (d.s || 0) + (a.n || 0); }
+  else if (op === 'collect' && s.k === 'ammo'){ const o = d.o || {}; for (const k of ['bullet', 'shell', 'rifle']) if (o[k] > 0){ give(pid, k, o[k]); o[k] = 0; } d.o = o; }
   else if (op === 'fill' && ST[s.k].tur){ d.ammo = (d.ammo || 0) + (a.n || 0); }
   else if (op === 'put' && s.k === 'chest'){ for (const k in a.items || {}) if (INV_KEYS.includes(k)) d.inv[k] = (d.inv[k] || 0) + a.items[k]; }
   else if (op === 'take' && s.k === 'chest'){ const k = a.item, n = Math.min(a.n || 0, d.inv[k] || 0); if (n > 0){ d.inv[k] -= n; give(pid, k, n); } }
@@ -661,6 +696,16 @@ function updateStructs(dt){
     const d = s.data;
     if (s.k === 'farm'){ const before = d.g || 0; d.g = Math.min(1, before + dt / 150); if (before < 1 && d.g >= 1) netEv({t:'sdat', key: s.key, data: d}); }
     else if (s.k === 'rain'){ const before = Math.floor(d.w || 0); d.w = Math.min(5, (d.w || 0) + dt / 70); if (Math.floor(d.w) !== before) netEv({t:'sdat', key: s.key, data: d}); }
+    else if (s.k === 'ammo'){
+      // 12초마다 고철 1개 → 권총탄 6 / 권총탄 6 / 산탄 3 / 소총탄 5 순환 생산
+      if (!(d.s > 0)) continue;
+      const o = d.o || (d.o = {}), total = (o.bullet || 0) + (o.shell || 0) + (o.rifle || 0);
+      if (total >= 150) continue;
+      d.t = (d.t || 0) + dt; if (d.t < 12) continue;
+      d.t = 0; d.s--; const c = (d.c = (d.c || 0) + 1) % 4;
+      if (c < 2) o.bullet = (o.bullet || 0) + 6; else if (c === 2) o.shell = (o.shell || 0) + 3; else o.rifle = (o.rifle || 0) + 5;
+      netEv({t:'sdat', key: s.key, data: d});
+    }
     else if (ST[s.k].tur){
       d.cd = (d.cd || 0) - dt; if (d.cd > 0 || !(d.ammo > 0)) continue;
       const fire = s.k === 'fturret', range = fire ? 70 : 150, cx = s.x * TS + 8, cy = s.y * TS + 8;
@@ -706,7 +751,7 @@ function findInteract(){
   let bs = null, bd = 22;
   for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++){
     const tx = Math.floor(p.x / TS) + ox, ty = Math.floor(p.y / TS) + oy, s = G.structs.get(tileKey(tx, ty));
-    if (!s || !['chest', 'bench', 'bed', 'farm', 'rain', 'turret', 'fturret'].includes(s.k)) continue;
+    if (!s || !['chest', 'bench', 'bed', 'farm', 'rain', 'ammo', 'turret', 'fturret'].includes(s.k)) continue;
     const d = dist(p.x, p.y, tx * TS + 8, ty * TS + 8); if (d < bd){ bd = d; bs = s; }
   }
   if (bs) return {type: 'struct', s: bs};
@@ -731,7 +776,8 @@ function interactLabel(it){
   const s = it.s, d = s.data;
   return {chest: '보관함 열기', bench: '제작대 사용', bed: isNight() && auth() ? '잠자기 / 부활 지점 설정' : '부활 지점 설정',
     farm: (d.g || 0) >= 1 ? '작물 수확' : '자라는 중 ' + Math.floor((d.g || 0) * 100) + '%',
-    rain: '물 받기 (' + Math.floor(d.w || 0) + ')', turret: '권총탄 장전 (' + (d.ammo || 0) + ')', fturret: '연료 장전 (' + (d.ammo || 0) + ')'}[s.k] || '';
+    rain: '물 받기 (' + Math.floor(d.w || 0) + ')',
+    ammo: (() => { const o = d.o || {}, tot = (o.bullet || 0) + (o.shell || 0) + (o.rifle || 0); return (tot ? '탄약 꺼내기 (' + tot + ') · ' : '') + '고철 넣기 (보관 ' + (d.s || 0) + ')'; })(), turret: '권총탄 장전 (' + (d.ammo || 0) + ')', fturret: '연료 장전 (' + (d.ammo || 0) + ')'}[s.k] || '';
 }
 function interact(){
   const p = G.me; if (p.useT > 0 || p.dead) return;
@@ -757,6 +803,13 @@ function interact(){
   }
   else if (s.k === 'farm') hostDo('sact', {key: s.key, op: 'harvest'});
   else if (s.k === 'rain') hostDo('sact', {key: s.key, op: 'collect'});
+  else if (s.k === 'ammo'){
+    const o = s.data.o || {}, tot = (o.bullet || 0) + (o.shell || 0) + (o.rifle || 0);
+    if (tot > 0){ hostDo('sact', {key: s.key, op: 'collect'}); if (!auth()) s.data.o = {}; }
+    const n = Math.min(p.inv.scrap, 30 - (s.data.s || 0));
+    if (n > 0){ p.inv.scrap -= n; hostDo('sact', {key: s.key, op: 'load', n}); if (!auth()) s.data.s = (s.data.s || 0) + n; log('탄약 제조기에 고철 ' + n + '개 넣음 (12초마다 탄약 생산)', '#ffd860'); sfx('reload'); }
+    else if (!tot) log(p.inv.scrap ? '제조기가 가득 찼다 (고철 30)' : '넣을 고철이 없다', '#e88');
+  }
   else if (s.k === 'turret' || s.k === 'fturret'){
     const am = s.k === 'turret' ? 'bullet' : 'fuel', n = Math.min(p.inv[am], s.k === 'turret' ? 40 : 60);
     if (n <= 0){ log(INAME[am] + '이(가) 없다', '#e88'); return; }

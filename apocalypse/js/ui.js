@@ -363,7 +363,7 @@ function startSolo(save){
   if (save){
     applyWorldData(save);
     G.me = loadPlayer('me', save.me || {});
-    for (const [x, y, type, n, inv] of save.items || []) G.items.push({id: newId(), x, y, type, n, inv: inv || undefined, bob: Math.random() * 6});
+    for (const [x0, y0, type, n, inv] of save.items || []){ const [x, y] = freeSpot(x0, y0); G.items.push({id: newId(), x, y, type, n, inv: inv || undefined, bob: Math.random() * 6}); }
   } else {
     resetWorld((Math.random() * 2147483647) | 0); G.day = 1; G.tod = 0.06; G.nextId = 1;
     G.me = newPlayer('me', setup.name, setup.job, setup.jacket);

@@ -45,6 +45,12 @@ function drawStruct(s){
     case 'rain':
       P('rgba(0,0,0,.3)', 3, 3, 13, 13); P('#3a3a3a', 2, 2, 12, 12); P('#5a7a9a', 3, 3, 10, 10);
       P('#8ac0e0', 3, 13 - Math.round(Math.min(5, s.data.w || 0) * 2), 10, Math.round(Math.min(5, s.data.w || 0) * 2)); break;
+    case 'ammo': {
+      const on = (s.data.s || 0) > 0, o = s.data.o || {}, tot = (o.bullet || 0) + (o.shell || 0) + (o.rifle || 0);
+      P('rgba(0,0,0,.3)', 3, 3, 13, 13); P('#3c3a34', 1, 2, 14, 12); P('#5a5648', 2, 3, 12, 5); P('#24221e', 3, 9, 10, 4);
+      P(on ? (Math.floor(G.time * 4) % 2 ? '#ffd040' : '#c08020') : '#553', 12, 4, 2, 2);
+      for (let i = 0; i < Math.min(5, Math.ceil(tot / 20)); i++) P('#d8b040', 4 + i * 2, 10, 1, 2);
+      break; }
     case 'spike':
       for (let y = 2; y < 16; y += 4) for (let x = 2; x < 16; x += 4){ P('#5a4a3a', x, y + 1, 2, 2); P('#c0c0c0', x, y, 1, 1); } break;
     case 'lamp':

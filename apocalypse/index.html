@@ -1,0 +1,1371 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>LAST DAYS - 픽셀 아포칼립스 생존</title>
+<style>
+html,body{margin:0;height:100%;background:#0b0c0a;overflow:hidden;font-family:"Courier New",ui-monospace,monospace;color:#e8e2cf;user-select:none;-webkit-user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent}
+#game{position:absolute;left:0;top:0;image-rendering:pixelated;image-rendering:crisp-edges;cursor:crosshair}
+.hud{position:absolute;pointer-events:none;text-shadow:0 1px 0 #000,0 0 4px #000;font-size:12px}
+.panel{background:rgba(14,14,10,.72);border:2px solid #2c2a20;box-shadow:inset 0 0 0 1px #4a4535;padding:6px 8px}
+#stats{left:8px;top:8px;width:170px}
+.bar{display:flex;align-items:center;gap:6px;margin:2px 0}
+.bar span{width:34px;font-weight:bold}
+.bar .b{flex:1;height:8px;background:#1c1a14;border:1px solid #000;position:relative}
+.bar .b i{position:absolute;left:0;top:0;bottom:0;display:block}
+#bHp{background:#c03a2b}#bFood{background:#d08a2a}#bWater{background:#3a8ad0}#bStam{background:#d8c84a}
+.bar.low span{color:#ff6a5a;animation:blink .6s infinite}
+@keyframes blink{50%{opacity:.3}}
+#top{left:50%;top:8px;transform:translateX(-50%);text-align:center;min-width:170px}
+#dayTxt{font-size:18px;font-weight:bold;letter-spacing:2px;color:#f0d890}
+#mmWrap{right:8px;top:8px;padding:4px}
+#mm{display:block;width:140px;height:140px;image-rendering:pixelated}
+#hotbar{left:50%;bottom:8px;transform:translateX(-50%);display:flex;gap:4px;pointer-events:auto}
+.slot{width:76px;padding:4px;text-align:center;cursor:pointer;font-size:11px}
+.slot.sel{border-color:#d8b44a;box-shadow:inset 0 0 0 1px #f0d890}
+.slot.lock{opacity:.35}
+.slot .n{font-weight:bold}
+.slot .a{color:#f0d890}
+#inv{left:8px;bottom:8px;pointer-events:auto;width:220px}
+#inv h4{margin:2px 0 4px;font-size:11px;color:#a8a080;letter-spacing:1px}
+#inv .grid{display:grid;grid-template-columns:1fr 1fr;gap:3px}
+#inv button{font:inherit;font-size:11px;color:#e8e2cf;background:#24221a;border:1px solid #4a4535;padding:3px 4px;text-align:left;cursor:pointer;white-space:nowrap;overflow:hidden}
+#inv button:hover{background:#34301f}
+#inv button.no{opacity:.4}
+#inv button b{float:right;color:#f0d890}
+#invToggle{display:none;left:8px;bottom:8px;pointer-events:auto;font-size:20px;padding:4px 10px;cursor:pointer}
+#log{left:50%;bottom:72px;transform:translateX(-50%);text-align:center;width:90%;max-width:520px}
+#log div{margin:2px 0;font-weight:bold;transition:opacity .5s}
+#prompt{left:50%;top:58%;transform:translateX(-50%);font-weight:bold;color:#f0d890;font-size:13px}
+#banner{left:50%;top:26%;transform:translateX(-50%);font-size:28px;font-weight:bold;letter-spacing:3px;opacity:0;transition:opacity .6s;text-align:center;white-space:nowrap}
+#overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle,rgba(20,18,10,.85),rgba(0,0,0,.96));z-index:20}
+#overlay .box{max-width:560px;padding:20px 24px;text-align:center}
+#overlay h1{margin:0 0 4px;font-size:44px;letter-spacing:6px;color:#d8b44a;text-shadow:3px 3px 0 #5a1a10}
+#overlay .sub{color:#a8a080;margin-bottom:14px}
+#overlay table{margin:10px auto;font-size:12px;text-align:left;border-collapse:collapse}
+#overlay td{padding:2px 8px}
+#overlay td:first-child{color:#f0d890;font-weight:bold;text-align:right}
+.btn{font:inherit;font-size:16px;font-weight:bold;color:#1a1408;background:#d8b44a;border:none;border-bottom:3px solid #8a6a20;padding:10px 26px;cursor:pointer;margin-top:10px;letter-spacing:2px}
+.btn:active{transform:translateY(2px);border-bottom-width:1px}
+#touch{display:none}
+#touch .tb{position:absolute;right:10px;width:56px;height:56px;border-radius:50%;background:rgba(30,28,20,.7);border:2px solid #6a6040;color:#f0d890;font:bold 13px "Courier New",monospace;display:flex;align-items:center;justify-content:center;pointer-events:auto;z-index:5}
+.stick{position:absolute;width:96px;height:96px;margin:-48px 0 0 -48px;border-radius:50%;border:2px solid rgba(240,216,144,.35);background:rgba(0,0,0,.2);display:none;pointer-events:none;z-index:4}
+.stick i{position:absolute;left:50%;top:50%;width:36px;height:36px;margin:-18px 0 0 -18px;border-radius:50%;background:rgba(240,216,144,.5)}
+@media (max-width:760px),(max-height:520px){
+ #inv{display:none;bottom:60px}#inv.open{display:block}
+ #invToggle{display:block}
+ #stats{width:130px;font-size:10px}
+ #mm{width:96px;height:96px}
+ .slot{width:56px;font-size:9px}
+ #log{bottom:64px;font-size:11px}
+ #banner{font-size:20px}
+}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="stats" class="hud panel">
+ <div class="bar" id="rHp"><span>체력</span><div class="b"><i id="bHp"></i></div></div>
+ <div class="bar" id="rFood"><span>허기</span><div class="b"><i id="bFood"></i></div></div>
+ <div class="bar" id="rWater"><span>갈증</span><div class="b"><i id="bWater"></i></div></div>
+ <div class="bar" id="rStam"><span>기력</span><div class="b"><i id="bStam"></i></div></div>
+</div>
+<div id="top" class="hud panel"><div id="dayTxt">DAY 1</div><div id="clock">06:00</div><div id="kills">처치 0</div></div>
+<div id="mmWrap" class="hud panel"><canvas id="mm" width="128" height="128"></canvas></div>
+<div id="hotbar" class="hud"></div>
+<div id="invToggle" class="hud panel">🎒</div>
+<div id="inv" class="hud panel">
+ <h4>소지품 (클릭해서 사용)</h4>
+ <div class="grid">
+  <button data-a="eat">🥫 통조림 [F]<b id="iFood">0</b></button>
+  <button data-a="drink">💧 물병 [G]<b id="iWater">0</b></button>
+  <button data-a="heal">🩹 붕대 [H]<b id="iBandage">0</b></button>
+  <button data-a="medkit">✚ 구급상자 [H]<b id="iMedkit">0</b></button>
+  <button disabled>🪵 나무<b id="iWood">0</b></button>
+  <button disabled>⚙ 고철<b id="iScrap">0</b></button>
+  <button disabled>🧵 천<b id="iCloth">0</b></button>
+  <button disabled>• 탄약 / 산탄<b id="iAmmo">0</b></button>
+ </div>
+ <h4 style="margin-top:6px">제작</h4>
+ <div class="grid">
+  <button data-a="cBandage" id="cBandage">붕대 (천2) [C]</button>
+  <button data-a="cAmmo" id="cAmmo">탄약10 (고철3) [X]</button>
+  <button data-a="cBarr" id="cBarr">바리케이드 (나무3) [B]</button>
+  <button data-a="cFire" id="cFire">모닥불 (나무4) [V]</button>
+ </div>
+</div>
+<div id="log" class="hud"></div>
+<div id="prompt" class="hud"></div>
+<div id="banner" class="hud"></div>
+
+<div id="touch">
+ <div class="tb" data-k="e" style="bottom:70px">행동</div>
+ <div class="tb" data-k="r" style="bottom:132px">장전</div>
+ <div class="tb" data-k="q" style="bottom:194px;right:70px">무기</div>
+</div>
+<div class="stick" id="stickL"><i></i></div>
+<div class="stick" id="stickR"><i></i></div>
+
+<div id="overlay"><div class="box" id="ovBox"></div></div>
+
+<script>
+'use strict';
+/* =========================================================
+   LAST DAYS - 2D 픽셀 탑뷰 아포칼립스 생존 게임
+   단일 파일 / 외부 리소스 없음 (그래픽·사운드 모두 코드로 생성)
+   ========================================================= */
+
+// ---------- 상수 ----------
+const TS = 16, MW = 128, MH = 128;
+const GRASS=0, DIRT=1, ROAD=2, LINEV=3, LINEH=4, FLOOR=5, WALL=6, WATER=7, TREE=8, CAR=9, BARR=10, RUBBLE=11, WALK=12;
+const SOLID = new Uint8Array(16); [WALL,WATER,TREE,CAR,BARR].forEach(t => SOLID[t] = 1);
+const BBLOCK = new Uint8Array(16); [WALL,TREE,CAR].forEach(t => BBLOCK[t] = 1); // 총알이 막히는 타일
+const DAY_LEN = 300;          // 하루 길이(초)
+const BARR_HP = 140;
+
+// ---------- 유틸 ----------
+const rand = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function hash(x,y,s){let h=Math.imul(x|0,374761393)^Math.imul(y|0,668265263)^Math.imul(s|0,982451653);h=Math.imul(h^(h>>>13),1274126177);h^=h>>>16;return (h>>>0)/4294967296;}
+function vnoise(x,y,s){const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi;const u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);
+ const a=hash(xi,yi,s),b=hash(xi+1,yi,s),c=hash(xi,yi+1,s),d=hash(xi+1,yi+1,s);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v;}
+const fbm = (x,y,s) => vnoise(x,y,s)*0.6 + vnoise(x*2,y*2,s+7)*0.3 + vnoise(x*4,y*4,s+13)*0.1;
+
+// ---------- 캔버스 ----------
+const cv = document.getElementById('game');
+const ctx = cv.getContext('2d');
+let VW = 384, VH = 216, SCALE = 3;
+const lcv = document.createElement('canvas'), lctx = lcv.getContext('2d'); // 조명
+const vcv = document.createElement('canvas'), vctx = vcv.getContext('2d'); // 비네팅
+function resize(){
+  const w = innerWidth, h = innerHeight;
+  SCALE = Math.max(1, Math.round(Math.min(w, h) / 205));
+  VW = Math.ceil(w / SCALE); VH = Math.ceil(h / SCALE);
+  cv.width = VW; cv.height = VH;
+  cv.style.width = VW * SCALE + 'px'; cv.style.height = VH * SCALE + 'px';
+  lcv.width = VW; lcv.height = VH; vcv.width = VW; vcv.height = VH;
+  const g = vctx.createRadialGradient(VW/2, VH/2, Math.min(VW,VH)*0.35, VW/2, VH/2, Math.max(VW,VH)*0.75);
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.55)');
+  vctx.clearRect(0,0,VW,VH); vctx.fillStyle = g; vctx.fillRect(0,0,VW,VH);
+  ctx.imageSmoothingEnabled = false;
+}
+addEventListener('resize', resize); resize();
+
+// ---------- 스프라이트 ----------
+function mkSprite(rows, pal){
+  const h = rows.length, w = rows[0].length;
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++){
+    const ch = rows[y][x]; if (ch === '.' || !pal[ch]) continue;
+    g.fillStyle = pal[ch]; g.fillRect(x, y, 1, 1);
+  }
+  return c;
+}
+const whitePal = p => { const o = {}; for (const k in p) o[k] = '#fff'; return o; };
+const darkPal = p => { const o = {}; for (const k in p){ const c = p[k]; const n = parseInt(c.slice(1),16);
+  const r=(n>>16)&255,g=(n>>8)&255,b=n&255; o[k] = `rgb(${r*.45|0},${g*.4|0},${b*.4|0})`; } return o; };
+
+const PLAYER_ROWS = [
+"...kkkkk...",
+"..kjjjjjk..",
+".kbjjjjjjk.",
+".kbbjhhjjsk",
+".kbbhhhhjk.",
+".kbbhhhhjk.",
+".kbbhhhhjk.",
+".kbbjhhjjsk",
+".kbjjjjjjk.",
+"..kjjjjjk..",
+"...kkkkk..."];
+const PLAYER_PAL = {k:'#14110d', j:'#5d6b3a', b:'#6b4a2b', h:'#3b2a1c', s:'#d9a77c'};
+const ZOMBIE_ROWS = [
+"...kkkkk.....",
+"..kcccccksgg.",
+".kcccccccks..",
+".kcccggcck...",
+".kccggggck...",
+".kccggggrk...",
+".kccggggck...",
+".kcccggcck...",
+".kcrcccccks..",
+"..kcccccksgg.",
+"...kkkkk....."];
+const ZPAL = {
+  walker: {k:'#14180e', c:'#4a3f4f', g:'#7d9a5a', s:'#6f8a4e', r:'#6a1a14'},
+  runner: {k:'#1a0e0c', c:'#6a2f2a', g:'#a3b37a', s:'#93a36a', r:'#8a1a14'},
+  tank:   {k:'#0c1014', c:'#2e3b4a', g:'#5f7a45', s:'#4f6a3a', r:'#5a1010'},
+};
+const SPR = {};
+function buildSprites(){
+  SPR.player = mkSprite(PLAYER_ROWS, PLAYER_PAL);
+  SPR.playerW = mkSprite(PLAYER_ROWS, whitePal(PLAYER_PAL));
+  for (const t in ZPAL){
+    SPR['z_'+t] = mkSprite(ZOMBIE_ROWS, ZPAL[t]);
+    SPR['zw_'+t] = mkSprite(ZOMBIE_ROWS, whitePal(ZPAL[t]));
+    SPR['zd_'+t] = mkSprite(ZOMBIE_ROWS, darkPal(ZPAL[t]));
+  }
+  SPR.w0 = mkSprite(["nhhbbbbbbn","..hbbbbbbb","....n...n."], {h:'#2a2a2a', b:'#a0763f', n:'#9a9a9a'});
+  SPR.w1 = mkSprite(["kkkkk",".kk.."], {k:'#202020'});
+  SPR.w2 = mkSprite(["wwwkkkkkkk","ww...k...."], {w:'#6b4423', k:'#262626'});
+  SPR.w3 = mkSprite(["...kkkkkkkk","wwwkk.k....","ww........."], {w:'#5a3a1d', k:'#1e1e1e'});
+  const I = (rows, pal) => mkSprite(rows, Object.assign({k:'#15120e'}, pal));
+  SPR.i_food = I(["..kkkk..",".kRRRRk.",".kRwwRk.",".kRwwRk.",".kRRRRk.",".kssssk.",".kRRRRk.","..kkkk.."], {R:'#b0402e', w:'#e0d0a0', s:'#9a9a9a'});
+  SPR.i_water = I(["...kk...","...cc...","..kbbk..",".kbBbbk.",".kbBbbk.",".kbbbbk.",".kbbbbk.","..kkkk.."], {b:'#4a8ac0', B:'#9fd0f0', c:'#dddddd'});
+  SPR.i_medkit = I(["..kkkk..",".kwwwwk.","kwwrrwwk","kwrrrrwk","kwrrrrwk","kwwrrwwk","kwwwwwwk",".kkkkkk."], {w:'#e8e8e0', r:'#c02a2a'});
+  SPR.i_bandage = I(["........","..kkkk..",".kwwwwk.","kwwggwwk","kwwggwwk",".kwwwwk.","..kkkk..","........"], {w:'#f0eadc', g:'#b0a890'});
+  SPR.i_bullet = I(["........",".yy.yy..",".yy.yy..","kkkkkkkk","kggggggk","kgyyyygk","kggggggk","kkkkkkkk"], {g:'#4f5a2a', y:'#d9b24a'});
+  SPR.i_shell = I(["........",".rr.rr.r",".rr.rr.r",".rr.rr.r",".rr.rr.r",".yy.yy.y",".yy.yy.y","........"], {r:'#b02a20', y:'#d9b24a'});
+  SPR.i_wood = I(["........","kkkkkkkk","kwwwwwwk","kkkkkkkk","kwwwwwwk","kkkkkkkk","kwwwwwwk","kkkkkkkk"], {w:'#9a6b3a'});
+  SPR.i_scrap = I(["..k..k..",".kssssk.","ksskkssk",".skddks.",".skddks.","ksskkssk",".kssssk.","..k..k.."], {s:'#8a8a8a', d:'#4a4a4a'});
+  SPR.i_cloth = I(["........",".kkkkkk.","kcccdcck","kcdccdck","kccdcccc","kcccccdk",".kkkkk..","........"], {c:'#b9a47a', d:'#8d7a55'});
+  SPR.i_w2 = SPR.w2; SPR.i_w3 = SPR.w3;
+  const CR = ["kkkkkkkkkkkk","kwwwwwwwwwwk","kwdwwwwwwdwk","kwwdwwwwdwwk","kwwwdwwdwwwk","kwwwwddwwwwk","kwwwwddwwwwk","kwwwdwwdwwwk","kwwdwwwwdwwk","kwdwwwwwwdwk","kwwwwwwwwwwk","kkkkkkkkkkkk"];
+  const CO = ["kkkkkkkkkkkk","kwwwwwwwwwwk","kwkkkkkkkkwk","kwkxxxxxxkwk","kwkxxxxxxkwk","kwkxxxxxxkwk","kwkxxxxxxkwk","kwkxxxxxxkwk","kwkxxxxxxkwk","kwkkkkkkkkwk","kwwwwwwwwwwk","kkkkkkkkkkkk"];
+  SPR.crate = mkSprite(CR, {k:'#2a1a0c', w:'#8b5e34', d:'#5e3d1f'});
+  SPR.crateO = mkSprite(CO, {k:'#2a1a0c', w:'#6b4a2a', x:'#120c06'});
+  SPR.supply = mkSprite(CR, {k:'#10181c', w:'#4f6a7a', d:'#d8b44a'});
+  SPR.supplyO = mkSprite(CO, {k:'#10181c', w:'#3a4e5a', x:'#0a0e10'});
+  // 나무 캐노피 변형 4종
+  SPR.trees = [];
+  for (let v = 0; v < 4; v++){
+    const c = document.createElement('canvas'); c.width = 16; c.height = 16; const g = c.getContext('2d');
+    const r = 6 + (v & 1), ox = 8 + (v === 2 ? -1 : v === 3 ? 1 : 0), oy = 8 + (v === 1 ? -1 : 0);
+    const R = mulberry32(v * 77 + 3);
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++){
+      const dx = x - ox, dy = y - oy, d = Math.sqrt(dx*dx + dy*dy) + (R() - 0.5) * 1.2;
+      const sdx = x - ox - 2, sdy = y - oy - 2;
+      if (d <= r){
+        let col = '#304a1a';
+        if (d < r - 2) col = '#3d5a20';
+        if (dx + dy < -3 && d < r - 1 && R() < 0.5) col = '#557a2e';
+        if (R() < 0.08) col = '#26391a';
+        g.fillStyle = col; g.fillRect(x, y, 1, 1);
+      } else if (Math.sqrt(sdx*sdx + sdy*sdy) <= r){
+        g.fillStyle = 'rgba(10,16,6,0.45)'; g.fillRect(x, y, 1, 1);
+      }
+    }
+    SPR.trees.push(c);
+  }
+}
+
+// ---------- 오디오 (WebAudio 합성) ----------
+let AC = null, master = null, noiseBuf = null, muted = false;
+function initAudio(){
+  if (AC){ if (AC.state === 'suspended') AC.resume(); return; }
+  try {
+    AC = new (window.AudioContext || window.webkitAudioContext)();
+    master = AC.createGain(); master.gain.value = 0.45; master.connect(AC.destination);
+    noiseBuf = AC.createBuffer(1, AC.sampleRate * 0.6, AC.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  } catch (e){ AC = null; console.warn('오디오 초기화 실패 - 무음으로 진행', e); }
+}
+function nz(dur, f, vol, type, fEnd){
+  if (!AC || muted) return;
+  const t = AC.currentTime, s = AC.createBufferSource(); s.buffer = noiseBuf;
+  const fl = AC.createBiquadFilter(); fl.type = type || 'lowpass'; fl.frequency.setValueAtTime(f, t);
+  if (fEnd) fl.frequency.exponentialRampToValueAtTime(fEnd, t + dur);
+  const g = AC.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  s.connect(fl); fl.connect(g); g.connect(master); s.start(t); s.stop(t + dur + 0.02);
+}
+function tn(f, fEnd, dur, vol, type, delay){
+  if (!AC || muted) return;
+  const t = AC.currentTime + (delay || 0), o = AC.createOscillator(); o.type = type || 'square';
+  o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, fEnd), t + dur);
+  const g = AC.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.02);
+}
+const SFX = {
+  w1(){ nz(0.16, 2600, 0.5, 'lowpass', 300); tn(170, 50, 0.08, 0.22); },
+  w2(){ nz(0.32, 1800, 0.8, 'lowpass', 140); tn(90, 35, 0.16, 0.38); },
+  w3(){ nz(0.1, 3200, 0.38, 'lowpass', 400); tn(210, 70, 0.05, 0.18); },
+  swing(){ nz(0.12, 700, 0.25, 'bandpass', 2200); },
+  hit(){ nz(0.08, 600, 0.45); tn(130, 60, 0.07, 0.2); },
+  zhit(){ nz(0.06, 900, 0.22); },
+  zdie(){ tn(150, 40, 0.45, 0.13, 'sawtooth'); nz(0.22, 500, 0.3); },
+  groan(){ tn(80 + Math.random() * 50, 55, 0.7, 0.06, 'sawtooth'); },
+  hurt(){ tn(320, 110, 0.2, 0.22); nz(0.1, 1200, 0.3); },
+  empty(){ tn(1300, 1200, 0.03, 0.12); },
+  reload(){ tn(500, 420, 0.05, 0.1); tn(760, 640, 0.05, 0.1, 'square', 0.25); },
+  pickup(){ tn(620, 980, 0.08, 0.09, 'triangle'); },
+  open(){ nz(0.25, 420, 0.35); },
+  build(){ nz(0.1, 300, 0.45); tn(100, 80, 0.1, 0.2); tn(110, 80, 0.08, 0.18, 'square', 0.15); },
+  eat(){ nz(0.15, 800, 0.2, 'bandpass'); nz(0.15, 700, 0.2, 'bandpass', 0, 0.2); },
+  drink(){ tn(380, 720, 0.18, 0.1, 'sine'); tn(400, 760, 0.18, 0.1, 'sine', 0.2); },
+  night(){ tn(110, 55, 1.8, 0.18, 'sawtooth'); tn(82, 41, 1.8, 0.14, 'sawtooth'); },
+  day(){ tn(440, 660, 0.4, 0.1, 'triangle'); tn(660, 880, 0.4, 0.08, 'triangle', 0.3); },
+  chop(){ nz(0.08, 500, 0.4, 'bandpass'); tn(180, 120, 0.05, 0.2); },
+  barr(){ nz(0.1, 350, 0.3); },
+  heal(){ tn(500, 900, 0.25, 0.1, 'triangle'); },
+};
+function sfx(n){ try { SFX[n] && SFX[n](); } catch (e){} }
+
+// ---------- 월드 상태 ----------
+let map, under, treeHp, barrHp, cars, crates, items, zombies, bullets, parts, fires, S, seed;
+let mapCv, mctx, explored, mmImg;
+let player, cam = {x:0, y:0}, shakeAmt = 0, shakeX = 0, shakeY = 0;
+let tod = 0.08, day = 1, wasNight = false, state = 'menu', spawnT = 0, flowT = 0, gameTime = 0, hudT = 0;
+let flow = new Int16Array(MW * MH).fill(-1), flowBox = null, flowQ = new Int32Array(MW * MH);
+let hurtFlash = 0, muzzleT = 0;
+
+const idx = (x, y) => y * MW + x;
+const inMap = (x, y) => x >= 0 && y >= 0 && x < MW && y < MH;
+const tileAt = (px, py) => { const x = Math.floor(px / TS), y = Math.floor(py / TS); return inMap(x, y) ? map[idx(x, y)] : WALL; };
+const solidT = (x, y) => !inMap(x, y) || SOLID[map[idx(x, y)]] === 1;
+
+// ---------- 맵 생성 ----------
+function genMap(){
+  seed = (Math.random() * 2147483647) | 0; const R = mulberry32(seed); S = seed % 10007;
+  map = new Uint8Array(MW * MH); under = new Uint8Array(MW * MH); treeHp = new Uint8Array(MW * MH); barrHp = new Float32Array(MW * MH);
+  cars = []; crates = [];
+  const C = MW / 2;
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) map[idx(x, y)] = fbm(x / 10, y / 10, S) > 0.6 ? DIRT : GRASS;
+
+  // 도로
+  const rx = [], ry = [];
+  for (let p = 12 + (R() * 6 | 0); p < MW - 12; p += 20 + (R() * 9 | 0)) rx.push(p);
+  for (let p = 12 + (R() * 6 | 0); p < MH - 12; p += 20 + (R() * 9 | 0)) ry.push(p);
+  const isRoad = t => t === ROAD || t === LINEV || t === LINEH;
+  for (const x of rx) for (let y = 0; y < MH; y++) for (let w = -1; w <= 1; w++) map[idx(x + w, y)] = w === 0 ? LINEV : ROAD;
+  for (const y of ry) for (let x = 0; x < MW; x++) for (let w = -1; w <= 1; w++){
+    const i = idx(x, y + w); map[i] = (w === 0 && !isRoad(map[i])) ? LINEH : ROAD;
+  }
+  // 인도 (마을 안쪽)
+  const town = (x, y) => Math.hypot(x - C, y - C) < 46;
+  for (let y = 1; y < MH - 1; y++) for (let x = 1; x < MW - 1; x++){
+    const i = idx(x, y); if (isRoad(map[i]) || !town(x, y)) continue;
+    if (isRoad(map[i-1]) || isRoad(map[i+1]) || isRoad(map[i-MW]) || isRoad(map[i+MW])) map[i] = WALK;
+  }
+  // 건물
+  const xs = [0, ...rx, MW], ys = [0, ...ry, MH];
+  for (let a = 0; a < xs.length - 1; a++) for (let b = 0; b < ys.length - 1; b++){
+    const bx0 = xs[a] + 3, bx1 = xs[a+1] - 3, by0 = ys[b] + 3, by1 = ys[b+1] - 3;
+    const bw = bx1 - bx0, bh = by1 - by0; if (bw < 7 || bh < 7) continue;
+    const d = Math.hypot((bx0 + bx1) / 2 - C, (by0 + by1) / 2 - C) / (MW / 2);
+    const dense = d < 0.6, tries = dense ? 7 : 2;
+    for (let k = 0; k < tries; k++){
+      if (R() > (dense ? 0.9 : 0.35)) continue;
+      const w = 6 + (R() * 7 | 0), h = 6 + (R() * 5 | 0);
+      if (bw < w + 1 || bh < h + 1) continue;
+      const x0 = bx0 + (R() * (bw - w) | 0), y0 = by0 + (R() * (bh - h) | 0);
+      let ok = true;
+      for (let y = y0 - 1; y <= y0 + h && ok; y++) for (let x = x0 - 1; x <= x0 + w; x++){
+        if (!inMap(x, y)){ ok = false; break; } const t = map[idx(x, y)]; if (t !== GRASS && t !== DIRT){ ok = false; break; }
+      }
+      if (ok) building(x0, y0, w, h, R);
+    }
+  }
+  // 연못
+  for (let k = 0, n = 0; k < 60 && n < 5; k++){
+    const px = 8 + (R() * (MW - 16) | 0), py = 8 + (R() * (MH - 16) | 0);
+    if (Math.hypot(px - C, py - C) < 34) continue;
+    const t0 = map[idx(px, py)]; if (t0 !== GRASS && t0 !== DIRT) continue;
+    const r = 2.5 + R() * 3.5; n++;
+    for (let y = Math.floor(py - r - 2); y <= py + r + 2; y++) for (let x = Math.floor(px - r - 2); x <= px + r + 2; x++){
+      if (!inMap(x, y)) continue; const i = idx(x, y);
+      if ((map[i] === GRASS || map[i] === DIRT) && Math.hypot(x - px, y - py) + (hash(x, y, S + 5) - 0.5) * 1.6 < r) map[i] = WATER;
+    }
+  }
+  // 나무 / 숲
+  const blockers = new Set([ROAD, LINEV, LINEH, WALL, FLOOR, WALK, WATER, RUBBLE]);
+  for (let y = 2; y < MH - 2; y++) for (let x = 2; x < MW - 2; x++){
+    const i = idx(x, y); if (map[i] !== GRASS && map[i] !== DIRT) continue;
+    const d = Math.hypot(x - C, y - C), forest = fbm(x / 16, y / 16, S + 99);
+    let p = forest > 0.55 ? 0.42 : 0.025; if (d < 30) p *= 0.3; if (d < 8) p = 0;
+    if (R() > p) continue;
+    let ok = true;
+    for (let yy = -1; yy <= 1 && ok; yy++) for (let xx = -1; xx <= 1; xx++) if (blockers.has(map[idx(x + xx, y + yy)])){ ok = false; break; }
+    if (ok){ map[i] = TREE; treeHp[i] = 4; }
+  }
+  // 가장자리는 울창한 숲 (벽 역할)
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++)
+    if (x < 2 || y < 2 || x >= MW - 2 || y >= MH - 2){ map[idx(x, y)] = TREE; treeHp[idx(x, y)] = 255; }
+  // 폐차
+  const carCols = ['#6b3a2a', '#3a4a5a', '#5a5a3a', '#7a7a72', '#4a2a2a'];
+  for (const x of rx) for (let y = 3; y < MH - 4; y++){
+    if (R() > 0.035) continue;
+    const lane = x + (R() < 0.5 ? -1 : 1);
+    if (map[idx(lane, y)] !== ROAD || map[idx(lane, y + 1)] !== ROAD || !ry.every(r => Math.abs(r - y) > 3)) continue;
+    map[idx(lane, y)] = CAR; map[idx(lane, y + 1)] = CAR; cars.push({x: lane, y, v: true, col: carCols[R() * 5 | 0]}); y += 5;
+  }
+  for (const y of ry) for (let x = 3; x < MW - 4; x++){
+    if (R() > 0.035) continue;
+    const lane = y + (R() < 0.5 ? -1 : 1);
+    if (map[idx(x, lane)] !== ROAD || map[idx(x + 1, lane)] !== ROAD || !rx.every(r => Math.abs(r - x) > 3)) continue;
+    map[idx(x, lane)] = CAR; map[idx(x + 1, lane)] = CAR; cars.push({x, y: lane, v: false, col: carCols[R() * 5 | 0]}); x += 5;
+  }
+  // 야외 상자 (버려진 캠프)
+  for (let k = 0, n = 0; k < 400 && n < 14; k++){
+    const x = 4 + (R() * (MW - 8) | 0), y = 4 + (R() * (MH - 8) | 0);
+    const t = map[idx(x, y)]; if (t !== GRASS && t !== DIRT) continue;
+    crates.push({x: x * TS + 8, y: y * TS + 8, opened: false, supply: false}); n++;
+  }
+}
+function building(x0, y0, w, h, R){
+  for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++)
+    map[idx(x, y)] = (x === x0 || y === y0 || x === x0 + w - 1 || y === y0 + h - 1) ? WALL : FLOOR;
+  // 문 1~2개
+  const sides = [0, 1, 2, 3].sort(() => R() - 0.5), nd = R() < 0.6 ? 2 : 1;
+  for (let k = 0; k < nd; k++){
+    const s = sides[k], wide = R() < 0.5 ? 2 : 1;
+    if (s < 2){ const x = x0 + 1 + (R() * (w - 2 - wide) | 0), y = s === 0 ? y0 : y0 + h - 1; for (let q = 0; q < wide; q++) map[idx(x + q, y)] = FLOOR; }
+    else { const y = y0 + 1 + (R() * (h - 2 - wide) | 0), x = s === 2 ? x0 : x0 + w - 1; for (let q = 0; q < wide; q++) map[idx(x, y + q)] = FLOOR; }
+  }
+  // 내부 칸막이
+  if (w >= 9){
+    const mx = x0 + (w / 2 | 0), gy = y0 + 1 + (R() * (h - 4) | 0);
+    for (let y = y0 + 1; y < y0 + h - 1; y++) if (y !== gy && y !== gy + 1) map[idx(mx, y)] = WALL;
+  }
+  // 무너진 벽
+  if (R() < 0.35){
+    for (let k = 0; k < 3 + (R() * 5 | 0); k++){
+      const e = R() * 4 | 0; let x, y;
+      if (e < 2){ x = x0 + 1 + (R() * (w - 2) | 0); y = e === 0 ? y0 : y0 + h - 1; } else { y = y0 + 1 + (R() * (h - 2) | 0); x = e === 2 ? x0 : x0 + w - 1; }
+      map[idx(x, y)] = RUBBLE;
+    }
+  }
+  // 상자
+  const n = 1 + (R() * 2.6 | 0);
+  for (let k = 0; k < n; k++){
+    const x = x0 + 1 + (R() * (w - 2) | 0), y = y0 + 1 + (R() * (h - 2) | 0);
+    if (map[idx(x, y)] === FLOOR && !crates.some(c => c.x === x * TS + 8 && c.y === y * TS + 8)) crates.push({x: x * TS + 8, y: y * TS + 8, opened: false, supply: false});
+  }
+}
+
+// ---------- 맵 그리기 (미리 렌더) ----------
+function drawBase(g, t, X, Y, tx, ty){
+  let n = 0; const r = () => hash(tx * 31 + (n++), ty * 17 - n * 3, S);
+  const P = (c, x, y, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(X + x, Y + y, w, h); };
+  switch (t){
+    case GRASS: case TREE: {
+      P('#4a5b2b', 0, 0, 16, 16);
+      for (let k = 0; k < 12; k++) P(r() < 0.5 ? '#56692f' : '#3e4d24', r() * 16 | 0, r() * 16 | 0);
+      if (r() < 0.25){ const x = r() * 14 | 0, y = 2 + r() * 12 | 0; P('#6a7a36', x, y - 2, 1, 3); P('#6a7a36', x + 1, y - 1, 1, 2); }
+      if (r() < 0.06) P('#8a7a4a', r() * 15 | 0, r() * 15 | 0, 2, 1);
+      break; }
+    case DIRT:
+      P('#6a5a3c', 0, 0, 16, 16);
+      for (let k = 0; k < 12; k++) P(r() < 0.5 ? '#7a6a48' : '#5a4b31', r() * 16 | 0, r() * 16 | 0);
+      if (r() < 0.3) P('#8a8070', r() * 14 | 0, r() * 14 | 0, 2, 2);
+      break;
+    case ROAD: case LINEV: case LINEH: case CAR:
+      P('#37383b', 0, 0, 16, 16);
+      for (let k = 0; k < 10; k++) P(r() < 0.5 ? '#3f4044' : '#2f3033', r() * 16 | 0, r() * 16 | 0);
+      if (r() < 0.3){ let x = r() * 16 | 0, y = r() * 16 | 0; for (let k = 0; k < 6; k++){ P('#252527', x, y); x = clamp(x + (r() * 3 | 0) - 1, 0, 15); y = clamp(y + 1, 0, 15); } }
+      if (r() < 0.06) P('#2a2b2e', 4 + r() * 6 | 0, 4 + r() * 6 | 0, 4, 3);
+      if (t === LINEV && ty % 2 === 0) for (let y = 2; y < 14; y++) if (r() > 0.15) P('#a89a4a', 7, y, 2, 1);
+      if (t === LINEH && tx % 2 === 0) for (let x = 2; x < 14; x++) if (r() > 0.15) P('#a89a4a', x, 7, 1, 2);
+      break;
+    case WALK:
+      P('#77746c', 0, 0, 16, 16);
+      P('#66635c', 0, 0, 16, 1); P('#66635c', 0, 8, 16, 1); P('#66635c', 0, 0, 1, 16); P('#66635c', 8, 0, 1, 16);
+      for (let k = 0; k < 8; k++) P(r() < 0.5 ? '#827f76' : '#6a675f', r() * 16 | 0, r() * 16 | 0);
+      if (r() < 0.2) P('#5a6a2e', r() * 15 | 0, r() * 15 | 0, 1, 2);
+      break;
+    case FLOOR: case RUBBLE: {
+      P('#6b5843', 0, 0, 16, 16);
+      for (let y = 0; y < 16; y += 4){ P('#57462f', 0, y + 3, 16, 1); P('#57462f', (r() * 14 | 0) + 1, y, 1, 3); }
+      for (let k = 0; k < 6; k++) P('#7a6650', r() * 16 | 0, r() * 16 | 0);
+      if (t === RUBBLE) for (let k = 0; k < 7; k++){ P(r() < 0.5 ? '#6e6a64' : '#4a4743', r() * 14 | 0, r() * 14 | 0, 2 + (r() * 2 | 0), 2); }
+      break; }
+    case WALL: {
+      P('#5d4c40', 0, 0, 16, 16);
+      for (let y = 0; y < 16; y += 4){ P('#43362e', 0, y, 16, 1); const off = (y / 4) % 2 ? 4 : 0; for (let x = off; x < 16; x += 8) P('#43362e', x, y, 1, 4); }
+      P('#7a6858', 0, 1, 16, 1);
+      for (let k = 0; k < 4; k++) P('#3a2e26', r() * 15 | 0, r() * 15 | 0, 2, 1);
+      break; }
+    case WATER:
+      P('#25404f', 0, 0, 16, 16);
+      for (let k = 0; k < 5; k++) P('#2f5263', r() * 12 | 0, r() * 16 | 0, 3, 1);
+      for (let k = 0; k < 4; k++) P('#1d3442', r() * 16 | 0, r() * 16 | 0);
+      break;
+  }
+}
+function drawTile(tx, ty){
+  const i = idx(tx, ty), t = map[i], X = tx * TS, Y = ty * TS;
+  drawBase(mctx, t === BARR ? under[i] : t, X, Y, tx, ty);
+  if (t === TREE) mctx.drawImage(SPR.trees[(hash(tx, ty, S + 1) * 4) | 0], X, Y);
+  if (t === BARR){
+    const P = (c, x, y, w, h) => { mctx.fillStyle = c; mctx.fillRect(X + x, Y + y, w, h); };
+    P('rgba(0,0,0,0.35)', 2, 3, 14, 13);
+    for (const y of [2, 7, 12]){ P('#4a2f17', 1, y, 14, 3); P('#8a6034', 1, y, 14, 2); P('#a07040', 2, y, 10, 1); P('#c0c0c0', 2, y + 1, 1, 1); P('#c0c0c0', 13, y + 1, 1, 1); }
+    P('#4a2f17', 6, 1, 3, 14); P('#7a5028', 6, 1, 2, 14);
+  }
+  // 미니맵 갱신
+  if (mmImg && explored[i]) setMM(i);
+}
+function drawCar(c){
+  const g = mctx, X = c.x * TS, Y = c.y * TS, w = c.v ? 12 : 30, h = c.v ? 30 : 12, x = X + (c.v ? 2 : 1), y = Y + (c.v ? 1 : 2);
+  g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(x + 2, y + 2, w, h);
+  g.fillStyle = '#141414'; g.fillRect(x - 1, y - 1, w + 2, h + 2);
+  g.fillStyle = c.col; g.fillRect(x, y, w, h);
+  g.fillStyle = '#1c2228';
+  if (c.v){ g.fillRect(x + 2, y + 6, w - 4, 5); g.fillRect(x + 2, y + 20, w - 4, 4); g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(x + 3, y + 7, 2, 1); }
+  else { g.fillRect(x + 6, y + 2, 5, h - 4); g.fillRect(x + 20, y + 2, 4, h - 4); g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(x + 7, y + 3, 1, 2); }
+  const R = mulberry32(c.x * 99 + c.y);
+  for (let k = 0; k < 8; k++){ g.fillStyle = R() < 0.5 ? '#8a4a20' : '#5a2a10'; g.fillRect(x + (R() * (w - 2) | 0), y + (R() * (h - 2) | 0), 2, 1 + (R() * 2 | 0)); }
+}
+function renderMap(){
+  mapCv = document.createElement('canvas'); mapCv.width = MW * TS; mapCv.height = MH * TS; mctx = mapCv.getContext('2d');
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) drawTile(x, y);
+  for (const c of cars) drawCar(c);
+}
+// 미니맵
+const MMCOL = {[GRASS]:[74,91,43],[DIRT]:[106,90,60],[ROAD]:[56,57,60],[LINEV]:[56,57,60],[LINEH]:[56,57,60],[FLOOR]:[122,101,80],
+  [WALL]:[34,28,22],[WATER]:[43,82,102],[TREE]:[38,56,26],[CAR]:[107,58,42],[BARR]:[160,112,64],[RUBBLE]:[107,88,67],[WALK]:[119,116,108]};
+const mmCv = document.getElementById('mm'), mmCtx = mmCv.getContext('2d');
+function setMM(i){ const c = MMCOL[map[i]] || [0,0,0], o = i * 4; mmImg.data[o] = c[0]; mmImg.data[o+1] = c[1]; mmImg.data[o+2] = c[2]; mmImg.data[o+3] = 255; }
+let lastRevealTile = -1;
+function reveal(){
+  const tx = Math.floor(player.x / TS), ty = Math.floor(player.y / TS), ti = idx(tx, ty);
+  if (ti === lastRevealTile) return; lastRevealTile = ti;
+  const R = 12;
+  for (let y = ty - R; y <= ty + R; y++) for (let x = tx - R; x <= tx + R; x++){
+    if (!inMap(x, y) || (x - tx) ** 2 + (y - ty) ** 2 > R * R) continue;
+    const i = idx(x, y); if (!explored[i]){ explored[i] = 1; setMM(i); }
+  }
+}
+
+// ---------- 데칼 (피, 시체) ----------
+function paintBlood(x, y, col, sz){
+  const t = tileAt(x, y); if (SOLID[t]) return;
+  mctx.fillStyle = col; mctx.fillRect(x | 0, y | 0, sz, sz);
+}
+function paintCorpse(z){
+  mctx.save(); mctx.translate(Math.round(z.x), Math.round(z.y)); mctx.rotate(z.ang + rand(-0.6, 0.6));
+  const s = z.type === 'tank' ? 1.5 : 1; mctx.scale(s, s);
+  mctx.fillStyle = 'rgba(70,8,8,0.7)'; mctx.fillRect(-7, -6, 13, 12);
+  const sp = SPR['zd_' + z.type]; mctx.drawImage(sp, -sp.width / 2 | 0, -sp.height / 2 | 0);
+  mctx.restore();
+}
+
+// ---------- 플레이어 / 무기 ----------
+const W = [
+  {name:'야구배트', melee:true, rate:0.42, dmg:36, range:22},
+  {name:'권총', rate:0.26, dmg:24, mag:12, reload:1.1, spread:0.045, ammo:'bullet', pellets:1, noise:230, shake:2, kb:70, speed:440},
+  {name:'산탄총', rate:0.85, dmg:14, mag:6, reload:1.7, spread:0.26, ammo:'shell', pellets:7, noise:300, shake:5, kb:120, speed:390},
+  {name:'소총', rate:0.105, dmg:27, mag:30, reload:1.9, spread:0.06, ammo:'bullet', pellets:1, noise:270, shake:2.5, kb:60, speed:540},
+];
+const INAME = {food:'통조림', water:'물병', medkit:'구급상자', bandage:'붕대', bullet:'탄약', shell:'산탄', wood:'나무', scrap:'고철', cloth:'천', w2:'산탄총', w3:'소총'};
+function newPlayer(x, y){
+  return {x, y, r:5, ang:0, hp:100, hunger:100, thirst:100, stam:100, weapon:1,
+    has:[true, true, false, false], mag:[0, 12, 0, 0], fireT:0, reloadT:0, swing:0, invT:0, step:0, moving:false,
+    inv:{food:1, water:1, bandage:1, medkit:0, wood:3, scrap:0, cloth:1, bullet:24, shell:0},
+    kills:0, search:null, useT:0, warm:false, exhausted:false};
+}
+
+// ---------- 충돌 이동 ----------
+// 반환: 막힌 타일 인덱스 (-1 = 안막힘, -2 = 맵 밖)
+function moveX(e, dx){
+  if (!dx) return -1; e.x += dx; const r = e.r;
+  const y0 = Math.floor((e.y - r) / TS), y1 = Math.floor((e.y + r - 0.001) / TS);
+  const tx = Math.floor((dx > 0 ? e.x + r : e.x - r) / TS);
+  for (let ty = y0; ty <= y1; ty++) if (solidT(tx, ty)){
+    e.x = dx > 0 ? tx * TS - r - 0.001 : (tx + 1) * TS + r + 0.001;
+    return inMap(tx, ty) ? idx(tx, ty) : -2;
+  }
+  return -1;
+}
+function moveY(e, dy){
+  if (!dy) return -1; e.y += dy; const r = e.r;
+  const x0 = Math.floor((e.x - r) / TS), x1 = Math.floor((e.x + r - 0.001) / TS);
+  const ty = Math.floor((dy > 0 ? e.y + r : e.y - r) / TS);
+  for (let tx = x0; tx <= x1; tx++) if (solidT(tx, ty)){
+    e.y = dy > 0 ? ty * TS - r - 0.001 : (ty + 1) * TS + r + 0.001;
+    return inMap(tx, ty) ? idx(tx, ty) : -2;
+  }
+  return -1;
+}
+function moveEnt(e, dx, dy){
+  // 큰 이동은 쪼개서 벽 관통 방지
+  const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 6));
+  let hit = -1;
+  for (let s = 0; s < steps; s++){ const a = moveX(e, dx / steps), b = moveY(e, dy / steps); if (a >= 0) hit = a; else if (b >= 0) hit = b; }
+  return hit;
+}
+
+// ---------- 플로우필드 (좀비 길찾기) ----------
+function computeFlow(){
+  if (flowBox){ const [x0, y0, x1, y1] = flowBox; for (let y = y0; y <= y1; y++) flow.fill(-1, idx(x0, y), idx(x1, y) + 1); }
+  const px = Math.floor(player.x / TS), py = Math.floor(player.y / TS), R = 34;
+  const x0 = Math.max(0, px - R), y0 = Math.max(0, py - R), x1 = Math.min(MW - 1, px + R), y1 = Math.min(MH - 1, py + R);
+  flowBox = [x0, y0, x1, y1];
+  let qh = 0, qt = 0; const s = idx(px, py); flow[s] = 0; flowQ[qt++] = s;
+  while (qh < qt){
+    const c = flowQ[qh++], cx = c % MW, cy = (c / MW) | 0, v = flow[c] + 1;
+    const nb = [[cx+1,cy],[cx-1,cy],[cx,cy+1],[cx,cy-1]];
+    for (const [nx, ny] of nb){
+      if (nx < x0 || ny < y0 || nx > x1 || ny > y1) continue;
+      const ni = idx(nx, ny); if (flow[ni] !== -1) continue;
+      const t = map[ni]; if (SOLID[t] && t !== BARR) continue; // 바리케이드는 부수고 지나가는 경로로 취급
+      flow[ni] = v; flowQ[qt++] = ni;
+    }
+  }
+}
+const passFlow = (x, y) => inMap(x, y) && (!SOLID[map[idx(x, y)]] || map[idx(x, y)] === BARR);
+
+// ---------- 좀비 ----------
+const ZDEF = {
+  walker: {hp:60, spd:30, r:5, dmg:9, scale:1},
+  runner: {hp:38, spd:64, r:4.5, dmg:6, scale:0.9},
+  tank:   {hp:280, spd:22, r:7, dmg:22, scale:1.5},
+};
+const isNight = () => darkness() > 0.5;
+function pickZType(){
+  const n = isNight() ? 0.1 : 0;
+  if (day >= 3 && Math.random() < Math.min(0.12, 0.025 * day)) return 'tank';
+  if (Math.random() < Math.min(0.4, 0.06 * day + n)) return 'runner';
+  return 'walker';
+}
+function spawnZombie(minD, maxD, alerted, type){
+  for (let k = 0; k < 30; k++){
+    const a = Math.random() * Math.PI * 2, d = rand(minD, maxD);
+    const x = player.x + Math.cos(a) * d, y = player.y + Math.sin(a) * d;
+    const tx = Math.floor(x / TS), ty = Math.floor(y / TS);
+    if (tx < 3 || ty < 3 || tx > MW - 4 || ty > MH - 4) continue;
+    if (solidT(tx, ty)) continue;
+    const t = type || pickZType(), D = ZDEF[t], hpMul = 1 + 0.08 * (day - 1);
+    zombies.push({x: tx * TS + 8, y: ty * TS + 8, r: D.r, type: t, hp: D.hp * hpMul, max: D.hp * hpMul, spd: D.spd * rand(0.9, 1.1), dmg: D.dmg, scale: D.scale,
+      ang: Math.random() * 7, wanderA: Math.random() * 7, wanderT: 0, alert: alerted ? 12 : 0, atkT: 0, kx: 0, ky: 0, flash: 0, step: Math.random() * 9, barrT: 0, groanT: rand(2, 8), dead: false});
+    return true;
+  }
+  return false;
+}
+function hurtZombie(z, dmg, kx, ky){
+  if (z.dead) return;
+  const kbm = z.type === 'tank' ? 0.3 : 1;
+  z.hp -= dmg; z.kx += kx * kbm; z.ky += ky * kbm; z.flash = 0.07; z.alert = 10;
+  blood(z.x, z.y, 4 + (dmg / 6 | 0));
+  if (z.hp <= 0) killZombie(z); else if (Math.random() < 0.3) sfx('zhit');
+}
+function killZombie(z){
+  z.dead = true; player.kills++;
+  blood(z.x, z.y, 18); paintCorpse(z); sfx('zdie');
+  const drops = z.type === 'tank' ? 2 : (Math.random() < 0.24 ? 1 : 0);
+  for (let k = 0; k < drops; k++){
+    const pool = [['food',3],['water',3],['bullet',3],['cloth',2],['scrap',2],['shell',1],['bandage',1]];
+    const t = weighted(pool); dropItem(z.x + rand(-6, 6), z.y + rand(-6, 6), t, t === 'bullet' ? 4 + (Math.random() * 6 | 0) : t === 'shell' ? 2 + (Math.random() * 3 | 0) : 1);
+  }
+}
+function makeNoise(x, y, r){ for (const z of zombies) if (Math.hypot(z.x - x, z.y - y) < r) z.alert = Math.max(z.alert, 8); }
+
+function updateZombies(dt){
+  const night = isNight(), p = player;
+  for (const z of zombies){
+    if (z.dead) continue;
+    const dx = p.x - z.x, dy = p.y - z.y, d = Math.hypot(dx, dy);
+    // 감지: 낮엔 시야가 넓고, 밤엔 좁지만 손전등 빛에 들어오면 발각
+    let sight = night ? 85 : 150;
+    if (night && d < 170 && Math.abs(angDiff(Math.atan2(-dy, -dx), p.ang)) < 0.45) sight = 170;
+    if (p.moving && keys.shift && d < 120) sight = Math.max(sight, 120);
+    if (d < sight) z.alert = Math.max(z.alert, 4);
+    let mvx = 0, mvy = 0, sp;
+    const nightMul = night ? 1.22 : 1;
+    if (z.alert > 0 && d < 520){
+      if (d >= sight) z.alert -= dt;
+      let gx = p.x, gy = p.y;
+      if (d > 26){
+        const tx = Math.floor(z.x / TS), ty = Math.floor(z.y / TS), f = inMap(tx, ty) ? flow[idx(tx, ty)] : -1;
+        if (f > 0){
+          let best = f, bx = -1, by = -1;
+          for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++){
+            if (!ox && !oy) continue; const nx = tx + ox, ny = ty + oy; if (!inMap(nx, ny)) continue;
+            const v = flow[idx(nx, ny)]; if (v < 0 || v >= best) continue;
+            if (ox && oy && (!passFlow(tx + ox, ty) || !passFlow(tx, ty + oy))) continue;
+            best = v; bx = nx; by = ny;
+          }
+          if (bx >= 0){ gx = bx * TS + 8; gy = by * TS + 8; }
+        }
+      }
+      const a = Math.atan2(gy - z.y, gx - z.x); z.ang += angDiff(a, z.ang) * Math.min(1, dt * 8);
+      sp = z.spd * nightMul; mvx = Math.cos(a) * sp; mvy = Math.sin(a) * sp;
+      z.groanT -= dt; if (z.groanT <= 0){ z.groanT = rand(3, 9); if (d < 200) sfx('groan'); }
+    } else {
+      z.alert = 0; z.wanderT -= dt;
+      if (z.wanderT <= 0){ z.wanderT = rand(1.5, 4); z.wanderA = Math.random() < 0.3 ? null : Math.random() * Math.PI * 2; }
+      if (z.wanderA !== null){ z.ang += angDiff(z.wanderA, z.ang) * Math.min(1, dt * 3); sp = z.spd * 0.35; mvx = Math.cos(z.ang) * sp; mvy = Math.sin(z.ang) * sp; }
+    }
+    // 넉백
+    mvx += z.kx; mvy += z.ky; const kd = Math.exp(-9 * dt); z.kx *= kd; z.ky *= kd;
+    const hit = moveEnt(z, mvx * dt, mvy * dt);
+    if (mvx || mvy) z.step += dt * (sp || 10) * 0.25;
+    // 바리케이드 공격
+    if (hit >= 0 && map[hit] === BARR && z.alert > 0){
+      z.barrT += dt;
+      if (z.barrT > 0.9){ z.barrT = 0; barrHp[hit] -= z.dmg; sfx('barr'); woodBits((hit % MW) * TS + 8, ((hit / MW) | 0) * TS + 8);
+        if (barrHp[hit] <= 0){ map[hit] = under[hit]; drawTile(hit % MW, (hit / MW) | 0); log('바리케이드가 부서졌다!', '#e88'); } }
+    }
+    // 플레이어 공격
+    z.atkT -= dt; z.flash -= dt;
+    if (d < z.r + p.r + 4 && z.atkT <= 0){ z.atkT = z.type === 'runner' ? 0.6 : 0.9; hurtPlayer(z.dmg, z); }
+  }
+  // 좀비끼리 밀어내기
+  for (let i = 0; i < zombies.length; i++){
+    const a = zombies[i]; if (a.dead) continue;
+    for (let j = i + 1; j < zombies.length; j++){
+      const b = zombies[j]; if (b.dead) continue;
+      const dx = b.x - a.x, dy = b.y - a.y, m = a.r + b.r; if (Math.abs(dx) > m || Math.abs(dy) > m) continue;
+      const d = Math.hypot(dx, dy) || 0.01; if (d >= m) continue;
+      const push = (m - d) * 0.5, ux = dx / d * push, uy = dy / d * push;
+      moveEnt(a, -ux, -uy); moveEnt(b, ux, uy);
+    }
+  }
+  zombies = zombies.filter(z => !z.dead);
+}
+
+// ---------- 전투 ----------
+function hurtPlayer(dmg, from){
+  const p = player; if (p.invT > 0 || state !== 'play') return;
+  p.hp -= dmg; p.invT = 0.35; hurtFlash = 0.35; shake(4); blood(p.x, p.y, 6); sfx('hurt');
+  if (from){ const a = Math.atan2(p.y - from.y, p.x - from.x); moveEnt(p, Math.cos(a) * 4, Math.sin(a) * 4); }
+  if (p.search){ p.search = null; }
+  if (p.hp <= 0){ p.hp = 0; gameOver(); }
+}
+function tryAttack(){
+  const p = player, w = W[p.weapon];
+  if (p.fireT > 0 || p.reloadT > 0) return;
+  if (w.melee){
+    p.fireT = w.rate; p.swing = 0.2; sfx('swing'); p.stam = Math.max(0, p.stam - 4);
+    let hit = false;
+    for (const z of zombies){
+      const dx = z.x - p.x, dy = z.y - p.y, d = Math.hypot(dx, dy);
+      if (d < w.range + z.r && Math.abs(angDiff(Math.atan2(dy, dx), p.ang)) < 1.05){ hurtZombie(z, w.dmg, dx / d * 190, dy / d * 190); hit = true; }
+    }
+    // 나무 베기
+    const fx = p.x + Math.cos(p.ang) * 14, fy = p.y + Math.sin(p.ang) * 14, tx = Math.floor(fx / TS), ty = Math.floor(fy / TS);
+    if (inMap(tx, ty) && map[idx(tx, ty)] === TREE){
+      const i = idx(tx, ty); woodBits(tx * TS + 8, ty * TS + 8); sfx('chop'); shake(1.5);
+      if (treeHp[i] === 255) log('너무 울창해서 벨 수 없다', '#aaa');
+      else { treeHp[i]--; if (Math.random() < 0.45){ p.inv.wood++; log('+1 나무', '#c9a46a'); }
+        if (treeHp[i] <= 0){ map[i] = DIRT; drawTile(tx, ty); p.inv.wood++; log('나무를 베어냈다 (+1 나무)', '#c9a46a'); } }
+    }
+    if (hit){ shake(2.5); sfx('hit'); }
+    return;
+  }
+  if (p.mag[p.weapon] <= 0){
+    if (p.inv[w.ammo] > 0) startReload();
+    else { sfx('empty'); if (!p.noAmmoMsg || gameTime - p.noAmmoMsg > 2){ log(w.ammo === 'shell' ? '산탄이 없다!' : '탄약이 없다! (고철로 제작 가능)', '#e66'); p.noAmmoMsg = gameTime; } p.fireT = 0.3; }
+    return;
+  }
+  p.mag[p.weapon]--; p.fireT = w.rate;
+  const mx = p.x + Math.cos(p.ang) * 9, my = p.y + Math.sin(p.ang) * 9;
+  for (let k = 0; k < w.pellets; k++){
+    const a = p.ang + (Math.random() - 0.5) * 2 * w.spread, s = w.speed * rand(0.9, 1.1);
+    bullets.push({x: p.x, y: p.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.55, dmg: w.dmg, kb: w.kb});
+  }
+  muzzleT = 0.05; shake(w.shake); makeNoise(p.x, p.y, w.noise); sfx('w' + p.weapon);
+  for (let k = 0; k < 4; k++) parts.push({x: mx, y: my, vx: Math.cos(p.ang + rand(-0.5, 0.5)) * rand(40, 110), vy: Math.sin(p.ang + rand(-0.5, 0.5)) * rand(40, 110), life: 0.08, col: k ? '#ffd860' : '#fff6c0', sz: 1, drag: 8});
+  parts.push({x: p.x, y: p.y, vx: Math.cos(p.ang + 1.6) * rand(30, 50), vy: Math.sin(p.ang + 1.6) * rand(30, 50), life: 0.4, col: '#d9b24a', sz: 1, drag: 6});
+  if (p.mag[p.weapon] === 0 && p.inv[w.ammo] > 0) startReload();
+}
+function startReload(){
+  const p = player, w = W[p.weapon];
+  if (w.melee || p.reloadT > 0 || p.mag[p.weapon] >= w.mag) return;
+  if (p.inv[w.ammo] <= 0){ log(w.ammo === 'shell' ? '산탄이 없다' : '여분 탄약이 없다', '#e66'); return; }
+  p.reloadT = w.reload; sfx('reload');
+}
+function finishReload(){
+  const p = player, w = W[p.weapon]; const take = Math.min(w.mag - p.mag[p.weapon], p.inv[w.ammo]);
+  p.mag[p.weapon] += take; p.inv[w.ammo] -= take;
+}
+function selectWeapon(i){
+  const p = player; if (i === p.weapon) return;
+  if (!p.has[i]){ log(W[i].name + '이(가) 없다 — 상자를 뒤져보자', '#aaa'); return; }
+  p.weapon = i; p.reloadT = 0; p.fireT = Math.max(p.fireT, 0.2); updateHotbar(true);
+}
+function cycleWeapon(dir){ let i = player.weapon; for (let k = 0; k < 4; k++){ i = (i + dir + 4) % 4; if (player.has[i]){ selectWeapon(i); return; } } }
+
+function updateBullets(dt){
+  for (const b of bullets){
+    const steps = Math.ceil(Math.hypot(b.vx, b.vy) * dt / 4);
+    for (let s = 0; s < steps && b.life > 0; s++){
+      b.x += b.vx * dt / steps; b.y += b.vy * dt / steps;
+      const t = tileAt(b.x, b.y);
+      if (BBLOCK[t]){
+        b.life = 0;
+        for (let k = 0; k < 4; k++) parts.push({x: b.x, y: b.y, vx: rand(-60, 60), vy: rand(-60, 60), life: 0.15, col: t === TREE ? '#6a8a3a' : '#d8c8a0', sz: 1, drag: 6});
+        break;
+      }
+      for (const z of zombies){
+        if (z.dead) continue;
+        if (Math.abs(z.x - b.x) < z.r + 1.5 && Math.abs(z.y - b.y) < z.r + 1.5){
+          const sp = Math.hypot(b.vx, b.vy); hurtZombie(z, b.dmg, b.vx / sp * b.kb, b.vy / sp * b.kb); b.life = 0; break;
+        }
+      }
+    }
+    b.life -= dt;
+  }
+  bullets = bullets.filter(b => b.life > 0);
+}
+
+// ---------- 파티클 ----------
+function blood(x, y, n){
+  for (let k = 0; k < n; k++){
+    const a = Math.random() * Math.PI * 2, s = rand(15, 95);
+    parts.push({x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(0.15, 0.45), col: ['#7a1010', '#8f1a14', '#5a0b0b'][k % 3], sz: Math.random() < 0.3 ? 2 : 1, drag: 7, blood: true});
+  }
+}
+function woodBits(x, y){ for (let k = 0; k < 6; k++) parts.push({x, y, vx: rand(-70, 70), vy: rand(-70, 70), life: rand(0.2, 0.4), col: k % 2 ? '#8a6034' : '#c09060', sz: 1, drag: 6}); }
+function updateParts(dt){
+  for (const q of parts){
+    q.x += q.vx * dt; q.y += q.vy * dt; const dr = Math.exp(-(q.drag || 0) * dt); q.vx *= dr; q.vy *= dr; q.life -= dt;
+    if (q.life <= 0 && q.blood) paintBlood(q.x, q.y, q.col, q.sz);
+  }
+  parts = parts.filter(q => q.life > 0);
+  if (parts.length > 900) parts.splice(0, parts.length - 900);
+}
+
+// ---------- 아이템 / 루팅 ----------
+const LOOT = [['food',20],['water',20],['bullet',16],['shell',8],['medkit',4],['bandage',6],['cloth',14],['wood',14],['scrap',14],['w2',2.6],['w3',1.6]];
+function weighted(pool){ let tot = 0; for (const e of pool) tot += e[1]; let r = Math.random() * tot; for (const e of pool){ r -= e[1]; if (r <= 0) return e[0]; } return pool[0][0]; }
+function lootAmount(t){ return t === 'bullet' ? 6 + (Math.random() * 9 | 0) : t === 'shell' ? 3 + (Math.random() * 4 | 0) : (t === 'cloth' || t === 'wood' || t === 'scrap') ? 1 + (Math.random() * 3 | 0) : 1; }
+function dropItem(x, y, type, n){
+  // 이미 가진 무기는 탄약으로 대체
+  if (type === 'w2' && player.has[2]){ type = 'shell'; n = 6; }
+  if (type === 'w3' && player.has[3]){ type = 'bullet'; n = 20; }
+  // 벽 속에 떨어지지 않도록
+  if (SOLID[tileAt(x, y)]){ x = Math.floor(x / TS) * TS + 8; y = Math.floor(y / TS) * TS + 8; }
+  items.push({x, y, type, n, bob: Math.random() * 6});
+}
+function openCrate(c){
+  c.opened = true; sfx('open');
+  const n = c.supply ? 6 : 2 + (Math.random() * 2 | 0);
+  const list = [];
+  if (c.supply){ list.push(['medkit', 1], ['bullet', 25], ['food', 1], ['water', 1]); if (Math.random() < 0.5) list.push([player.has[2] ? 'w3' : 'w2', 1]); else list.push(['shell', 8]); }
+  while (list.length < n){ const t = weighted(LOOT); list.push([t, lootAmount(t)]); }
+  for (const [t, a] of list){ const ang = Math.random() * Math.PI * 2; dropItem(c.x + Math.cos(ang) * rand(6, 13), c.y + Math.sin(ang) * rand(6, 13), t, a); }
+  log(c.supply ? '보급 상자를 열었다!' : '상자를 뒤졌다', '#f0d890');
+}
+function pickupItems(){
+  const p = player;
+  for (const it of items){
+    if (it.taken || Math.hypot(it.x - p.x, it.y - p.y) > 11) continue;
+    it.taken = true; sfx('pickup');
+    if (it.type === 'w2' || it.type === 'w3'){
+      const wi = it.type === 'w2' ? 2 : 3; p.has[wi] = true; p.mag[wi] = W[wi].mag; log('★ ' + W[wi].name + ' 획득! [' + (wi + 1) + ']', '#ffd860'); banner(W[wi].name + ' 획득!', '#ffd860'); updateHotbar(true);
+    } else { p.inv[it.type] += it.n; log('+' + it.n + ' ' + INAME[it.type], '#cde'); }
+  }
+  items = items.filter(i => !i.taken);
+}
+
+// ---------- 행동 ----------
+function nearestCrate(){
+  let best = null, bd = 20;
+  for (const c of crates){ if (c.opened) continue; const d = Math.hypot(c.x - player.x, c.y - player.y); if (d < bd){ bd = d; best = c; } }
+  return best;
+}
+function nearWater(){
+  const p = player;
+  const pts = [[Math.cos(p.ang) * 12, Math.sin(p.ang) * 12], [10, 0], [-10, 0], [0, 10], [0, -10]];
+  return pts.some(([ox, oy]) => tileAt(p.x + ox, p.y + oy) === WATER);
+}
+function interact(){
+  const p = player; if (p.useT > 0) return;
+  const c = nearestCrate();
+  if (c){ p.search = {c, t: 0, need: c.supply ? 2 : 1.1}; return; }
+  if (nearWater()){
+    p.useT = 0.8; p.thirst = Math.min(100, p.thirst + 30); sfx('drink');
+    if (Math.random() < 0.35){ p.hp -= 6; hurtFlash = 0.2; log('흙탕물을 마셨다… 배가 아프다 (-6 체력)', '#d9a'); } else log('연못 물을 마셨다 (+30 갈증)', '#8cf');
+    if (p.hp <= 0) gameOver();
+    return;
+  }
+  log('주변에 상호작용할 것이 없다', '#999');
+}
+function useItem(a){
+  const p = player, inv = p.inv; if (state !== 'play') return;
+  if (a === 'eat'){ if (inv.food <= 0) return log('먹을 게 없다', '#e88'); if (p.hunger >= 99) return log('배부르다', '#aaa'); inv.food--; p.hunger = Math.min(100, p.hunger + 40); sfx('eat'); log('통조림을 먹었다 (+40 허기)', '#fc8'); }
+  else if (a === 'drink'){ if (inv.water <= 0) return log('물이 없다 — 연못에서 [E]', '#e88'); if (p.thirst >= 99) return log('목마르지 않다', '#aaa'); inv.water--; p.thirst = Math.min(100, p.thirst + 45); sfx('drink'); log('물을 마셨다 (+45 갈증)', '#8cf'); }
+  else if (a === 'heal' || a === 'medkit'){
+    if (p.hp >= 100) return log('다친 곳이 없다', '#aaa');
+    const useMed = a === 'medkit' ? inv.medkit > 0 : (inv.bandage <= 0 || (p.hp < 45 && inv.medkit > 0)) && inv.medkit > 0;
+    if (useMed){ inv.medkit--; p.hp = Math.min(100, p.hp + 60); sfx('heal'); log('구급상자 사용 (+60 체력)', '#8f8'); }
+    else if (inv.bandage > 0){ inv.bandage--; p.hp = Math.min(100, p.hp + 22); sfx('heal'); log('붕대를 감았다 (+22 체력)', '#8f8'); }
+    else log('치료 도구가 없다 (천 2개로 붕대 제작 [C])', '#e88');
+  }
+  else if (a === 'cBandage'){ if (inv.cloth < 2) return log('천이 2개 필요하다', '#e88'); inv.cloth -= 2; inv.bandage++; sfx('build'); log('붕대 제작 완료', '#8f8'); }
+  else if (a === 'cAmmo'){ if (inv.scrap < 3) return log('고철이 3개 필요하다', '#e88'); inv.scrap -= 3; inv.bullet += 10; sfx('reload'); log('탄약 10발 제작', '#f0d890'); }
+  else if (a === 'cBarr') placeBarricade();
+  else if (a === 'cFire') placeFire();
+  updateHUD(true);
+}
+function placeBarricade(){
+  const p = player; if (p.inv.wood < 3) return log('나무가 3개 필요하다 (배트로 나무를 베자)', '#e88');
+  const fx = p.x + Math.cos(p.ang) * 16, fy = p.y + Math.sin(p.ang) * 16, tx = Math.floor(fx / TS), ty = Math.floor(fy / TS);
+  if (!inMap(tx, ty) || SOLID[map[idx(tx, ty)]]) return log('여기엔 설치할 수 없다', '#e88');
+  const box = (e) => e.x + e.r > tx * TS && e.x - e.r < tx * TS + TS && e.y + e.r > ty * TS && e.y - e.r < ty * TS + TS;
+  if (box(p) || zombies.some(box)) return log('누군가 서 있어서 설치할 수 없다', '#e88');
+  if (crates.some(c => Math.floor(c.x / TS) === tx && Math.floor(c.y / TS) === ty)) return log('상자 위엔 설치할 수 없다', '#e88');
+  const i = idx(tx, ty); under[i] = map[i]; map[i] = BARR; barrHp[i] = BARR_HP; drawTile(tx, ty);
+  p.inv.wood -= 3; sfx('build'); shake(1.5); log('바리케이드 설치', '#c9a46a');
+}
+function placeFire(){
+  const p = player; if (p.inv.wood < 4) return log('나무가 4개 필요하다', '#e88');
+  const x = p.x + Math.cos(p.ang) * 12, y = p.y + Math.sin(p.ang) * 12;
+  if (SOLID[tileAt(x, y)] || tileAt(x, y) === WATER) return log('여기엔 불을 피울 수 없다', '#e88');
+  if (fires.length >= 4) fires.shift();
+  fires.push({x, y, life: 160}); p.inv.wood -= 4; sfx('build'); log('모닥불을 피웠다 (빛 + 체력 회복)', '#fa6');
+}
+
+// ---------- 낮/밤 ----------
+function darkness(){
+  const t = tod;
+  if (t < 0.52) return 0;
+  if (t < 0.62) return (t - 0.52) / 0.1 * 0.86;
+  if (t < 0.92) return 0.86;
+  return (1 - (t - 0.92) / 0.08) * 0.86;
+}
+function clockStr(){ const h = (6 + tod * 24) % 24, hh = h | 0, mm = ((h - hh) * 60) | 0; return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0'); }
+function onNewDay(){
+  day++; sfx('day'); banner('DAY ' + day, '#f0d890'); log('살아남았다. ' + day + '일째 아침', '#f0d890');
+  // 보급품 투하
+  for (let k = 0; k < 80; k++){
+    const a = Math.random() * Math.PI * 2, d = rand(18, 40) * TS, x = player.x + Math.cos(a) * d, y = player.y + Math.sin(a) * d;
+    const tx = Math.floor(x / TS), ty = Math.floor(y / TS);
+    if (tx < 4 || ty < 4 || tx > MW - 5 || ty > MH - 5 || solidT(tx, ty)) continue;
+    crates.push({x: tx * TS + 8, y: ty * TS + 8, opened: false, supply: true});
+    log('✈ 보급품이 투하되었다! (미니맵 노란 점)', '#ffd860'); break;
+  }
+}
+function onNightStart(){
+  sfx('night'); banner('밤이 온다…', '#e05040'); log('어둠 속에서 놈들이 몰려온다. 손전등에 비친 좀비만 보인다.', '#e88');
+  const n = 5 + day * 3; for (let k = 0; k < n; k++) spawnZombie(260, 380, true);
+}
+
+// ---------- 메인 업데이트 ----------
+function update(dt){
+  gameTime += dt;
+  const p = player;
+  // 시간
+  tod += dt / DAY_LEN; if (tod >= 1){ tod -= 1; onNewDay(); }
+  const night = isNight(); if (night && !wasNight) onNightStart(); wasNight = night;
+
+  // 이동 입력
+  let ix = 0, iy = 0;
+  if (keys.a || keys.arrowleft) ix -= 1; if (keys.d || keys.arrowright) ix += 1;
+  if (keys.w || keys.arrowup) iy -= 1; if (keys.s || keys.arrowdown) iy += 1;
+  let sprint = !!keys.shift;
+  if (touch.move){ const v = stickVec(touch.move); ix = v.x; iy = v.y; sprint = v.m > 0.92; }
+  const im = Math.hypot(ix, iy); if (im > 1){ ix /= im; iy /= im; }
+  p.moving = im > 0.1;
+  if (p.stam <= 0) p.exhausted = true; if (p.stam > 25) p.exhausted = false;
+  const canSprint = sprint && p.moving && !p.exhausted;
+  let spd = canSprint ? 112 : 70;
+  if (p.hunger <= 0 || p.thirst <= 0) spd *= 0.8;
+  if (p.search) spd *= 0.4;
+  moveEnt(p, ix * spd * dt, iy * spd * dt);
+  if (p.moving) p.step += dt * spd * 0.2;
+  p.stam = clamp(p.stam + (canSprint ? -26 : (p.moving ? 10 : 18) * (p.warm ? 1.8 : 1)) * dt, 0, 100);
+
+  // 조준
+  if (touch.aim){ const v = stickVec(touch.aim); if (v.m > 0.15) p.ang = Math.atan2(v.y, v.x); }
+  else if (touchMode){
+    // 터치: 조준 스틱이 없으면 가까운 좀비 자동 조준, 없으면 이동 방향
+    let best = null, bd = 120; for (const z of zombies){ const d = Math.hypot(z.x - p.x, z.y - p.y); if (d < bd){ bd = d; best = z; } }
+    if (best) p.ang = Math.atan2(best.y - p.y, best.x - p.x); else if (p.moving) p.ang = Math.atan2(iy, ix);
+  } else p.ang = Math.atan2(mouse.y / SCALE + cam.y - p.y, mouse.x / SCALE + cam.x - p.x);
+
+  // 무기
+  p.fireT -= dt; p.swing -= dt; p.invT -= dt; p.useT -= dt;
+  if (p.reloadT > 0){ p.reloadT -= dt; if (p.reloadT <= 0){ p.reloadT = 0; finishReload(); } }
+  const firing = mouse.down || keys[' '] || (touch.aim && stickVec(touch.aim).m > 0.45);
+  if (firing && !p.search) tryAttack();
+
+  // 생존 수치
+  const drain = canSprint ? 1.6 : 1;
+  p.hunger = Math.max(0, p.hunger - dt * 0.3 * drain);
+  p.thirst = Math.max(0, p.thirst - dt * 0.4 * drain);
+  if (p.hunger <= 0 || p.thirst <= 0){ p.hp -= dt * (p.hunger <= 0 && p.thirst <= 0 ? 2 : 1); if (p.hp <= 0){ p.hp = 0; gameOver(); return; } }
+  else if (p.hunger > 70 && p.thirst > 70 && p.hp < 100) p.hp = Math.min(100, p.hp + dt * 0.25); // 배부르면 천천히 회복
+
+  // 모닥불
+  p.warm = false;
+  for (const f of fires){ f.life -= dt; if (Math.hypot(f.x - p.x, f.y - p.y) < 46){ p.warm = true; } }
+  if (p.warm && p.hunger > 15 && p.thirst > 15) p.hp = Math.min(100, p.hp + dt * 0.8);
+  fires = fires.filter(f => f.life > 0);
+
+  // 수색
+  if (p.search){
+    const s = p.search;
+    if (s.c.opened || Math.hypot(s.c.x - p.x, s.c.y - p.y) > 24){ p.search = null; }
+    else { s.t += dt; if (s.t >= s.need){ openCrate(s.c); p.search = null; } }
+  }
+
+  // 플로우필드
+  flowT -= dt; if (flowT <= 0){ flowT = 0.25; computeFlow(); }
+  updateZombies(dt);
+  updateBullets(dt);
+  updateParts(dt);
+  pickupItems();
+
+  // 스폰 관리
+  spawnT -= dt;
+  if (spawnT <= 0){
+    spawnT = night ? 0.8 : 1.8;
+    const target = Math.min(85, night ? 20 + day * 6 : 9 + day * 3);
+    let near = 0; for (const z of zombies) if (Math.hypot(z.x - p.x, z.y - p.y) < 650) near++;
+    if (near < target) spawnZombie(230, 360, night && Math.random() < 0.5);
+    if (zombies.length > target + 25){ zombies = zombies.filter(z => z.alert > 0 || Math.hypot(z.x - p.x, z.y - p.y) < 900); }
+  }
+
+  // 카메라
+  const lead = touchMode ? 0 : 0.18;
+  const tx = p.x - VW / 2 + (mouse.x / SCALE - VW / 2) * lead, ty = p.y - VH / 2 + (mouse.y / SCALE - VH / 2) * lead;
+  cam.x += (tx - cam.x) * Math.min(1, dt * 10); cam.y += (ty - cam.y) * Math.min(1, dt * 10);
+  cam.x = clamp(cam.x, 0, MW * TS - VW); cam.y = clamp(cam.y, 0, MH * TS - VH);
+  shakeAmt *= Math.exp(-12 * dt); shakeX = rand(-1, 1) * shakeAmt; shakeY = rand(-1, 1) * shakeAmt;
+  hurtFlash -= dt; muzzleT -= dt;
+
+  reveal();
+  // 상호작용 안내
+  hudT -= dt; if (hudT <= 0){ hudT = 0.1; updateHUD(); }
+}
+function shake(a){ shakeAmt = Math.min(8, shakeAmt + a); }
+
+// ---------- 렌더 ----------
+function drawRot(img, x, y, ang, sc){
+  ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(ang); if (sc && sc !== 1) ctx.scale(sc, sc);
+  ctx.drawImage(img, -(img.width >> 1), -(img.height >> 1)); ctx.restore();
+}
+function shadow(x, y, r){ ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(Math.round(x) + 1, Math.round(y) + 2, r, r * 0.7, 0, 0, Math.PI * 2); ctx.fill(); }
+function render(){
+  const p = player;
+  const cx = Math.round(clamp(cam.x + shakeX, 0, MW * TS - VW)), cy = Math.round(clamp(cam.y + shakeY, 0, MH * TS - VH));
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, VW, VH);
+  ctx.drawImage(mapCv, cx, cy, VW, VH, 0, 0, VW, VH);
+  ctx.translate(-cx, -cy);
+  const vis = (x, y, m) => x > cx - m && x < cx + VW + m && y > cy - m && y < cy + VH + m;
+
+  // 물 반짝임
+  const tx0 = Math.floor(cx / TS), ty0 = Math.floor(cy / TS), tx1 = Math.ceil((cx + VW) / TS), ty1 = Math.ceil((cy + VH) / TS);
+  ctx.fillStyle = 'rgba(160,210,230,0.35)';
+  for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++){
+    if (!inMap(x, y) || map[idx(x, y)] !== WATER) continue;
+    const ph = (gameTime * 0.6 + hash(x, y, 3) * 10) % 4;
+    if (ph < 1) ctx.fillRect(x * TS + (hash(x, y, 4) * 12 | 0) + (ph * 3 | 0), y * TS + (hash(x, y, 5) * 14 | 0), 2, 1);
+  }
+  // 바리케이드 체력
+  for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++){
+    if (!inMap(x, y)) continue; const i = idx(x, y); if (map[i] !== BARR || barrHp[i] >= BARR_HP) continue;
+    ctx.fillStyle = '#000'; ctx.fillRect(x * TS + 1, y * TS - 3, 14, 2); ctx.fillStyle = '#c9a46a'; ctx.fillRect(x * TS + 1, y * TS - 3, 14 * barrHp[i] / BARR_HP, 2);
+  }
+  // 상자
+  for (const c of crates){
+    if (!vis(c.x, c.y, 20)) continue;
+    const img = c.supply ? (c.opened ? SPR.supplyO : SPR.supply) : (c.opened ? SPR.crateO : SPR.crate);
+    ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(c.x - 5, c.y - 4, 13, 12);
+    ctx.drawImage(img, c.x - 6, c.y - 6);
+    if (c.supply && !c.opened){ // 연막
+      if (Math.random() < 0.3) parts.push({x: c.x + rand(-2, 2), y: c.y - 6, vx: rand(-6, 6), vy: rand(-22, -12), life: rand(0.8, 1.4), col: 'rgba(230,80,60,0.5)', sz: 2, drag: 0.5});
+    }
+  }
+  // 아이템
+  for (const it of items){
+    if (!vis(it.x, it.y, 12)) continue;
+    const img = SPR['i_' + it.type], bob = Math.round(Math.sin(gameTime * 3 + it.bob) * 1);
+    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(it.x - 3, it.y + 3, 7, 2);
+    ctx.drawImage(img, Math.round(it.x - img.width / 2), Math.round(it.y - img.height / 2) + bob);
+    if (((gameTime * 2 + it.bob) % 2) < 0.15){ ctx.fillStyle = '#fff'; ctx.fillRect(Math.round(it.x) + 3, Math.round(it.y) - 4 + bob, 1, 1); }
+  }
+  // 모닥불
+  for (const f of fires){
+    if (!vis(f.x, f.y, 20)) continue;
+    const x = Math.round(f.x), y = Math.round(f.y);
+    ctx.fillStyle = '#3a2a1a'; ctx.fillRect(x - 5, y + 1, 10, 2); ctx.fillRect(x - 2, y - 1, 2, 5);
+    ctx.fillStyle = '#5a3a1a'; ctx.fillRect(x - 4, y + 2, 8, 1);
+    for (let k = 0; k < 6; k++){ const h = rand(2, 6); ctx.fillStyle = k < 2 ? '#ffe070' : k < 4 ? '#ff9a30' : '#e04a20'; ctx.fillRect(x - 3 + (Math.random() * 6 | 0), y + 1 - h, 1 + (Math.random() * 2 | 0), h); }
+    if (Math.random() < 0.15) parts.push({x: f.x + rand(-2, 2), y: f.y - 4, vx: rand(-5, 5), vy: rand(-25, -10), life: 0.6, col: '#ffb040', sz: 1, drag: 1});
+  }
+  // 좀비
+  for (const z of zombies){
+    if (!vis(z.x, z.y, 20)) continue;
+    shadow(z.x, z.y, z.r);
+    const wob = Math.sin(z.step) * 0.12;
+    drawRot(z.flash > 0 ? SPR['zw_' + z.type] : SPR['z_' + z.type], z.x, z.y, z.ang + wob, z.scale);
+    if (z.hp < z.max){ ctx.fillStyle = '#000'; ctx.fillRect(Math.round(z.x) - 6, Math.round(z.y) - z.r - 6, 12, 2); ctx.fillStyle = '#c03a2b'; ctx.fillRect(Math.round(z.x) - 6, Math.round(z.y) - z.r - 6, 12 * Math.max(0, z.hp) / z.max, 2); }
+  }
+  // 플레이어
+  shadow(p.x, p.y, 5);
+  const w = W[p.weapon], wimg = SPR['w' + p.weapon];
+  ctx.save(); ctx.translate(Math.round(p.x), Math.round(p.y));
+  let wa = p.ang; if (w.melee && p.swing > 0) wa += (p.swing / 0.2 - 0.5) * 2.2; else if (w.melee) wa += 0.6;
+  ctx.save(); ctx.rotate(wa); ctx.drawImage(wimg, w.melee ? 2 : 3, w.melee ? 1 : 2); ctx.restore();
+  ctx.rotate(p.ang + (p.moving ? Math.sin(p.step) * 0.08 : 0));
+  const pimg = (p.invT > 0 && (gameTime * 20 | 0) % 2) ? SPR.playerW : SPR.player;
+  ctx.drawImage(pimg, -5, -5);
+  ctx.restore();
+  // 재장전 바
+  if (p.reloadT > 0){ const r = 1 - p.reloadT / w.reload; ctx.fillStyle = '#000'; ctx.fillRect(Math.round(p.x) - 8, Math.round(p.y) + 9, 16, 3); ctx.fillStyle = '#d8c84a'; ctx.fillRect(Math.round(p.x) - 7, Math.round(p.y) + 10, 14 * r, 1); }
+  // 수색 바
+  if (p.search){ const s = p.search, r = s.t / s.need; ctx.fillStyle = '#000'; ctx.fillRect(s.c.x - 10, s.c.y - 13, 20, 4); ctx.fillStyle = '#7ad04a'; ctx.fillRect(s.c.x - 9, s.c.y - 12, 18 * r, 2); }
+  // 총알
+  ctx.strokeStyle = '#ffe08a'; ctx.lineWidth = 1; ctx.beginPath();
+  for (const b of bullets){ ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.012, b.y - b.vy * 0.012); }
+  ctx.stroke();
+  // 파티클
+  for (const q of parts){ ctx.fillStyle = q.col; ctx.fillRect(Math.round(q.x), Math.round(q.y), q.sz, q.sz); }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+
+  // 조명 (밤)
+  const dark = darkness(), sx = p.x - cx, sy = p.y - cy;
+  if (dark > 0.01){
+    lctx.globalCompositeOperation = 'source-over'; lctx.clearRect(0, 0, VW, VH);
+    lctx.fillStyle = `rgba(4,6,20,${dark})`; lctx.fillRect(0, 0, VW, VH);
+    lctx.globalCompositeOperation = 'destination-out';
+    const hole = (x, y, r, a) => { const g = lctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(0,0,0,${a})`); g.addColorStop(1, 'rgba(0,0,0,0)'); lctx.fillStyle = g; lctx.beginPath(); lctx.arc(x, y, r, 0, Math.PI * 2); lctx.fill(); };
+    hole(sx, sy, 34, 0.9);
+    const fl = 160, g = lctx.createRadialGradient(sx, sy, 6, sx, sy, fl);
+    g.addColorStop(0, 'rgba(0,0,0,0.95)'); g.addColorStop(0.65, 'rgba(0,0,0,0.6)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    lctx.fillStyle = g; lctx.beginPath(); lctx.moveTo(sx, sy); lctx.arc(sx, sy, fl, p.ang - 0.42, p.ang + 0.42); lctx.closePath(); lctx.fill();
+    for (const f of fires) hole(f.x - cx, f.y - cy, 70 + Math.sin(gameTime * 13 + f.x) * 4, 1);
+    for (const c of crates) if (c.supply && !c.opened) hole(c.x - cx, c.y - cy, 28, 0.7);
+    if (muzzleT > 0) hole(sx, sy, 80, 0.8);
+    ctx.drawImage(lcv, 0, 0);
+    // 따뜻한 빛
+    ctx.globalCompositeOperation = 'lighter';
+    for (const f of fires){ const fx = f.x - cx, fy = f.y - cy; const gg = ctx.createRadialGradient(fx, fy, 0, fx, fy, 60); gg.addColorStop(0, 'rgba(120,60,10,0.35)'); gg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = gg; ctx.fillRect(fx - 60, fy - 60, 120, 120); }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  // 노을 색감
+  if (tod > 0.46 && tod < 0.62){ const a = Math.sin((tod - 0.46) / 0.16 * Math.PI) * 0.16; ctx.fillStyle = `rgba(255,110,40,${a})`; ctx.fillRect(0, 0, VW, VH); }
+  if (tod > 0.92){ const a = Math.sin((tod - 0.92) / 0.08 * Math.PI) * 0.1; ctx.fillStyle = `rgba(255,150,120,${a})`; ctx.fillRect(0, 0, VW, VH); }
+  ctx.drawImage(vcv, 0, 0);
+  if (hurtFlash > 0){ ctx.fillStyle = `rgba(160,0,0,${hurtFlash * 0.8})`; ctx.fillRect(0, 0, VW, VH); }
+  if (p.hp < 30 && state === 'play'){ ctx.fillStyle = `rgba(120,0,0,${(Math.sin(gameTime * 5) * 0.5 + 0.5) * 0.18})`; ctx.fillRect(0, 0, VW, VH); }
+  // 커서
+  if (!touchMode && state === 'play'){
+    const mx = Math.round(mouse.x / SCALE), my = Math.round(mouse.y / SCALE);
+    ctx.fillStyle = '#f0d890'; ctx.fillRect(mx - 4, my, 3, 1); ctx.fillRect(mx + 2, my, 3, 1); ctx.fillRect(mx, my - 4, 1, 3); ctx.fillRect(mx, my + 2, 1, 3);
+  }
+}
+
+// ---------- 미니맵 ----------
+function drawMinimap(){
+  mmCtx.putImageData(mmImg, 0, 0);
+  const p = player;
+  mmCtx.fillStyle = 'rgba(255,255,255,0.12)'; mmCtx.fillRect(cam.x / TS, cam.y / TS, VW / TS, VH / TS);
+  mmCtx.fillStyle = '#e03a2a';
+  for (const z of zombies) if (Math.hypot(z.x - p.x, z.y - p.y) < 200) mmCtx.fillRect(z.x / TS | 0, z.y / TS | 0, 1, 1);
+  const blink = (gameTime * 3 | 0) % 2;
+  for (const c of crates) if (c.supply && !c.opened){ mmCtx.fillStyle = blink ? '#ffd860' : '#a08020'; mmCtx.fillRect((c.x / TS | 0) - 1, (c.y / TS | 0) - 1, 3, 3); }
+  mmCtx.fillStyle = '#ff9a30'; for (const f of fires) mmCtx.fillRect(f.x / TS | 0, f.y / TS | 0, 1, 1);
+  mmCtx.fillStyle = '#fff'; mmCtx.fillRect((p.x / TS | 0) - 1, (p.y / TS | 0) - 1, 2, 2);
+}
+
+// ---------- HUD ----------
+const $ = id => document.getElementById(id);
+let logEls = [];
+function log(msg, col){
+  const box = $('log'), d = document.createElement('div'); d.textContent = msg; d.style.color = col || '#e8e2cf';
+  box.appendChild(d); logEls.push({d, t: gameTime});
+  while (logEls.length > 5){ logEls.shift().d.remove(); }
+}
+let bannerT = 0;
+function banner(txt, col){ const b = $('banner'); b.textContent = txt; b.style.color = col; b.style.opacity = 1; bannerT = 2.5; }
+let lastHotbar = '';
+function updateHotbar(force){
+  const p = player;
+  const s = W.map((w, i) => i + '|' + p.has[i] + '|' + (i === p.weapon) + '|' + p.mag[i] + '|' + (w.ammo ? p.inv[w.ammo] : '')).join(',');
+  if (!force && s === lastHotbar) return; lastHotbar = s;
+  $('hotbar').innerHTML = W.map((w, i) => `<div class="slot panel ${i === p.weapon ? 'sel' : ''} ${p.has[i] ? '' : 'lock'}" data-w="${i}"><div class="n">${i + 1}. ${p.has[i] ? w.name : '???'}</div><div class="a">${w.melee ? '근접' : (p.has[i] ? p.mag[i] + ' / ' + p.inv[w.ammo] : '-')}</div></div>`).join('');
+}
+function setBar(id, rowId, v){ $(id).style.width = clamp(v, 0, 100) + '%'; $(rowId).classList.toggle('low', v < 25); }
+function updateHUD(){
+  const p = player, inv = p.inv;
+  setBar('bHp', 'rHp', p.hp); setBar('bFood', 'rFood', p.hunger); setBar('bWater', 'rWater', p.thirst); setBar('bStam', 'rStam', p.stam);
+  $('dayTxt').textContent = 'DAY ' + day;
+  $('clock').textContent = clockStr() + (isNight() ? ' ☾ 밤' : ' ☀ 낮') + (p.warm ? ' 🔥' : '');
+  $('kills').textContent = '처치 ' + p.kills + ' · 좀비 ' + zombies.length;
+  $('iFood').textContent = inv.food; $('iWater').textContent = inv.water; $('iBandage').textContent = inv.bandage; $('iMedkit').textContent = inv.medkit;
+  $('iWood').textContent = inv.wood; $('iScrap').textContent = inv.scrap; $('iCloth').textContent = inv.cloth; $('iAmmo').textContent = inv.bullet + ' / ' + inv.shell;
+  $('cBandage').classList.toggle('no', inv.cloth < 2); $('cAmmo').classList.toggle('no', inv.scrap < 3);
+  $('cBarr').classList.toggle('no', inv.wood < 3); $('cFire').classList.toggle('no', inv.wood < 4);
+  updateHotbar();
+  // 안내 문구
+  let pr = '';
+  if (p.search) pr = p.search.c.supply ? '보급 상자 여는 중…' : '수색 중…';
+  else if (nearestCrate()) pr = touchMode ? '[행동] 상자 뒤지기' : '[E] 상자 뒤지기';
+  else if (nearWater()) pr = touchMode ? '[행동] 연못 물 마시기' : '[E] 연못 물 마시기';
+  else if (p.hunger < 20) pr = '배가 고프다… [F] 먹기';
+  else if (p.thirst < 20) pr = '목이 마르다… [G] 마시기';
+  $('prompt').textContent = pr;
+  // 로그 페이드
+  for (const l of logEls){ const age = gameTime - l.t; l.d.style.opacity = age > 4 ? 0 : 1; }
+  if (bannerT > 0){ bannerT -= 0.1; if (bannerT <= 0) $('banner').style.opacity = 0; }
+  drawMinimap();
+}
+
+// ---------- 입력 ----------
+const keys = {}, mouse = {x: 0, y: 0, down: false};
+let touchMode = false;
+const touch = {move: null, aim: null};
+addEventListener('keydown', e => {
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key.toLowerCase();
+  if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'tab'].includes(k)) e.preventDefault();
+  if (!keys[k]) onPress(k, e.code);
+  keys[k] = true;
+});
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouse.down = false; if (state === 'play') pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') pause(); });
+cv.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
+cv.addEventListener('mousedown', e => { initAudio(); if (e.button === 0) mouse.down = true; });
+addEventListener('mouseup', () => { mouse.down = false; });
+cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('wheel', e => { if (state === 'play') cycleWeapon(e.deltaY > 0 ? 1 : -1); e.preventDefault(); }, {passive: false});
+
+// 한글 자판 상태에서도 동작하도록 e.code 기반 매핑
+const CODEMAP = {KeyE:'e', KeyR:'r', KeyQ:'q', KeyF:'f', KeyG:'g', KeyH:'h', KeyC:'c', KeyX:'x', KeyB:'b', KeyV:'v', KeyP:'p', KeyM:'m', KeyW:'w', KeyA:'a', KeyS:'s', KeyD:'d'};
+addEventListener('keydown', e => { const m = CODEMAP[e.code]; if (m && e.key.toLowerCase() !== m){ if (!keys[m]) onPress(m); keys[m] = true; } });
+addEventListener('keyup', e => { const m = CODEMAP[e.code]; if (m) keys[m] = false; if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') keys.shift = false; });
+
+function onPress(k){
+  initAudio();
+  if (state === 'menu' || state === 'over'){ if (k === 'enter' || k === ' ') startGame(); return; }
+  if (state === 'pause'){ if (k === 'p' || k === 'escape' || k === 'enter') resume(); return; }
+  if (state !== 'play') return;
+  if (k >= '1' && k <= '4') selectWeapon(+k - 1);
+  else if (k === 'q') cycleWeapon(1);
+  else if (k === 'r') startReload();
+  else if (k === 'e') interact();
+  else if (k === 'f') useItem('eat');
+  else if (k === 'g') useItem('drink');
+  else if (k === 'h') useItem('heal');
+  else if (k === 'c') useItem('cBandage');
+  else if (k === 'x') useItem('cAmmo');
+  else if (k === 'b') useItem('cBarr');
+  else if (k === 'v') useItem('cFire');
+  else if (k === 'p' || k === 'escape') pause();
+  else if (k === 'm'){ muted = !muted; log(muted ? '소리 끔' : '소리 켬', '#aaa'); }
+}
+document.querySelectorAll('#inv button[data-a]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); useItem(b.dataset.a); }));
+$('hotbar').addEventListener('click', e => { const s = e.target.closest('.slot'); if (s && state === 'play') selectWeapon(+s.dataset.w); });
+$('invToggle').addEventListener('click', () => $('inv').classList.toggle('open'));
+
+// 터치 (트윈 스틱)
+function stickVec(t){ const dx = t.x - t.ox, dy = t.y - t.oy, m = Math.hypot(dx, dy), R = 40; const k = Math.min(1, m / R); return {x: m ? dx / m * k : 0, y: m ? dy / m * k : 0, m: k}; }
+function showStick(el, t){ el.style.display = t ? 'block' : 'none'; if (!t) return; el.style.left = t.ox + 'px'; el.style.top = t.oy + 'px'; const v = stickVec(t); el.firstChild.style.transform = `translate(${v.x * 30}px,${v.y * 30}px)`; }
+function enableTouch(){ if (touchMode) return; touchMode = true; $('touch').style.display = 'block'; cv.style.cursor = 'default'; }
+cv.addEventListener('touchstart', e => {
+  e.preventDefault(); initAudio(); enableTouch();
+  for (const t of e.changedTouches){
+    const o = {id: t.identifier, ox: t.clientX, oy: t.clientY, x: t.clientX, y: t.clientY};
+    if (t.clientX < innerWidth / 2){ if (!touch.move) touch.move = o; } else if (!touch.aim) touch.aim = o;
+  }
+  showStick($('stickL'), touch.move); showStick($('stickR'), touch.aim);
+}, {passive: false});
+cv.addEventListener('touchmove', e => {
+  e.preventDefault();
+  for (const t of e.changedTouches){ for (const s of [touch.move, touch.aim]) if (s && s.id === t.identifier){ s.x = t.clientX; s.y = t.clientY; } }
+  showStick($('stickL'), touch.move); showStick($('stickR'), touch.aim);
+}, {passive: false});
+const endTouch = e => {
+  for (const t of e.changedTouches){ if (touch.move && touch.move.id === t.identifier) touch.move = null; if (touch.aim && touch.aim.id === t.identifier) touch.aim = null; }
+  showStick($('stickL'), touch.move); showStick($('stickR'), touch.aim);
+};
+cv.addEventListener('touchend', endTouch); cv.addEventListener('touchcancel', endTouch);
+document.querySelectorAll('#touch .tb').forEach(b => b.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); onPress(b.dataset.k); }, {passive: false}));
+
+// ---------- 게임 흐름 ----------
+function getBest(){ try { return JSON.parse(localStorage.getItem('lastdays_best') || '{"day":0,"kills":0}'); } catch (e){ return {day: 0, kills: 0}; } }
+function setBest(b){ try { localStorage.setItem('lastdays_best', JSON.stringify(b)); } catch (e){} }
+function showMenu(){
+  const b = getBest();
+  $('overlay').style.display = 'flex';
+  $('ovBox').innerHTML = `<h1>LAST DAYS</h1><div class="sub">문명이 무너진 지 37일. 혼자 남았다. 최대한 오래 살아남아라.</div>
+  <table>
+   <tr><td>WASD / 방향키</td><td>이동 (Shift 달리기)</td></tr>
+   <tr><td>마우스</td><td>조준 · 클릭(유지) 공격</td></tr>
+   <tr><td>1~4 / 휠 / Q</td><td>무기 교체 · R 재장전</td></tr>
+   <tr><td>E</td><td>상자 뒤지기 · 연못 물 마시기</td></tr>
+   <tr><td>F / G / H</td><td>먹기 / 마시기 / 치료</td></tr>
+   <tr><td>C / X</td><td>붕대 제작(천2) / 탄약 제작(고철3)</td></tr>
+   <tr><td>B / V</td><td>바리케이드(나무3) / 모닥불(나무4)</td></tr>
+   <tr><td>P · M</td><td>일시정지 · 소리</td></tr>
+   <tr><td>모바일</td><td>왼쪽 드래그 이동 · 오른쪽 드래그 조준+발사</td></tr>
+  </table>
+  <div class="sub">💡 배트로 나무를 쳐서 목재를 얻자. 총소리는 좀비를 부른다. 밤엔 손전등에 비친 곳만 보인다.<br>매일 아침 보급품이 떨어진다 (미니맵 노란 점).</div>
+  ${b.day ? `<div class="sub">최고 기록: ${b.day}일 생존 · ${b.kills}킬</div>` : ''}
+  <button class="btn" id="startBtn">생존 시작</button>`;
+  $('startBtn').onclick = () => { initAudio(); startGame(); };
+}
+function startGame(){
+  try {
+    genMap(); renderMap();
+    explored = new Uint8Array(MW * MH); mmImg = mmCtx.createImageData(MW, MH); lastRevealTile = -1;
+    for (let i = 0; i < MW * MH; i++){ mmImg.data[i * 4 + 3] = 255; mmImg.data[i * 4] = 8; mmImg.data[i * 4 + 1] = 8; mmImg.data[i * 4 + 2] = 6; }
+    // 시작 위치: 중앙에서 가장 가까운 도로
+    let sx = MW / 2, sy = MH / 2, found = false;
+    for (let r = 0; r < 40 && !found; r++) for (let y = MH / 2 - r; y <= MH / 2 + r && !found; y++) for (let x = MW / 2 - r; x <= MW / 2 + r; x++){
+      const t = map[idx(x, y)]; if (t === ROAD || t === LINEV || t === LINEH){ sx = x; sy = y; found = true; break; }
+    }
+    if (!found){ map[idx(sx, sy)] = DIRT; drawTile(sx, sy); }
+    player = newPlayer(sx * TS + 8, sy * TS + 8);
+    items = []; zombies = []; bullets = []; parts = []; fires = [];
+    tod = 0.06; day = 1; wasNight = false; gameTime = 0; spawnT = 2; flowT = 0; hurtFlash = 0; flowBox = null; flow.fill(-1);
+    // 시작 상자 하나를 근처에 보장
+    crates.push({x: player.x + 24, y: player.y, opened: false, supply: false});
+    if (SOLID[tileAt(player.x + 24, player.y)]) crates[crates.length - 1].x = player.x - 24;
+    for (let k = 0; k < 45; k++) spawnZombie(300, 1100, false, Math.random() < 0.15 ? 'runner' : 'walker');
+    cam.x = clamp(player.x - VW / 2, 0, MW * TS - VW); cam.y = clamp(player.y - VH / 2, 0, MH * TS - VH);
+    $('log').innerHTML = ''; logEls = [];
+    $('overlay').style.display = 'none';
+    state = 'play'; updateHotbar(true); updateHUD();
+    banner('DAY 1', '#f0d890');
+    log('근처 상자부터 뒤져보자 [E]', '#f0d890');
+    last = performance.now();
+  } catch (err){
+    console.error(err);
+    $('overlay').style.display = 'flex';
+    $('ovBox').innerHTML = `<h1>오류</h1><div class="sub">맵 생성 중 문제가 발생했습니다: ${err.message}</div><button class="btn" id="startBtn">다시 시도</button>`;
+    $('startBtn').onclick = startGame; state = 'menu';
+  }
+}
+function pause(){
+  if (state !== 'play') return; state = 'pause'; mouse.down = false;
+  $('overlay').style.display = 'flex';
+  $('ovBox').innerHTML = `<h1>일시정지</h1><div class="sub">DAY ${day} · ${clockStr()} · 처치 ${player.kills}</div><button class="btn" id="resBtn">계속하기</button>`;
+  $('resBtn').onclick = resume;
+}
+function resume(){ if (state !== 'pause') return; state = 'play'; $('overlay').style.display = 'none'; last = performance.now(); }
+function gameOver(){
+  if (state === 'over') return; state = 'over'; mouse.down = false;
+  const p = player, b = getBest(); const days = day - 1 + tod;
+  const newRec = day > b.day || (day === b.day && p.kills > b.kills); if (newRec) setBest({day, kills: p.kills});
+  const mins = Math.floor(gameTime / 60), secs = Math.floor(gameTime % 60);
+  let cause = p.hunger <= 0 ? '굶주림' : p.thirst <= 0 ? '탈수' : '좀비에게 물림';
+  setTimeout(() => {
+    $('overlay').style.display = 'flex';
+    $('ovBox').innerHTML = `<h1 style="color:#c03a2b">YOU DIED</h1><div class="sub">사인: ${cause}</div>
+    <table><tr><td>생존</td><td>${day}일차 (${days.toFixed(1)}일)</td></tr><tr><td>처치</td><td>${p.kills} 마리</td></tr><tr><td>플레이 시간</td><td>${mins}분 ${secs}초</td></tr></table>
+    ${newRec ? '<div class="sub" style="color:#ffd860">★ 신기록! ★</div>' : `<div class="sub">최고 기록: ${b.day}일 · ${b.kills}킬</div>`}
+    <button class="btn" id="startBtn">다시 시작</button>`;
+    $('startBtn').onclick = startGame;
+  }, 900);
+}
+
+// ---------- 루프 ----------
+let last = performance.now();
+function frame(now){
+  requestAnimationFrame(frame);
+  let dt = (now - last) / 1000; last = now; dt = Math.min(dt, 0.05);
+  try {
+    if (state === 'play') update(dt);
+    else if (state === 'over'){ updateParts(dt); }
+    if (player && mapCv) render();
+    else { ctx.fillStyle = '#0b0c0a'; ctx.fillRect(0, 0, VW, VH); }
+  } catch (err){
+    // 한 프레임 오류로 게임이 멈추지 않도록 기록만 하고 계속 진행
+    console.error('frame error', err);
+  }
+}
+buildSprites();
+showMenu();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

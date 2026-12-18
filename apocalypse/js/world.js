@@ -109,7 +109,7 @@ function blockStamp(bx, by){
     if (r < 0.06){ kind = 'farm'; house(6, 6, 8, 7, {crates: 2});
       for (let x = 5; x <= 21; x++){ set(x, 4, FENCE); set(x, 22, FENCE); } for (let y = 4; y <= 22; y++){ set(4, y, FENCE); set(22, y, y === 13 || y === 14 ? 255 : FENCE); }
       for (let y = 15; y < 21; y++) for (let x = 6; x < 20; x++) set(x, y, FARMD); crate(16, 8, 'farm'); }
-    else if (r < 0.1 && (mod(bx, 4) === 0 || mod(by, 4) === 0)){ kind = 'gas'; house(8, 6, 9, 7, {crates: 3, kind: 'shop', doors: 2});
+    else if (r < 0.1 && (mod(bx, 4) === 0 || mod(by, 4) === 0)){ kind = 'gas'; house(8, 6, 9, 7, {crates: 4, kind: 'gas', doors: 2});
       for (const x of [9, 12, 15]) set(x, 17, MWALL); crate(19, 18, 'car'); }
   } else if (biome === FOREST){
     if (r < 0.07){ kind = 'cabin'; house(9, 9, 7, 6, {crates: 2}); }

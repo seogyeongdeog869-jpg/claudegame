@@ -65,7 +65,9 @@ const RECIPES = [
   {n:'구급상자', cost:{cloth:3, parts:1}, give:{medkit:1}, bench:1},
   {n:'산탄 ×6', cost:{scrap:3, cloth:1}, give:{shell:6}, bench:1},
   {n:'소총탄 ×15', cost:{scrap:4, parts:1}, give:{rifle:15}, bench:1, lv:3},
-  {n:'연료 ×30', cost:{scrap:2, parts:2, wood:2}, give:{fuel:30}, bench:1, lv:5},
+  {n:'연료 ×30', cost:{scrap:3, wood:3}, give:{fuel:30}, bench:1, lv:4},
+  {n:'부품 ×1 (고철 분해)', cost:{scrap:5}, give:{parts:1}, bench:1},
+  {n:'부품 ×5 (고철 분해)', cost:{scrap:22}, give:{parts:5}, bench:1},
   {n:'마체테', cost:{scrap:6, wood:2}, weapon:1, bench:1, lv:2},
   {n:'산탄총', cost:{wood:6, scrap:12, parts:3}, weapon:3, bench:1, lv:3},
   {n:'기관단총', cost:{scrap:16, parts:6}, weapon:4, bench:1, lv:5},
@@ -245,8 +247,8 @@ function killZombie(z, by){
   dropHint = killer ? {x: killer.x, y: killer.y} : null;
   const drops = z.type === 'tank' ? 3 : z.type === 'soldier' ? 2 + (Math.random() < 0.5) : (Math.random() < 0.35 ? 1 : 0);
   for (let k = 0; k < drops; k++){
-    const pool = z.type === 'soldier' ? [['rifle', 4], ['bullet', 4], ['shell', 2], ['parts', 2], ['food', 1]] : [['food', 3], ['water', 3], ['bullet', 4], ['cloth', 2], ['scrap', 3], ['shell', 2], ['rifle', 1], ['bandage', 1], ['seed', 1]];
-    if (kam) pool.push([kam, kam === 'fuel' ? 2 : 6]);
+    const pool = z.type === 'soldier' ? [['rifle', 4], ['bullet', 4], ['shell', 2], ['parts', 3], ['fuel', 1], ['food', 1]] : [['food', 3], ['water', 3], ['bullet', 4], ['cloth', 2], ['scrap', 2], ['parts', 1.5], ['shell', 2], ['rifle', 1], ['fuel', 0.7], ['bandage', 1], ['seed', 1]];
+    if (kam) pool.push([kam, kam === 'fuel' ? 4 : 6]);
     const t = weighted(pool); dropItem(z.x + rand(-6, 6), z.y + rand(-6, 6), t, lootAmount(t, z.lvl));
   }
   if (kam && kam !== 'fuel' && Math.random() < 0.25) dropItem(z.x + rand(-6, 6), z.y + rand(-6, 6), kam, Math.ceil(lootAmount(kam, z.lvl) * 0.5));
@@ -505,24 +507,25 @@ function weighted(pool){ let tot = 0; for (const e of pool) tot += e[1]; let r =
 function lootAmount(t, tier){
   tier = tier || 1; const m = 1 + (tier - 1) * 0.25;
   if (t === 'bullet') return Math.round(randi(10, 20) * m); if (t === 'shell') return Math.round(randi(4, 8) * m);
-  if (t === 'rifle') return Math.round(randi(10, 20) * m); if (t === 'fuel') return Math.round(randi(10, 25) * m);
+  if (t === 'rifle') return Math.round(randi(10, 20) * m); if (t === 'fuel') return Math.round(randi(15, 30) * m);
   if (['cloth', 'wood', 'scrap', 'stone'].includes(t)) return Math.round(randi(1, 3) * m);
-  if (t === 'parts') return randi(1, 2);
+  if (t === 'parts') return randi(2, 4);
   return 1;
 }
 function lootPool(kind, tier){
-  const P = {food:10, water:10, bullet:13, shell:5, cloth:9, wood:6, scrap:10, bandage:4, seed:3, parts: tier >= 2 ? 3 : 1, rifle: tier >= 2 ? 4 : 1};
+  const P = {food:10, water:10, bullet:13, shell:5, cloth:9, wood:6, scrap:10, bandage:4, seed:3, parts: tier >= 2 ? 7 : 5, fuel: tier >= 2 ? 3 : 1.5, rifle: tier >= 2 ? 4 : 1};
   const add = o => { for (const k in o) P[k] = (P[k] || 0) + o[k]; };
   if (kind === 'shop') add({food:20, water:20});
+  if (kind === 'gas') add({fuel:34, parts:6, scrap:4, food:6, water:6});
   if (kind === 'med') add({medkit:6 + tier, bandage:14, cloth:8});
   if (kind === 'police') add({bullet:26, shell:16, rifle:6, w3:2, w4: tier >= 2 ? 1.5 : 0, armor2:1.5});
-  if (kind === 'mil') add({rifle:22, bullet:16, shell:8, parts:8, fuel:4, w5:1.8, w4:2.5, w6: tier >= 4 ? 0.5 : 0, armor3:1.5, medkit:3});
-  if (kind === 'car') add({scrap:20, parts:10, fuel:6, bullet:7, shell:3});
+  if (kind === 'mil') add({rifle:22, bullet:16, shell:8, parts:12, fuel:10, w5:1.8, w4:2.5, w6: tier >= 4 ? 0.5 : 0, armor3:1.5, medkit:3});
+  if (kind === 'car') add({scrap:16, parts:16, fuel:14, bullet:7, shell:3});
   if (kind === 'farm') add({seed:12, food:10});
   if (kind === 'camp') add({food:6, water:6, cloth:6, w1:1});
   if (kind === 'house') add({w1:1, w3: tier >= 2 ? 0.8 : 0.2, armor1:0.8});
   if (tier >= 2) add({shell:4, w4:0.4, armor1:1});
-  if (tier >= 3) add({rifle:5, w5:0.5, armor2:0.8, fuel:2});
+  if (tier >= 3) add({rifle:5, w5:0.5, armor2:0.8, fuel:4, parts:3});
   if (tier >= 5) add({w6:0.4, armor3:0.6});
   return Object.entries(P).filter(e => e[1] > 0);
 }

@@ -30,9 +30,9 @@
   var mobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
   var config = {
     arguments: [],
-    dataUrl: "Build/Build_Web.data.unityweb",
-    frameworkUrl: "Build/Build_Web.framework.js.unityweb",
-    codeUrl: "Build/Build_Web.wasm.unityweb",
+    dataUrl: "Build/751df8f757b4ec6eae0dd8e6a0bdde2b.data.unityweb",
+    frameworkUrl: "Build/91dfe2dd305aa916fc571c8bea5673ea.framework.js.unityweb",
+    codeUrl: "Build/974ec902003f36b483001a4ab2959f0b.wasm.unityweb",
     streamingAssetsUrl: "StreamingAssets",
     companyName: "Arangsu",
     productName: "ODDSHAFT",
@@ -41,7 +41,7 @@
   };
   if (mobile) config.devicePixelRatio = Math.min(window.devicePixelRatio || 1, 2);   // 폰은 2배까지만(무거워지지 않게)
   var script = document.createElement("script");
-  script.src = "Build/Build_Web.loader.js";
+  script.src = "Build/5f27a514abbfd2628454ea420bbd1232.loader.js";
   script.onload = function () {
     createUnityInstance(canvas, config, function (p) {
       document.querySelector("#bar div").style.width = (100 * p) + "%";

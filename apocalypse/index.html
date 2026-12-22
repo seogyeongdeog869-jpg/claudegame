@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>LAST DAYS - 픽셀 아포칼립스 생존</title>
+<meta name="claude:search" content="A 2D top-down pixel-art open-world zombie apocalypse survival game with co-op multiplayer. Players pick a job, explore an endless procedurally generated world of ruined cities, forests, wastelands and military bases, level up skills, craft weapons like rifles, shotguns and a flamethrower at a workbench, and build bases with walls, doors, turrets, farms and beds. Friends join by invite link or QR code; similar to top-down survival crafting shooters.">
+<style>
+html,body{margin:0;height:100%;background:#0b0c0a;overflow:hidden;font-family:"Courier New",ui-monospace,monospace;color:#e8e2cf;user-select:none;-webkit-user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent}
+*{box-sizing:border-box}
+#game{position:absolute;left:0;top:0;image-rendering:pixelated;image-rendering:crisp-edges;cursor:crosshair}
+.hud{position:absolute;pointer-events:none;text-shadow:0 1px 0 #000,0 0 4px #000;font-size:12px}
+.panel{background:rgba(14,14,10,.78);border:2px solid #2c2a20;box-shadow:inset 0 0 0 1px #4a4535;padding:6px 8px}
+#stats{left:8px;top:8px;width:190px}
+.bar{display:flex;align-items:center;gap:6px;margin:2px 0}
+.bar span{width:34px;font-weight:bold}
+.bar .b{flex:1;height:9px;background:#1c1a14;border:1px solid #000;position:relative}
+.bar .b i{position:absolute;left:0;top:0;bottom:0;display:block}
+.bar em{position:absolute;right:2px;top:-2px;font-size:9px;font-style:normal;color:#fff}
+#bHp{background:#c03a2b}#bFood{background:#d08a2a}#bWater{background:#3a8ad0}#bStam{background:#d8c84a}#bXp{background:#7ad0ff}
+.bar.low span{color:#ff6a5a;animation:blink .6s infinite}
+@keyframes blink{50%{opacity:.3}}
+#lvTxt{font-weight:bold;color:#7ad0ff}
+#spTag{color:#ffd860;animation:blink 1s infinite}
+#top{left:50%;top:8px;transform:translateX(-50%);text-align:center;min-width:200px}
+#dayTxt{font-size:18px;font-weight:bold;letter-spacing:2px;color:#f0d890}
+#where{color:#c8c0a0;font-size:11px}
+#mmWrap{right:8px;top:8px;padding:4px;pointer-events:auto;cursor:pointer}
+#mm{display:block;width:140px;height:140px;image-rendering:pixelated}
+#netTag{text-align:center;font-size:10px;color:#8f8;margin-top:2px}
+#hotbar{left:50%;bottom:8px;transform:translateX(-50%);display:flex;gap:3px;pointer-events:auto}
+.slot{width:70px;padding:3px;text-align:center;cursor:pointer;font-size:10px;line-height:1.25}
+.slot.sel{border-color:#d8b44a;box-shadow:inset 0 0 0 1px #f0d890}
+.slot.lock{opacity:.3}
+.slot .n{font-weight:bold;white-space:nowrap;overflow:hidden}
+.slot .a{color:#f0d890}
+.slot .u{color:#7ad0ff}
+#inv{left:8px;bottom:8px;pointer-events:auto;width:236px}
+#inv .grid{display:grid;grid-template-columns:1fr 1fr;gap:2px}
+#inv button,.pbtn{font:inherit;font-size:11px;color:#e8e2cf;background:#24221a;border:1px solid #4a4535;padding:3px 4px;text-align:left;cursor:pointer;white-space:nowrap;overflow:hidden}
+#inv button:hover,.pbtn:hover{background:#34301f}
+#inv button b{float:right;color:#f0d890}
+#inv .menu{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;margin-top:4px}
+#inv .menu button{text-align:center;padding:4px 0;color:#f0d890}
+#invToggle{display:none;left:8px;bottom:8px;pointer-events:auto;font-size:20px;padding:4px 10px;cursor:pointer}
+#log{left:50%;bottom:66px;transform:translateX(-50%);text-align:center;width:90%;max-width:560px}
+#log div{margin:2px 0;font-weight:bold;transition:opacity .5s}
+#prompt{left:50%;top:58%;transform:translateX(-50%);font-weight:bold;color:#f0d890;font-size:13px;white-space:nowrap}
+#banner{left:50%;top:24%;transform:translateX(-50%);font-size:28px;font-weight:bold;letter-spacing:3px;opacity:0;transition:opacity .6s;text-align:center;white-space:nowrap}
+#buildBar{left:50%;bottom:62px;transform:translateX(-50%);display:none;pointer-events:auto;max-width:96vw}
+#buildBar .row{display:flex;gap:2px;flex-wrap:wrap;justify-content:center}
+#buildBar .bi{width:74px;font-size:9px;padding:3px;text-align:center;cursor:pointer;background:#24221a;border:1px solid #4a4535;line-height:1.2}
+#buildBar .bi.sel{border-color:#7ad04a;background:#2a3a1a}
+#buildBar .bi.no{opacity:.4}
+#buildBar .bi b{display:block;color:#f0d890;font-size:10px}
+#buildInfo{text-align:center;font-size:11px;margin-top:3px;color:#c8c0a0}
+#panel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(620px,96vw);max-height:86vh;overflow:auto;display:none;z-index:10;pointer-events:auto;font-size:12px}
+#panel h2{margin:0 0 6px;font-size:16px;color:#f0d890;letter-spacing:1px}
+#panel .x{position:sticky;top:0;float:right;font:inherit;font-weight:bold;background:#4a2a1a;color:#fff;border:1px solid #8a4a2a;cursor:pointer;padding:3px 10px}
+#panel table{width:100%;border-collapse:collapse}
+#panel td{padding:3px 4px;border-bottom:1px solid #2c2a20;vertical-align:middle}
+#panel .pbtn{text-align:center;min-width:56px}
+#panel .dis{opacity:.4}
+.muted{color:#9a9278}
+#mapWrap{position:absolute;inset:0;display:none;align-items:center;justify-content:center;z-index:9;background:rgba(0,0,0,.7);pointer-events:auto}
+#bigmap{width:min(80vmin,560px);height:min(80vmin,560px);image-rendering:pixelated;border:2px solid #4a4535}
+#overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle,rgba(20,18,10,.85),rgba(0,0,0,.96));z-index:20;overflow:auto}
+#overlay .box{max-width:640px;width:96vw;padding:18px 20px;text-align:center;max-height:100%;}
+#overlay h1{margin:0 0 4px;font-size:42px;letter-spacing:6px;color:#d8b44a;text-shadow:3px 3px 0 #5a1a10}
+#overlay .sub{color:#a8a080;margin:6px 0 12px;line-height:1.5}
+#overlay table{margin:8px auto;font-size:12px;text-align:left;border-collapse:collapse}
+#overlay td{padding:2px 8px}
+#overlay td:first-child{color:#f0d890;font-weight:bold;text-align:right}
+.btn{font:inherit;font-size:15px;font-weight:bold;color:#1a1408;background:#d8b44a;border:none;border-bottom:3px solid #8a6a20;padding:10px 22px;cursor:pointer;margin:6px 4px;letter-spacing:1px;min-height:44px}
+.btn.alt{background:#5a5440;color:#f0e8d0;border-bottom-color:#2a2820}
+.btn:active{transform:translateY(2px);border-bottom-width:1px}
+.jobs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;margin:8px 0;text-align:left}
+.job{padding:8px;border:2px solid #3a3628;background:#1a1810;cursor:pointer;font-size:11px;line-height:1.4}
+.job b{display:block;font-size:14px;color:#f0d890}
+.job.sel{border-color:#d8b44a;background:#2a2614}
+input[type=text],textarea{font:inherit;font-size:16px;background:#1a1810;color:#f0e8d0;border:1px solid #5a5440;padding:6px 8px;user-select:text;-webkit-user-select:text}
+textarea{width:100%;height:64px;font-size:11px;resize:none;word-break:break-all}
+.colors{display:flex;gap:4px;justify-content:center;margin:6px 0}
+.colors span{width:26px;height:26px;border:2px solid #222;cursor:pointer}
+.colors span.sel{border-color:#fff}
+.qr{background:#fff;padding:0;margin:8px auto;display:block;image-rendering:pixelated;width:200px;height:200px}
+.code{font-size:30px;font-weight:bold;letter-spacing:6px;color:#7ad0ff}
+.tabs{display:flex;gap:4px;justify-content:center;margin:8px 0}
+.tabs button{font:inherit;background:#24221a;color:#c8c0a0;border:1px solid #4a4535;padding:6px 12px;cursor:pointer}
+.tabs button.on{background:#4a4020;color:#f0d890;border-color:#d8b44a}
+#chat{position:absolute;left:50%;bottom:110px;transform:translateX(-50%);display:none;z-index:8;width:min(420px,90vw)}
+#chat input{width:100%}
+#touch{display:none}
+#touch .tb{position:absolute;width:52px;height:52px;border-radius:50%;background:rgba(30,28,20,.75);border:2px solid #6a6040;color:#f0d890;font:bold 12px "Courier New",monospace;display:flex;align-items:center;justify-content:center;pointer-events:auto;z-index:5}
+.stick{position:absolute;width:96px;height:96px;margin:-48px 0 0 -48px;border-radius:50%;border:2px solid rgba(240,216,144,.35);background:rgba(0,0,0,.2);display:none;pointer-events:none;z-index:4}
+.stick i{position:absolute;left:50%;top:50%;width:36px;height:36px;margin:-18px 0 0 -18px;border-radius:50%;background:rgba(240,216,144,.5)}
+@media (max-width:760px),(max-height:520px){
+ #inv{display:none;bottom:60px}#inv.open{display:block}
+ #invToggle{display:block}
+ #stats{width:140px;font-size:10px}
+ #mm{width:90px;height:90px}
+ #netTag:empty{display:none}
+ @media (max-height:420px){ #mm{width:70px;height:70px} #touch .tb{width:46px;height:46px} }
+ .slot{width:44px;font-size:8px}
+ .slot .n{font-size:8px}
+ #log{bottom:60px;font-size:11px}
+ #banner{font-size:20px}
+ #top{min-width:150px;font-size:10px}
+ #dayTxt{font-size:14px}
+}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="stats" class="hud panel">
+ <div><span id="lvTxt">Lv 1</span> <span id="jobTxt" class="muted"></span> <span id="spTag"></span></div>
+ <div class="bar"><span>EXP</span><div class="b"><i id="bXp"></i></div></div>
+ <div class="bar" id="rHp"><span>체력</span><div class="b"><i id="bHp"></i><em id="tHp"></em></div></div>
+ <div class="bar" id="rFood"><span>허기</span><div class="b"><i id="bFood"></i></div></div>
+ <div class="bar" id="rWater"><span>갈증</span><div class="b"><i id="bWater"></i></div></div>
+ <div class="bar" id="rStam"><span>기력</span><div class="b"><i id="bStam"></i></div></div>
+</div>
+<div id="top" class="hud panel"><div id="dayTxt">DAY 1</div><div id="clock">06:00</div><div id="where"></div></div>
+<div id="mmWrap" class="hud panel"><canvas id="mm" width="100" height="100"></canvas><div id="netTag"></div></div>
+<div id="hotbar" class="hud"></div>
+<div id="buildBar" class="hud panel"><div class="row" id="buildRow"></div><div id="buildInfo"></div></div>
+<div id="invToggle" class="hud panel">🎒</div>
+<div id="inv" class="hud panel">
+ <div class="grid">
+  <button data-a="eat">통조림 F<b id="iFood">0</b></button>
+  <button data-a="drink">물병 G<b id="iWater">0</b></button>
+  <button data-a="heal">붕대 H<b id="iBandage">0</b></button>
+  <button data-a="medkit">구급상자<b id="iMedkit">0</b></button>
+  <button disabled>탄약 권/산/소<b id="iAmmo">0</b></button>
+  <button disabled>연료<b id="iFuel">0</b></button>
+  <button disabled>나무 / 돌<b id="iWood">0</b></button>
+  <button disabled>고철 / 부품<b id="iScrap">0</b></button>
+  <button disabled>천 / 씨앗<b id="iCloth">0</b></button>
+  <button disabled>방어구<b id="iArmor">-</b></button>
+ </div>
+ <div class="menu">
+  <button data-p="char">캐릭터<br>K</button><button data-p="craft">제작<br>I</button><button data-p="build">건설<br>B</button><button data-p="map">지도<br>M</button><button data-p="menu">메뉴<br>P</button>
+ </div>
+</div>
+<div id="log" class="hud"></div>
+<div id="prompt" class="hud"></div>
+<div id="banner" class="hud"></div>
+<div id="panel" class="panel"></div>
+<div id="mapWrap"><canvas id="bigmap" width="260" height="260"></canvas></div>
+<div id="chat"><input type="text" id="chatIn" maxlength="80" placeholder="메시지 입력 후 Enter"></div>
+
+<div id="touch">
+ <div class="tb" data-k="e" style="right:10px;bottom:70px">행동</div>
+ <div class="tb" data-k="r" style="right:68px;bottom:70px">장전</div>
+ <div class="tb" data-k="q" style="right:10px;bottom:128px">무기</div>
+ <div class="tb" data-k="b" style="right:68px;bottom:128px">건설</div>
+ <div class="tb" data-k="i" style="right:10px;bottom:186px">제작</div>
+ <div class="tb" data-k="k" style="right:68px;bottom:186px">캐릭</div>
+</div>
+<div class="stick" id="stickL"><i></i></div>
+<div class="stick" id="stickR"><i></i></div>
+
+<div id="overlay"><div class="box" id="ovBox">불러오는 중…</div></div>
+
+<script src="js/qrcode.js"></script>
+<script src="js/peerjs.min.js"></script>
+<script src="js/core.js"></script>
+<script src="js/world.js"></script>
+<script src="js/game.js"></script>
+<script src="js/net.js"></script>
+<script src="js/render.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>

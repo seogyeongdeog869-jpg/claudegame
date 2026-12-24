@@ -1,0 +1,1 @@
+var e=e=>e===`cockpit`||e===`face`,t=[{id:`clear`,name:`맑음`,note:`마른 길, 접지 좋음`},{id:`cloud`,name:`흐림`,note:`마른 길`},{id:`rain`,name:`비`,note:`젖은 길`},{id:`storm`,name:`폭우`,note:`웅덩이, 앞이 잘 안 보임`},{id:`fog`,name:`안개`,note:`젖은 길, 앞이 가까움`},{id:`snow`,name:`눈`,note:`아주 미끄러움`},{id:`auto`,name:`자동`,note:`달리는 동안 바뀜`}];export{e as n,t};

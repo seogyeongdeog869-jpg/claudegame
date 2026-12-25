@@ -1,0 +1,76 @@
+{
+ "stations": [
+  {
+   "id": "night",
+   "name": "밤길",
+   "tracks": [
+    {
+     "id": "last-signal",
+     "title": "마지막 신호등",
+     "sec": 207.2,
+     "bpm": 104
+    },
+    {
+     "id": "long-tunnel",
+     "title": "긴 터널을 지나",
+     "sec": 204.2,
+     "bpm": 96
+    },
+    {
+     "id": "half-past-two",
+     "title": "새벽 두 시 반",
+     "sec": 193.5,
+     "bpm": 110
+    }
+   ]
+  },
+  {
+   "id": "window",
+   "name": "창가",
+   "tracks": [
+    {
+     "id": "fogged-glass",
+     "title": "유리창에 번진 불빛",
+     "sec": 180.1,
+     "bpm": 76
+    },
+    {
+     "id": "cold-coffee",
+     "title": "식은 커피 두 잔",
+     "sec": 173.4,
+     "bpm": 84
+    },
+    {
+     "id": "one-umbrella",
+     "title": "우산은 하나",
+     "sec": 178.2,
+     "bpm": 82
+    }
+   ]
+  },
+  {
+   "id": "hills",
+   "name": "먼 산",
+   "tracks": [
+    {
+     "id": "ridge-line",
+     "title": "능선을 따라",
+     "sec": 192.1,
+     "bpm": 72
+    },
+    {
+     "id": "winter-field",
+     "title": "겨울 들판에 서서",
+     "sec": 187.2,
+     "bpm": 66
+    },
+    {
+     "id": "way-home",
+     "title": "집으로 가는 먼 길",
+     "sec": 202.5,
+     "bpm": 68
+    }
+   ]
+  }
+ ]
+}
